@@ -103,6 +103,9 @@ class PathfindingSystem:
                station_map) -> Optional[List[Tuple[int, int]]]:
         """A* pathfinding algorithm implementation.
 
+        Optimized to use 1D arrays instead of dictionaries for O(1) lookups
+        and reduced overhead.
+
         Args:
             start: Starting position
             goal: Goal position
@@ -111,62 +114,87 @@ class PathfindingSystem:
         Returns:
             Path as list of positions, or None if unreachable
         """
-        # Priority queue: (f_score, counter, position)
-        # Counter is used as tiebreaker for equal f_scores
-        counter = 0
-        open_set = [(0, counter, start)]
-        # heapq.heapify(open_set) # Not needed for single element
-
-        # Track where we came from
-        came_from: Dict[Tuple[int, int], Tuple[int, int]] = {}
-
-        # g_score: cost from start to current node
-        g_score: Dict[Tuple[int, int], float] = {start: 0}
-
-        # f_score: g_score + heuristic
-        f_score: Dict[Tuple[int, int], float] = {start: self._heuristic(start, goal)}
-
-        # Track what's in open set for O(1) lookup
-        open_set_hash = {start}
-
-        # Cache map dimensions for faster bounds checking
+        # Cache map dimensions
         map_width = station_map.width
         map_height = station_map.height
-        # Localize globals for speed in loop
+        map_size = map_width * map_height
+
+        start_x, start_y = start
+        goal_x, goal_y = goal
+
+        # Validation
+        if not (0 <= start_x < map_width and 0 <= start_y < map_height):
+            return None
+        if not (0 <= goal_x < map_width and 0 <= goal_y < map_height):
+            return None
+
+        start_idx = start_y * map_width + start_x
+        goal_idx = goal_y * map_width + goal_x
+
+        # Priority queue: (f_score, counter, index)
+        counter = 0
+        open_set = [(0.0, counter, start_idx)]
+
+        # Arrays for O(1) access
+        # g_score: cost from start to current node (init to infinity)
+        g_score = [float('inf')] * map_size
+        g_score[start_idx] = 0.0
+
+        # came_from: index of predecessor (init to -1)
+        came_from = [-1] * map_size
+
+        # closed_set: boolean array to track visited nodes
+        closed_set = [False] * map_size
+
+        # Localize globals for speed
         heappush = heapq.heappush
         heappop = heapq.heappop
         neighbors = NEIGHBORS
         heuristic_weight = HEURISTIC_WEIGHT
-        goal_x, goal_y = goal
 
         while open_set:
             # Get node with lowest f_score
-            _, _, current = heappop(open_set)
-            open_set_hash.discard(current)
+            _, _, current_idx = heappop(open_set)
 
-            if current == goal:
-                return self._reconstruct_path(came_from, current)
+            if closed_set[current_idx]:
+                continue
+            closed_set[current_idx] = True
 
-            cx, cy = current
-            current_g = g_score[current]
+            if current_idx == goal_idx:
+                # Reconstruct path
+                path = []
+                curr = current_idx
+                while curr != -1:
+                    y, x = divmod(curr, map_width)
+                    path.append((x, y))
+                    curr = came_from[curr]
+                path.reverse()
+                return path
+
+            cx = current_idx % map_width
+            cy = current_idx // map_width
+            current_g = g_score[current_idx]
 
             # Process neighbors
             for dx, dy, cost in neighbors:
                 nx, ny = cx + dx, cy + dy
 
-                # Inline is_walkable check
+                # Inline boundary check
                 if not (0 <= nx < map_width and 0 <= ny < map_height):
                     continue
 
-                neighbor = (nx, ny)
+                neighbor_idx = ny * map_width + nx
+
+                if closed_set[neighbor_idx]:
+                    continue
+
                 tentative_g = current_g + cost
 
-                if neighbor not in g_score or tentative_g < g_score[neighbor]:
-                    came_from[neighbor] = current
-                    g_score[neighbor] = tentative_g
+                if tentative_g < g_score[neighbor_idx]:
+                    came_from[neighbor_idx] = current_idx
+                    g_score[neighbor_idx] = tentative_g
 
                     # Inline heuristic: Octile distance
-                    # max(dx, dy) + (sqrt(2) - 1) * min(dx, dy)
                     dx_h = abs(nx - goal_x)
                     dy_h = abs(ny - goal_y)
 
@@ -175,14 +203,10 @@ class PathfindingSystem:
                     else:
                         h_val = dy_h + heuristic_weight * dx_h
 
-                    f_score[neighbor] = tentative_g + h_val
+                    f = tentative_g + h_val
+                    counter += 1
+                    heappush(open_set, (f, counter, neighbor_idx))
 
-                    if neighbor not in open_set_hash:
-                        counter += 1
-                        heappush(open_set, (f_score[neighbor], counter, neighbor))
-                        open_set_hash.add(neighbor)
-
-        # No path found
         return None
 
     def _heuristic(self, a: Tuple[int, int], b: Tuple[int, int]) -> float:
@@ -199,24 +223,6 @@ class PathfindingSystem:
         dy = abs(a[1] - b[1])
         # Chebyshev distance for 8-directional movement
         return max(dx, dy) + (1.414 - 1) * min(dx, dy)
-
-    def _reconstruct_path(self, came_from: Dict[Tuple[int, int], Tuple[int, int]],
-                          current: Tuple[int, int]) -> List[Tuple[int, int]]:
-        """Reconstruct path from came_from map.
-
-        Args:
-            came_from: Dictionary mapping each position to its predecessor
-            current: End position
-
-        Returns:
-            List of positions from start to current
-        """
-        path = [current]
-        while current in came_from:
-            current = came_from[current]
-            path.append(current)
-        path.reverse()
-        return path
 
 
 # Global pathfinding instance for shared use
