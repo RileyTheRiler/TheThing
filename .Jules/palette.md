@@ -29,3 +29,7 @@ _No critical UX or accessibility learnings recorded yet._
 ## 2024-05-24 - [Redundant Modal Actions]
 **Learning:** Legacy codebases often accumulate copy-paste errors in modal templates, resulting in multiple "Close" buttons that clutter the DOM and confuse screen reader navigation.
 **Action:** When auditing modals, specifically check for and consolidate redundant close actions into a single, clearly labeled interactive element.
+
+## 2024-05-22 - [HTML Cleanup & Duplicate Removal]
+**Learning:** Legacy merge conflicts in HTML templates can result in duplicate interactive elements (buttons, modals) that might not break the build but severely degrade UX and accessibility (duplicate IDs, redundant tab stops).
+**Action:** When cleaning up templates, specifically look for duplicate blocks of code that look like copy-paste errors, as they often bypass standard linters if the syntax itself is valid. Visual verification or counting element instances is crucial.
