@@ -1263,6 +1263,17 @@ class AISystem:
         for i in range(steps):
             dx, dy = 0, 0
 
+            # Use path if available
+            target_next = None
+            if path_found and path and current_path_index + 1 < len(path):
+                target_next = path[current_path_index + 1]
+                # Ensure next node is reachable (adjacent)
+                if abs(target_next[0] - member.location[0]) <= 1 and abs(target_next[1] - member.location[1]) <= 1:
+                    dx = target_next[0] - member.location[0]
+                    dy = target_next[1] - member.location[1]
+                else:
+                    # Path desync
+                    path = None
             if path_found:
                 if path and i + 1 < len(path):
                     next_node = path[i+1]
