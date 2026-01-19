@@ -36,3 +36,7 @@ _No critical UX or accessibility learnings recorded yet._
 ## 2024-05-22 - [HTML Cleanup & Duplicate Removal]
 **Learning:** Legacy merge conflicts in HTML templates can result in duplicate interactive elements (buttons, modals) that might not break the build but severely degrade UX and accessibility (duplicate IDs, redundant tab stops).
 **Action:** When cleaning up templates, specifically look for duplicate blocks of code that look like copy-paste errors, as they often bypass standard linters if the syntax itself is valid. Visual verification or counting element instances is crucial.
+
+## 2024-05-24 - [Shadowed Functionality by Duplicates]
+**Learning:** Duplicate UI elements don't just clutter the screen; they can break JavaScript functionality when `querySelector` selects the first (often disabled or incorrect) instance, leaving the intended active element non-functional.
+**Action:** When fixing broken buttons, always check for hidden or duplicate siblings that might be "stealing" the event listeners.
