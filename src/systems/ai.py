@@ -1256,6 +1256,20 @@ class AISystem:
 
         for _ in range(steps):
             dx, dy = 0, 0
+        for i in range(steps):
+            dx, dy = 0, 0
+
+            if path_found:
+                if path and i + 1 < len(path):
+                    next_node = path[i+1]
+                    dx = next_node[0] - member.location[0]
+                    dy = next_node[1] - member.location[1]
+                else:
+                    # Path blocked or ended
+                    break
+            else:
+                # Budget exhausted - fall back to greedy movement (0 cost)
+                break
 
             # Use path if available
             target_next = None
