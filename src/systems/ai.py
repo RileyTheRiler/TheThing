@@ -1243,8 +1243,6 @@ class AISystem:
         path = None
         current_path_index = 0
 
-            cost = self.COST_ASTAR if use_astar else self.COST_PATH_CACHE
-
         # Calculate path once if budget allows
         cache_key = (member.location, goal)
         use_astar = True
@@ -1274,11 +1272,7 @@ class AISystem:
                     break
             else:
                 # Budget exhausted - fall back to greedy movement (0 cost)
-        if self._request_budget(cost):
-            path = pathfinder.find_path(member.location, goal, station_map, current_turn)
-
-        for _ in range(steps):
-            dx, dy = 0, 0
+                break
 
             # Use path if available
             target_next = None
