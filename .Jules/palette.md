@@ -1,3 +1,6 @@
+## 2024-03-24 - [Fixing Duplicate Interactive Elements]
+**Learning:** Legacy template edits can lead to duplicate interactive elements (buttons, inputs) with conflicting ARIA labels, creating severe confusion for screen reader users who hear multiple announcements for a single visible action.
+**Action:** Always verify template rendering for duplication, especially in modal headers and main menu blocks where copy-paste errors are common.
 ## 2024-05-22 - [Terminal UI Onboarding]
 **Learning:** In a terminal-based interface with complex commands, "Unknown command" on the first screen is a high-friction barrier. Users expect immediate guidance.
 **Action:** Always provide a "Situation Report" or "Quick Start" hint on the initial boot screen for CLI apps, listing at least one valid command (like 'HELP').
