@@ -1253,12 +1253,13 @@ class AISystem:
         
         path = None
         path_found = False
+        current_path_index = 0
 
-        # Optimize: Compute path once, then iterate steps
         if self._request_budget(cost):
             path = pathfinder.find_path(member.location, goal, station_map, current_turn)
-            path_found = True
 
+        for _ in range(steps):
+            dx, dy = 0, 0
         for i in range(steps):
             dx, dy = 0, 0
 
@@ -1273,6 +1274,45 @@ class AISystem:
                 else:
                     # Path desync
                     path = None
+            if path_found:
+                if path and i + 1 < len(path):
+                    next_node = path[i+1]
+                    dx = next_node[0] - member.location[0]
+                    dy = next_node[1] - member.location[1]
+                else:
+                    # Path blocked or ended
+                    break
+            else:
+                # Budget exhausted - fall back to greedy movement (0 cost)
+                break
+
+            # Use path if available
+            target_next = None
+            if path_found and path and i + 1 < len(path):
+                # Recalculate index relative to current position if we moved
+                # Ideally path[0] is start, path[1] is next.
+                # If we moved once, we are at path[1], want path[2].
+                # But 'path' is static from start.
+                # If we are at path[k], next is path[k+1].
+
+                # Find current location in path to sync?
+                # This is O(N) inside the loop, bad.
+                # Instead, assume we follow the path sequentially.
+                # 'path' starts at original member.location.
+
+                # If i=0, we want path[1].
+                # If i=1, we want path[2].
+                if i + 1 < len(path):
+                    target_next = path[i+1]
+
+                    # Ensure next node is reachable (adjacent)
+                    if abs(target_next[0] - member.location[0]) <= 1 and abs(target_next[1] - member.location[1]) <= 1:
+                        dx = target_next[0] - member.location[0]
+                        dy = target_next[1] - member.location[1]
+                    else:
+                        # Path desync or jump
+                        path_found = False
+                        path = None
 
             # Fallback to greedy if no path or path exhausted
             if dx == 0 and dy == 0:
