@@ -1250,15 +1250,12 @@ class AISystem:
             use_astar = False
 
         cost = self.COST_ASTAR if use_astar else self.COST_PATH_CACHE
-        
-        path = None
-        path_found = False
 
-        # Optimize: Compute path once, then iterate steps
         if self._request_budget(cost):
             path = pathfinder.find_path(member.location, goal, station_map, current_turn)
-            path_found = True
 
+        for _ in range(steps):
+            dx, dy = 0, 0
         for i in range(steps):
             dx, dy = 0, 0
 
