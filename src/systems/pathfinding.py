@@ -104,6 +104,9 @@ class PathfindingSystem:
         """A* pathfinding algorithm implementation.
         Optimized to use 1D arrays instead of dictionaries for O(1) access.
 
+        Optimized to use 1D arrays instead of dictionaries for O(1) lookups
+        and reduced overhead.
+
         Args:
             start: Starting position
             goal: Goal position
@@ -138,6 +141,39 @@ class PathfindingSystem:
         in_open_set[start_idx] = True
 
         # Localize globals for speed in loop
+        # Cache map dimensions
+        map_width = station_map.width
+        map_height = station_map.height
+        map_size = map_width * map_height
+
+        start_x, start_y = start
+        goal_x, goal_y = goal
+
+        # Validation
+        if not (0 <= start_x < map_width and 0 <= start_y < map_height):
+            return None
+        if not (0 <= goal_x < map_width and 0 <= goal_y < map_height):
+            return None
+
+        start_idx = start_y * map_width + start_x
+        goal_idx = goal_y * map_width + goal_x
+
+        # Priority queue: (f_score, counter, index)
+        counter = 0
+        open_set = [(0.0, counter, start_idx)]
+
+        # Arrays for O(1) access
+        # g_score: cost from start to current node (init to infinity)
+        g_score = [float('inf')] * map_size
+        g_score[start_idx] = 0.0
+
+        # came_from: index of predecessor (init to -1)
+        came_from = [-1] * map_size
+
+        # closed_set: boolean array to track visited nodes
+        closed_set = [False] * map_size
+
+        # Localize globals for speed
         heappush = heapq.heappush
         heappop = heapq.heappop
         neighbors = NEIGHBORS
@@ -153,12 +189,32 @@ class PathfindingSystem:
                 return self._reconstruct_path_array(came_from, c_idx, map_width)
 
             current_g = g_score[c_idx]
+            _, _, current_idx = heappop(open_set)
+
+            if closed_set[current_idx]:
+                continue
+            closed_set[current_idx] = True
+
+            if current_idx == goal_idx:
+                # Reconstruct path
+                path = []
+                curr = current_idx
+                while curr != -1:
+                    y, x = divmod(curr, map_width)
+                    path.append((x, y))
+                    curr = came_from[curr]
+                path.reverse()
+                return path
+
+            cx = current_idx % map_width
+            cy = current_idx // map_width
+            current_g = g_score[current_idx]
 
             # Process neighbors
             for dx, dy, cost in neighbors:
                 nx, ny = cx + dx, cy + dy
 
-                # Inline is_walkable check
+                # Inline boundary check
                 if not (0 <= nx < map_width and 0 <= ny < map_height):
                     continue
 
@@ -168,9 +224,18 @@ class PathfindingSystem:
                 if tentative_g < g_score[n_idx]:
                     came_from[n_idx] = c_idx
                     g_score[n_idx] = tentative_g
+                neighbor_idx = ny * map_width + nx
+
+                if closed_set[neighbor_idx]:
+                    continue
+
+                tentative_g = current_g + cost
+
+                if tentative_g < g_score[neighbor_idx]:
+                    came_from[neighbor_idx] = current_idx
+                    g_score[neighbor_idx] = tentative_g
 
                     # Inline heuristic: Octile distance
-                    # max(dx, dy) + (sqrt(2) - 1) * min(dx, dy)
                     dx_h = abs(nx - goal_x)
                     dy_h = abs(ny - goal_y)
 
@@ -185,8 +250,10 @@ class PathfindingSystem:
                         counter += 1
                         in_open_set[n_idx] = True
                         heappush(open_set, (f_val, counter, nx, ny))
+                    f = tentative_g + h_val
+                    counter += 1
+                    heappush(open_set, (f, counter, neighbor_idx))
 
-        # No path found
         return None
 
     def _heuristic(self, a: Tuple[int, int], b: Tuple[int, int]) -> float:

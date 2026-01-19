@@ -1240,6 +1240,9 @@ class AISystem:
         # Check cache first to determine cost
         steps = max(1, self.alert_context.get("speed_multiplier", 1) if self.alert_context else 1)
 
+        path = None
+        current_path_index = 0
+
         # Calculate path once if budget allows
         cache_key = (member.location, goal)
         use_astar = True
@@ -1252,13 +1255,25 @@ class AISystem:
         path_found = False
         current_path_index = 0
 
-        # Optimize: Compute path once, then iterate steps
         if self._request_budget(cost):
             path = pathfinder.find_path(member.location, goal, station_map, current_turn)
-            path_found = True
 
+        for _ in range(steps):
+            dx, dy = 0, 0
         for i in range(steps):
             dx, dy = 0, 0
+
+            if path_found:
+                if path and i + 1 < len(path):
+                    next_node = path[i+1]
+                    dx = next_node[0] - member.location[0]
+                    dy = next_node[1] - member.location[1]
+                else:
+                    # Path blocked or ended
+                    break
+            else:
+                # Budget exhausted - fall back to greedy movement (0 cost)
+                break
 
             # Use path if available
             target_next = None
