@@ -17,3 +17,7 @@
 ## 2024-05-25 - Dense Grid Lookups
 **Learning:** Using Dictionaries for coordinate lookups `(x, y)` in a small, fixed-size dense grid (20x20) incurs significant hashing overhead (~35%) compared to flat array indexing.
 **Action:** For fixed-size grids, prefer flat arrays mapped by `y * width + x` over dictionaries to reduce overhead in hot paths like A*.
+
+## 2024-05-25 - Broken Merge Artifacts in Hot Paths
+**Learning:** Found `src/systems/pathfinding.py` contained duplicate, conflicting implementations of A* in the same method body, causing crashes and incorrect logic. Code that looks "optimized" might be dead code or broken artifacts from a bad merge.
+**Action:** When inspecting hot paths for optimization, first verify the code is valid and actually running. Don't assume existing code is correct just because it exists.
