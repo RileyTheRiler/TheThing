@@ -24,6 +24,7 @@ def game_context():
     game_state.station_map = MagicMock()
     game_state.station_map.get_room_name.return_value = "Rec Room"
     game_state.station_map.is_walkable.return_value = True
+    game_state.station_map.get_hiding_spot.return_value = None
     
     game_state.room_states = MagicMock()
     game_state.room_states.has_state.return_value = False

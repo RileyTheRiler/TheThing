@@ -36,3 +36,7 @@ _No critical UX or accessibility learnings recorded yet._
 ## 2024-05-22 - [HTML Cleanup & Duplicate Removal]
 **Learning:** Legacy merge conflicts in HTML templates can result in duplicate interactive elements (buttons, modals) that might not break the build but severely degrade UX and accessibility (duplicate IDs, redundant tab stops).
 **Action:** When cleaning up templates, specifically look for duplicate blocks of code that look like copy-paste errors, as they often bypass standard linters if the syntax itself is valid. Visual verification or counting element instances is crucial.
+
+## 2024-05-25 - [Ghost in the HTML]
+**Learning:** Copy-paste errors in HTML can lead to duplicate interactive elements and malformed tags that degrade accessibility (double screen reader announcements) and UI quality (garbage text rendering).
+**Action:** Always validate HTML structure when duplicating blocks for new features, especially for modals and menu items.
