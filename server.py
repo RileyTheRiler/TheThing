@@ -757,5 +757,5 @@ if __name__ == '__main__':
     print("=" * 60)
 
     # allow_unsafe_werkzeug=True is required to run without debug mode when not using a WSGI server
-    socketio.run(app, host=host, port=port, debug=debug_mode, use_reloader=False, allow_unsafe_werkzeug=True)
+    # Use reloader only when in debug mode
     socketio.run(app, host=host, port=port, debug=debug_mode, use_reloader=debug_mode, allow_unsafe_werkzeug=True)
