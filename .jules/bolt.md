@@ -17,3 +17,7 @@
 ## 2024-05-25 - Dense Grid Lookups
 **Learning:** Using Dictionaries for coordinate lookups `(x, y)` in a small, fixed-size dense grid (20x20) incurs significant hashing overhead (~35%) compared to flat array indexing.
 **Action:** For fixed-size grids, prefer flat arrays mapped by `y * width + x` over dictionaries to reduce overhead in hot paths like A*.
+
+## 2024-05-26 - Conflicting Duplicate Implementations
+**Learning:** Found an A* implementation (`_astar`) where two different versions (coordinate-based vs index-based) were copy-pasted into the same method, causing double initialization and immediate runtime crashes due to mismatched heap tuples. This likely happened during a bad merge.
+**Action:** When optimizing hot paths, scan the entire method body first to ensure there aren't duplicate or conflicting logic blocks. Fixing broken/duplicate code is the ultimate performance optimization (from infinite time/crash to finite time).
