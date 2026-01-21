@@ -27,6 +27,17 @@ let gameStats = {
 // Journal entries
 let journalEntries = [];
 
+// Utility: Escape HTML to prevent XSS
+function escapeHtml(text) {
+    if (text === null || text === undefined) return '';
+    return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
 // Command database for the command browser
 const COMMAND_DATABASE = [
     // Movement
@@ -185,7 +196,7 @@ function openTerminalModal(roomName) {
         const crewInRoom = gameState.crew.filter(c => c.location === roomName);
         if (crewInRoom.length > 0) {
             eventsDiv.innerHTML = crewInRoom.map(c =>
-                `<div class="event-entry">👤 ${c.name} (${c.role}) - ${c.is_alive ? 'Present' : 'DECEASED'}</div>`
+                `<div class="event-entry">👤 ${escapeHtml(c.name)} (${escapeHtml(c.role)}) - ${c.is_alive ? 'Present' : 'DECEASED'}</div>`
             ).join('');
         } else {
             eventsDiv.innerHTML = '<div class="event-entry">No personnel detected</div>';
@@ -616,8 +627,11 @@ function getDefaultRoomFlavor(location) {
 function enhanceMapDisplay(mapString) {
     if (!mapString) return 'Map unavailable';
 
+    // Escape HTML to prevent XSS
+    let safeMap = escapeHtml(mapString);
+
     // Wrap player marker in span for pulsing effect
-    let enhanced = mapString.replace(/@/g, '<span class="player-marker">@</span>');
+    let enhanced = safeMap.replace(/@/g, '<span class="player-marker">@</span>');
 
     return enhanced;
 }
@@ -773,8 +787,8 @@ function updateCrewDisplay(state) {
         const outOfPlaceBadge = member.out_of_place ? `<span class="badge warning">OUT OF PLACE</span>` : '';
 
         return `<div class="crew-member ${proximityClass} ${statusClass}">
-            ${member.name} (${member.role}) - ${member.location}<br>
-            HP: ${member.health} | ${statusText} ${outOfPlaceBadge}<br>
+            ${escapeHtml(member.name)} (${escapeHtml(member.role)}) - ${escapeHtml(member.location)}<br>
+            HP: ${escapeHtml(member.health)} | ${statusText} ${outOfPlaceBadge}<br>
             Trust: ${trustBar}
         </div>`;
     }).join('');
@@ -1329,10 +1343,10 @@ function renderJournalEntries() {
             <div class="journal-entry journal-entry-${entry.type}">
                 <div class="journal-entry-header">
                     <span class="journal-icon">${icon}</span>
-                    <span class="journal-title">${entry.title}</span>
+                    <span class="journal-title">${escapeHtml(entry.title)}</span>
                     <span class="journal-entry-time">Turn ${entry.turn} - ${entry.time}</span>
                 </div>
-                <div class="journal-entry-content">${entry.details}</div>
+                <div class="journal-entry-content">${escapeHtml(entry.details)}</div>
             </div>
         `;
     }).join('');
