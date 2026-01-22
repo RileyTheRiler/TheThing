@@ -26,7 +26,6 @@ app = Flask(__name__,
             template_folder='web/templates')
 # SECURITY: Use environment variable for secret key or generate a secure random one
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', secrets.token_hex(32))
-CORS(app)
 
 # SECURITY: Restrict CORS origins based on environment
 debug_mode = os.environ.get('FLASK_DEBUG', 'False').lower() == 'true'
@@ -35,6 +34,9 @@ if os.environ.get('CORS_ORIGINS'):
     cors_origins = [origin.strip() for origin in os.environ.get('CORS_ORIGINS').split(',')]
 else:
     cors_origins = default_origins
+
+# Apply CORS configuration to Flask app
+CORS(app, origins=cors_origins)
 
 # Use threading async_mode for Python 3.14 compatibility (eventlet not supported)
 socketio = SocketIO(app, cors_allowed_origins=cors_origins, async_mode='threading')

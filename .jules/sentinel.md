@@ -16,3 +16,8 @@
 **Vulnerability:** `server.py` contained two `socketio.run` calls. The first one bound the server to `0.0.0.0` (all interfaces) before the correct, configuration-respecting call could execute.
 **Learning:** Redundant code can be dangerous. The first instance of a blocking call (like `run()`) wins. Always verify startup logic and remove "temporary" testing code before committing.
 **Prevention:** Use a single entry point for server startup. Audit entry files for duplicate blocking calls. Verify bind addresses in startup scripts.
+
+## 2025-05-27 - [High] Permissive CORS Misconfiguration due to Initialization Order
+**Vulnerability:** The `flask-cors` `CORS(app)` extension was initialized before the `origins` configuration was defined. When initialized without arguments, `CORS(app)` defaults to allowing all origins (`*`), silently ignoring subsequent attempts to restrict it unless reconfigured explicitly.
+**Learning:** Library defaults can be dangerous. Initialization order matters significantly in Python frameworks. Defining configuration variables *after* consuming them leads to silent failures (using defaults) rather than errors.
+**Prevention:** Initialize security extensions *after* loading their configuration. Explicitly pass configuration during initialization to ensure secure defaults are enforced. Verify security headers (like `Access-Control-Allow-Origin`) with regression tests.
