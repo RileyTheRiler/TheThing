@@ -802,15 +802,15 @@ function updateGameDisplay(state) {
 
     // Update fuel bar
     const fuelPercent = state.fuel_percent || 100;
-    const fuelBars = Math.round((fuelPercent / 100) * 8);
-    const fuelDisplay = '█'.repeat(fuelBars) + '░'.repeat(8 - fuelBars);
-    const fuelBar = document.getElementById('fuel-bar');
-    fuelBar.textContent = fuelDisplay;
-    fuelBar.className = 'fuel-bar';
-    if (fuelPercent < 25) {
-        fuelBar.classList.add('low');
-    } else if (fuelPercent < 50) {
-        fuelBar.classList.add('medium');
+    const fuelFill = document.getElementById('fuel-fill');
+    const fuelContainer = fuelFill ? fuelFill.parentElement : null;
+
+    if (fuelFill && fuelContainer) {
+        fuelFill.style.width = fuelPercent + '%';
+        fuelContainer.setAttribute('aria-valuenow', Math.round(fuelPercent));
+
+        fuelFill.className = 'status-fill ' +
+            (fuelPercent < 25 ? 'danger' : fuelPercent < 50 ? 'warning' : 'safe');
     }
 
     // Update context-aware quick actions

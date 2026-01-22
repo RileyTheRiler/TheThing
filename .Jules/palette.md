@@ -36,3 +36,7 @@ _No critical UX or accessibility learnings recorded yet._
 ## 2024-05-22 - [HTML Cleanup & Duplicate Removal]
 **Learning:** Legacy merge conflicts in HTML templates can result in duplicate interactive elements (buttons, modals) that might not break the build but severely degrade UX and accessibility (duplicate IDs, redundant tab stops).
 **Action:** When cleaning up templates, specifically look for duplicate blocks of code that look like copy-paste errors, as they often bypass standard linters if the syntax itself is valid. Visual verification or counting element instances is crucial.
+
+## 2025-01-22 - [Replacing ASCII Indicators for Accessibility]
+**Learning:** While retro ASCII-based progress bars (e.g., `[||||....]`) fit the visual theme, they are meaningless or confusing to screen readers compared to native `role="progressbar"` elements.
+**Action:** Replace ASCII-based indicators with CSS-styled `div`s that use proper ARIA attributes (`role="progressbar"`, `aria-valuenow`), maintaining the retro look via CSS while ensuring accessibility.
