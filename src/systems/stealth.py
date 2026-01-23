@@ -49,44 +49,6 @@ class StealthSystem:
         # Assuming most rooms have some furniture, but darkness guarantees it
         return True # Simplified: Can always TRY to hide, but darkness helps
 
-    def set_posture(self, subject, posture: StealthPosture):
-        """Assign a stealth posture to a subject."""
-        if hasattr(subject, "set_posture"):
-            subject.set_posture(posture)
-        else:
-            subject.stealth_posture = posture
-
-    def get_detection_chance(self, observer, subject, game_state, noise_level: int = 0) -> float:
-        """
-        Estimate probability that observer detects subject based on current modifiers.
-        Used by tests to ensure darkness/noise/posture affect detection odds.
-        """
-        observer_pool = observer.attributes.get(Attribute.LOGIC, 1) + observer.skills.get(Skill.OBSERVATION, 0)
-        subject_pool = subject.attributes.get(Attribute.PROWESS, 1) + subject.skills.get(Skill.STEALTH, 0)
-
-        posture = getattr(subject, "stealth_posture", StealthPosture.STANDING)
-        if posture == StealthPosture.CROUCHING:
-            subject_pool += 1
-        elif posture == StealthPosture.CRAWLING:
-            subject_pool += 2
-        elif posture in (StealthPosture.HIDING,):
-        elif posture == StealthPosture.HIDING:
-            subject_pool += 4
-
-        room_name = game_state.station_map.get_room_name(*subject.location)
-        is_dark = not getattr(game_state, "power_on", True) or (game_state.room_states and game_state.room_states.has_state(room_name, RoomState.DARK))
-        if is_dark:
-            subject_pool += 2
-            observer_pool = max(1, observer_pool - 2)
-
-        noise_penalty = noise_level // 2
-        noise_bonus = noise_level
-        subject_pool = max(1, subject_pool - noise_penalty)
-        observer_pool = max(1, observer_pool + noise_bonus)
-
-        # Simple opposed-pool probability estimate: observer chance relative to combined pools
-        return min(1.0, max(0.0, observer_pool / (observer_pool + subject_pool)))
-
     def on_turn_advance(self, event: GameEvent):
         if self.cooldown > 0:
             self.cooldown -= 1

@@ -17,3 +17,7 @@
 ## 2024-05-25 - Dense Grid Lookups
 **Learning:** Using Dictionaries for coordinate lookups `(x, y)` in a small, fixed-size dense grid (20x20) incurs significant hashing overhead (~35%) compared to flat array indexing.
 **Action:** For fixed-size grids, prefer flat arrays mapped by `y * width + x` over dictionaries to reduce overhead in hot paths like A*.
+
+## 2024-05-26 - Broken Optimizations & Redundant Checks
+**Learning:** Found an A* implementation that crashed because it mixed 3-element and 4-element tuples in the priority queue. Also identified that `StationMap.is_walkable` was just a boundary check, duplicating inline logic, but removing it risks breaking future map logic (walls).
+**Action:** Ensure data structure consistency when optimizing. When optimizing redundant checks, balance performance with correctness and extensibility (e.g., don't inline checks that might change semantics later).
