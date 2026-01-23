@@ -36,3 +36,11 @@ _No critical UX or accessibility learnings recorded yet._
 ## 2024-05-22 - [HTML Cleanup & Duplicate Removal]
 **Learning:** Legacy merge conflicts in HTML templates can result in duplicate interactive elements (buttons, modals) that might not break the build but severely degrade UX and accessibility (duplicate IDs, redundant tab stops).
 **Action:** When cleaning up templates, specifically look for duplicate blocks of code that look like copy-paste errors, as they often bypass standard linters if the syntax itself is valid. Visual verification or counting element instances is crucial.
+
+## 2024-05-25 - [Accessible Disabled Buttons with Tooltips]
+**Learning:** Native `disabled` attribute on buttons suppresses pointer events in many browsers, preventing `title` tooltips from appearing. This leaves users wondering *why* an action is unavailable.
+**Action:** Use `aria-disabled="true"` and `tabindex="0"` instead of `disabled` for buttons that need explanatory tooltips. Style them with CSS (e.g., `opacity: 0.3; cursor: not-allowed`) and ensure click handlers respect the state or are absent.
+
+## 2024-05-25 - [Cleaning Legacy Duplicate Elements]
+**Learning:** Copy-paste errors in HTML templates often lead to duplicate IDs and interactive elements (like close buttons or menu items) that linters might miss but which confuse screen readers and clutter the DOM.
+**Action:** When refactoring templates, explicitly grep for duplicate IDs and common button labels to catch these legacy artifacts.

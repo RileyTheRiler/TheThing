@@ -846,6 +846,7 @@ function updateGameDisplay(state) {
             }
 
             detectionFill.style.width = detectionRisk + '%';
+            detectionFill.setAttribute('aria-valuenow', Math.round(detectionRisk));
             detectionFill.className = 'detection-fill ' +
                 (detectionRisk > 60 ? 'danger' : detectionRisk > 30 ? 'warning' : 'safe');
         }
@@ -1103,6 +1104,7 @@ function updateBloodTestPanel(state) {
         const temp = state.wire_temperature || 0;
         if (thermometerFill) {
             thermometerFill.style.width = `${temp}%`;
+            thermometerFill.setAttribute('aria-valuenow', temp);
         }
         if (wireTemp) {
             wireTemp.textContent = temp;
