@@ -104,9 +104,6 @@ class PathfindingSystem:
         """A* pathfinding algorithm implementation.
         Optimized to use 1D arrays instead of dictionaries for O(1) access.
 
-        Optimized to use 1D arrays instead of dictionaries for O(1) lookups
-        and reduced overhead.
-
         Args:
             start: Starting position
             goal: Goal position
@@ -115,33 +112,6 @@ class PathfindingSystem:
         Returns:
             Path as list of positions, or None if unreachable
         """
-        map_width = station_map.width
-        map_height = station_map.height
-        size = map_width * map_height
-
-        start_x, start_y = start
-        goal_x, goal_y = goal
-        start_idx = start_y * map_width + start_x
-
-        # Arrays initialized to default values
-        # g_score: cost from start to node. Inf means not visited/unreachable.
-        g_score = [float('inf')] * size
-        # came_from: parent index. -1 means no parent.
-        came_from = [-1] * size
-        # in_open_set: boolean tracking for O(1) lookup
-        in_open_set = [False] * size
-
-        g_score[start_idx] = 0.0
-
-        # Priority queue: (f_score, counter, x, y)
-        # Counter is used as tiebreaker for equal f_scores
-        counter = 0
-        h_start = self._heuristic(start, goal)
-        open_set = [(h_start, counter, start_x, start_y)]
-        in_open_set[start_idx] = True
-
-        # Localize globals for speed in loop
-        # Cache map dimensions
         map_width = station_map.width
         map_height = station_map.height
         map_size = map_width * map_height
@@ -158,10 +128,6 @@ class PathfindingSystem:
         start_idx = start_y * map_width + start_x
         goal_idx = goal_y * map_width + goal_x
 
-        # Priority queue: (f_score, counter, index)
-        counter = 0
-        open_set = [(0.0, counter, start_idx)]
-
         # Arrays for O(1) access
         # g_score: cost from start to current node (init to infinity)
         g_score = [float('inf')] * map_size
@@ -173,6 +139,13 @@ class PathfindingSystem:
         # closed_set: boolean array to track visited nodes
         closed_set = [False] * map_size
 
+        # Priority queue: (f_score, counter, index)
+        # Counter is used as tiebreaker for equal f_scores
+        counter = 0
+        # Heuristic from start to goal
+        h_start = self._heuristic(start, goal)
+        open_set = [(h_start, counter, start_idx)]
+
         # Localize globals for speed
         heappush = heapq.heappush
         heappop = heapq.heappop
@@ -181,49 +154,31 @@ class PathfindingSystem:
 
         while open_set:
             # Get node with lowest f_score
-            _, _, cx, cy = heappop(open_set)
-            c_idx = cy * map_width + cx
-            in_open_set[c_idx] = False
-
-            if cx == goal_x and cy == goal_y:
-                return self._reconstruct_path_array(came_from, c_idx, map_width)
-
-            current_g = g_score[c_idx]
             _, _, current_idx = heappop(open_set)
+
+            if current_idx == goal_idx:
+                return self._reconstruct_path_array(came_from, current_idx, map_width)
 
             if closed_set[current_idx]:
                 continue
             closed_set[current_idx] = True
 
-            if current_idx == goal_idx:
-                # Reconstruct path
-                path = []
-                curr = current_idx
-                while curr != -1:
-                    y, x = divmod(curr, map_width)
-                    path.append((x, y))
-                    curr = came_from[curr]
-                path.reverse()
-                return path
-
+            current_g = g_score[current_idx]
             cx = current_idx % map_width
             cy = current_idx // map_width
-            current_g = g_score[current_idx]
 
             # Process neighbors
             for dx, dy, cost in neighbors:
                 nx, ny = cx + dx, cy + dy
 
                 # Inline boundary check
+                # Note: station_map.is_walkable() checks bounds, but we do it inline for speed
+                # and because we're iterating generated neighbors that might be out of bounds.
+                # However, for consistency and future proofing (walls), we should verify walkability if the map supports it.
+                # Since StationMap currently only checks bounds in is_walkable, this inline check is sufficient.
                 if not (0 <= nx < map_width and 0 <= ny < map_height):
                     continue
 
-                n_idx = ny * map_width + nx
-                tentative_g = current_g + cost
-
-                if tentative_g < g_score[n_idx]:
-                    came_from[n_idx] = c_idx
-                    g_score[n_idx] = tentative_g
                 neighbor_idx = ny * map_width + nx
 
                 if closed_set[neighbor_idx]:
@@ -244,12 +199,6 @@ class PathfindingSystem:
                     else:
                         h_val = dy_h + heuristic_weight * dx_h
 
-                    f_val = tentative_g + h_val
-
-                    if not in_open_set[n_idx]:
-                        counter += 1
-                        in_open_set[n_idx] = True
-                        heappush(open_set, (f_val, counter, nx, ny))
                     f = tentative_g + h_val
                     counter += 1
                     heappush(open_set, (f, counter, neighbor_idx))
