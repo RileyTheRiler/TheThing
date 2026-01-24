@@ -24,6 +24,7 @@ def game_context():
     game_state.station_map = MagicMock()
     game_state.station_map.get_room_name.return_value = "Rec Room"
     game_state.station_map.is_walkable.return_value = True
+    game_state.station_map.get_hiding_spot.return_value = None
     
     game_state.room_states = MagicMock()
     game_state.room_states.has_state.return_value = False
@@ -93,6 +94,9 @@ def test_hide_command(game_context):
     """Test HIDE command sets posture to HIDING and advances turn."""
     cmd = HideCommand()
     
+    # Mock hiding spot availability for this test
+    game_context.game.station_map.get_hiding_spot.return_value = {"label": "crates", "cover_bonus": 2}
+
     # Capture events
     messages = []
     def on_message(event):
@@ -105,7 +109,8 @@ def test_hide_command(game_context):
     # Verify posture changed
     assert game_context.game.player.stealth_posture == StealthPosture.HIDING
     assert len(messages) > 0
-    assert "shadow" in messages[0].lower() or "hide" in messages[0].lower()
+    msg = messages[0].lower()
+    assert "shadow" in msg or "hide" in msg or "behind" in msg
     
     # Verify turn advanced (hiding takes time)
     game_context.game.advance_turn.assert_called_once()
