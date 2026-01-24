@@ -806,6 +806,7 @@ function updateGameDisplay(state) {
     const fuelDisplay = '█'.repeat(fuelBars) + '░'.repeat(8 - fuelBars);
     const fuelBar = document.getElementById('fuel-bar');
     fuelBar.textContent = fuelDisplay;
+    fuelBar.setAttribute('aria-valuenow', fuelPercent);
     fuelBar.className = 'fuel-bar';
     if (fuelPercent < 25) {
         fuelBar.classList.add('low');
@@ -848,6 +849,11 @@ function updateGameDisplay(state) {
             detectionFill.style.width = detectionRisk + '%';
             detectionFill.className = 'detection-fill ' +
                 (detectionRisk > 60 ? 'danger' : detectionRisk > 30 ? 'warning' : 'safe');
+
+            const detectionMeter = document.getElementById('detection-meter');
+            if (detectionMeter) {
+                detectionMeter.setAttribute('aria-valuenow', Math.round(detectionRisk));
+            }
         }
     }
 

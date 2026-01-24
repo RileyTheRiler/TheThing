@@ -36,3 +36,7 @@ _No critical UX or accessibility learnings recorded yet._
 ## 2024-05-22 - [HTML Cleanup & Duplicate Removal]
 **Learning:** Legacy merge conflicts in HTML templates can result in duplicate interactive elements (buttons, modals) that might not break the build but severely degrade UX and accessibility (duplicate IDs, redundant tab stops).
 **Action:** When cleaning up templates, specifically look for duplicate blocks of code that look like copy-paste errors, as they often bypass standard linters if the syntax itself is valid. Visual verification or counting element instances is crucial.
+
+## 2026-01-18 - [ARIA Live for Dynamic Text]
+**Learning:** In a text-heavy game, updating a div with new room description is silent to screen readers unless `aria-live` is used.
+**Action:** Use `aria-live='polite'` for the main text output container to ensure users hear the story unfold.
