@@ -12,19 +12,28 @@ Press CTRL+C to stop the server
  * Serving Flask app 'server'
  * Debug mode: off
 [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
- * Running on all addresses (0.0.0.0)
  * Running on http://127.0.0.1:5000
- * Running on http://192.168.0.2:5000
 [33mPress CTRL+C to quit[0m
-127.0.0.1 - - [18/Jan/2026 07:09:30] "GET / HTTP/1.1" 200 -
-127.0.0.1 - - [18/Jan/2026 07:12:41] "GET / HTTP/1.1" 200 -
-127.0.0.1 - - [18/Jan/2026 07:12:41] "GET /static/css/style.css HTTP/1.1" 200 -
-127.0.0.1 - - [18/Jan/2026 07:12:41] "GET /static/images/logo.png HTTP/1.1" 200 -
-127.0.0.1 - - [18/Jan/2026 07:12:42] "GET /static/js/renderer3d.js HTTP/1.1" 200 -
-127.0.0.1 - - [18/Jan/2026 07:12:42] "GET /static/js/game.js HTTP/1.1" 200 -
-127.0.0.1 - - [18/Jan/2026 07:12:42] "GET /static/images/menu_bg.png HTTP/1.1" 200 -
-127.0.0.1 - - [18/Jan/2026 07:12:42] "GET /socket.io/?EIO=4&transport=polling&t=PlFykpp HTTP/1.1" 200 -
-127.0.0.1 - - [18/Jan/2026 07:12:42] "POST /socket.io/?EIO=4&transport=polling&t=PlFykq0&sid=-M6Bpuf-6r9_PXBOAAAA HTTP/1.1" 200 -
-127.0.0.1 - - [18/Jan/2026 07:12:42] "GET /socket.io/?EIO=4&transport=polling&t=PlFykqA&sid=-M6Bpuf-6r9_PXBOAAAA HTTP/1.1" 200 -
-127.0.0.1 - - [18/Jan/2026 07:12:42] "GET /socket.io/?EIO=4&transport=polling&t=PlFykqS&sid=-M6Bpuf-6r9_PXBOAAAA HTTP/1.1" 200 -
-127.0.0.1 - - [18/Jan/2026 07:12:43] "GET /socket.io/?EIO=4&transport=websocket&sid=-M6Bpuf-6r9_PXBOAAAA HTTP/1.1" 200 -
+127.0.0.1 - - [26/Jan/2026 07:45:08] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [26/Jan/2026 07:45:08] "GET /static/images/logo.png HTTP/1.1" 200 -
+127.0.0.1 - - [26/Jan/2026 07:45:08] "GET /static/css/style.css HTTP/1.1" 200 -
+127.0.0.1 - - [26/Jan/2026 07:45:08] "GET /static/js/renderer3d.js HTTP/1.1" 200 -
+127.0.0.1 - - [26/Jan/2026 07:45:08] "GET /static/js/game.js HTTP/1.1" 200 -
+127.0.0.1 - - [26/Jan/2026 07:45:08] "GET /static/images/menu_bg.png HTTP/1.1" 200 -
+127.0.0.1 - - [26/Jan/2026 07:45:09] "GET /socket.io/?EIO=4&transport=polling&t=PlvGu7- HTTP/1.1" 200 -
+127.0.0.1 - - [26/Jan/2026 07:45:09] "POST /socket.io/?EIO=4&transport=polling&t=PlvGu8C&sid=FoP-zVvsv60TPN5lAAAA HTTP/1.1" 200 -
+127.0.0.1 - - [26/Jan/2026 07:45:09] "GET /socket.io/?EIO=4&transport=polling&t=PlvGu8F&sid=FoP-zVvsv60TPN5lAAAA HTTP/1.1" 200 -
+127.0.0.1 - - [26/Jan/2026 07:45:09] "GET /socket.io/?EIO=4&transport=polling&t=PlvGu8q&sid=FoP-zVvsv60TPN5lAAAA HTTP/1.1" 200 -
+127.0.0.1 - - [26/Jan/2026 07:45:39] "GET /socket.io/?EIO=4&transport=websocket&sid=FoP-zVvsv60TPN5lAAAA HTTP/1.1" 200 -
+127.0.0.1 - - [26/Jan/2026 07:46:16] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [26/Jan/2026 07:46:16] "GET /static/css/style.css HTTP/1.1" 200 -
+127.0.0.1 - - [26/Jan/2026 07:46:16] "GET /static/images/logo.png HTTP/1.1" 200 -
+127.0.0.1 - - [26/Jan/2026 07:46:16] "GET /static/js/renderer3d.js HTTP/1.1" 200 -
+127.0.0.1 - - [26/Jan/2026 07:46:16] "GET /static/js/game.js HTTP/1.1" 200 -
+127.0.0.1 - - [26/Jan/2026 07:46:16] "GET /static/images/menu_bg.png HTTP/1.1" 200 -
+127.0.0.1 - - [26/Jan/2026 07:46:17] "GET /socket.io/?EIO=4&transport=polling&t=PlvH8ap HTTP/1.1" 200 -
+127.0.0.1 - - [26/Jan/2026 07:46:17] "POST /socket.io/?EIO=4&transport=polling&t=PlvH8a_&sid=ZcpRAgoPCY5Uk8A5AAAC HTTP/1.1" 200 -
+127.0.0.1 - - [26/Jan/2026 07:46:17] "GET /socket.io/?EIO=4&transport=polling&t=PlvH8b2&sid=ZcpRAgoPCY5Uk8A5AAAC HTTP/1.1" 200 -
+127.0.0.1 - - [26/Jan/2026 07:46:17] "GET /socket.io/?EIO=4&transport=polling&t=PlvH8bB&sid=ZcpRAgoPCY5Uk8A5AAAC HTTP/1.1" 200 -
+127.0.0.1 - - [26/Jan/2026 07:46:17] "POST /api/new_game HTTP/1.1" 200 -
+127.0.0.1 - - [26/Jan/2026 07:46:19] "GET /socket.io/?EIO=4&transport=websocket&sid=ZcpRAgoPCY5Uk8A5AAAC HTTP/1.1" 200 -

@@ -69,7 +69,6 @@ class StealthSystem:
             subject_pool += 1
         elif posture == StealthPosture.CRAWLING:
             subject_pool += 2
-        elif posture in (StealthPosture.HIDING,):
         elif posture == StealthPosture.HIDING:
             subject_pool += 4
 
