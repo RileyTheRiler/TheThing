@@ -17,3 +17,11 @@
 ## 2024-05-25 - Dense Grid Lookups
 **Learning:** Using Dictionaries for coordinate lookups `(x, y)` in a small, fixed-size dense grid (20x20) incurs significant hashing overhead (~35%) compared to flat array indexing.
 **Action:** For fixed-size grids, prefer flat arrays mapped by `y * width + x` over dictionaries to reduce overhead in hot paths like A*.
+
+## 2025-02-23 - Bad Merge Artifacts
+**Learning:** Discovered `src/systems/pathfinding.py` in a broken state with duplicate variable initializations and `ValueError` crashes due to conflicting priority queue tuple sizes (3 vs 4 elements). This was likely a result of a bad merge.
+**Action:** When working on critical systems like pathfinding, visually verify the file structure for merge artifacts (duplicate blocks, conflicting unpacking logic) before attempting optimizations.
+
+## 2025-02-23 - Syntax Errors Blocking Tests
+**Learning:** `src/systems/stealth.py` contained an `IndentationError` caused by duplicate `elif` statements, which prevented the test runner from collecting tests, even for unrelated files.
+**Action:** Ensure the codebase is syntactically correct (run `flake8` or just try to import the engine) before diving into specific optimizations, as syntax errors can mask the true state of the system.
