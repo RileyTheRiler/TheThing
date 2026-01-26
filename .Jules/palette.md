@@ -36,3 +36,7 @@ _No critical UX or accessibility learnings recorded yet._
 ## 2024-05-22 - [HTML Cleanup & Duplicate Removal]
 **Learning:** Legacy merge conflicts in HTML templates can result in duplicate interactive elements (buttons, modals) that might not break the build but severely degrade UX and accessibility (duplicate IDs, redundant tab stops).
 **Action:** When cleaning up templates, specifically look for duplicate blocks of code that look like copy-paste errors, as they often bypass standard linters if the syntax itself is valid. Visual verification or counting element instances is crucial.
+
+## 2024-05-25 - [CSS Nesting Syntax]
+**Learning:** Standard CSS does not support nesting. Missing closing braces in one block can silently invalidate all subsequent rules in the file, leading to "invisible" UI elements that technically exist in the DOM but lack layout/visibility.
+**Action:** Use CSS validators or careful manual inspection to ensure all blocks are closed. If UI elements appear unstyled or invisible despite correct HTML, check the preceding CSS blocks for syntax errors.
