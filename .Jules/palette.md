@@ -36,3 +36,7 @@ _No critical UX or accessibility learnings recorded yet._
 ## 2024-05-22 - [HTML Cleanup & Duplicate Removal]
 **Learning:** Legacy merge conflicts in HTML templates can result in duplicate interactive elements (buttons, modals) that might not break the build but severely degrade UX and accessibility (duplicate IDs, redundant tab stops).
 **Action:** When cleaning up templates, specifically look for duplicate blocks of code that look like copy-paste errors, as they often bypass standard linters if the syntax itself is valid. Visual verification or counting element instances is crucial.
+
+## 2024-05-24 - [CSS Nesting Hazards]
+**Learning:** Incorrectly nesting CSS classes (e.g., placing status bar styles inside a journal entry block) can silently hide UI elements like progress bars without throwing errors, making the issue difficult to diagnose without inspecting the computed styles.
+**Action:** Always verify that utility or global component styles (like meters/progress bars) are defined at the root level of the CSS file, not nested inside specific parent containers unless strictly scoped.
