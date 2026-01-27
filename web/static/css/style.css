@@ -254,15 +254,15 @@ body {
     margin-left: 10px;
 }
 
-.menu-btn:hover:not(:disabled) {
+.menu-btn:hover:not(:disabled):not([aria-disabled="true"]) {
     background-color: transparent;
     color: white;
     box-shadow: none;
     text-shadow: 0 0 10px var(--crt-green);
 }
 
-.menu-btn:hover:not(:disabled)::before,
-.menu-btn:hover:not(:disabled)::after {
+.menu-btn:hover:not(:disabled):not([aria-disabled="true"])::before,
+.menu-btn:hover:not(:disabled):not([aria-disabled="true"])::after {
     opacity: 1;
 }
 
@@ -287,7 +287,8 @@ body {
     text-transform: uppercase;
 }
 
-.menu-btn:disabled {
+.menu-btn:disabled,
+.menu-btn[aria-disabled="true"] {
     opacity: 0.3;
     cursor: not-allowed;
 }
@@ -2156,53 +2157,54 @@ body {
 .journal-entry-infected .journal-entry-type {
     background-color: rgba(255, 0, 255, 0.2);
     color: #ff00ff;
+}
 
-    /* Stealth Posture Styling */
-    .posture-standing {
-        color: #ffffff;
-    }
+/* Stealth Posture Styling */
+.posture-standing {
+    color: #ffffff;
+}
 
-    .posture-crouching {
-        color: #ffdd00;
-        font-weight: bold;
-    }
+.posture-crouching {
+    color: #ffdd00;
+    font-weight: bold;
+}
 
-    .posture-crawling {
-        color: #ff8800;
-        font-weight: bold;
-    }
+.posture-crawling {
+    color: #ff8800;
+    font-weight: bold;
+}
 
-    .posture-hiding {
-        color: #00ff00;
-        font-weight: bold;
-    }
+.posture-hiding {
+    color: #00ff00;
+    font-weight: bold;
+}
 
-    /* Detection Meter */
-    .detection-meter {
-        display: inline-block;
-        width: 60px;
-        height: 12px;
-        background: #222;
-        border: 1px solid #00ff41;
-        position: relative;
-        vertical-align: middle;
-    }
+/* Detection Meter */
+.detection-meter {
+    display: inline-block;
+    width: 60px;
+    height: 12px;
+    background: #222;
+    border: 1px solid #00ff41;
+    position: relative;
+    vertical-align: middle;
+}
 
-    .detection-fill {
-        height: 100%;
-        transition: width 0.3s ease, background-color 0.3s ease;
-        display: block;
-        width: 0%;
-    }
+.detection-fill {
+    height: 100%;
+    transition: width 0.3s ease, background-color 0.3s ease;
+    display: block;
+    width: 0%;
+}
 
-    .detection-fill.safe {
-        background: #00ff41;
-    }
+.detection-fill.safe {
+    background: #00ff41;
+}
 
-    .detection-fill.warning {
-        background: #ffaa00;
-    }
+.detection-fill.warning {
+    background: #ffaa00;
+}
 
-    .detection-fill.danger {
-        background: #ff3333;
-    }
+.detection-fill.danger {
+    background: #ff3333;
+}
