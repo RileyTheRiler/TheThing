@@ -17,3 +17,7 @@
 ## 2024-05-25 - Dense Grid Lookups
 **Learning:** Using Dictionaries for coordinate lookups `(x, y)` in a small, fixed-size dense grid (20x20) incurs significant hashing overhead (~35%) compared to flat array indexing.
 **Action:** For fixed-size grids, prefer flat arrays mapped by `y * width + x` over dictionaries to reduce overhead in hot paths like A*.
+
+## 2024-05-25 - Bad Merge Artifacts in Hot Paths
+**Learning:** A bad merge left two conflicting initialization blocks and inconsistent tuple unpacking in `PathfindingSystem._astar`. This not only caused immediate crashes (trying to unpack 3 items into 4 variables) but also led to redundant allocations (`g_score` initialized twice).
+**Action:** When refactoring hot paths, perform a visual scan for duplicate initializations or "code echoes" that might indicate a bad merge. Always verify tuple unpacking matches the current data structure.
