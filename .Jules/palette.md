@@ -36,3 +36,7 @@ _No critical UX or accessibility learnings recorded yet._
 ## 2024-05-22 - [HTML Cleanup & Duplicate Removal]
 **Learning:** Legacy merge conflicts in HTML templates can result in duplicate interactive elements (buttons, modals) that might not break the build but severely degrade UX and accessibility (duplicate IDs, redundant tab stops).
 **Action:** When cleaning up templates, specifically look for duplicate blocks of code that look like copy-paste errors, as they often bypass standard linters if the syntax itself is valid. Visual verification or counting element instances is crucial.
+
+## 2024-10-25 - [Duplicate Interactive Elements]
+**Learning:** Copy-paste errors in HTML templates often lead to duplicate interactive elements with identical IDs or classes, causing unpredictable behavior and confusing screen readers.
+**Action:** Always verify template structure by counting instances of key IDs and classes, and ensure unique labels for all interactive elements.
