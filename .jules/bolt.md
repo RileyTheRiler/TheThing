@@ -17,3 +17,7 @@
 ## 2024-05-25 - Dense Grid Lookups
 **Learning:** Using Dictionaries for coordinate lookups `(x, y)` in a small, fixed-size dense grid (20x20) incurs significant hashing overhead (~35%) compared to flat array indexing.
 **Action:** For fixed-size grids, prefer flat arrays mapped by `y * width + x` over dictionaries to reduce overhead in hot paths like A*.
+
+## 2025-02-18 - A* Set Membership Arrays
+**Learning:** Maintaining a separate `in_open_set` boolean array to prevent duplicate heap pushes in A* is often less efficient than "lazy deletion" (pushing duplicates and handling them on pop). The array approach complicates logic (preventing priority updates if a better path is found to a node already in open set) and adds overhead.
+**Action:** When implementing A* with `heapq`, prefer allowing duplicates in the heap and skipping closed nodes on pop, rather than maintaining a separate set membership structure.
