@@ -441,7 +441,18 @@ function hideDifficultySelect() {
     document.getElementById('difficulty-select').classList.add('hidden');
 }
 
-function startGame(difficulty) {
+function startGame(difficulty, btnElement) {
+    // Visual feedback
+    const allBtns = document.querySelectorAll('.difficulty-btn');
+    allBtns.forEach(btn => btn.disabled = true);
+
+    let originalContent = '';
+    if (btnElement) {
+        originalContent = btnElement.innerHTML;
+        btnElement.innerHTML = '<span class="diff-name">[ INITIALIZING... ]</span><span class="diff-desc">Allocating resources...</span>';
+        btnElement.classList.add('terminal-flicker');
+    }
+
     addOutput('Initializing system...');
     addOutput(`Difficulty: ${difficulty}`);
     addOutput('Starting new game...');
@@ -466,11 +477,23 @@ function startGame(difficulty) {
                 addOutput('Type HELP for available commands.');
             } else {
                 addOutput('Error starting game: ' + (data.error || 'Unknown error'));
+                // Revert visual feedback on error
+                if (btnElement) {
+                    btnElement.innerHTML = originalContent;
+                    btnElement.classList.remove('terminal-flicker');
+                }
+                allBtns.forEach(btn => btn.disabled = false);
             }
         })
         .catch(error => {
             console.error('Error:', error);
             addOutput('Network error: ' + error.message);
+            // Revert visual feedback on error
+            if (btnElement) {
+                btnElement.innerHTML = originalContent;
+                btnElement.classList.remove('terminal-flicker');
+            }
+            allBtns.forEach(btn => btn.disabled = false);
         });
 }
 
