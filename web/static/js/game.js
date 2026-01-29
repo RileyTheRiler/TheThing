@@ -806,6 +806,8 @@ function updateGameDisplay(state) {
     const fuelDisplay = '█'.repeat(fuelBars) + '░'.repeat(8 - fuelBars);
     const fuelBar = document.getElementById('fuel-bar');
     fuelBar.textContent = fuelDisplay;
+    fuelBar.setAttribute('aria-valuenow', fuelPercent);
+    fuelBar.setAttribute('aria-label', `Fuel Level: ${fuelPercent}%`);
     fuelBar.className = 'fuel-bar';
     if (fuelPercent < 25) {
         fuelBar.classList.add('low');
