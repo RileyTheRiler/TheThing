@@ -16,3 +16,8 @@
 **Vulnerability:** `server.py` contained two `socketio.run` calls. The first one bound the server to `0.0.0.0` (all interfaces) before the correct, configuration-respecting call could execute.
 **Learning:** Redundant code can be dangerous. The first instance of a blocking call (like `run()`) wins. Always verify startup logic and remove "temporary" testing code before committing.
 **Prevention:** Use a single entry point for server startup. Audit entry files for duplicate blocking calls. Verify bind addresses in startup scripts.
+
+## 2026-01-29 - [High] Stored XSS via InnerHTML Injection
+**Vulnerability:** `web/static/js/game.js` used `innerHTML` to render game state data (crew names, map details, item names, journal entries, toast messages) without sanitization. This allows Stored XSS if the server provides malicious data (e.g., from a compromised save file or future user input features).
+**Learning:** Vanilla JS applications often over-rely on `innerHTML` for convenience. Trusting "server data" is a security anti-pattern because the server might be compromised or the data source (like a save file) might be tampered with.
+**Prevention:** Always sanitize data using an HTML escaping helper function (like `escapeHtml`) before inserting it into the DOM via `innerHTML`, or prefer `textContent` for plain text.
