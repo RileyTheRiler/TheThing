@@ -16,3 +16,8 @@
 **Vulnerability:** `server.py` contained two `socketio.run` calls. The first one bound the server to `0.0.0.0` (all interfaces) before the correct, configuration-respecting call could execute.
 **Learning:** Redundant code can be dangerous. The first instance of a blocking call (like `run()`) wins. Always verify startup logic and remove "temporary" testing code before committing.
 **Prevention:** Use a single entry point for server startup. Audit entry files for duplicate blocking calls. Verify bind addresses in startup scripts.
+
+## 2026-05-24 - [High] Reflected XSS in Game Interface
+**Vulnerability:** The `game.js` frontend script inserted user-controlled data (crew names, items, logs) directly into the DOM using `innerHTML` without sanitization. While the backend currently controls most of this data, future features or compromised data sources could lead to Stored or Reflected XSS.
+**Learning:** Never trust data when using `innerHTML`, even if it seems to come from a "trusted" internal source (like game state). Data sources can change or be compromised.
+**Prevention:** Implemented a utility `escapeHtml` function and applied it to all dynamic data interpolations in the UI rendering logic.
