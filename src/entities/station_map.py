@@ -52,7 +52,8 @@ class StationMap:
         self.vent_graph = self._build_vent_graph()
 
     def _build_room_lookup(self):
-        lookup = {}
+        # Flattened array for O(1) integer indexing
+        lookup = [None] * (self.width * self.height)
         for y in range(self.height):
             for x in range(self.width):
                 room_name = None
@@ -60,7 +61,9 @@ class StationMap:
                     if x1 <= x <= x2 and y1 <= y <= y2:
                         room_name = name
                         break
-                lookup[(x, y)] = room_name or f"Corridor (Sector {x},{y})"
+                # Store the result at the calculated index
+                idx = y * self.width + x
+                lookup[idx] = room_name or f"Corridor (Sector {x},{y})"
         return lookup
 
     def _build_vent_graph(self):
@@ -168,9 +171,11 @@ class StationMap:
 
     def get_room_name(self, x, y):
         """Get the name of the room at the given coordinates."""
-        # Fast O(1) lookup using precomputed grid map (see _build_room_lookup).
-        # Falls back gracefully for out-of-bounds coordinates to preserve behavior.
-        return self._coord_to_room.get((x, y), f"Corridor (Sector {x},{y})")
+        # Fast O(1) lookup using precomputed flat array.
+        if 0 <= x < self.width and 0 <= y < self.height:
+            return self._coord_to_room[y * self.width + x]
+        # Fallback for out-of-bounds
+        return f"Corridor (Sector {x},{y})"
 
     def is_at_vent(self, x, y):
         """Check if there is a vent at the given coordinates."""
