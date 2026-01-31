@@ -36,3 +36,11 @@ _No critical UX or accessibility learnings recorded yet._
 ## 2024-05-22 - [HTML Cleanup & Duplicate Removal]
 **Learning:** Legacy merge conflicts in HTML templates can result in duplicate interactive elements (buttons, modals) that might not break the build but severely degrade UX and accessibility (duplicate IDs, redundant tab stops).
 **Action:** When cleaning up templates, specifically look for duplicate blocks of code that look like copy-paste errors, as they often bypass standard linters if the syntax itself is valid. Visual verification or counting element instances is crucial.
+
+## 2024-05-25 - [Fixing Malformed HTML Attributes]
+**Learning:** Copy-paste errors can leave attributes trailing outside the closing `>` of tags (like `<input ...> attributes="value">`), creating invalid markup that browsers might tolerate but screen readers stumble on.
+**Action:** When refactoring or fixing duplicates, explicitly check the end of tags for stray text/attributes that don't belong to the element's content.
+
+## 2024-05-25 - [CSS Syntax Validation]
+**Learning:** Missing closing braces in CSS files are silent failures that can cascade, causing subsequent rules (like custom UI component styles) to be nested incorrectly and ignored by the browser.
+**Action:** When adding new styles or auditing CSS, check for proper block closure, especially before new sections like `@media` queries or component blocks.
