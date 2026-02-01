@@ -6,7 +6,6 @@ importable without sys.path tweaks or `src.` prefixes.
 
 import random
 import json
-import pickle
 import base64
 from enum import Enum
 from core.event_system import event_bus, EventType, GameEvent
