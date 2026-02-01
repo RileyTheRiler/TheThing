@@ -17,3 +17,7 @@
 ## 2024-05-25 - Dense Grid Lookups
 **Learning:** Using Dictionaries for coordinate lookups `(x, y)` in a small, fixed-size dense grid (20x20) incurs significant hashing overhead (~35%) compared to flat array indexing.
 **Action:** For fixed-size grids, prefer flat arrays mapped by `y * width + x` over dictionaries to reduce overhead in hot paths like A*.
+
+## 2024-05-25 - Tuple Unpacking Mismatch in Heap Operations
+**Learning:** A critical crash occurred in `A*` because `heappop` was expected to unpack 4 values (from a legacy implementation) but the heap was populated with 3-element tuples in a different part of the code. This highlights the danger of partial refactors in hot paths.
+**Action:** When modifying data structures in a priority queue or heap, grep for ALL `heappush` and `heappop` calls to ensure consistent tuple signatures.
