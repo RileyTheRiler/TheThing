@@ -2156,11 +2156,12 @@ body {
 .journal-entry-infected .journal-entry-type {
     background-color: rgba(255, 0, 255, 0.2);
     color: #ff00ff;
+}
 
-    /* Stealth Posture Styling */
-    .posture-standing {
-        color: #ffffff;
-    }
+/* Stealth Posture Styling */
+.posture-standing {
+    color: #ffffff;
+}
 
     .posture-crouching {
         color: #ffdd00;
