@@ -25,11 +25,9 @@
 
                 <div class="menu-options">
                     <button class="menu-btn" onclick="showDifficultySelect()" aria-label="Begin Simulation">[ BEGIN SIMULATION ]</button>
-                    <button class="menu-btn" disabled title="Encrypted. Clearance Level 4 required.">[ ACCESS RECORDS ]</button>
-                    <button class="menu-btn" disabled title="System configuration locked by Administrator.">[ SYSTEM CONFIG ]</button>
-                    <button class="menu-btn" disabled title="Termination protocol requires dual-key authorization.">[ TERMINATE ]</button>
-                    <button class="menu-btn" disabled title="System Configuration Locked">[ SYSTEM CONFIG ]</button>
-                    <button class="menu-btn" disabled title="Termination Sequence Offline">[ TERMINATE ]</button>
+                    <button class="menu-btn" disabled aria-disabled="true" title="Encrypted. Clearance Level 4 required.">[ ACCESS RECORDS ]</button>
+                    <button class="menu-btn" disabled aria-disabled="true" title="System configuration locked by Administrator.">[ SYSTEM CONFIG ]</button>
+                    <button class="menu-btn" disabled aria-disabled="true" title="Termination protocol requires dual-key authorization.">[ TERMINATE ]</button>
                 </div>
             </div>
 
@@ -92,17 +90,6 @@
                     <span class="label">POWER:</span>
                     <span id="power-status" class="value">ON</span>
                 </div>
-                <div class="status-item" title="Your current movement posture">
-                    <span class="label">POSTURE:</span>
-                    <span id="stealth-posture" class="value">STANDING</span>
-                </div>
-                <div class="status-item" title="Risk of being detected by enemies">
-                    <span class="label">DETECTION:</span>
-                    <div class="fuel-bar-container"> <!-- Reuse container style or simple div -->
-                        <div id="detection-fill" class="detection-fill"
-                            style="width: 0%; height: 10px; background-color: #ff3333;"></div>
-                    </div>
-                </div>
                 <div class="status-item" title="Generator fuel level - if fuel runs out, power fails">
                     <span class="label">FUEL:</span>
                     <span id="fuel-bar" class="fuel-bar">████████</span>
@@ -117,7 +104,7 @@
                 </div>
                 <div class="status-item" title="Detection risk level based on your stealth vs nearby threats">
                     <span class="label">DETECTION:</span>
-                    <span id="detection-meter" class="detection-meter">
+                    <span id="detection-meter" class="detection-meter" role="progressbar" aria-label="Detection Risk" aria-valuemin="0" aria-valuemax="100">
                         <span id="detection-fill" class="detection-fill"></span>
                     </span>
                 </div>
@@ -161,7 +148,7 @@
                 <div class="right-panel">
                     <div class="output-container" id="output-container">
                         <div id="event-banner" class="event-banner hidden"></div>
-                        <div id="game-output" class="output-text"></div>
+                        <div id="game-output" class="output-text" aria-live="polite"></div>
                     </div>
 
                     <div class="command-container">
@@ -169,7 +156,6 @@
                             <span class="prompt-symbol">CMD&gt;</span>
                             <div class="input-wrapper">
                                 <input type="text" id="command-input" class="command-input"
-                                    placeholder="Enter command..." autocomplete="off" aria-label="Enter command">
                                     placeholder="Enter command..." autocomplete="off" aria-label="Command Input">
                                 <span id="autocomplete-hint" class="autocomplete-hint"></span>
                             </div>
@@ -304,7 +290,6 @@
             <div class="modal-content">
                 <div class="modal-header">
                     <h3>COMMAND REFERENCE</h3>
-                    <button class="modal-close" onclick="closeCommandModal()" aria-label="Close">✕</button>
                     <button class="modal-close" onclick="closeCommandModal()" aria-label="Close command reference">✕</button>
                 </div>
                 <div class="modal-search">
@@ -330,7 +315,6 @@
             <div class="modal-content terminal-modal-content">
                 <div class="modal-header terminal-header">
                     <h3 id="terminal-room-name">🖥 TERMINAL: [ROOM]</h3>
-                    <button class="modal-close" onclick="closeTerminalModal()" aria-label="Close">✕</button>
                     <button class="modal-close" onclick="closeTerminalModal()" aria-label="Close terminal">✕</button>
                 </div>
                 <div class="terminal-status">
@@ -364,7 +348,6 @@
             <div class="modal-content stats-modal-content">
                 <div class="modal-header">
                     <h3>📊 GAME STATISTICS</h3>
-                    <button class="modal-close" onclick="closeStatsModal()" aria-label="Close">✕</button>
                     <button class="modal-close" onclick="closeStatsModal()" aria-label="Close statistics">✕</button>
                 </div>
                 <div class="stats-content">
@@ -445,7 +428,6 @@
             <div class="modal-content journal-modal-content">
                 <div class="modal-header">
                     <h3>📓 INVESTIGATION JOURNAL</h3>
-                    <button class="modal-close" onclick="closeJournalModal()" aria-label="Close">✕</button>
                     <button class="modal-close" onclick="closeJournalModal()" aria-label="Close journal">✕</button>
                 </div>
                 <div class="journal-filters">

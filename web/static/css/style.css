@@ -2156,28 +2156,29 @@ body {
 .journal-entry-infected .journal-entry-type {
     background-color: rgba(255, 0, 255, 0.2);
     color: #ff00ff;
+}
 
-    /* Stealth Posture Styling */
-    .posture-standing {
-        color: #ffffff;
-    }
+/* Stealth Posture Styling */
+.posture-standing {
+    color: #ffffff;
+}
 
-    .posture-crouching {
-        color: #ffdd00;
-        font-weight: bold;
-    }
+.posture-crouching {
+    color: #ffdd00;
+    font-weight: bold;
+}
 
-    .posture-crawling {
-        color: #ff8800;
-        font-weight: bold;
-    }
+.posture-crawling {
+    color: #ff8800;
+    font-weight: bold;
+}
 
-    .posture-hiding {
-        color: #00ff00;
-        font-weight: bold;
-    }
+.posture-hiding {
+    color: #00ff00;
+    font-weight: bold;
+}
 
-    /* Detection Meter */
+/* Detection Meter */
     .detection-meter {
         display: inline-block;
         width: 60px;
