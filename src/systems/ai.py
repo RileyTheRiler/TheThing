@@ -1258,8 +1258,6 @@ class AISystem:
         if self._request_budget(cost):
             path = pathfinder.find_path(member.location, goal, station_map, current_turn)
 
-        for _ in range(steps):
-            dx, dy = 0, 0
         for i in range(steps):
             dx, dy = 0, 0
 
