@@ -2,6 +2,7 @@ import json
 import os
 import hashlib
 import shutil
+import re
 from copy import deepcopy
 from datetime import datetime
 from core.event_system import event_bus, EventType, GameEvent
@@ -18,6 +19,9 @@ MIGRATIONS = {
 # Save slot configuration
 SAVE_SLOTS = ["slot_1", "slot_2", "slot_3", "slot_4", "slot_5"]
 AUTO_SAVE_INTERVAL = 10  # Auto-save every N turns
+
+# Security: Only allow alphanumeric characters, underscores, and dashes in filenames
+SAFE_FILENAME_PATTERN = re.compile(r'^[a-zA-Z0-9_-]+$')
 
 DEFAULT_REQUIRED_FIELDS = {
     "turn": 1,
@@ -285,19 +289,35 @@ class SaveManager:
         except Exception:
             pass  # Cleanup failure is non-critical
 
+    def _validate_slot_name(self, slot_name: str) -> bool:
+        """
+        Validate that the slot name contains only safe characters.
+        Allows alphanumeric, underscores, and dashes.
+        Prevents path traversal and shell injection risks.
+        """
+        if not slot_name:
+            print("Invalid slot name: Cannot be empty.")
+            return False
+
+        if len(slot_name) > 64:
+            print(f"Invalid slot name: Too long ({len(slot_name)} chars). Max 64.")
+            return False
+
+        if not SAFE_FILENAME_PATTERN.match(slot_name):
+            print(f"Invalid slot name: '{slot_name}'. Must be alphanumeric/dash/underscore only.")
+            return False
+
+        return True
+
     def save_game(self, game_state, slot_name="auto"):
         """
         Saves the game state using to_dict().
         Adds version and checksum for validation.
         Creates backup of existing save before overwriting.
         """
-        # SECURITY: Sanitize slot name to prevent path traversal
-        slot_name = os.path.basename(slot_name)
-        if not slot_name or slot_name.startswith('.'):
-            print(f"Invalid slot name: {slot_name}")
+        # SECURITY: Strictly validate slot name
+        if not self._validate_slot_name(slot_name):
             return False
-        # Security: Sanitize slot name to prevent path traversal
-        slot_name = os.path.basename(slot_name)
 
         filename = f"{slot_name}.json"
         filepath = os.path.join(self.save_dir, filename)
@@ -335,9 +355,9 @@ class SaveManager:
         Load and validate a saved game.
         Performs checksum verification and version migration if needed.
         """
-        # SECURITY: Sanitize slot name to prevent path traversal
-        # Security: Sanitize slot name to prevent path traversal
-        slot_name = os.path.basename(slot_name)
+        # SECURITY: Strictly validate slot name
+        if not self._validate_slot_name(slot_name):
+            return None
 
         filename = f"{slot_name}.json"
         filepath = os.path.join(self.save_dir, filename)
@@ -499,9 +519,9 @@ class SaveManager:
         Returns:
             Dictionary with slot metadata or None if slot is empty
         """
-        # SECURITY: Sanitize slot name
-        # Security: Sanitize slot name to prevent path traversal
-        slot_name = os.path.basename(slot_name)
+        # SECURITY: Strictly validate slot name
+        if not self._validate_slot_name(slot_name):
+            return None
 
         filename = f"{slot_name}.json"
         filepath = os.path.join(self.save_dir, filename)
