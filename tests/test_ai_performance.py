@@ -2,7 +2,6 @@
 import unittest
 import unittest.mock
 import time
-import pytest
 from engine import GameState, CrewMember
 from systems.ai import AISystem
 
