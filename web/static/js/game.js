@@ -441,7 +441,17 @@ function hideDifficultySelect() {
     document.getElementById('difficulty-select').classList.add('hidden');
 }
 
-function startGame(difficulty) {
+function startGame(difficulty, btnElement) {
+    if (btnElement) {
+        const nameSpan = btnElement.querySelector('.diff-name');
+        if (nameSpan) {
+            nameSpan.textContent = '[ INITIALIZING... ]';
+        } else {
+            btnElement.textContent = '[ INITIALIZING... ]';
+        }
+        btnElement.disabled = true;
+    }
+
     addOutput('Initializing system...');
     addOutput(`Difficulty: ${difficulty}`);
     addOutput('Starting new game...');
