@@ -17,3 +17,7 @@
 ## 2024-05-25 - Dense Grid Lookups
 **Learning:** Using Dictionaries for coordinate lookups `(x, y)` in a small, fixed-size dense grid (20x20) incurs significant hashing overhead (~35%) compared to flat array indexing.
 **Action:** For fixed-size grids, prefer flat arrays mapped by `y * width + x` over dictionaries to reduce overhead in hot paths like A*.
+
+## 2025-05-26 - Conflicting Merged Blocks
+**Learning:** Found a critical crash in `PathfindingSystem` caused by a bad merge where two conflicting initialization blocks existed side-by-side. One block pushed 4-tuples to the heap, while the loop expected 3-tuples (from the second block).
+**Action:** When merging optimizations, carefully verify that old code blocks are fully removed and that data structure assumptions (like tuple size) remain consistent throughout the function scope.
