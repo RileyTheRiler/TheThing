@@ -185,7 +185,7 @@ function openTerminalModal(roomName) {
         const crewInRoom = gameState.crew.filter(c => c.location === roomName);
         if (crewInRoom.length > 0) {
             eventsDiv.innerHTML = crewInRoom.map(c =>
-                `<div class="event-entry">👤 ${c.name} (${c.role}) - ${c.is_alive ? 'Present' : 'DECEASED'}</div>`
+                `<div class="event-entry">👤 ${escapeHtml(c.name)} (${escapeHtml(c.role)}) - ${c.is_alive ? 'Present' : 'DECEASED'}</div>`
             ).join('');
         } else {
             eventsDiv.innerHTML = '<div class="event-entry">No personnel detected</div>';
@@ -616,8 +616,11 @@ function getDefaultRoomFlavor(location) {
 function enhanceMapDisplay(mapString) {
     if (!mapString) return 'Map unavailable';
 
+    // Escape HTML first
+    let enhanced = escapeHtml(mapString);
+
     // Wrap player marker in span for pulsing effect
-    let enhanced = mapString.replace(/@/g, '<span class="player-marker">@</span>');
+    enhanced = enhanced.replace(/@/g, '<span class="player-marker">@</span>');
 
     return enhanced;
 }
@@ -671,7 +674,7 @@ function updateMapLegend(state) {
 
     // Add visible items
     if (state.items && state.items.length > 0) {
-        const itemNames = state.items.map(item => item.name).join(', ');
+        const itemNames = state.items.map(item => escapeHtml(item.name)).join(', ');
         legendItems.push(`<span class="legend-item"><span class="legend-symbol item">*</span>=${itemNames}</span>`);
     }
 
@@ -679,7 +682,7 @@ function updateMapLegend(state) {
     if (state.crew) {
         const nearbyCrew = state.crew.filter(c => c.location === state.location && c.is_alive);
         if (nearbyCrew.length > 0) {
-            const crewNames = nearbyCrew.map(c => c.name).join(', ');
+            const crewNames = nearbyCrew.map(c => escapeHtml(c.name)).join(', ');
             legendItems.push(`<span class="legend-item"><span class="legend-symbol crew">☺</span>=${crewNames}</span>`);
         }
     }
@@ -773,7 +776,7 @@ function updateCrewDisplay(state) {
         const outOfPlaceBadge = member.out_of_place ? `<span class="badge warning">OUT OF PLACE</span>` : '';
 
         return `<div class="crew-member ${proximityClass} ${statusClass}">
-            ${member.name} (${member.role}) - ${member.location}<br>
+            ${escapeHtml(member.name)} (${escapeHtml(member.role)}) - ${escapeHtml(member.location)}<br>
             HP: ${member.health} | ${statusText} ${outOfPlaceBadge}<br>
             Trust: ${trustBar}
         </div>`;
@@ -782,6 +785,16 @@ function updateCrewDisplay(state) {
 
 // Store previous state for event detection
 let previousGameState = null;
+
+function escapeHtml(text) {
+    if (text === null || text === undefined) return '';
+    return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
 
 function updateGameDisplay(state) {
     if (!state) return;
@@ -895,7 +908,7 @@ function updateGameDisplay(state) {
     if (state.items && state.items.length > 0) {
         itemsContainer.innerHTML = state.items.map((item, index) => {
             const shortcut = String.fromCharCode(65 + index); // A, B, C...
-            return `<div><span class="item-shortcut">[${shortcut}]</span> ${item.name}</div>`;
+            return `<div><span class="item-shortcut">[${shortcut}]</span> ${escapeHtml(item.name)}</div>`;
         }).join('');
     } else {
         itemsContainer.textContent = 'None';
@@ -908,7 +921,7 @@ function updateGameDisplay(state) {
     const inventoryContainer = document.getElementById('player-inventory');
     if (state.inventory && state.inventory.length > 0) {
         inventoryContainer.innerHTML = state.inventory.map(item =>
-            `<div>• ${item.name}: ${item.description}</div>`
+            `<div>• ${escapeHtml(item.name)}: ${escapeHtml(item.description)}</div>`
         ).join('');
     } else {
         inventoryContainer.textContent = 'Empty';
@@ -1186,7 +1199,7 @@ function showToast(message, type = 'info', duration = 4000) {
 
     toast.innerHTML = `
         <span class="toast-icon">${icons[type] || icons.info}</span>
-        <span class="toast-message">${message}</span>
+        <span class="toast-message">${escapeHtml(message)}</span>
         <button class="toast-close" onclick="this.parentElement.remove()" aria-label="Close notification">✕</button>
     `;
 
@@ -1329,10 +1342,10 @@ function renderJournalEntries() {
             <div class="journal-entry journal-entry-${entry.type}">
                 <div class="journal-entry-header">
                     <span class="journal-icon">${icon}</span>
-                    <span class="journal-title">${entry.title}</span>
+                    <span class="journal-title">${escapeHtml(entry.title)}</span>
                     <span class="journal-entry-time">Turn ${entry.turn} - ${entry.time}</span>
                 </div>
-                <div class="journal-entry-content">${entry.details}</div>
+                <div class="journal-entry-content">${escapeHtml(entry.details)}</div>
             </div>
         `;
     }).join('');
