@@ -441,7 +441,18 @@ function hideDifficultySelect() {
     document.getElementById('difficulty-select').classList.add('hidden');
 }
 
-function startGame(difficulty) {
+function startGame(difficulty, btnElement) {
+    // Store original content for error recovery
+    const originalContent = btnElement ? btnElement.innerHTML : '';
+    const buttons = document.querySelectorAll('.difficulty-btn');
+
+    // UI Feedback: Disable buttons and show loading state
+    if (btnElement) {
+        btnElement.innerHTML = '<span class="diff-name">[ INITIALIZING... ]</span><span class="diff-desc">Allocating memory...</span>';
+        btnElement.classList.add('terminal-flicker'); // Add retro flicker effect
+    }
+    buttons.forEach(btn => btn.disabled = true);
+
     addOutput('Initializing system...');
     addOutput(`Difficulty: ${difficulty}`);
     addOutput('Starting new game...');
@@ -466,11 +477,28 @@ function startGame(difficulty) {
                 addOutput('Type HELP for available commands.');
             } else {
                 addOutput('Error starting game: ' + (data.error || 'Unknown error'));
+                // Restore UI on error
+                buttons.forEach(btn => btn.disabled = false);
+                if (btnElement) {
+                    btnElement.innerHTML = originalContent;
+                    btnElement.classList.remove('terminal-flicker');
+                }
+                // Show error in alert box since game screen isn't visible
+                const alert = document.querySelector('.footer-alert');
+                if (alert) alert.textContent = `SYSTEM ERROR: ${data.error || 'Initialization failed'}`;
             }
         })
         .catch(error => {
             console.error('Error:', error);
             addOutput('Network error: ' + error.message);
+            // Restore UI on error
+            buttons.forEach(btn => btn.disabled = false);
+            if (btnElement) {
+                btnElement.innerHTML = originalContent;
+                btnElement.classList.remove('terminal-flicker');
+            }
+            const alert = document.querySelector('.footer-alert');
+            if (alert) alert.textContent = `NETWORK ERROR: ${error.message}`;
         });
 }
 
