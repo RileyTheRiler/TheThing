@@ -6,12 +6,19 @@ from typing import List, Tuple, Optional, Dict
 # Pre-computed neighbor constants to avoid allocation in loops
 # Format: (dx, dy, cost)
 NEIGHBORS = (
-    (-1, 0, 1.0), (0, -1, 1.0), (0, 1, 1.0), (1, 0, 1.0),  # Orthogonal
-    (-1, -1, 1.41421356), (-1, 1, 1.41421356), (1, -1, 1.41421356), (1, 1, 1.41421356)  # Diagonal
+    (-1, 0, 1.0),
+    (0, -1, 1.0),
+    (0, 1, 1.0),
+    (1, 0, 1.0),  # Orthogonal
+    (-1, -1, 1.41421356),
+    (-1, 1, 1.41421356),
+    (1, -1, 1.41421356),
+    (1, 1, 1.41421356),  # Diagonal
 )
 
 # Heuristic weight for tie-breaking
 HEURISTIC_WEIGHT = 0.41421356
+
 
 class PathfindingSystem:
     """A* pathfinding for NPC navigation in the station.
@@ -21,15 +28,22 @@ class PathfindingSystem:
     """
 
     def __init__(self):
-        self._path_cache: Dict[Tuple[Tuple[int, int], Tuple[int, int]], List[Tuple[int, int]]] = {}
+        self._path_cache: Dict[
+            Tuple[Tuple[int, int], Tuple[int, int]], List[Tuple[int, int]]
+        ] = {}
         self._cache_turn = -1
 
     def clear_cache(self):
         """Clear the path cache. Call when map state changes (barricades, etc)."""
         self._path_cache.clear()
 
-    def find_path(self, start: Tuple[int, int], goal: Tuple[int, int],
-                  station_map, current_turn: int = 0) -> Optional[List[Tuple[int, int]]]:
+    def find_path(
+        self,
+        start: Tuple[int, int],
+        goal: Tuple[int, int],
+        station_map,
+        current_turn: int = 0,
+    ) -> Optional[List[Tuple[int, int]]]:
         """Find a path from start to goal using A* algorithm.
 
         Args:
@@ -60,8 +74,13 @@ class PathfindingSystem:
 
         return path
 
-    def get_next_step(self, start: Tuple[int, int], goal: Tuple[int, int],
-                      station_map, current_turn: int = 0) -> Optional[Tuple[int, int]]:
+    def get_next_step(
+        self,
+        start: Tuple[int, int],
+        goal: Tuple[int, int],
+        station_map,
+        current_turn: int = 0,
+    ) -> Optional[Tuple[int, int]]:
         """Get the next step toward a goal.
 
         Args:
@@ -81,8 +100,13 @@ class PathfindingSystem:
             return path[1]  # path[0] is the start position
         return None
 
-    def get_move_delta(self, start: Tuple[int, int], goal: Tuple[int, int],
-                       station_map, current_turn: int = 0) -> Tuple[int, int]:
+    def get_move_delta(
+        self,
+        start: Tuple[int, int],
+        goal: Tuple[int, int],
+        station_map,
+        current_turn: int = 0,
+    ) -> Tuple[int, int]:
         """Get the delta (dx, dy) for the next step toward a goal.
 
         Args:
@@ -99,13 +123,11 @@ class PathfindingSystem:
             return (next_pos[0] - start[0], next_pos[1] - start[1])
         return (0, 0)
 
-    def _astar(self, start: Tuple[int, int], goal: Tuple[int, int],
-               station_map) -> Optional[List[Tuple[int, int]]]:
+    def _astar(
+        self, start: Tuple[int, int], goal: Tuple[int, int], station_map
+    ) -> Optional[List[Tuple[int, int]]]:
         """A* pathfinding algorithm implementation.
         Optimized to use 1D arrays instead of dictionaries for O(1) access.
-
-        Optimized to use 1D arrays instead of dictionaries for O(1) lookups
-        and reduced overhead.
 
         Args:
             start: Starting position
@@ -115,33 +137,6 @@ class PathfindingSystem:
         Returns:
             Path as list of positions, or None if unreachable
         """
-        map_width = station_map.width
-        map_height = station_map.height
-        size = map_width * map_height
-
-        start_x, start_y = start
-        goal_x, goal_y = goal
-        start_idx = start_y * map_width + start_x
-
-        # Arrays initialized to default values
-        # g_score: cost from start to node. Inf means not visited/unreachable.
-        g_score = [float('inf')] * size
-        # came_from: parent index. -1 means no parent.
-        came_from = [-1] * size
-        # in_open_set: boolean tracking for O(1) lookup
-        in_open_set = [False] * size
-
-        g_score[start_idx] = 0.0
-
-        # Priority queue: (f_score, counter, x, y)
-        # Counter is used as tiebreaker for equal f_scores
-        counter = 0
-        h_start = self._heuristic(start, goal)
-        open_set = [(h_start, counter, start_x, start_y)]
-        in_open_set[start_idx] = True
-
-        # Localize globals for speed in loop
-        # Cache map dimensions
         map_width = station_map.width
         map_height = station_map.height
         map_size = map_width * map_height
@@ -158,13 +153,9 @@ class PathfindingSystem:
         start_idx = start_y * map_width + start_x
         goal_idx = goal_y * map_width + goal_x
 
-        # Priority queue: (f_score, counter, index)
-        counter = 0
-        open_set = [(0.0, counter, start_idx)]
-
         # Arrays for O(1) access
         # g_score: cost from start to current node (init to infinity)
-        g_score = [float('inf')] * map_size
+        g_score = [float("inf")] * map_size
         g_score[start_idx] = 0.0
 
         # came_from: index of predecessor (init to -1)
@@ -172,6 +163,12 @@ class PathfindingSystem:
 
         # closed_set: boolean array to track visited nodes
         closed_set = [False] * map_size
+
+        # Priority queue: (f_score, counter, index)
+        # Counter is used as tiebreaker for equal f_scores
+        counter = 0
+        h_start = self._heuristic(start, goal)
+        open_set = [(h_start, counter, start_idx)]
 
         # Localize globals for speed
         heappush = heapq.heappush
@@ -181,14 +178,6 @@ class PathfindingSystem:
 
         while open_set:
             # Get node with lowest f_score
-            _, _, cx, cy = heappop(open_set)
-            c_idx = cy * map_width + cx
-            in_open_set[c_idx] = False
-
-            if cx == goal_x and cy == goal_y:
-                return self._reconstruct_path_array(came_from, c_idx, map_width)
-
-            current_g = g_score[c_idx]
             _, _, current_idx = heappop(open_set)
 
             if closed_set[current_idx]:
@@ -196,19 +185,13 @@ class PathfindingSystem:
             closed_set[current_idx] = True
 
             if current_idx == goal_idx:
-                # Reconstruct path
-                path = []
-                curr = current_idx
-                while curr != -1:
-                    y, x = divmod(curr, map_width)
-                    path.append((x, y))
-                    curr = came_from[curr]
-                path.reverse()
-                return path
+                return self._reconstruct_path_array(came_from, current_idx, map_width)
 
+            current_g = g_score[current_idx]
+
+            # Recalculate coordinates
             cx = current_idx % map_width
             cy = current_idx // map_width
-            current_g = g_score[current_idx]
 
             # Process neighbors
             for dx, dy, cost in neighbors:
@@ -219,40 +202,31 @@ class PathfindingSystem:
                     continue
 
                 n_idx = ny * map_width + nx
-                tentative_g = current_g + cost
-
-                if tentative_g < g_score[n_idx]:
-                    came_from[n_idx] = c_idx
-                    g_score[n_idx] = tentative_g
-                neighbor_idx = ny * map_width + nx
-
-                if closed_set[neighbor_idx]:
+                if closed_set[n_idx]:
                     continue
 
                 tentative_g = current_g + cost
 
-                if tentative_g < g_score[neighbor_idx]:
-                    came_from[neighbor_idx] = current_idx
-                    g_score[neighbor_idx] = tentative_g
+                if tentative_g < g_score[n_idx]:
+                    came_from[n_idx] = current_idx
+                    g_score[n_idx] = tentative_g
 
-                    # Inline heuristic: Octile distance
+                    # Inline heuristic
                     dx_h = abs(nx - goal_x)
                     dy_h = abs(ny - goal_y)
 
                     if dx_h > dy_h:
-                        h_val = dx_h + heuristic_weight * dy_h
+                        delta_max = dx_h
+                        delta_min = dy_h
                     else:
-                        h_val = dy_h + heuristic_weight * dx_h
+                        delta_max = dy_h
+                        delta_min = dx_h
+
+                    h_val = delta_max + heuristic_weight * delta_min
 
                     f_val = tentative_g + h_val
-
-                    if not in_open_set[n_idx]:
-                        counter += 1
-                        in_open_set[n_idx] = True
-                        heappush(open_set, (f_val, counter, nx, ny))
-                    f = tentative_g + h_val
                     counter += 1
-                    heappush(open_set, (f, counter, neighbor_idx))
+                    heappush(open_set, (f_val, counter, n_idx))
 
         return None
 
@@ -271,7 +245,9 @@ class PathfindingSystem:
         # Chebyshev distance for 8-directional movement
         return max(dx, dy) + (1.414 - 1) * min(dx, dy)
 
-    def _reconstruct_path_array(self, came_from: List[int], current_idx: int, width: int) -> List[Tuple[int, int]]:
+    def _reconstruct_path_array(
+        self, came_from: List[int], current_idx: int, width: int
+    ) -> List[Tuple[int, int]]:
         """Reconstruct path from came_from array.
 
         Args:
@@ -291,8 +267,11 @@ class PathfindingSystem:
         return path
 
     # Deprecated but kept for compatibility if referenced elsewhere
-    def _reconstruct_path(self, came_from: Dict[Tuple[int, int], Tuple[int, int]],
-                          current: Tuple[int, int]) -> List[Tuple[int, int]]:
+    def _reconstruct_path(
+        self,
+        came_from: Dict[Tuple[int, int], Tuple[int, int]],
+        current: Tuple[int, int],
+    ) -> List[Tuple[int, int]]:
         """Reconstruct path from came_from map.
 
         Args:
