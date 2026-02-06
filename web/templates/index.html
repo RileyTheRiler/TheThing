@@ -25,11 +25,9 @@
 
                 <div class="menu-options">
                     <button class="menu-btn" onclick="showDifficultySelect()" aria-label="Begin Simulation">[ BEGIN SIMULATION ]</button>
-                    <button class="menu-btn" disabled title="Encrypted. Clearance Level 4 required.">[ ACCESS RECORDS ]</button>
-                    <button class="menu-btn" disabled title="System configuration locked by Administrator.">[ SYSTEM CONFIG ]</button>
-                    <button class="menu-btn" disabled title="Termination protocol requires dual-key authorization.">[ TERMINATE ]</button>
-                    <button class="menu-btn" disabled title="System Configuration Locked">[ SYSTEM CONFIG ]</button>
-                    <button class="menu-btn" disabled title="Termination Sequence Offline">[ TERMINATE ]</button>
+                    <button class="menu-btn" aria-disabled="true" title="Encrypted. Clearance Level 4 required.">[ ACCESS RECORDS ]</button>
+                    <button class="menu-btn" aria-disabled="true" title="System configuration locked by Administrator.">[ SYSTEM CONFIG ]</button>
+                    <button class="menu-btn" aria-disabled="true" title="Termination protocol requires dual-key authorization.">[ TERMINATE ]</button>
                 </div>
             </div>
 
@@ -136,7 +134,6 @@
                             <button class="nav-btn" data-dir="north" title="Go North (Arrow Up)" aria-label="Go North">▲</button>
                             <div class="nav-row">
                                 <button class="nav-btn" data-dir="west" title="Go West (Arrow Left)" aria-label="Go West">◄</button>
-                                <button class="nav-btn nav-center" disabled aria-label="Current Location">●</button>
                                 <button class="nav-btn nav-center" title="Wait / Hold Position" aria-label="Wait">●</button>
                                 <button class="nav-btn" data-dir="east" title="Go East (Arrow Right)" aria-label="Go East">►</button>
                             </div>
@@ -304,7 +301,6 @@
             <div class="modal-content">
                 <div class="modal-header">
                     <h3>COMMAND REFERENCE</h3>
-                    <button class="modal-close" onclick="closeCommandModal()" aria-label="Close">✕</button>
                     <button class="modal-close" onclick="closeCommandModal()" aria-label="Close command reference">✕</button>
                 </div>
                 <div class="modal-search">
@@ -330,7 +326,6 @@
             <div class="modal-content terminal-modal-content">
                 <div class="modal-header terminal-header">
                     <h3 id="terminal-room-name">🖥 TERMINAL: [ROOM]</h3>
-                    <button class="modal-close" onclick="closeTerminalModal()" aria-label="Close">✕</button>
                     <button class="modal-close" onclick="closeTerminalModal()" aria-label="Close terminal">✕</button>
                 </div>
                 <div class="terminal-status">
@@ -364,7 +359,6 @@
             <div class="modal-content stats-modal-content">
                 <div class="modal-header">
                     <h3>📊 GAME STATISTICS</h3>
-                    <button class="modal-close" onclick="closeStatsModal()" aria-label="Close">✕</button>
                     <button class="modal-close" onclick="closeStatsModal()" aria-label="Close statistics">✕</button>
                 </div>
                 <div class="stats-content">
@@ -445,7 +439,6 @@
             <div class="modal-content journal-modal-content">
                 <div class="modal-header">
                     <h3>📓 INVESTIGATION JOURNAL</h3>
-                    <button class="modal-close" onclick="closeJournalModal()" aria-label="Close">✕</button>
                     <button class="modal-close" onclick="closeJournalModal()" aria-label="Close journal">✕</button>
                 </div>
                 <div class="journal-filters">
