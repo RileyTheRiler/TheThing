@@ -441,7 +441,19 @@ function hideDifficultySelect() {
     document.getElementById('difficulty-select').classList.add('hidden');
 }
 
-function startGame(difficulty) {
+function startGame(difficulty, btnElement) {
+    if (btnElement) {
+        // Disable all difficulty buttons to prevent double-click
+        document.querySelectorAll('.difficulty-btn').forEach(btn => btn.disabled = true);
+
+        // Show loading state on clicked button
+        const nameSpan = btnElement.querySelector('.diff-name');
+        if (nameSpan) {
+            nameSpan.textContent = '[ INITIALIZING... ]';
+            nameSpan.classList.add('terminal-flicker');
+        }
+    }
+
     addOutput('Initializing system...');
     addOutput(`Difficulty: ${difficulty}`);
     addOutput('Starting new game...');
