@@ -295,7 +295,8 @@ def new_game():
     difficulty = difficulty_map.get(difficulty_str, Difficulty.NORMAL)
 
     # Create new game
-    session_id = data.get('session_id', 'default')
+    # SECURITY: Generate secure session ID instead of trusting client input
+    session_id = secrets.token_hex(16)
     game = GameState(seed=None, difficulty=difficulty)
     settings.apply_to_game(game)
 

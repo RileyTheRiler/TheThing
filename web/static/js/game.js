@@ -452,13 +452,13 @@ function startGame(difficulty) {
             'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-            difficulty: difficulty,
-            session_id: sessionId
+            difficulty: difficulty
         })
     })
         .then(response => response.json())
         .then(data => {
             if (data.success) {
+                sessionId = data.session_id;
                 gameState = data.game_state;
                 switchToGameScreen();
                 updateGameDisplay(gameState);
