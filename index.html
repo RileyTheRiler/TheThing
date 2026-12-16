@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Sick Rose • U.S. Outpost 31</title>
+  <link rel="stylesheet" href="/src/ui/crt.css">
+  <script type="module" src="/src/ui/main.ts"></script>
+</head>
+<body>
+<main>
+  <header>
+    <svg viewBox="0 0 84 44" aria-hidden="true" fill="currentColor">
+      <path d="M0 36 23 10 30 18 44 0 61 21 67 13 84 36H73L66 23 68 33 45 9 55 28 43 18 28 36H16L24 19Z"/>
+      <path d="M0 39H84V42H0Z"/>
+    </svg>
+    <div><h1>The Sick Rose</h1>U.S. Outpost 31 / Antarctica / 1982</div>
+    <button id="theme" aria-label="Toggle amber phosphor" aria-pressed="false">Green / Amber</button>
+  </header>
+  <div class="panels">
+    <section class="map">
+      <h2>Station map <span id="location"></span></h2>
+      <div id="grid" role="img" aria-label="Outpost 31, 20 by 20"></div>
+      <div class="legend"><span><b>@</b> You</span><span><b>A–Z</b> Crew</span><span><b>!</b> Exposed</span><span><b class="vent">+</b> Vent</span></div>
+    </section>
+    <div class="readouts">
+      <section>
+        <h2>Telemetry <span id="turn"></span></h2>
+        <div class="stats">
+          <div>Station<strong id="station"></strong></div>
+          <div>Local<strong id="local"></strong></div>
+          <div>Power<strong id="power"></strong></div>
+        </div>
+        <div class="meter">Paranoia <meter id="fear" aria-label="Paranoia" max="100"></meter><b id="level"></b></div>
+      </section>
+      <section class="roster">
+        <h2>Crew manifest <span id="count"></span></h2>
+        <table>
+          <thead><tr><th>Name</th><th>HP</th><th>Location</th><th title="Suspicion">Susp.</th><th>Status</th></tr></thead>
+          <tbody id="crew"></tbody>
+        </table>
+      </section>
+      <section>
+        <h2>Blood test <span id="phase"></span></h2>
+        <div class="meter">Copper wire <meter id="wire" aria-label="Wire temperature"></meter><b id="heat"></b></div>
+      </section>
+    </div>
+  </div>
+  <section>
+    <h2>Command input <span id="prompt" role="status"></span></h2>
+    <fieldset id="controls">
+      <div class="row">
+        <div class="directions">
+          <button data-key="n">↑ N</button><button data-key="s">↓ S</button>
+          <button data-key="e">→ E</button><button data-key="w">← W</button>
+        </div>
+        <select id="destination" aria-label="Vent destination"></select>
+        <button data-key="v">Vent jump</button>
+        <button data-key="r">Repair generator</button>
+        <button data-key=".">Wait</button>
+      </div>
+      <div class="row">
+        <select id="target" aria-label="Nearby crew target"></select>
+        <button data-key="o">Observe</button>
+        <button data-key="x">Attack</button>
+        <button data-key="b">Start test</button>
+        <button data-key="h">Heat</button>
+        <button data-key="a">Apply</button>
+      </div>
+    </fieldset>
+  </section>
+  <section>
+    <h2>Event log <span id="session"></span></h2>
+    <div id="log" role="log" tabindex="0"></div>
+  </section>
+  <form>
+    <label>Seed <input id="seed" type="number" value="1982" min="0" max="4294967295" required></label>
+    <button type="submit"><kbd>G</kbd> New game</button>
+  </form>
+</main>
+</body>
+</html>
