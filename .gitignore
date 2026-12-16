@@ -8,3 +8,8 @@ venv/
 .env
 .ipynb_checkpoints
 .DS_Store
+node_modules/
+dist/
+.vitest/
+playwright-report/
+test-results/
