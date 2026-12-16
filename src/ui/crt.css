@@ -39,7 +39,37 @@ header, h2, .stats, .meter, .legend, .row, form, .directions {
 header { justify-content: start; gap: 16px; font-size: 13px; letter-spacing: 1px }
 svg { width: 84px }
 h1 { margin: 0; font-size: 28px; letter-spacing: .12em; color: var(--bright) }
-#theme { margin-left: auto }
+nav { margin-left: auto; display: flex; gap: 8px }
+#help { background: var(--fill) }
+#help:hover, #help:focus-visible { background: var(--ink) }
+dialog {
+  width: min(94%, 570px);
+  max-height: 92dvh;
+  padding: 0;
+  border: 1px solid var(--ink);
+  color: var(--ink);
+  background: var(--bg);
+  box-shadow: 0 0 28px var(--fill);
+}
+dialog::backdrop { background: #000b }
+body:has(dialog[open]) { overflow: hidden }
+article { padding: 20px; line-height: 1.5; text-transform: none; min-height: 21em }
+h3 { margin: 0; color: var(--bright); text-transform: uppercase; letter-spacing: .06em }
+article kbd, dt { color: var(--bright); font-weight: bold }
+article p:last-child { margin-bottom: 0 }
+ol { padding-left: 2em }
+li + li { margin-top: .6em }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px }
+dd { margin: 0 }
+footer { display: flex; justify-content: space-between; padding: 12px; border-top: 1px dashed var(--line) }
+@media (max-width: 650px) {
+  header { flex-wrap: wrap; gap: 8px }
+  nav { width: 100% }
+  nav button { flex: 1; padding-inline: 2px }
+  article { padding: 12px; font-size: 14px }
+  dl { grid-template-columns: 36% 1fr; gap: 6px }
+  footer { padding: 8px }
+}
 .panels { display: grid; grid-template-columns: 46fr 54fr; gap: 10px }
 section { border: 1px solid var(--line); background: var(--bg); min-width: 0 }
 h2 {

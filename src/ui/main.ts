@@ -177,10 +177,48 @@ for (const button of controls.querySelectorAll('button')) {
   button.onclick = () => dispatch(commands[key]!());
 }
 
+const guide = byId('guide') as HTMLDialogElement;
+const pages = [...guide.querySelectorAll('article')];
+const back = byId('back') as HTMLButtonElement;
+const next = byId('next');
+let page = 0;
+
+function showPage(index: number) {
+  page = index;
+  pages.forEach((article, i) => { article.hidden = i !== page; });
+  show('page', `${page + 1} / ${pages.length}`);
+  back.disabled = page === 0;
+  next.textContent = page === pages.length - 1 ? 'Done' : 'Next →';
+  guide.scrollTop = 0;
+}
+
+byId('help').onclick = () => {
+  showPage(0);
+  guide.showModal();
+};
+back.onclick = () => showPage(page - 1);
+next.onclick = () => page === pages.length - 1 ? guide.close() : showPage(page + 1);
+byId('close-guide').onclick = () => guide.close();
+
 const arrows: Record<string, string> = { ArrowUp: 'n', ArrowDown: 's', ArrowRight: 'e', ArrowLeft: 'w' };
 document.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || event.isComposing) return;
+  // Modal keyboard input must never reach a turn command or restart the game.
+  if (guide.open) {
+    if (event.key === 'ArrowLeft') back.click();
+    if (event.key === 'ArrowRight') next.click();
+    if (event.key === '?') {
+      event.preventDefault();
+      guide.close();
+    }
+    return;
+  }
   if (event.target instanceof HTMLInputElement) return;
+  if (event.key === '?') {
+    event.preventDefault();
+    byId('help').click();
+    return;
+  }
   if (event.target instanceof HTMLSelectElement && event.key.startsWith('Arrow')) return;
   const key = arrows[event.key] ?? event.key.toLowerCase();
   if (key === 'g') form.requestSubmit();
