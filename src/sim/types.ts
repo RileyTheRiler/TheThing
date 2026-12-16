@@ -113,6 +113,9 @@ export interface SimEvent {
     | 'REPAIR'
     | 'THERMAL'
     | 'DEATH'
+    | 'INTERROGATE'
+    | 'CONTRADICTION'
+    | 'TELL'
     | 'GAME_END';
   actorId?: CrewId;
   targetId?: CrewId;
@@ -123,6 +126,7 @@ export type Action =
   | { type: 'MOVE'; dir: Direction }
   | { type: 'VENT_MOVE'; destVentId: string }
   | { type: 'OBSERVE'; targetId: CrewId }
+  | { type: 'INTERROGATE'; targetId: CrewId }
   | { type: 'BLOOD_TEST_START'; targetId: CrewId }
   | { type: 'BLOOD_TEST_HEAT' }
   | { type: 'BLOOD_TEST_APPLY' }
@@ -151,7 +155,54 @@ export interface SimState {
   crew: Record<CrewId, CrewMember>;
   crewOrder: CrewId[];
   bloodTest: BloodTestState;
+  forensics: ForensicsState;
   ended: boolean;
   endReason: EndReason | null;
   events: SimEvent[];
+}
+
+/** Where every living crew member stood at the end of a turn (null = corridor). */
+export interface WhereaboutsSnapshot {
+  turn: number;
+  rooms: Partial<Record<CrewId, RoomId | null>>;
+}
+
+/** A crew member's account of where they were on an earlier turn. */
+export interface CrewStatement {
+  /** Turn the statement was given. */
+  turn: number;
+  speakerId: CrewId;
+  /** Turn the statement is about. */
+  aboutTurn: number;
+  claimedRoom: RoomId | null;
+  claimedCompanions: CrewId[];
+  text: string;
+}
+
+export type ContradictionKind = 'SELF' | 'WITNESS' | 'TESTIMONY';
+
+export interface Contradiction {
+  turn: number;
+  kind: ContradictionKind;
+  aboutTurn: number;
+  /** Crew whose accounts cannot both be true (1 for SELF/WITNESS, 2 for TESTIMONY). */
+  crewIds: CrewId[];
+  message: string;
+}
+
+export type ForensicTellKind = 'BREATH_VAPOR' | 'LINGUISTIC_SLIP';
+
+export interface ForensicTell {
+  turn: number;
+  targetId: CrewId;
+  kind: ForensicTellKind;
+  detail: string;
+}
+
+export interface ForensicsState {
+  whereabouts: WhereaboutsSnapshot[];
+  statements: CrewStatement[];
+  contradictions: Contradiction[];
+  tells: ForensicTell[];
+  lastInterrogatedTurn: Partial<Record<CrewId, number>>;
 }

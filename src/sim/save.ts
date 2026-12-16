@@ -1,0 +1,356 @@
+import { CREW_IDS } from './crew';
+import { inBounds, ROOM_BY_ID } from './map';
+import type {
+  BloodTestPhase,
+  BloodTestState,
+  Contradiction,
+  ContradictionKind,
+  CrewId,
+  CrewMember,
+  CrewStatement,
+  EndReason,
+  ForensicsState,
+  ForensicTell,
+  ForensicTellKind,
+  RoomId,
+  SimEvent,
+  SimState,
+  WhereaboutsSnapshot,
+} from './types';
+
+export const SAVE_SCHEMA_ID = 'the-sick-rose/sim-state';
+export const SAVE_SCHEMA_VERSION = 1;
+
+export interface SaveEnvelope {
+  schema: typeof SAVE_SCHEMA_ID;
+  version: number;
+  state: SimState;
+}
+
+export class SaveValidationError extends Error {
+  readonly path: string;
+
+  constructor(path: string, detail: string) {
+    super(`Invalid save at ${path}: ${detail}`);
+    this.name = 'SaveValidationError';
+    this.path = path;
+  }
+}
+
+/** Serializes a SimState into a versioned JSON envelope. */
+export function serializeState(state: SimState): string {
+  const envelope: SaveEnvelope = {
+    schema: SAVE_SCHEMA_ID,
+    version: SAVE_SCHEMA_VERSION,
+    state,
+  };
+  return JSON.stringify(envelope);
+}
+
+/**
+ * Parses and validates a save. Returns a freshly built SimState containing only
+ * known fields; throws SaveValidationError (with a JSON path) on any schema violation.
+ */
+export function deserializeState(json: string): SimState {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json);
+  } catch (err) {
+    throw new SaveValidationError('$', `not valid JSON (${(err as Error).message})`);
+  }
+  const env = obj(raw, '$');
+  if (env.schema !== SAVE_SCHEMA_ID) {
+    throw new SaveValidationError('$.schema', `expected "${SAVE_SCHEMA_ID}"`);
+  }
+  const version = int(env.version, '$.version');
+  if (version !== SAVE_SCHEMA_VERSION) {
+    throw new SaveValidationError('$.version', `unsupported version ${version} (expected ${SAVE_SCHEMA_VERSION})`);
+  }
+  return readState(env.state, '$.state');
+}
+
+// ---------------------------------------------------------------------------
+// Primitive validators
+// ---------------------------------------------------------------------------
+
+type Obj = Record<string, unknown>;
+
+const ROOM_IDS = Object.keys(ROOM_BY_ID) as RoomId[];
+const END_REASONS: readonly EndReason[] = [
+  'HUMANS_WIN',
+  'THINGS_WIN',
+  'MACREADY_DEAD',
+  'MACREADY_ASSIMILATED',
+  'FROZEN_OUTPOST',
+  'TURN_LIMIT',
+];
+const BLOOD_PHASES: readonly BloodTestPhase[] = ['IDLE', 'HEATING', 'READY'];
+const EVENT_TYPES: readonly SimEvent['type'][] = [
+  'MOVE',
+  'VENT',
+  'OBSERVE',
+  'BLOOD_TEST_START',
+  'BLOOD_TEST_HEAT',
+  'BLOOD_TEST_RESULT',
+  'ATTACK',
+  'ASSIMILATION',
+  'SABOTAGE',
+  'REPAIR',
+  'THERMAL',
+  'DEATH',
+  'INTERROGATE',
+  'CONTRADICTION',
+  'TELL',
+  'GAME_END',
+];
+const CONTRADICTION_KINDS: readonly ContradictionKind[] = ['SELF', 'WITNESS', 'TESTIMONY'];
+const TELL_KINDS: readonly ForensicTellKind[] = ['BREATH_VAPOR', 'LINGUISTIC_SLIP'];
+
+function obj(v: unknown, path: string): Obj {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) {
+    throw new SaveValidationError(path, 'expected an object');
+  }
+  return v as Obj;
+}
+
+function arr(v: unknown, path: string): unknown[] {
+  if (!Array.isArray(v)) throw new SaveValidationError(path, 'expected an array');
+  return v;
+}
+
+function num(v: unknown, path: string): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) {
+    throw new SaveValidationError(path, 'expected a finite number');
+  }
+  return v;
+}
+
+function int(v: unknown, path: string, min = -Infinity, max = Infinity): number {
+  const n = num(v, path);
+  if (!Number.isInteger(n) || n < min || n > max) {
+    throw new SaveValidationError(path, `expected an integer in [${min}, ${max}]`);
+  }
+  return n;
+}
+
+function pct(v: unknown, path: string): number {
+  const n = num(v, path);
+  if (n < 0 || n > 100) throw new SaveValidationError(path, 'expected a number in [0, 100]');
+  return n;
+}
+
+function bool(v: unknown, path: string): boolean {
+  if (typeof v !== 'boolean') throw new SaveValidationError(path, 'expected a boolean');
+  return v;
+}
+
+function str(v: unknown, path: string): string {
+  if (typeof v !== 'string') throw new SaveValidationError(path, 'expected a string');
+  return v;
+}
+
+function oneOf<T extends string>(v: unknown, allowed: readonly T[], path: string): T {
+  if (typeof v !== 'string' || !(allowed as readonly string[]).includes(v)) {
+    throw new SaveValidationError(path, `expected one of ${allowed.join(', ')}`);
+  }
+  return v as T;
+}
+
+function nullable<T>(v: unknown, path: string, read: (v: unknown, path: string) => T): T | null {
+  return v === null ? null : read(v, path);
+}
+
+const crewId = (v: unknown, path: string): CrewId => oneOf(v, CREW_IDS, path);
+const roomId = (v: unknown, path: string): RoomId => oneOf(v, ROOM_IDS, path);
+const optional = <T>(o: Obj, key: string, path: string, read: (v: unknown, p: string) => T): T | undefined =>
+  o[key] === undefined ? undefined : read(o[key], `${path}.${key}`);
+
+// ---------------------------------------------------------------------------
+// Structured readers
+// ---------------------------------------------------------------------------
+
+function readCrewMember(v: unknown, path: string, expectedId: CrewId): CrewMember {
+  const o = obj(v, path);
+  const id = crewId(o.id, `${path}.id`);
+  if (id !== expectedId) throw new SaveValidationError(`${path}.id`, `expected "${expectedId}"`);
+  const stats = obj(o.stats, `${path}.stats`);
+  const pos = obj(o.pos, `${path}.pos`);
+  const coord = { x: int(pos.x, `${path}.pos.x`), y: int(pos.y, `${path}.pos.y`) };
+  if (!inBounds(coord)) throw new SaveValidationError(`${path}.pos`, 'outside the 20x20 grid');
+  const maxHp = int(o.maxHp, `${path}.maxHp`, 1);
+  return {
+    id,
+    name: str(o.name, `${path}.name`),
+    role: str(o.role, `${path}.role`),
+    isPlayer: bool(o.isPlayer, `${path}.isPlayer`),
+    stats: {
+      prowess: int(stats.prowess, `${path}.stats.prowess`),
+      logic: int(stats.logic, `${path}.stats.logic`),
+      influence: int(stats.influence, `${path}.stats.influence`),
+    },
+    hp: int(o.hp, `${path}.hp`, 0, maxHp),
+    maxHp,
+    pos: coord,
+    alive: bool(o.alive, `${path}.alive`),
+    infected: bool(o.infected, `${path}.infected`),
+    exposed: bool(o.exposed, `${path}.exposed`),
+    testedHuman: bool(o.testedHuman, `${path}.testedHuman`),
+    testedTurn: nullable(o.testedTurn, `${path}.testedTurn`, (x, p) => int(x, p, 0)),
+    infectedOnTurn: nullable(o.infectedOnTurn, `${path}.infectedOnTurn`, (x, p) => int(x, p, 0)),
+    suspicion: pct(o.suspicion, `${path}.suspicion`),
+    inVent: bool(o.inVent, `${path}.inVent`),
+  };
+}
+
+function readBloodTest(v: unknown, path: string): BloodTestState {
+  const o = obj(v, path);
+  const phase = oneOf(o.phase, BLOOD_PHASES, `${path}.phase`);
+  const targetId = nullable(o.targetId, `${path}.targetId`, crewId);
+  if (phase !== 'IDLE' && targetId === null) {
+    throw new SaveValidationError(`${path}.targetId`, `required while phase is ${phase}`);
+  }
+  return {
+    phase,
+    targetId,
+    wireTemp: num(o.wireTemp, `${path}.wireTemp`),
+    startedTurn: nullable(o.startedTurn, `${path}.startedTurn`, (x, p) => int(x, p, 0)),
+  };
+}
+
+function readEvent(v: unknown, path: string): SimEvent {
+  const o = obj(v, path);
+  const turn = int(o.turn, `${path}.turn`, 0);
+  const type = oneOf(o.type, EVENT_TYPES, `${path}.type`);
+  const actorId = optional(o, 'actorId', path, crewId);
+  const targetId = optional(o, 'targetId', path, crewId);
+  const message = str(o.message, `${path}.message`);
+  // Keep the engine's key order so re-serialization is byte-identical.
+  return {
+    turn,
+    type,
+    ...(actorId !== undefined ? { actorId } : {}),
+    ...(targetId !== undefined ? { targetId } : {}),
+    message,
+  };
+}
+
+function readCrewIdList(v: unknown, path: string): CrewId[] {
+  return arr(v, path).map((x, i) => crewId(x, `${path}[${i}]`));
+}
+
+function readSnapshot(v: unknown, path: string): WhereaboutsSnapshot {
+  const o = obj(v, path);
+  const roomsRaw = obj(o.rooms, `${path}.rooms`);
+  const rooms: Partial<Record<CrewId, RoomId | null>> = {};
+  for (const key of Object.keys(roomsRaw)) {
+    const id = crewId(key, `${path}.rooms.${key}`);
+    rooms[id] = nullable(roomsRaw[key], `${path}.rooms.${key}`, roomId);
+  }
+  return { turn: int(o.turn, `${path}.turn`, 0), rooms };
+}
+
+function readStatement(v: unknown, path: string): CrewStatement {
+  const o = obj(v, path);
+  return {
+    turn: int(o.turn, `${path}.turn`, 0),
+    speakerId: crewId(o.speakerId, `${path}.speakerId`),
+    aboutTurn: int(o.aboutTurn, `${path}.aboutTurn`, 0),
+    claimedRoom: nullable(o.claimedRoom, `${path}.claimedRoom`, roomId),
+    claimedCompanions: readCrewIdList(o.claimedCompanions, `${path}.claimedCompanions`),
+    text: str(o.text, `${path}.text`),
+  };
+}
+
+function readContradiction(v: unknown, path: string): Contradiction {
+  const o = obj(v, path);
+  return {
+    turn: int(o.turn, `${path}.turn`, 0),
+    kind: oneOf(o.kind, CONTRADICTION_KINDS, `${path}.kind`),
+    aboutTurn: int(o.aboutTurn, `${path}.aboutTurn`, 0),
+    crewIds: readCrewIdList(o.crewIds, `${path}.crewIds`),
+    message: str(o.message, `${path}.message`),
+  };
+}
+
+function readTell(v: unknown, path: string): ForensicTell {
+  const o = obj(v, path);
+  return {
+    turn: int(o.turn, `${path}.turn`, 0),
+    targetId: crewId(o.targetId, `${path}.targetId`),
+    kind: oneOf(o.kind, TELL_KINDS, `${path}.kind`),
+    detail: str(o.detail, `${path}.detail`),
+  };
+}
+
+function readForensics(v: unknown, path: string): ForensicsState {
+  const o = obj(v, path);
+  const lastRaw = obj(o.lastInterrogatedTurn, `${path}.lastInterrogatedTurn`);
+  const lastInterrogatedTurn: Partial<Record<CrewId, number>> = {};
+  for (const key of Object.keys(lastRaw)) {
+    const id = crewId(key, `${path}.lastInterrogatedTurn.${key}`);
+    lastInterrogatedTurn[id] = int(lastRaw[key], `${path}.lastInterrogatedTurn.${key}`, 0);
+  }
+  return {
+    whereabouts: arr(o.whereabouts, `${path}.whereabouts`).map((x, i) =>
+      readSnapshot(x, `${path}.whereabouts[${i}]`),
+    ),
+    statements: arr(o.statements, `${path}.statements`).map((x, i) =>
+      readStatement(x, `${path}.statements[${i}]`),
+    ),
+    contradictions: arr(o.contradictions, `${path}.contradictions`).map((x, i) =>
+      readContradiction(x, `${path}.contradictions[${i}]`),
+    ),
+    tells: arr(o.tells, `${path}.tells`).map((x, i) => readTell(x, `${path}.tells[${i}]`)),
+    lastInterrogatedTurn,
+  };
+}
+
+function readState(v: unknown, path: string): SimState {
+  const o = obj(v, path);
+
+  const crewRaw = obj(o.crew, `${path}.crew`);
+  const crew = {} as Record<CrewId, CrewMember>;
+  for (const id of CREW_IDS) {
+    if (crewRaw[id] === undefined) throw new SaveValidationError(`${path}.crew.${id}`, 'missing crew member');
+    crew[id] = readCrewMember(crewRaw[id], `${path}.crew.${id}`, id);
+  }
+  for (const key of Object.keys(crewRaw)) {
+    crewId(key, `${path}.crew.${key}`);
+  }
+  if (!crew.macready.isPlayer) {
+    throw new SaveValidationError(`${path}.crew.macready.isPlayer`, 'MacReady must be the player');
+  }
+
+  const crewOrder = readCrewIdList(o.crewOrder, `${path}.crewOrder`);
+  if (crewOrder.length !== CREW_IDS.length || new Set(crewOrder).size !== CREW_IDS.length) {
+    throw new SaveValidationError(`${path}.crewOrder`, 'must list every crew member exactly once');
+  }
+
+  const turn = int(o.turn, `${path}.turn`, 0);
+  const maxTurns = int(o.maxTurns, `${path}.maxTurns`, 1);
+  const ended = bool(o.ended, `${path}.ended`);
+  const endReason = nullable(o.endReason, `${path}.endReason`, (x, p) => oneOf(x, END_REASONS, p));
+  if (ended !== (endReason !== null)) {
+    throw new SaveValidationError(`${path}.endReason`, 'must be set if and only if ended is true');
+  }
+
+  return {
+    seed: int(o.seed, `${path}.seed`),
+    rngState: int(o.rngState, `${path}.rngState`, 0, 0xffffffff),
+    turn,
+    maxTurns,
+    powerOn: bool(o.powerOn, `${path}.powerOn`),
+    generatorDamaged: bool(o.generatorDamaged, `${path}.generatorDamaged`),
+    stationTemp: num(o.stationTemp, `${path}.stationTemp`),
+    exteriorTemp: num(o.exteriorTemp, `${path}.exteriorTemp`),
+    freezeTemp: num(o.freezeTemp, `${path}.freezeTemp`),
+    paranoia: pct(o.paranoia, `${path}.paranoia`),
+    crew,
+    crewOrder,
+    bloodTest: readBloodTest(o.bloodTest, `${path}.bloodTest`),
+    forensics: readForensics(o.forensics, `${path}.forensics`),
+    ended,
+    endReason,
+    events: arr(o.events, `${path}.events`).map((x, i) => readEvent(x, `${path}.events[${i}]`)),
+  };
+}

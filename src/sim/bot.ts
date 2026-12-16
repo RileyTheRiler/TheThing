@@ -1,4 +1,5 @@
 import { createGame, getCrewInSameRoom, getLivingCrew, step } from './engine';
+import { checkBreathVapor } from './forensics';
 import {
   directionToward,
   getRoomCenter,
@@ -34,11 +35,19 @@ function moveActionToward(player: CrewMember, target: { x: number; y: number }):
   return { type: 'MOVE', dir };
 }
 
+export interface BotOptions {
+  /** Use Milestone 2 forensics (INTERROGATE / OBSERVE) before blood-testing. */
+  forensics?: boolean;
+}
+
+/** Turns before the forensic bot will re-question the same crew member. */
+const REINTERROGATE_AFTER = 8;
+
 /**
  * Deterministic heuristic MacReady bot used by the Monte Carlo balance harness.
  * Never peeks at hidden `.infected` state — uses only information available to the player.
  */
-export function chooseBotAction(state: SimState): Action {
+export function chooseBotAction(state: SimState, options: BotOptions = {}): Action {
   const player = state.crew.macready;
   const roomMates = getCrewInSameRoom(state, player);
 
@@ -79,6 +88,31 @@ export function chooseBotAction(state: SimState): Action {
   const isStale = (c: CrewMember): boolean =>
     !c.testedHuman || c.testedTurn === null || state.turn - c.testedTurn > 18;
 
+  if (options.forensics) {
+    // 5a. Question untested room-mates first; contradictions reorder the test queue.
+    const toQuestion = roomMates.find((c) => {
+      if (c.exposed || !isStale(c)) return false;
+      const last = state.forensics.lastInterrogatedTurn[c.id];
+      return last === undefined || state.turn - last > REINTERROGATE_AFTER;
+    });
+    if (toQuestion) {
+      return { type: 'INTERROGATE', targetId: toQuestion.id };
+    }
+    // 5b. In cold rooms, a glance for breath vapor is cheap evidence.
+    const coldTarget = roomMates.find(
+      (c) =>
+        !c.exposed &&
+        isStale(c) &&
+        checkBreathVapor(state, c.id).applicable &&
+        !state.events.some(
+          (e) => e.type === 'TELL' && e.targetId === c.id && state.turn - e.turn <= REINTERROGATE_AFTER,
+        ),
+    );
+    if (coldTarget) {
+      return { type: 'OBSERVE', targetId: coldTarget.id };
+    }
+  }
+
   const testableHere = roomMates
     .filter((c) => !c.exposed && isStale(c))
     .sort((a, b) => b.suspicion - a.suspicion)[0];
@@ -112,7 +146,11 @@ export interface BotRunSummary {
   finalTemp: number;
 }
 
-export function runBotGame(seed: number, config: SimConfig = {}): BotRunSummary {
+export function runBotGame(
+  seed: number,
+  config: SimConfig = {},
+  options: BotOptions = {},
+): BotRunSummary {
   const state = createGame(seed, config);
   const hardGuard = state.maxTurns + 5;
   let iterations = 0;
@@ -122,7 +160,7 @@ export function runBotGame(seed: number, config: SimConfig = {}): BotRunSummary 
     if (iterations > hardGuard) {
       throw new Error(`Infinite loop detected on seed ${seed} at turn ${state.turn}`);
     }
-    const action = chooseBotAction(state);
+    const action = chooseBotAction(state, options);
     step(state, action);
   }
 
