@@ -9,7 +9,8 @@ export interface Entry {
   turn: number;
   message: string;
   category: Category;
-  subject?: CrewId;
+  type?: PlayerLogEntry['type'];
+  subjectId?: CrewId;
 }
 export interface Note { text: string; flagged: boolean }
 
@@ -35,8 +36,8 @@ function createWatch(state: SimState) {
     { turn: 0, category: 'Station', message: 'Find and eliminate the Things. Select nearby crew to observe or test.' },
   ];
   function appendLog(offset: number) {
-    for (const { turn, type, message, subjectId } of view.log.slice(offset)) {
-      lines.push({ turn, message, subject: subjectId, category: categories[type] });
+    for (const entry of view.log.slice(offset)) {
+      lines.push({ ...entry, category: categories[entry.type] });
     }
   }
   appendLog(0);
@@ -58,10 +59,8 @@ function createWatch(state: SimState) {
 }
 
 export function restore(raw: string) {
-  const data = JSON.parse(raw);
-  const legacy = data.schema === undefined && data.version === 1;
-  const watch = legacy ? replayLegacy(data) : createWatch(deserializeState(raw));
-  const ui = legacy ? data : data.ui;
+  const watch = createWatch(deserializeState(raw));
+  const { ui } = JSON.parse(raw);
   if (ui === undefined) return watch;
   if (typeof ui.selection.target !== 'string' || typeof ui.selection.exit !== 'string' ||
       !Array.isArray(ui.notes)) throw Error();
@@ -71,35 +70,6 @@ export function restore(raw: string) {
     if (!watch.view.crew.some(m => m.id === id) || typeof note.text !== 'string' ||
         note.text.length > 800 || typeof note.flagged !== 'boolean') throw Error();
     watch.notes.set(id, { text: note.text, flagged: note.flagged });
-  }
-  return watch;
-}
-
-// Pre-schema Station Watch tapes recorded inputs instead of a snapshot.
-function replayLegacy(data: { seed: number; interviews: boolean; actions: Action[] }) {
-  if (!Number.isInteger(data.seed) || data.seed < 0 || data.seed > 0xffffffff) throw Error();
-  const watch = start(data.seed);
-  if (data.interviews !== true || !Array.isArray(data.actions) ||
-      data.actions.length > watch.view.maxTurns) throw Error();
-  for (const action of data.actions) {
-    if (watch.view.ended) throw Error();
-    switch (action.type) {
-      case 'MOVE':
-        if (!['N','S','E','W'].includes(action.dir)) throw Error();
-        break;
-      case 'VENT_MOVE':
-        if (!VENTS.some(v => v.id === action.destVentId)) throw Error();
-        break;
-      case 'INTERROGATE':
-      case 'OBSERVE':
-      case 'ATTACK':
-      case 'BLOOD_TEST_START':
-        if (!watch.view.crew.some(m => m.id === action.targetId && !m.isPlayer)) throw Error();
-        break;
-      case 'BLOOD_TEST_HEAT': case 'BLOOD_TEST_APPLY': case 'REPAIR_GENERATOR': case 'WAIT': break;
-      default: throw Error();
-    }
-    watch.advance(action);
   }
   return watch;
 }

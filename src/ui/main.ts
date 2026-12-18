@@ -206,7 +206,7 @@ function guideAction() {
   if (!view.powerOn) tasks.push(`${view.stationTemp}°C. ${buttons.get('r')!.disabled ? 'Reach Generator (SE).' : '[R] Attempt restart.'}`);
   if (test.targetId) tasks.push(dossier(test.targetId).name + (test.phase === 'READY' ? ' / [A] Apply wire now.' : ' / [H] Heat wire. Stay in range.'));
   if (!tasks.length && selected?.restrained) tasks.push(`[B] Test ${person} or [L] release them.`);
-  if (!tasks.length && !selected?.exposed) tasks.push(target.value ? `[O] Observe ${person} or [B] draw blood. Select a name for case notes.` :
+  if (!tasks.length && !selected?.exposed) tasks.push(target.value ? `[O] Observe ${person}, [I] Question or [B] draw blood.` :
     destination.value ? 'On vent. Choose an exit and jump [V].' : 'Enter a crew member’s room or move beside them to investigate.');
   if (selected?.exposed && test.phase === 'IDLE') tasks.unshift(`${person} exposed / [X] Attack.`);
   show('orders', view.ended ? 'Review the log or replay this seed.' : tasks.join(' '));
@@ -249,7 +249,11 @@ function dispatch(action: Action) {
   drawLog(offset);
   render();
   const fresh = watch.lines.slice(offset);
-  const priority = fresh.find(e => e.category === 'Evidence') ?? fresh.find(e => e.category === 'Alerts');
+  const priority = fresh.find(e => e.type === 'CONTRADICTION')
+    ?? fresh.find(e => e.type === 'TELL')
+    ?? fresh.find(e => e.type === 'BLOOD_TEST_RESULT')
+    ?? fresh.find(e => e.category === 'Alerts')
+    ?? fresh.find(e => e.category === 'Evidence');
   show('receipt', (priority ?? fresh[0])?.message ?? 'Turn complete.');
   cue(fresh.some(e => e.category === 'Alerts'));
   if (view.ended) incident();
@@ -318,7 +322,7 @@ document.addEventListener('keydown', event => {
   }
   if (document.querySelector('dialog[open]') || event.target instanceof HTMLInputElement ||
       event.target instanceof HTMLTextAreaElement) return;
-  if (event.target instanceof HTMLSelectElement && (event.target === sector || event.target === filter)) {
+  if (event.target instanceof HTMLSelectElement) {
     if (event.key === 'Escape') event.target.blur();
     return;
   }
@@ -331,7 +335,6 @@ document.addEventListener('keydown', event => {
     byId('help').click();
     return;
   }
-  if (event.target instanceof HTMLSelectElement && event.key.startsWith('Arrow')) return;
   const key = arrows[event.key] ?? event.key.toLowerCase();
   if (key === 'g') form.requestSubmit();
   else if (buttons.has(key)) {
@@ -354,6 +357,18 @@ for (const tab of views) {
   };
 }
 
+// PlayerLogEntry carries one subject. Only use names already public in the
+// message to cross-file an attack or conflicting testimony.
+function concerns(entry: Entry, member: CrewDossier) {
+  if (entry.subjectId === member.id) return true;
+  if (entry.type === 'ATTACK') return entry.message.startsWith(member.name + ' ');
+  if (entry.type === 'CONTRADICTION') {
+    const pair = entry.message.split(' disagree about ');
+    return pair.length > 1 && pair[0]!.split(' and ').includes(member.name);
+  }
+  return false;
+}
+
 function openFile(id: CrewId) {
   const member = dossier(id);
   show('identity', member.name);
@@ -367,14 +382,28 @@ function openFile(id: CrewId) {
     if (test && (member.restrained || member.exposed || !member.alive)) details.push(`Blood T${pad(test.turn)} / ${test.verdict}`);
   }
   show('last', details.join(' · '));
-  const entries = watch.lines.filter(e => e.subject === id);
+  const entries = watch.lines.filter(e => concerns(e, member));
+  const records = byId('records');
+  records.replaceChildren();
+  for (const tell of member.tells) {
+    const item = document.createElement('li');
+    item.textContent = `T${pad(tell.turn)} · ${tell.kind.replaceAll('_', ' ')} · ${tell.detail}`;
+    records.append(item);
+  }
+  for (const statement of member.statements) {
+    const item = document.createElement('li');
+    item.textContent = `T${pad(statement.turn)} · Statement about T${pad(statement.aboutTurn)} · ${statement.text}`;
+    records.append(item);
+  }
+  byId('forensics').hidden = !records.childElementCount;
   const history = byId('history');
   history.replaceChildren();
   if (!entries.length) history.textContent = 'No reports on file.';
   notes.value = watch.notes.get(id)?.text ?? '';
   flag.checked = watch.notes.get(id)?.flagged ?? false;
   notes.oninput = flag.onchange = () => {
-    watch.notes.set(id, { text: notes.value, flagged: flag.checked });
+    if (notes.value || flag.checked) watch.notes.set(id, { text: notes.value, flagged: flag.checked });
+    else watch.notes.delete(id);
   };
   pick.disabled = view.ended || ![...target.options].some(option => option.value === id);
   pick.textContent = pick.disabled ? 'Unavailable' : 'Select ' + member.name;
@@ -457,7 +486,7 @@ byId('undo').onclick = () => {
   initialize(previous);
 };
 
-const slotKey = 'rose.watch.v1';
+const slotKey = 'rose.watch.v3';
 const load = byId('load') as HTMLButtonElement;
 function checkTape() {
   load.disabled = true;
@@ -504,7 +533,8 @@ load.onclick = () => {
 function initialize(nextWatch: typeof watch) {
   if (nextWatch !== watch) {
     rememberSelection();
-    previous = view.turn || watch.notes.size ? watch : undefined;
+    if (view.turn || watch.notes.size) previous = watch;
+    else if (nextWatch === previous) previous = undefined;
     byId('undo').hidden = !previous;
   }
   watch = nextWatch;
@@ -550,7 +580,10 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
   }, 750);
   show('carrier', frames[0]!);
   boot.hidden = false;
-  for (const event of ['keydown', 'pointerdown', 'click']) {
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Tab') stop();
+  }, { capture: true, signal: events.signal });
+  for (const event of ['pointerdown', 'click']) {
     document.addEventListener(event, stop, { capture: true, signal: events.signal });
   }
 }

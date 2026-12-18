@@ -25,7 +25,7 @@
     <div id="boot" hidden><span id="carrier"></span><button id="skip">Skip</button></div>
     <div id="bulletin" role="status"><b id="signal"></b><span id="orders"></span></div>
   </div>
-  <div class="views" aria-label="Station views">
+  <div class="views" role="group" aria-label="Station views">
     <button aria-pressed="true" data-view="map">Map</button>
     <button aria-pressed="false" data-view="crew">Crew files</button>
     <button aria-pressed="false" data-view="radio">Radio log</button>
@@ -122,17 +122,18 @@
   <h2 id="file-title">Crew file <span id="identity"></span></h2>
   <div class="paper">
     <h3 id="bio"></h3><p id="last"></p>
+    <div id="forensics" hidden><h3>Tells and statements</h3><ul id="records"></ul></div>
     <h3>Recorded evidence</h3><div id="history" tabindex="0"></div>
     <label for="notes">Private notes · this watch</label>
     <textarea id="notes" rows="3" maxlength="800"></textarea>
     <label><input type="checkbox" id="flag"> Mark for follow-up (*)</label>
   </div>
-  <footer><button id="pick">Select target</button><button data-close>Close file</button></footer>
+  <footer><button id="pick">Select target</button><button data-close autofocus>Close file</button></footer>
 </dialog>
 <dialog id="report" aria-labelledby="outcome">
   <h2 id="outcome">Incident report</h2>
   <div class="paper"><h3 id="verdict"></h3><p id="dispatch"></p><p id="summary"></p><h3>Final transmissions</h3><div id="highlights" tabindex="0"></div></div>
-  <footer><button data-close>Review station</button><button id="replay">Replay seed</button></footer>
+  <footer><button data-close autofocus>Review station</button><button id="replay">Replay seed</button></footer>
 </dialog>
 <dialog id="guide" aria-labelledby="guide-title">
   <h2 id="guide-title">Field manual <span id="page"></span></h2>
@@ -176,7 +177,8 @@
       <dl>
         <dt>Arrows / N S E W</dt><dd>Move</dd>
         <dt>V</dt><dd>Jump to selected vent</dd>
-        <dt>O / I / X</dt><dd>Observe / question / attack</dd>
+        <dt>O / X</dt><dd>Observe / attack</dd>
+        <dt><kbd>I</kbd></dt><dd>Question</dd>
         <dt>C / L</dt><dd>Accuse / release</dd>
         <dt>B / H / A</dt><dd>Start test / heat / apply</dd>
         <dt>R / .</dt><dd>Repair / wait</dd>
