@@ -3,6 +3,7 @@ import { createGame, getRoomCenter, serializeState } from '../../src/sim';
 
 async function start(page: Page, seed: number) {
   await page.goto('/');
+  await page.locator('#incident-options > summary').click();
   await page.locator('#seed').fill(String(seed));
   await page.getByRole('button', { name: /New game/i }).click();
 }

@@ -1,11 +1,11 @@
 # NOW — The Sick Rose (U.S. Outpost 31)
 
-**Status:** Milestones 2–9 simulation (`M2`–`M9`, PRs #299, #300, #302 rejected-wire cooling parity) and Station Watch M3–M7 UI (PRs #295, #296, #297, #301 `getAvailableActions` Question parity, #303 investigation timeline) merged on `main`.
+**Status:** Milestones 2–9 simulation (`M2`–`M9`, PRs #299, #300, #302) and Station Watch M3–M7 UI (PRs #295–#297, #301, #303 timeline, #304 Vercel Vite, #305 guided tutorial + `codex/first-watch` interactive guidance & Incident IDs) integrated.
 **Stack:** Vite + TypeScript + Vitest + Playwright (Chromium) | **Save Schema:** **v6** (v1–v5 migrate cleanly) | **Legacy:** Frozen Python reference excluded via `.ignore`/`.claudeignore`.
 
 ## Verified Baseline
 - `npm run typecheck` (`tsconfig.sim.json` headless + full `tsconfig.json`): PASS | `npm run build`: PASS
-- `npm test` (205/205 unit tests + 13,000 pinned Monte Carlo games, 0 stalls): PASS | `npm run test:e2e` (31/31 Playwright): PASS
+- `npm test` (205/205 unit tests + 13,000 pinned Monte Carlo games, 0 stalls): PASS | `npm run test:e2e` (37/37 Playwright): PASS
 - Balance changes must update `PINNED_WINS` in `tests/sim/monte_carlo.test.ts` and this table together:
 ```text
 batch                                  win%  avgT  p50  p90   dead  assim  frozen  tied  heli+/- stall
@@ -26,9 +26,8 @@ preset hard / fair+social+rescue      12.3%  23.1   19   43  41.0%  40.7%    5.9
 
 ## Current Modules on `main`
 - `src/sim/`: 20×20 map, 10 rooms, 12 vents, thermal decay, 8 crew, Mulberry32 + `resolve2d6`, blood test (`bloodTest.ts`), forensics (`forensics.ts`), spoiler-free `PlayerView` + `buildEvidenceReceipt` (`perception.ts`), social trust/restraint/solo restraint/mutiny (`social.ts`), adaptive Things (`adversary.ts`), station fuel/radio/blizzards (`station.ts`), radio rescue/`getAvailableActions`/`getEndgameReport`/`DIFFICULTY_PRESETS` (`gameloop.ts`), headless balance harness (`harness.ts`), save/load v6 (`save.ts`), `engine.ts`, `bot.ts`.
-- `index.html`, `src/ui/`: 1982 CRT terminal (`getPlayerView()`, ranked receipts, `T` investigation timeline + crew trace & same-turn context, `INTERROGATE`/`ACCUSE`/`RELEASE`, station `#gauges` + `F`/`U`/`R`/`P`/`K` commands via `getAvailableActions`, `easy`/`normal`/`hard` presets + Adaptive Things override, post-game `getEndgameReport` declassified manifest/score/rescue verdicts, v6 save/load, recovery, mobile layout, 6-page manual).
-- `tests/sim/`, `tests/e2e/`: 205 Vitest tests (16 files) + 31 Playwright E2E tests (`crt.spec.ts`, `station-watch.spec.ts`, `timeline.spec.ts`).
+- `index.html`, `src/ui/`: 1982 CRT terminal (`getPlayerView()`, ranked receipts, `T` timeline + crew trace & same-turn context, 16-step guided tour + live `#guidance` (`guided`/`hints`/`off`), `Incident ID` under collapsible `#incident-options`, `INTERROGATE`/`ACCUSE`/`RELEASE`, `#gauges` + `F`/`U`/`R`/`P`/`K` via `getAvailableActions`, presets + Adaptive override, `getEndgameReport`, v6 save/load, recovery, mobile layout, 6-page manual).
+- `tests/sim/`, `tests/e2e/`: 205 Vitest tests (16 files) + 37 Playwright E2E tests (`crt.spec.ts`, `station-watch.spec.ts`, `timeline.spec.ts`, `tutorial.spec.ts`).
 
 ## Next Up
-- **Next milestone / triage:** Awaiting next scoped simulation (`src/sim/`, `tests/sim/`) or CRT UI (`index.html`, `src/ui/`) task on `main`.
-- **Antigravity:** Maintain CI, E2E regressions, and ownership checks for incoming PRs.
+- **Codex / Antigravity:** Publish E2E + `NOW.md` commit atop `codex/first-watch`, verify CI & Vercel preview, and merge to `main`.
