@@ -701,3 +701,26 @@ test('preset selector, Adaptive Things override, save/load, and previous-watch r
   await expect(page.locator('#mode')).toHaveText('Classic');
   await expect(page.locator('#turn')).toHaveText('Turn 01 / 120');
 });
+
+test('blizzard on arrival turn delays rescueEta 6 to 7 without ending the watch', async ({ page }) => {
+  await start(page, 1982);
+  const storm = createGame(1982);
+  storm.turn = 5;
+  storm.station.stormActive = true;
+  storm.station.stormChangeTurn = 12;
+  storm.station.rescueEta = 6;
+
+  await page.evaluate((payload) => localStorage.setItem('rose.watch.v3', payload), serializeState(storm));
+  await page.locator('#menu').click();
+  await page.locator('#load').click();
+
+  await expect(page.locator('#turn')).toHaveText('Turn 05 / 120');
+  await expect(page.locator('#weather')).toHaveText('Blizzard');
+  await expect(page.locator('#rescue')).toHaveText('ETA T06');
+
+  await page.keyboard.press('.');
+  await expect(page.locator('#turn')).toHaveText('Turn 06 / 120');
+  await expect(page.locator('#weather')).toHaveText('Blizzard');
+  await expect(page.locator('#rescue')).toHaveText('ETA T07');
+  await expect(page.locator('#report')).not.toBeVisible();
+});
