@@ -15,7 +15,7 @@ interface Step {
 export const STEPS: Step[] = [
   {
     title: 'Welcome to Outpost 31',
-    text: 'Winter, 1982. You are MacReady. Something that imitates people is loose among the crew. Find and eliminate every Thing before the station freezes or the watch runs out. This tour points out each part of the terminal. Use Next and Back, or the arrow keys. Esc leaves the tour at any time.',
+    text: 'You’re MacReady. Something is copying the crew. Find and eliminate the imitations before the station freezes. Try one action at a time with guidance, or take a tour of the terminal without spending a turn.',
   },
   {
     title: 'Orders',
@@ -42,7 +42,7 @@ export const STEPS: Step[] = [
   },
   {
     title: 'Paranoia and crew mood',
-    target: '.readouts > section:first-child .meter',
+    target: '#crew-trust',
     view: 'map',
     text: 'Paranoia rises when you hurt humans or things go wrong. Crew mood and Mutiny track how far the others trust you. If they lose faith they may tie you up.',
   },
@@ -90,7 +90,7 @@ export const STEPS: Step[] = [
   {
     title: 'New game',
     target: 'main > form',
-    text: 'Choose a difficulty, toggle Adaptive Things and set a seed, then start a new game [G]. The same seed always plays out the same way.',
+    text: 'New game [G] starts a fresh incident. To repeat a starting situation, open Advanced and enter the Incident ID from your log. Match the difficulty and Adaptive Things setting, too.',
   },
   {
     title: 'Terminal menu',
@@ -99,19 +99,19 @@ export const STEPS: Step[] = [
   },
   {
     title: 'How to play',
-    text: 'Get close to crew, observe and question them, and compare their stories. Confirm suspicions with blood tests, then restrain or kill what you expose. Keep the generator fueled so the outpost doesn’t freeze. You can turn this tour off below, and back on from Station [M].',
+    text: 'Get close to crew, observe and question them, and compare their stories. Confirm suspicions with blood tests, then restrain or kill what you expose. Keep the generator fueled so the outpost doesn’t freeze. Change field guidance at any time in Station [M].',
   },
 ];
 
-function storedPreference(): boolean {
+function storedPreference(): string | null {
   try {
-    return localStorage.getItem(TUTORIAL_KEY) !== 'off';
+    return localStorage.getItem(TUTORIAL_KEY);
   } catch {
-    return true;
+    return null;
   }
 }
 
-export function createTutorial() {
+export function createTutorial(startGuidance: () => void) {
   const panel = document.getElementById('tutorial') as HTMLDialogElement;
   const spot = panel.querySelector<HTMLElement>('.spot')!;
   const card = panel.querySelector<HTMLElement>('.coach')!;
@@ -122,10 +122,17 @@ export function createTutorial() {
   const next = document.getElementById('tutorial-next') as HTMLButtonElement;
   const auto = document.getElementById('tutorial-auto') as HTMLInputElement;
   const pref = document.getElementById('tutorial-pref') as HTMLInputElement;
+  const start = document.getElementById('guided-start')!;
+  let preference = storedPreference();
+  start.onclick = () => {
+    panel.close();
+    startGuidance();
+  };
   let index = 0;
   let held: HTMLElement | null = null;
 
   function setEnabled(on: boolean) {
+    preference = on ? 'on' : 'off';
     auto.checked = pref.checked = on;
     try {
       localStorage.setItem(TUTORIAL_KEY, on ? 'on' : 'off');
@@ -133,7 +140,7 @@ export function createTutorial() {
   }
   auto.onchange = () => setEnabled(auto.checked);
   pref.onchange = () => setEnabled(pref.checked);
-  auto.checked = pref.checked = storedPreference();
+  auto.checked = pref.checked = preference === 'on';
 
   function place() {
     const step = STEPS[index]!;
@@ -150,7 +157,7 @@ export function createTutorial() {
     spot.style.width = `${rect.width + margin * 2}px`;
     spot.style.height = `${rect.height + margin * 2}px`;
     // Keep the card clear of the spotlight: below it, above it, or beside a tall target.
-    const gap = 16;
+    const gap = 24;
     const width = card.offsetWidth;
     const height = card.offsetHeight;
     const below = innerHeight - rect.bottom;
@@ -162,7 +169,11 @@ export function createTutorial() {
       card.style.translate = 'none';
       card.style.left = `${left}px`;
       card.style.top = `${Math.max(8, Math.min(middle, innerHeight - height - 8))}px`;
-    } else if (below >= height + gap || below >= rect.top) {
+    } else if (!fitsVertically) {
+      // On short screens frame the visible part of the panel above the card.
+      card.style.bottom = '8px';
+      spot.style.height = Math.max(0, innerHeight - height - 22 - rect.top) + 'px';
+    } else if (below >= height + gap) {
       card.style.top = `${Math.min(rect.bottom + 12, innerHeight - card.offsetHeight - 8)}px`;
     } else {
       card.style.bottom = `${Math.min(innerHeight - rect.top + 12, innerHeight - card.offsetHeight - 8)}px`;
@@ -172,18 +183,28 @@ export function createTutorial() {
   function go(to: number) {
     index = Math.max(0, Math.min(STEPS.length - 1, to));
     const step = STEPS[index]!;
+    card.scrollTop = 0;
     held?.classList.remove('tutorial-target');
     if (step.view) document.querySelector<HTMLButtonElement>(`button[data-view="${step.view}"]`)?.click();
     held = step.target ? document.querySelector<HTMLElement>(step.target) : null;
     held?.classList.add('tutorial-target');
-    held?.scrollIntoView({ block: 'center', inline: 'nearest' });
+
     panel.dataset.step = String(index + 1);
     title.textContent = step.title;
     text.textContent = step.text;
     count.textContent = `${index + 1} / ${STEPS.length}`;
     back.disabled = index === 0;
-    next.textContent = index === STEPS.length - 1 ? 'Done' : 'Next →';
+    start.hidden = index !== 0 && index !== STEPS.length - 1;
+    next.textContent = index === 0 ? 'Full tour →' : index === STEPS.length - 1 ? 'Done' : 'Next →';
+    held?.scrollIntoView({ block: 'center', inline: 'nearest' });
+    if (held && Math.max(held.getBoundingClientRect().left, innerWidth - held.getBoundingClientRect().right) < card.offsetWidth + 16) {
+      // Leave room below the highlighted panel for the instructions.
+      const rect = held.getBoundingClientRect();
+      if (rect.bottom + card.offsetHeight + 20 > innerHeight && rect.top < card.offsetHeight + 20)
+        scrollBy(0, rect.top - 8);
+    }
     place();
+    if (start.hidden && (document.activeElement === start || document.activeElement === document.body)) next.focus();
   }
 
   back.onclick = () => go(index - 1);
@@ -195,6 +216,7 @@ export function createTutorial() {
     else if (event.key === 'ArrowLeft' && !back.disabled) back.click();
   });
   panel.addEventListener('close', () => {
+    if (panel.open) return;
     held?.classList.remove('tutorial-target');
     held = null;
     document.querySelector<HTMLButtonElement>('button[data-view="map"]')?.click();
@@ -205,11 +227,11 @@ export function createTutorial() {
 
   function show() {
     for (const open of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) open.close();
-    auto.checked = storedPreference();
+    if (preference === null) setEnabled(false);
     panel.showModal();
     go(0);
-    next.focus();
+    start.focus();
   }
 
-  return { panel, show, enabled: storedPreference };
+  return { panel, show, enabled: () => preference === null || preference === 'on' };
 }

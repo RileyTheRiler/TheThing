@@ -463,3 +463,50 @@ body.plain::after { display: none }
   #tutorial .coach p { padding: 10px 12px 4px; font-size: 14px }
   .tutorial-auto { padding: 4px 12px 8px }
 }
+
+/* Keep the next action close to Orders, including on narrow terminals. */
+#guidance {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: var(--fill);
+  border-left: 3px solid var(--ink);
+}
+#guidance > div { flex: 1 }
+#last-action:empty, body:not(.guided) #last-action { display: none }
+#guidance #last-action { margin: 0 0 8px; color: var(--bright) }
+#guidance h3 { font-size: 13px }
+#guidance p { margin: 4px 0 0; text-transform: none; font-size: 14px }
+#guided-start, #try-action {
+  background: var(--bright);
+  color: var(--bg);
+  font-weight: bold;
+  text-shadow: none;
+}
+#guided-start { margin: 6px 12px; width: calc(100% - 24px); min-height: 44px }
+#end-guidance { color: var(--dim); font-size: 12px }
+.guided #controls .row > button:disabled,
+.guided #controls .row:has(button):not(:has(button:enabled)) { display: none }
+#incident-options { max-width: min(100%, 320px); text-transform: none }
+#incident-options summary { cursor: pointer; padding: 8px; color: var(--bright) }
+#incident-options label, #id-help { display: block; padding: 4px 8px }
+#id-help { color: var(--dim) }
+#seed { width: 14ch }
+#tutorial .coach { max-height: calc(100dvh - 16px); overflow-y: auto }
+@media (max-height: 480px) {
+  #tutorial:not(.centered) .coach { max-height: 62dvh; width: min(96vw, 640px) }
+  #tutorial .coach p { padding: 6px 10px; font-size: 13px; line-height: 1.25 }
+  #tutorial .tutorial-auto { padding: 4px 10px }
+  #tutorial footer { padding: 4px 8px }
+}
+#tutorial footer, #tutorial footer > span { display: flex; flex-wrap: wrap; gap: 5px }
+@media (max-width: 760px) {
+  #guidance { order: -5; flex-wrap: wrap; gap: 6px }
+  #guidance > div { flex-basis: 100% }
+  #guidance button, #incident-options summary, #guidance-mode { min-height: 44px }
+  #try-action { flex: 1 }
+  nav { display: grid; grid-template-columns: 1fr 1fr }
+  #session { overflow-wrap: anywhere; max-width: 16ch }
+  #tutorial footer button { padding-inline: 5px; font-size: 12px }
+}
