@@ -12,6 +12,7 @@ import {
 import { createInitialSocial, type MutinyPhase, type SocialState } from './social';
 import { createHiveMemory, MAX_ALIBI_DISCIPLINE, type AdversaryMode, type HiveMemory } from './adversary';
 import { createStation, FUEL_TANK_MAX, type RadioStatus, type StationState } from './station';
+import type { EndDetail } from './gameloop';
 import type {
   BloodTestPhase,
   BloodTestState,
@@ -42,8 +43,10 @@ export const SAVE_SCHEMA_ID = 'the-sick-rose/sim-state';
  *   classic Things with an empty memory.
  * - v5 (Milestone 6): adds `station` (fuel, drums, radio, storms) and
  *   `perception.readings`. Older saves get a fresh station for their seed and no readings.
+ * - v6 (Milestone 7): adds `station.rescueEta` and `endDetail`. Older saves: no rescue
+ *   called, no end detail.
  */
-export const SAVE_SCHEMA_VERSION = 5;
+export const SAVE_SCHEMA_VERSION = 6;
 export const OLDEST_SUPPORTED_SAVE_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -387,6 +390,7 @@ function readState(v: unknown, path: string, version: number): SimState {
     station: createStation(0),
     ended,
     endReason,
+    endDetail: null,
     events: arr(o.events, `${path}.events`).map((x, i) => readEvent(x, `${path}.events[${i}]`)),
   };
 
@@ -405,8 +409,17 @@ function readState(v: unknown, path: string, version: number): SimState {
     state.adversary = readHive(o.adversary, `${path}.adversary`);
   }
   state.station = version >= 5 ? readStation(o.station, `${path}.station`) : createStation(state.seed);
+  if (version >= 6) {
+    state.endDetail = nullable(o.endDetail, `${path}.endDetail`, (x, p) => oneOf(x, END_DETAILS, p));
+    const expected = state.endDetail === 'RESCUED' ? 'HUMANS_WIN' : state.endDetail === 'RESCUE_CONTAMINATED' ? 'THINGS_WIN' : null;
+    if (expected !== null && state.endReason !== expected) {
+      throw new SaveValidationError(`${path}.endDetail`, `${state.endDetail} requires endReason ${expected}`);
+    }
+  }
   return state;
 }
+
+const END_DETAILS: readonly EndDetail[] = ['RESCUED', 'RESCUE_CONTAMINATED'];
 
 const RADIO_STATUSES: readonly RadioStatus[] = ['ONLINE', 'SABOTAGED'];
 
@@ -420,6 +433,8 @@ function readStation(v: unknown, path: string): StationState {
     stormActive: bool(o.stormActive, `${path}.stormActive`),
     stormChangeTurn: int(o.stormChangeTurn, `${path}.stormChangeTurn`, 0),
     weatherRngState: int(o.weatherRngState, `${path}.weatherRngState`, 0, 0xffffffff),
+    rescueEta:
+      o.rescueEta === undefined ? null : nullable(o.rescueEta, `${path}.rescueEta`, (x, p) => int(x, p, 0)),
   };
 }
 

@@ -2,6 +2,7 @@ import type { PerceptionState } from './perception';
 import type { SocialState } from './social';
 import type { AdversaryMode, HiveMemory } from './adversary';
 import type { StationState } from './station';
+import type { EndDetail } from './gameloop';
 
 export type Direction = 'N' | 'S' | 'E' | 'W';
 
@@ -141,6 +142,7 @@ export type Action =
   | { type: 'FETCH_FUEL' }
   | { type: 'REFUEL' }
   | { type: 'REPAIR_RADIO' }
+  | { type: 'CALL_RESCUE' }
   | { type: 'BLOOD_TEST_START'; targetId: CrewId }
   | { type: 'BLOOD_TEST_HEAT' }
   | { type: 'BLOOD_TEST_APPLY' }
@@ -178,6 +180,8 @@ export interface SimState {
   station: StationState;
   ended: boolean;
   endReason: EndReason | null;
+  /** Milestone 7: which variant of endReason happened (rescue endings), else null. */
+  endDetail: EndDetail | null;
   events: SimEvent[];
 }
 
