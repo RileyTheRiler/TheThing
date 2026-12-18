@@ -26,6 +26,7 @@ import {
   repairRadio,
   stormThermalAdjustment,
 } from './station';
+import { callRescue, delayRescueForStorm, rescueArrivalOutcome } from './gameloop';
 import {
   computeThermalDecay,
   directionToward,
@@ -78,6 +79,7 @@ export function createGame(seed: number, config: SimConfig = {}): SimState {
     station: createStation(seed),
     ended: false,
     endReason: null,
+    endDetail: null,
     events: [],
   };
   recordWhereabouts(state);
@@ -118,6 +120,10 @@ export function checkEndCondition(state: SimState): EndReason | null {
   }
   if (livingHumans.length === 0) {
     return 'THINGS_WIN';
+  }
+  const rescue = rescueArrivalOutcome(state);
+  if (rescue) {
+    return rescue;
   }
   if (state.social.mutiny === 'MUTINY') {
     return 'MACREADY_RESTRAINED';
@@ -331,6 +337,11 @@ function handlePlayerAction(state: SimState, rng: SeededRng, action: Action): vo
 
     case 'REPAIR_RADIO': {
       repairRadio(state, rng);
+      break;
+    }
+
+    case 'CALL_RESCUE': {
+      callRescue(state);
       break;
     }
 
@@ -618,6 +629,7 @@ function stepHumanNpc(state: SimState, rng: SeededRng, npc: CrewMember): void {
 
 function applyThermalTick(state: SimState): void {
   advanceWeather(state);
+  delayRescueForStorm(state);
   burnFuel(state);
   const prevTemp = state.stationTemp;
   state.stationTemp = computeThermalDecay(

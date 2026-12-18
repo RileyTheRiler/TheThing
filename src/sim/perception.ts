@@ -303,6 +303,8 @@ export interface PlayerView {
     /** Public: everyone hears the wind. */
     stormActive: boolean;
     carryingFuel: boolean;
+    /** Known once MacReady has called it in. */
+    rescueEta: number | null;
     readings: StationReadings;
   };
   bloodTest: BloodTestState;
@@ -375,6 +377,7 @@ export function getPlayerView(state: SimState): PlayerView {
     station: {
       stormActive: state.station.stormActive,
       carryingFuel: state.station.carryingFuel,
+      rescueEta: state.station.rescueEta,
       readings: {
         fuel: p.readings.fuel ? { ...p.readings.fuel } : null,
         fuelDrums: p.readings.fuelDrums ? { ...p.readings.fuelDrums } : null,

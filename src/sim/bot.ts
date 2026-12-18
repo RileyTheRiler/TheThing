@@ -47,7 +47,12 @@ export interface BotOptions {
   fair?: boolean;
   /** Milestone 4: let the fair bot ACCUSE strong suspects and RELEASE cleared crew. */
   social?: boolean;
+  /** Milestone 7: the fair bot radios for rescue once the watch drags on. */
+  rescue?: boolean;
 }
+
+/** Turn after which the rescue-minded fair bot heads for the radio. */
+const RESCUE_CALL_TURN = 25;
 
 /** Evidence score at which the social fair bot accuses before testing. */
 const ACCUSE_SCORE = 60;
@@ -184,6 +189,19 @@ export function chooseFairBotAction(view: PlayerView, options: BotOptions = {}):
     .filter((c) => c.exposed && c.lastSeen)
     .sort((a, b) => manhattan(me.pos, a.lastSeen!.pos) - manhattan(me.pos, b.lastSeen!.pos))[0];
   if (exposedKnown) return moveActionToward(me, exposedKnown.lastSeen!.pos);
+
+  if (
+    options.rescue &&
+    view.turn >= RESCUE_CALL_TURN &&
+    view.station.rescueEta === null &&
+    view.station.readings.radio?.value !== 'SABOTAGED'
+  ) {
+    if (me.room === 'radio_room') return { type: 'CALL_RESCUE' };
+    return moveActionToward(me, getRoomCenter('radio_room'));
+  }
+  if (options.rescue && me.room === 'radio_room' && view.station.readings.radio?.value === 'SABOTAGED' && view.station.rescueEta === null) {
+    return { type: 'REPAIR_RADIO' };
+  }
 
   if (!view.powerOn && view.stationTemp <= -4) {
     const st = view.station;
