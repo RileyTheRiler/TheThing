@@ -105,6 +105,8 @@ export const STANDARD_MATRIX: readonly BatchSpec[] = [
   { label: 'classic / fair', bot: { fair: true } },
   { label: 'classic / fair+social', bot: { fair: true, social: true } },
   { label: 'classic / fair+social+rescue', bot: { fair: true, social: true, rescue: true } },
+  { label: 'classic / fair+social+cautious', bot: { fair: true, social: true, cautious: true } },
+  { label: 'classic / random', bot: { random: true } },
   { label: 'adaptive / baseline', config: { adversary: 'adaptive' } },
   { label: 'adaptive / fair+social', config: { adversary: 'adaptive' }, bot: { fair: true, social: true } },
   {

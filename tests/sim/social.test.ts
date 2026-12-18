@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeEvidenceScore,
+  SOLO_RESTRAIN_EVIDENCE,
   accuse,
   averageTrustInPlayer,
   chooseFairBotAction,
@@ -95,11 +97,18 @@ describe('ACCUSE', () => {
     expect(state.events.map((e) => e.type)).toEqual(expect.arrayContaining(['ACCUSE', 'RESTRAIN']));
   });
 
-  it('with nobody else present, even a good accusation cannot restrain anyone', () => {
-    const state = staged(['garry']);
-    incriminate(state, 'garry');
-    accuse(state, rngWhere(2, (t) => t >= 12), 'garry');
-    expect(isRestrained(state, 'garry')).toBe(false);
+  it('with nobody else present, only damning evidence lets MacReady tie someone up himself', () => {
+    const weak = staged(['garry']);
+    accuse(weak, rngWhere(2, (t) => t >= 12), 'garry');
+    expect(computeEvidenceScore(weak, 'garry')).toBeLessThan(SOLO_RESTRAIN_EVIDENCE);
+    expect(isRestrained(weak, 'garry')).toBe(false);
+
+    const damning = staged(['garry']);
+    incriminate(damning, 'garry');
+    expect(computeEvidenceScore(damning, 'garry')).toBeGreaterThanOrEqual(SOLO_RESTRAIN_EVIDENCE);
+    accuse(damning, rngWhere(2, (t) => t >= 8 && t < 12), 'garry');
+    expect(isRestrained(damning, 'garry')).toBe(true);
+    expect(damning.events.some((e) => e.type === 'ACCUSE' && e.message.includes('flamethrower'))).toBe(true);
   });
 
   it('a failed accusation costs MacReady trust, more if the target was just cleared', () => {
