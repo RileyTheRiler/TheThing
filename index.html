@@ -14,7 +14,7 @@
       <path d="M0 36 23 10 30 18 44 0 61 21 67 13 84 36H73L66 23 68 33 45 9 55 28 43 18 28 36H16L24 19Z"/>
       <path d="M0 39H84V42H0Z"/>
     </svg>
-    <div><h1>The Sick Rose</h1>U.S. Outpost 31 / Antarctica / 1982</div>
+    <div><h1>The Sick Rose</h1>U.S. Outpost 31 / Antarctica / 1982<br>Mode / <b id="mode"></b></div>
     <nav aria-label="Terminal">
       <button id="menu" aria-haspopup="dialog"><kbd>M</kbd> Station</button>
       <button id="help" aria-haspopup="dialog" aria-controls="guide"><kbd>?</kbd> Walkthrough</button>
@@ -95,6 +95,7 @@
     <div id="log" role="log" tabindex="0"></div>
   </section>
   <form><button type="button" id="review" hidden>Incident report</button>
+    <label class="difficulty"><input type="checkbox" id="adaptive"> Adaptive Things (next game)</label>
     <label>Seed <input id="seed" type="number" value="1982" min="0" max="4294967295" required></label>
     <button type="submit"><kbd>G</kbd> New game</button>
   </form>
@@ -107,7 +108,7 @@
     <p>Keep the station warm. Identify and eliminate the Things before the station freezes or the watch ends. A clean sample only clears someone for that moment.</p>
     <p>Start with Garry in the Rec Room. Observe him or draw blood. Select a name in the manifest to review evidence and write notes. Reading costs no turns.</p>
     <p>Question nearby crew with <kbd>I</kbd>. Compare their accounts with other statements and observations.</p>
-    <h3>Local tape · v3</h3>
+    <h3>Local tape</h3>
     <p id="slot" role="status"></p>
     <div class="row"><button id="save">Save watch</button><button id="load">Load watch</button></div>
     <button id="undo" hidden>Recover previous watch</button>
@@ -122,8 +123,10 @@
   <h2 id="file-title">Crew file <span id="identity"></span></h2>
   <div class="paper">
     <h3 id="bio"></h3><p id="last"></p>
-    <div id="forensics" hidden><h3>Tells and statements</h3><ul id="records"></ul></div>
-    <h3>Recorded evidence</h3><div id="history" tabindex="0"></div>
+    <div id="history">
+      <div id="forensics" hidden><h3>Evidence receipt</h3><ol id="records" tabindex="0"></ol></div>
+      <h3>Watch log</h3><div id="reports" tabindex="0"></div>
+    </div>
     <label for="notes">Private notes · this watch</label>
     <textarea id="notes" rows="3" maxlength="800"></textarea>
     <label><input type="checkbox" id="flag"> Mark for follow-up (*)</label>
@@ -186,7 +189,7 @@
         <dt>G</dt><dd>Restart with the entered seed</dd>
         <dt>? / Esc</dt><dd>Open / close manual</dd>
       </dl>
-      <p>To replay, enter the same seed and press Enter. Recover the previous watch in Station until you reload the page or replace it again.</p>
+      <p>Check Adaptive Things before starting a new game to change modes. To replay, use the same seed and mode. Recover the previous watch in Station until you reload the page or replace it again.</p>
     </article>
   </div>
   <footer>

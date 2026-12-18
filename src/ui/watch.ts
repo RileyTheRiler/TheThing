@@ -1,3 +1,4 @@
+import type { AdversaryMode } from '../sim/adversary';
 import { createGame, step } from '../sim/engine';
 import type { Action, CrewId, SimState } from '../sim/types';
 import { getPlayerView, type PlayerLogEntry } from '../sim/perception';
@@ -23,8 +24,8 @@ const categories: Record<PlayerLogEntry['type'], Category> = {
   DEATH: 'Alerts', GAME_END: 'Alerts', BLOOD_TEST_START: 'Station', BLOOD_TEST_HEAT: 'Station',
 };
 
-export function start(seed: number) {
-  return createWatch(createGame(seed));
+export function start(seed: number, adversary: AdversaryMode = 'classic') {
+  return createWatch(createGame(seed, { adversary }));
 }
 
 function createWatch(state: SimState) {
@@ -55,7 +56,7 @@ function createWatch(state: SimState) {
     const envelope = JSON.parse(serializeState(state));
     return JSON.stringify({ ...envelope, ui: { selection, notes: [...notes] } });
   }
-  return { seed: state.seed, get view() { return view; }, selection, advance, lines, notes, tape };
+  return { seed: state.seed, mode: state.adversary.mode, get view() { return view; }, selection, advance, lines, notes, tape };
 }
 
 export function restore(raw: string) {

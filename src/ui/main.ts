@@ -1,4 +1,4 @@
-import type { CrewDossier } from '../sim/perception';
+import { buildEvidenceReceipt, type CrewDossier, type EvidenceReceiptItem } from '../sim/perception';
 import { WIRE_READY_TEMP } from '../sim/bloodTest';
 import {
   MAP_HEIGHT, MAP_WIDTH, ROOMS, VENTS, VENT_BY_ID,
@@ -13,6 +13,8 @@ function show(id: string, value: string) {
   byId(id).textContent = value;
 }
 const seed = byId('seed') as HTMLInputElement;
+const adaptive = byId('adaptive') as HTMLInputElement;
+const modeLabel = { classic: 'Classic', adaptive: 'Adaptive Things' };
 const target = byId('target') as HTMLSelectElement;
 const destination = byId('destination') as HTMLSelectElement;
 const controls = byId('controls') as HTMLFieldSetElement;
@@ -320,6 +322,10 @@ document.addEventListener('keydown', event => {
     }
     return;
   }
+  if (event.target === adaptive && event.key.toLowerCase() === 'g') {
+    form.requestSubmit();
+    return;
+  }
   if (document.querySelector('dialog[open]') || event.target instanceof HTMLInputElement ||
       event.target instanceof HTMLTextAreaElement) return;
   if (event.target instanceof HTMLSelectElement) {
@@ -357,16 +363,24 @@ for (const tab of views) {
   };
 }
 
-// PlayerLogEntry carries one subject. Only use names already public in the
-// message to cross-file an attack or conflicting testimony.
+// Keep public context that isn't part of the ranked receipt.
 function concerns(entry: Entry, member: CrewDossier) {
-  if (entry.subjectId === member.id) return true;
-  if (entry.type === 'ATTACK') return entry.message.startsWith(member.name + ' ');
-  if (entry.type === 'CONTRADICTION') {
-    const pair = entry.message.split(' disagree about ');
-    return pair.length > 1 && pair[0]!.split(' and ').includes(member.name);
+  if (entry.type === 'CONTRADICTION') return false;
+  return entry.subjectId === member.id ||
+    (entry.type === 'ATTACK' && entry.message.startsWith(member.name + ' '));
+}
+
+function evidenceLabel(member: CrewDossier, item: EvidenceReceiptItem) {
+  // The receipt omits the tell subtype and the turn a statement describes.
+  if (item.kind === 'TELL') {
+    const tell = member.tells.find(t => t.turn === item.turn && t.detail === item.text);
+    if (tell) return tell.kind.replaceAll('_', ' ');
   }
-  return false;
+  if (item.kind === 'STATEMENT') {
+    const statement = member.statements.find(s => s.turn === item.turn && s.text === item.text);
+    if (statement) return `Statement about T${pad(statement.aboutTurn)}`;
+  }
+  return item.kind.replaceAll('_', ' ');
 }
 
 function openFile(id: CrewId) {
@@ -385,18 +399,17 @@ function openFile(id: CrewId) {
   const entries = watch.lines.filter(e => concerns(e, member));
   const records = byId('records');
   records.replaceChildren();
-  for (const tell of member.tells) {
+  for (const evidence of buildEvidenceReceipt(member)) {
     const item = document.createElement('li');
-    item.textContent = `T${pad(tell.turn)} · ${tell.kind.replaceAll('_', ' ')} · ${tell.detail}`;
+    const stamp = document.createElement('b');
+    const weight = evidence.weight > 0 ? `+${evidence.weight}` : String(evidence.weight);
+    stamp.textContent = `T${pad(evidence.turn)} · ${weight} · ${evidenceLabel(member, evidence)}`;
+    item.append(stamp, document.createElement('br'), evidence.text);
     records.append(item);
   }
-  for (const statement of member.statements) {
-    const item = document.createElement('li');
-    item.textContent = `T${pad(statement.turn)} · Statement about T${pad(statement.aboutTurn)} · ${statement.text}`;
-    records.append(item);
-  }
+  records.scrollTop = 0;
   byId('forensics').hidden = !records.childElementCount;
-  const history = byId('history');
+  const history = byId('reports');
   history.replaceChildren();
   if (!entries.length) history.textContent = 'No reports on file.';
   notes.value = watch.notes.get(id)?.text ?? '';
@@ -437,7 +450,7 @@ function incident() {
   show('verdict', title);
   show('dispatch', message);
   const results = view.log.filter(e => e.type === 'BLOOD_TEST_RESULT');
-  show('summary', `Seed ${watch.seed} / ${view.turn} turns / ${aliveCount()} alive / ${view.stationTemp}°C / ${results.length} completed tests / ${view.paranoia}% paranoia / Mood ${view.crewMood} / Mutiny ${view.mutiny}`);
+  show('summary', `Seed ${watch.seed} / ${modeLabel[watch.mode]} / ${view.turn} turns / ${aliveCount()} alive / ${view.stationTemp}°C / ${results.length} completed tests / ${view.paranoia}% paranoia / Mood ${view.crewMood} / Mutiny ${view.mutiny}`);
   byId('highlights').replaceChildren();
   byId('review').hidden = false;
   report.showModal();
@@ -446,7 +459,7 @@ function incident() {
 byId('review').onclick = incident;
 byId('replay').onclick = () => {
   report.close();
-  initialize(start(watch.seed));
+  initialize(start(watch.seed, watch.mode));
 };
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-close]')) {
   button.onclick = () => button.closest('dialog')!.close();
@@ -494,7 +507,7 @@ function checkTape() {
     const raw = localStorage.getItem(slotKey);
     if (!raw) return show('slot', 'Tape empty.');
     const saved = restore(raw);
-    show('slot', `Seed ${saved.seed} / Turn ${saved.view.turn} / ${getRoomNameAt(saved.view.player.pos)}`);
+    show('slot', `Seed ${saved.seed} / Turn ${saved.view.turn} / ${getRoomNameAt(saved.view.player.pos)} / ${modeLabel[saved.mode]}`);
     load.disabled = false;
   } catch {
     show('slot', 'Tape unavailable or incompatible with this build.');
@@ -540,6 +553,8 @@ function initialize(nextWatch: typeof watch) {
   watch = nextWatch;
   view = watch.view;
   seed.value = String(watch.seed);
+  adaptive.checked = watch.mode === 'adaptive';
+  show('mode', modeLabel[watch.mode]);
   sector.value = '';
   filter.selectedIndex = 0;
   target.replaceChildren();
@@ -558,7 +573,8 @@ function initialize(nextWatch: typeof watch) {
 form.onsubmit = event => {
   event.preventDefault();
   seed.blur();
-  initialize(start(seed.valueAsNumber));
+  adaptive.blur();
+  initialize(start(seed.valueAsNumber, adaptive.checked ? 'adaptive' : 'classic'));
 };
 initialize(watch);
 
