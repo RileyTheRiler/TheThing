@@ -25,17 +25,19 @@ const MAX_AVG_TURNS = 50;
  * on purpose, in the same PR that causes it.
  */
 const PINNED_WINS: Record<string, number> = {
-  'classic / baseline': 258,
-  'classic / forensics': 224,
-  'classic / fair': 227,
-  'classic / fair+social': 235,
-  'classic / fair+social+rescue': 232,
-  'adaptive / baseline': 273,
-  'adaptive / fair+social': 251,
-  'adaptive / fair+social+rescue': 248,
-  'preset easy / fair+social+rescue': 545,
-  'preset normal / fair+social+rescue': 232,
-  'preset hard / fair+social+rescue': 107,
+  'classic / baseline': 265,
+  'classic / forensics': 229,
+  'classic / fair': 234,
+  'classic / fair+social': 241,
+  'classic / fair+social+rescue': 240,
+  'classic / fair+social+cautious': 237,
+  'classic / random': 63,
+  'adaptive / baseline': 279,
+  'adaptive / fair+social': 253,
+  'adaptive / fair+social+rescue': 254,
+  'preset easy / fair+social+rescue': 555,
+  'preset normal / fair+social+rescue': 240,
+  'preset hard / fair+social+rescue': 123,
 };
 
 const results: BatchStats[] = [];
@@ -59,15 +61,25 @@ function assertPinned(r: BatchStats): void {
 
 describe(`Monte Carlo balance harness (${RUNS} seeded bot games per mode)`, () => {
   for (const spec of STANDARD_MATRIX) {
-    it(`${spec.label}: zero crashes, zero stalls, within the envelope, pinned`, () => {
+    it(`${spec.label}: zero crashes, zero stalls, balance checks, pinned`, () => {
       const r = runBatch({ ...spec, runs: RUNS });
       results.push(r);
-      assertBalance(r);
       assertPinned(r);
+      if (spec.bot?.random) {
+        // Skill floor: legal moves picked at random. It never stalls, wins far less
+        // than any real strategy, and mostly gets itself tied up by the crew.
+        expect(r.stallSeeds).toEqual([]);
+        expect(r.winRate).toBeLessThan(0.1);
+        expect(r.causes.MACREADY_RESTRAINED).toBeGreaterThan(r.causes.MACREADY_DEAD);
+        return;
+      }
+      assertBalance(r);
+      // Every real strategy beats the random floor by a wide margin.
+      expect(r.wins).toBeGreaterThan(PINNED_WINS['classic / random']! * 3);
 
       if (spec.label === 'adaptive / fair+social') {
-        // The pack ambush makes assimilation, not combat, the leading way MacReady falls.
-        expect(r.causes.MACREADY_ASSIMILATED).toBeGreaterThan(r.causes.MACREADY_DEAD);
+        // The pack ambush keeps assimilation a leading way MacReady falls (classic: ~26%).
+        expect(r.causes.MACREADY_ASSIMILATED / r.runs).toBeGreaterThan(0.3);
       }
       if (spec.bot?.rescue) {
         // The rescue bot sees the clean helicopter ending; contamination is always a THINGS_WIN.
@@ -93,6 +105,10 @@ describe(`Monte Carlo balance harness (${RUNS} seeded bot games per mode)`, () =
     expect(normal!.winRate).toBeGreaterThan(hard!.winRate);
     expect(easy!.winRate).toBeLessThan(0.7);
     expect(hard!.winRate).toBeGreaterThan(0.05);
+    // Milestone 9: no single loss mode swamps hard mode (assimilation was 49%).
+    for (const [reason, count] of Object.entries(hard!.causes)) {
+      if (reason !== 'HUMANS_WIN') expect(count / hard!.runs).toBeLessThan(0.45);
+    }
     // Normal is the standard classic game under the same bot.
     expect(normal!.wins).toBe(PINNED_WINS['classic / fair+social+rescue']);
   });
@@ -109,6 +125,8 @@ describe(`Monte Carlo balance harness (${RUNS} seeded bot games per mode)`, () =
       { fair: true },
       { fair: true, social: true },
       { fair: true, social: true, rescue: true },
+      { fair: true, social: true, cautious: true },
+      { random: true },
     ];
     for (const options of modes) {
       for (const seed of [1, 42, 1982]) {

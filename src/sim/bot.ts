@@ -1,6 +1,8 @@
 import { createGame, getCrewInSameRoom, getLivingCrew, step } from './engine';
 import { checkBreathVapor } from './forensics';
-import type { EndDetail } from './gameloop';
+import { getAvailableActions, type EndDetail } from './gameloop';
+import { SeededRng } from './rng';
+import { SOLO_RESTRAIN_EVIDENCE } from './social';
 import { getPlayerView, type CrewDossier, type PlayerView } from './perception';
 import {
   directionToward,
@@ -50,13 +52,33 @@ export interface BotOptions {
   social?: boolean;
   /** Milestone 7: the fair bot radios for rescue once the watch drags on. */
   rescue?: boolean;
+  /**
+   * Milestone 9: buddy system. The fair bot will not linger alone with crew it has
+   * not cleared; it regroups with the crowd or a cleared human first.
+   */
+  cautious?: boolean;
+  /**
+   * Milestone 9: skill floor. Picks uniformly among the legal actions in the
+   * PlayerView, from its own RNG stream (the game's RNG is never touched).
+   */
+  random?: boolean;
+}
+
+/** Seed salt for the random bot's private RNG stream. */
+const RANDOM_BOT_SALT = 0x7a2d0b07;
+
+/** Uniform pick from getAvailableActions(view). WAIT if nothing is listed. */
+export function chooseRandomBotAction(view: PlayerView, rng: SeededRng): Action {
+  const options = getAvailableActions(view);
+  if (options.length === 0) return { type: 'WAIT' };
+  return options[rng.nextInt(0, options.length - 1)]!.action;
 }
 
 /** Turn before which the rescue-minded fair bot never radios. */
 const RESCUE_CALL_TURN = 25;
 
 /** Evidence score at which the social fair bot accuses before testing. */
-const ACCUSE_SCORE = 60;
+const ACCUSE_SCORE = 45;
 
 /** Turns before the forensic bot will re-question the same crew member. */
 const REINTERROGATE_AFTER = 8;
@@ -216,6 +238,12 @@ export function chooseFairBotAction(view: PlayerView, options: BotOptions = {}):
     }
   }
 
+  // Power first, then safety in numbers.
+  if (options.cautious) {
+    const regroup = chooseCautiousStep(view);
+    if (regroup) return regroup;
+  }
+
   const isStale = (c: CrewDossier): boolean =>
     c.bloodTest === null || c.bloodTest.verdict !== 'HUMAN' || view.turn - c.bloodTest.turn > 18;
 
@@ -234,7 +262,8 @@ export function chooseFairBotAction(view: PlayerView, options: BotOptions = {}):
     const suspect = others_
       .filter((c) => !c.exposed && isStale(c) && c.evidenceScore >= ACCUSE_SCORE)
       .sort((a, b) => b.evidenceScore - a.evidenceScore)[0];
-    if (suspect && others_.length >= 2 && view.crewMood !== 'hostile' && view.crewMood !== 'wary') {
+    const canTie = (c: CrewDossier): boolean => others_.length >= 2 || c.evidenceScore >= SOLO_RESTRAIN_EVIDENCE;
+    if (suspect && canTie(suspect) && view.crewMood !== 'hostile' && view.crewMood !== 'wary') {
       return { type: 'ACCUSE', targetId: suspect.id };
     }
     // Helicopter inbound: tie up anyone not freshly cleared, so nothing loose boards it.
@@ -302,6 +331,46 @@ export function chooseFairBotAction(view: PlayerView, options: BotOptions = {}):
 
   // No leads: patrol to the room MacReady has gone longest without checking.
   return moveActionToward(me, getRoomCenter(patrolRoom(view)));
+}
+
+/** A HUMAN verdict this recent makes someone a trusted buddy. */
+const BUDDY_CLEAR_AGE = 15;
+/** Sightings older than this are no use for finding a crowd. */
+const CROWD_SIGHTING_AGE = 6;
+
+/**
+ * Buddy system, from the PlayerView. Things strike when MacReady is the only human
+ * in the room, so being alone with one or two uncleared crew (and no cleared human
+ * or tied-up company to change the odds) is the risk. In that spot the bot walks to
+ * the room where it most recently saw the most crew, or to the Rec Room. A blood test
+ * already under way is finished first, and a crowd of three or more is safe enough.
+ */
+export function chooseCautiousStep(view: PlayerView): Action | null {
+  const me = view.player;
+  // Things are deadliest in the dark; with the lights on the bot keeps working.
+  if (view.bloodTest.phase !== 'IDLE' || view.powerOn) return null;
+  const here = view.crew.filter((c) => !c.isPlayer && c.alive && c.inSight && !c.restrained && !c.exposed);
+  const cleared = (c: CrewDossier): boolean =>
+    c.bloodTest !== null && c.bloodTest.verdict === 'HUMAN' && view.turn - c.bloodTest.turn <= BUDDY_CLEAR_AGE;
+  const strangers = here.filter((c) => !cleared(c));
+  if (strangers.length === 0 || strangers.length >= 3 || here.some(cleared)) return null;
+
+  const crowd = new Map<RoomId, number>();
+  for (const c of view.crew) {
+    if (c.isPlayer || !c.alive || c.restrained || !c.lastSeen || c.lastSeen.room === null) continue;
+    if (view.turn - c.lastSeen.turn > CROWD_SIGHTING_AGE || c.lastSeen.room === me.room) continue;
+    crowd.set(c.lastSeen.room, (crowd.get(c.lastSeen.room) ?? 0) + (cleared(c) ? 2 : 1));
+  }
+  let best: RoomId = 'rec_room';
+  let bestScore = 0;
+  for (const [room, score] of crowd) {
+    if (score > bestScore) {
+      best = room;
+      bestScore = score;
+    }
+  }
+  if (best === me.room) return null;
+  return moveActionToward(me, getRoomCenter(best));
 }
 
 /** A HUMAN verdict this recent still counts as cleared for the rescue call. */
@@ -384,15 +453,18 @@ export function runBotGame(
   const state = createGame(seed, config);
   const hardGuard = state.maxTurns + 5;
   let iterations = 0;
+  const botRng = options.random ? new SeededRng((seed ^ RANDOM_BOT_SALT) >>> 0) : null;
 
   while (!state.ended) {
     iterations += 1;
     if (iterations > hardGuard) {
       throw new Error(`Infinite loop detected on seed ${seed} at turn ${state.turn}`);
     }
-    const action = options.fair
-      ? chooseFairBotAction(getPlayerView(state), options)
-      : chooseBotAction(state, options);
+    const action = botRng
+      ? chooseRandomBotAction(getPlayerView(state), botRng)
+      : options.fair
+        ? chooseFairBotAction(getPlayerView(state), options)
+        : chooseBotAction(state, options);
     step(state, action);
   }
 
