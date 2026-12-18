@@ -16,14 +16,25 @@
     </svg>
     <div><h1>The Sick Rose</h1>U.S. Outpost 31 / Antarctica / 1982</div>
     <nav aria-label="Terminal">
+      <button id="menu" aria-haspopup="dialog"><kbd>M</kbd> Station</button>
       <button id="help" aria-haspopup="dialog" aria-controls="guide"><kbd>?</kbd> Walkthrough</button>
       <button id="theme" aria-label="Toggle amber phosphor" aria-pressed="false">Green / Amber</button>
     </nav>
   </header>
+  <div class="receiver">
+    <div id="boot" hidden><span id="carrier"></span><button id="skip">Skip</button></div>
+    <div id="bulletin" role="status"><b id="signal"></b><span id="orders"></span></div>
+  </div>
+  <div class="views" aria-label="Station views">
+    <button aria-pressed="true" data-view="map">Map</button>
+    <button aria-pressed="false" data-view="crew">Crew files</button>
+    <button aria-pressed="false" data-view="radio">Radio log</button>
+  </div>
   <div class="panels">
     <section class="map">
       <h2>Station map <span id="location"></span></h2>
       <div id="grid" role="img" aria-label="Outpost 31, 20 by 20"></div>
+      <div class="scan"><select id="sector" aria-label="Inspect room"></select><span id="scan"></span></div>
       <div class="legend"><span><b>@</b> You</span><span><b>A–Z</b> Crew</span><span><b>!</b> Exposed</span><span><b class="vent">+</b> Vent</span></div>
     </section>
     <div class="readouts">
@@ -65,22 +76,59 @@
       <div class="row">
         <select id="target" aria-label="Nearby crew target"></select>
         <button data-key="o">Observe</button>
+        <button data-key="i" hidden>Question</button>
         <button data-key="x">Attack</button>
         <button data-key="b">Start test</button>
         <button data-key="h">Heat</button>
         <button data-key="a">Apply</button>
       </div>
     </fieldset>
+    <div id="receipt" role="status"></div>
   </section>
-  <section>
-    <h2>Event log <span id="session"></span></h2>
+  <section class="radio">
+    <h2>Event log <select id="filter" aria-label="Filter log"><option>All</option><option>Evidence</option><option>Alerts</option><option>Movement</option></select><span id="session"></span></h2>
     <div id="log" role="log" tabindex="0"></div>
   </section>
-  <form>
+  <form><button type="button" id="review" hidden>Incident report</button>
     <label>Seed <input id="seed" type="number" value="1982" min="0" max="4294967295" required></label>
     <button type="submit"><kbd>G</kbd> New game</button>
   </form>
 </main>
+<dialog id="station-menu" aria-labelledby="watch-title">
+  <h2 id="watch-title">Station command <span>31 / Winter 1982</span></h2>
+  <div class="paper">
+    <h3>Night watch · MacReady</h3>
+    <p>The last radio check came back in your own voice. You hadn’t touched the transmitter.</p>
+    <p>Keep the station warm. Identify and eliminate the Things before the station freezes or the watch ends. A clean sample only clears someone for that moment.</p>
+    <p>Start with Garry in the Rec Room. Observe him or draw blood. Select a name in the manifest to review evidence and write notes. Reading costs no turns.</p>
+    <p class="interview" hidden>Question nearby crew with <kbd>I</kbd>. Compare their accounts with other statements and observations.</p>
+    <h3>Local tape</h3>
+    <p id="slot" role="status"></p>
+    <div class="row"><button id="save">Save watch</button><button id="load">Load watch</button></div>
+    <button id="undo" hidden>Recover previous watch</button>
+    <p>Saving replaces this browser’s tape. Loading replaces the current watch.</p>
+    <h3>Receiver</h3>
+    <p><label><input type="checkbox" id="plain"> Clear screen / reduce motion</label></p>
+    <label><input type="checkbox" id="sound"> Audio cues</label>
+  </div>
+  <footer><button id="brief">Field manual</button><button data-close autofocus>Resume</button></footer>
+</dialog>
+<dialog id="file" aria-labelledby="file-title">
+  <h2 id="file-title">Crew file <span id="identity"></span></h2>
+  <div class="paper">
+    <h3 id="bio"></h3><p id="last"></p>
+    <h3>Recorded evidence</h3><div id="history" tabindex="0"></div>
+    <label for="notes">Private notes · this watch</label>
+    <textarea id="notes" rows="3" maxlength="800"></textarea>
+    <label><input type="checkbox" id="flag"> Mark for follow-up (*)</label>
+  </div>
+  <footer><button id="pick">Select target</button><button data-close>Close file</button></footer>
+</dialog>
+<dialog id="report" aria-labelledby="outcome">
+  <h2 id="outcome">Incident report</h2>
+  <div class="paper"><h3 id="verdict"></h3><p id="dispatch"></p><p id="summary"></p><h3>Final transmissions</h3><div id="highlights" tabindex="0"></div></div>
+  <footer><button data-close>Review station</button><button id="replay">Replay seed</button></footer>
+</dialog>
 <dialog id="guide" aria-labelledby="guide-title">
   <h2 id="guide-title">Field manual <span id="page"></span></h2>
   <div aria-live="polite" aria-atomic="true">
@@ -94,7 +142,7 @@
       <h3>Move and observe</h3>
       <p>Use the arrow keys or <kbd>N</kbd> north, <kbd>S</kbd> south, <kbd>E</kbd> east and <kbd>W</kbd> west. Each move takes you one square.</p>
       <p>Enter a crew member’s room or stand directly beside them. Choose their name under Command input and press <kbd>O</kbd> to observe.</p>
-      <p>Read the event log and check Susp. in the manifest. Suspicion is a clue. Use a blood test to check it.</p>
+      <p>Select a name in the manifest for evidence and notes. <span class="interview" hidden>Press I to question nearby crew. Compare statements across turns. </span>Read the event log and check Susp. in the manifest. Suspicion is a clue. Use a blood test to check it.</p>
     </article>
     <article hidden>
       <h3>Jump through a vent</h3>
@@ -125,10 +173,11 @@
         <dt>O / X</dt><dd>Observe / attack</dd>
         <dt>B / H / A</dt><dd>Start test / heat / apply</dd>
         <dt>R / .</dt><dd>Repair / wait</dd>
+        <dt>M</dt><dd>Briefing, save, load, display and audio</dd>
         <dt>G</dt><dd>Restart with the entered seed</dd>
         <dt>? / Esc</dt><dd>Open / close manual</dd>
       </dl>
-      <p>To replay, enter the same seed and press Enter. A new game replaces the current run.</p>
+      <p>To replay, enter the same seed and press Enter. Recover the previous watch in Station until you reload the page or replace it again.</p>
     </article>
   </div>
   <footer>

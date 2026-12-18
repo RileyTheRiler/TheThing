@@ -190,3 +190,106 @@ form { justify-content: end }
 
 html { min-height: 100%; background: #04110c }
 body { min-height: 100vh }
+
+/* Watch desk */
+[hidden] { display: none !important }
+#bulletin, .scan { display: flex; align-items: center; gap: 12px; font-size: 13px }
+#bulletin { background: var(--bg); border-block: 1px solid var(--line); text-transform: none }
+#signal { background: var(--fill); padding: 7px 12px; text-transform: uppercase; letter-spacing: .1em; white-space: nowrap }
+#orders { padding: 4px 6px 4px 0 }
+.emergency #signal, .emergency #power, .ready { color: var(--bg); background: var(--bright); text-shadow: none }
+.scan { padding: 6px 10px; border-block: 1px dashed var(--line); min-height: 46px }
+.scan select, #filter { padding: 3px; font-size: 12px; max-width: 48% }
+#grid span { cursor: crosshair }
+#grid .scanned { border-color: var(--bright); background: var(--fill) }
+#grid .scanned::before { color: var(--bright) }
+.name { padding: 1px 0; border: none; border-bottom: 1px dotted var(--line); background: none; color: inherit }
+#receipt { padding: 5px 12px; font-size: 14px; text-transform: none; border-top: 1px dashed var(--line); color: var(--bright) }
+#filter { margin-right: auto }
+.Alerts { color: var(--bright); font-weight: bold }
+.Alerts::before { content: '! ' }
+.Evidence { border-left: 2px solid var(--ink); padding-left: 6px }
+.paper { padding: 18px; text-transform: none; line-height: 1.45 }
+.paper h3 { font-size: 16px }
+.paper button { text-transform: uppercase }
+input[type=checkbox] { width: auto; accent-color: var(--ink) }
+textarea { width: 100%; font: inherit; background: var(--fill); color: var(--bright); border: 1px solid var(--line); resize: vertical }
+#history, #highlights { margin: 12px 0; padding: 10px; max-height: 32dvh; overflow: auto; border-block: 1px dashed var(--line) }
+#history div + div, #highlights div + div { margin-top: 8px }
+#review { margin-right: auto }
+body.plain { text-shadow: none; background: var(--bg) }
+body.plain::after { display: none }
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.plain) #signal { animation: link .55s ease-out }
+  body:not(.plain) .ready { animation: link .32s ease-out }
+  @keyframes link { from { opacity: .4 } to { opacity: 1 } }
+}
+@media (max-width: 1050px) {
+  header { flex-wrap: wrap; gap: 8px }
+  nav button, .row { font-size: 13px }
+  .row { flex-wrap: wrap }
+}
+@media (max-width: 760px) {
+  nav { width: 100% }
+  nav button { font-size: 12px; flex: 1; padding: 7px 2px }
+  #bulletin, .scan, #receipt { font-size: 12px; gap: 6px }
+  #signal { white-space: normal; max-width: 11ch; padding: 6px }
+  .scan { padding: 4px }
+  .row { gap: 5px }
+  .row button, .row select { min-height: 36px }
+  form { flex-wrap: wrap }
+  table { table-layout: fixed; overflow-wrap: anywhere }
+  th:first-child { width: 23% }
+  th:nth-child(2) { width: 12% }
+  th:nth-child(3) { width: 28% }
+  th:nth-child(4) { width: 15% }
+  .name { font-size: 12px; padding: 4px 0 }
+  #location { max-width: 60% }
+  h2 { padding: 5px 6px; letter-spacing: 0 }
+}
+@media (max-width: 380px) {
+  .legend, #filter, nav button, table, .name { font-size: 11px }
+  .legend { gap: 2px }
+  footer button { padding-inline: 4px }
+}
+.views { display: none }
+@media (max-width: 760px) {
+  main { gap: 6px; padding-top: 6px }
+  .views { display: flex; gap: 5px }
+  .views button { flex: 1; padding-inline: 2px }
+  .views [aria-pressed=true] { background: var(--ink); color: var(--bg) }
+  .panels, .readouts { display: contents }
+  main > header { order: -6 }
+  .receiver { order: -5 }
+  .readouts > :first-child { order: -4 }
+  .views { order: -3 }
+  .radio, .roster, .map { order: -2 }
+  body:not([data-view=crew]) .roster, body:not([data-view=radio]) .radio,
+  body:is([data-view=crew], [data-view=radio]) .map { display: none }
+  #grid { width: min(90%, 39dvh); min-width: min(92%, 284px) }
+  #log { height: 38dvh }
+  .stats { padding: 4px 6px; font-size: 11px; gap: 3px }
+  .stats strong { font-size: 14px }
+  .meter { padding: 4px 6px; font-size: 12px }
+  .scan { min-height: 34px }
+  .legend { margin: 4px }
+  fieldset { padding: 6px }
+  #receipt { min-height: 3.4em }
+  td:nth-child(3) { padding-right: 5px }
+}
+@media (min-width: 761px) and (max-height: 860px) {
+  main { gap: 6px; padding: 6px 0 }
+  #grid { width: min(94%, 44vh); min-width: 306px }
+  .readouts { gap: 6px }
+  .meter, .stats { padding: 5px 10px }
+  .stats strong { font-size: 18px }
+  td, th { padding-block: 2px }
+  .scan { min-height: 36px; padding-block: 3px }
+  fieldset { padding: 6px }
+  .name { padding-block: 0 }
+  .legend { margin-block: 3px }
+}
+.receiver { position: relative }
+#boot { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 10px; background: var(--fill); font-size: 13px }
+#undo { width: 100%; margin-top: 8px }
+#dispatch { color: var(--bright) }
