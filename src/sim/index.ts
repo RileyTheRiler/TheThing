@@ -12,3 +12,4 @@ export * from './social';
 export * from './adversary';
 export * from './station';
 export * from './gameloop';
+export * from './harness';
