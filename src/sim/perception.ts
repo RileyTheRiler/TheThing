@@ -1,5 +1,6 @@
 import { getLocalTemperature, getRoomIdAt, inSameRoomOrAdjacent } from './map';
 import { averageTrustInPlayer, isRestrained, moodFromTrust, type CrewMood, type MutinyPhase } from './social';
+import type { RadioStatus } from './station';
 import type {
   BloodTestState,
   Contradiction,
@@ -48,10 +49,35 @@ export interface PerceptionState {
   knownDead: Partial<Record<CrewId, number>>;
   /** Last turn MacReady stood in each room (fog-of-war memory). */
   roomVisits: Partial<Record<RoomId, number>>;
+  /** Station gauges as MacReady last read them (each only readable in its room). */
+  readings: StationReadings;
+}
+
+export interface Reading<T> {
+  value: T;
+  turn: number;
+}
+
+export interface StationReadings {
+  fuel: Reading<number> | null;
+  fuelDrums: Reading<number> | null;
+  radio: Reading<RadioStatus> | null;
+}
+
+export function createEmptyReadings(): StationReadings {
+  return { fuel: null, fuelDrums: null, radio: null };
 }
 
 export function createEmptyPerception(): PerceptionState {
-  return { log: [], lastSeen: {}, bloodResults: {}, vaporClears: {}, knownDead: {}, roomVisits: {} };
+  return {
+    log: [],
+    lastSeen: {},
+    bloodResults: {},
+    vaporClears: {},
+    knownDead: {},
+    roomVisits: {},
+    readings: createEmptyReadings(),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -92,13 +118,15 @@ export function perceiveEvent(state: SimState, e: SimEvent, blind = false): Play
       return entry(e.message);
 
     case 'SABOTAGE':
+      // The radio is found wrecked on the next visit, not heard from across the station.
+      if (e.message.includes('radio') && !seen_(e.actorId)) return null;
       return seen_(e.actorId)
         ? entry(e.message, e.actorId)
         : entry('Power cuts out across Outpost 31! Someone has been at the generator.');
 
     case 'REPAIR':
       if (e.actorId === 'macready') return entry(e.message, 'macready');
-      if (!e.message.includes('restores')) return null;
+      if (!e.message.includes('restores')) return seen_(e.actorId) ? entry(e.message, e.actorId) : null;
       return seen_(e.actorId)
         ? entry(e.message, e.actorId)
         : entry('The generator coughs back to life. Power is restored.');
@@ -161,6 +189,9 @@ export function perceiveTurn(state: SimState, fromIndex: number, blind = false):
   const playerRoom = getRoomIdAt(state.crew.macready.pos);
   if (!blind && playerRoom !== null && state.crew.macready.alive) {
     p.roomVisits[playerRoom] = state.turn;
+    if (playerRoom === 'generator') p.readings.fuel = { value: state.station.fuel, turn: state.turn };
+    if (playerRoom === 'storage') p.readings.fuelDrums = { value: state.station.fuelDrums, turn: state.turn };
+    if (playerRoom === 'radio_room') p.readings.radio = { value: state.station.radio, turn: state.turn };
   }
 
   for (const id of state.crewOrder) {
@@ -268,6 +299,12 @@ export interface PlayerView {
   /** How the crew is treating MacReady (readable from demeanor, not exact trust). */
   crewMood: CrewMood;
   mutiny: MutinyPhase;
+  station: {
+    /** Public: everyone hears the wind. */
+    stormActive: boolean;
+    carryingFuel: boolean;
+    readings: StationReadings;
+  };
   bloodTest: BloodTestState;
   log: PlayerLogEntry[];
   ended: boolean;
@@ -335,6 +372,15 @@ export function getPlayerView(state: SimState): PlayerView {
     roomVisits: { ...p.roomVisits },
     crewMood: moodFromTrust(averageTrustInPlayer(state)),
     mutiny: state.social.mutiny,
+    station: {
+      stormActive: state.station.stormActive,
+      carryingFuel: state.station.carryingFuel,
+      readings: {
+        fuel: p.readings.fuel ? { ...p.readings.fuel } : null,
+        fuelDrums: p.readings.fuelDrums ? { ...p.readings.fuelDrums } : null,
+        radio: p.readings.radio ? { ...p.readings.radio } : null,
+      },
+    },
     bloodTest: { ...state.bloodTest },
     log: p.log.map((l) => ({ ...l })),
     ended: state.ended,

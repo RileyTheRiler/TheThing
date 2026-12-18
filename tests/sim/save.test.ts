@@ -189,12 +189,16 @@ describe('Save migration', () => {
     const original = midGame(31, 15);
     const env = JSON.parse(serializeState(original));
     env.version = 1;
-    delete env.state.perception;
-    delete env.state.social;
-    delete env.state.adversary;
+    // Everything added after v1 is rebuilt or defaulted on load.
+    const POST_V1 = ['perception', 'social', 'adversary', 'station'] as const;
+    for (const k of POST_V1) delete env.state[k];
     const migrated = deserializeState(JSON.stringify(env));
 
-    const core = (st: typeof original) => ({ ...st, perception: null, social: null, adversary: null });
+    const core = (st: typeof original) => {
+      const copy: Record<string, unknown> = { ...st };
+      for (const k of POST_V1) copy[k] = null;
+      return copy;
+    };
     expect(core(migrated)).toEqual(core(original));
     expect(migrated.social).toEqual(createGame(31).social);
     // Facts that come straight from the event log are rebuilt exactly.

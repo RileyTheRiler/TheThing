@@ -16,6 +16,17 @@ import { createEmptyPerception, perceiveTurn } from './perception';
 import { accuse, createInitialSocial, isRestrained, release, updateSocial } from './social';
 import { chooseAdaptiveIntent, createHiveMemory, isAdaptive, updateHive } from './adversary';
 import {
+  advanceWeather,
+  burnFuel,
+  createStation,
+  fetchFuel,
+  maybeSabotageRadio,
+  mechanicTopUp,
+  refuel,
+  repairRadio,
+  stormThermalAdjustment,
+} from './station';
+import {
   computeThermalDecay,
   directionToward,
   getNearestVent,
@@ -64,6 +75,7 @@ export function createGame(seed: number, config: SimConfig = {}): SimState {
     perception: createEmptyPerception(),
     social: createInitialSocial(CREW_IDS),
     adversary: createHiveMemory(cfg.adversary),
+    station: createStation(seed),
     ended: false,
     endReason: null,
     events: [],
@@ -307,8 +319,30 @@ function handlePlayerAction(state: SimState, rng: SeededRng, action: Action): vo
       break;
     }
 
+    case 'FETCH_FUEL': {
+      fetchFuel(state);
+      break;
+    }
+
+    case 'REFUEL': {
+      refuel(state);
+      break;
+    }
+
+    case 'REPAIR_RADIO': {
+      repairRadio(state, rng);
+      break;
+    }
+
     case 'REPAIR_GENERATOR': {
-      if (getRoomIdAt(player.pos) === 'generator' && !state.powerOn) {
+      if (getRoomIdAt(player.pos) === 'generator' && !state.powerOn && state.station.fuel === 0) {
+        state.events.push({
+          turn: state.turn,
+          type: 'REPAIR',
+          actorId: 'macready',
+          message: 'MacReady checks the gauge: the tank is bone dry. It needs fuel first.',
+        });
+      } else if (getRoomIdAt(player.pos) === 'generator' && !state.powerOn) {
         const roll = resolve2d6(rng, player.stats.logic - 1, 8);
         if (roll.passed) {
           state.powerOn = true;
@@ -487,6 +521,11 @@ function stepInfectedNpc(state: SimState, rng: SeededRng, npc: CrewMember): void
     return;
   }
 
+  // Alone with a working radio -> smash it (cuts off any hope of rescue).
+  if (maybeSabotageRadio(state, npc, roomMates.length === 0)) {
+    return;
+  }
+
   // Seek isolated human prey, else head to Generator to sabotage power.
   const living = getLivingCrew(state);
   const isolatedHumans = living.filter((c) => {
@@ -530,6 +569,11 @@ function stepHumanNpc(state: SimState, rng: SeededRng, npc: CrewMember): void {
   // If power is out, mechanics or engineers prioritize Generator repair.
   if (!state.powerOn && (npc.id === 'childs' || npc.id === 'palmer' || state.stationTemp <= -10)) {
     if (getRoomIdAt(npc.pos) === 'generator') {
+      if (state.station.fuel === 0) {
+        // Dry tank: a drum from Storage is the only fix.
+        mechanicTopUp(state, npc);
+        return;
+      }
       const roll = resolve2d6(rng, npc.stats.logic - 1, 9);
       if (roll.passed) {
         state.powerOn = true;
@@ -544,6 +588,11 @@ function stepHumanNpc(state: SimState, rng: SeededRng, npc: CrewMember): void {
       return;
     }
     moveCrewToward(npc, getRoomCenter('generator'), false);
+    return;
+  }
+
+  // Mechanics keep the tank topped up while they're at the generator.
+  if ((npc.id === 'childs' || npc.id === 'palmer') && mechanicTopUp(state, npc)) {
     return;
   }
 
@@ -568,6 +617,8 @@ function stepHumanNpc(state: SimState, rng: SeededRng, npc: CrewMember): void {
 }
 
 function applyThermalTick(state: SimState): void {
+  advanceWeather(state);
+  burnFuel(state);
   const prevTemp = state.stationTemp;
   state.stationTemp = computeThermalDecay(
     state.stationTemp,
@@ -575,6 +626,7 @@ function applyThermalTick(state: SimState): void {
     state.generatorDamaged,
     state.exteriorTemp,
   );
+  stormThermalAdjustment(state, prevTemp);
 
   if (prevTemp > -25 && state.stationTemp <= -25) {
     state.events.push({

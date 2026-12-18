@@ -90,10 +90,20 @@ export function chooseBotAction(state: SimState, options: BotOptions = {}): Acti
 
   // 4. Emergency generator repair if Outpost 31 is getting dangerously cold.
   if (!state.powerOn && state.stationTemp <= -4) {
-    if (getRoomIdAt(player.pos) === 'generator') {
-      return { type: 'REPAIR_GENERATOR' };
+    const station = state.station;
+    const room = getRoomIdAt(player.pos);
+    if (station.fuel === 0 && !station.carryingFuel) {
+      if (station.fuelDrums > 0) {
+        if (room === 'storage') return { type: 'FETCH_FUEL' };
+        return moveActionToward(player, getRoomCenter('storage'));
+      }
+      // No fuel anywhere: nothing to repair. Fall through to the hunt.
+    } else {
+      if (room === 'generator') {
+        return station.carryingFuel && station.fuel < 60 ? { type: 'REFUEL' } : { type: 'REPAIR_GENERATOR' };
+      }
+      return moveActionToward(player, getRoomCenter('generator'));
     }
-    return moveActionToward(player, getRoomCenter('generator'));
   }
 
   // 5. Blood-test untested or stale-tested (>18 turns ago) crew in the same room.
@@ -176,8 +186,23 @@ export function chooseFairBotAction(view: PlayerView, options: BotOptions = {}):
   if (exposedKnown) return moveActionToward(me, exposedKnown.lastSeen!.pos);
 
   if (!view.powerOn && view.stationTemp <= -4) {
-    if (me.room === 'generator') return { type: 'REPAIR_GENERATOR' };
-    return moveActionToward(me, getRoomCenter('generator'));
+    const st = view.station;
+    const knownDry = st.readings.fuel !== null && st.readings.fuel.value === 0;
+    const drumsGone = st.readings.fuelDrums !== null && st.readings.fuelDrums.value === 0;
+    if (knownDry && !st.carryingFuel) {
+      if (!drumsGone) {
+        if (me.room === 'storage') return { type: 'FETCH_FUEL' };
+        return moveActionToward(me, getRoomCenter('storage'));
+      }
+      // Dry tank and no drums: nothing to fix.
+    } else {
+      if (me.room === 'generator') {
+        return st.carryingFuel && (knownDry || (st.readings.fuel?.value ?? 100) < 60)
+          ? { type: 'REFUEL' }
+          : { type: 'REPAIR_GENERATOR' };
+      }
+      return moveActionToward(me, getRoomCenter('generator'));
+    }
   }
 
   const isStale = (c: CrewDossier): boolean =>
