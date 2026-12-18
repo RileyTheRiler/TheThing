@@ -1,5 +1,7 @@
 import { createGame, step } from '../sim/engine';
 import type { Action, CrewId, SimState } from '../sim/types';
+import { getPlayerView, type PlayerLogEntry } from '../sim/perception';
+import { deserializeState, serializeState } from '../sim/save';
 import { ROOMS, VENTS } from '../sim/map';
 
 type Category = 'Evidence' | 'Alerts' | 'Movement' | 'Station';
@@ -10,77 +12,77 @@ export interface Entry {
   subject?: CrewId;
 }
 export interface Note { text: string; flagged: boolean }
-export const interviews = (state: SimState) => 'forensics' in state;
 
-const categories: Record<string, Category> = {
+const categories: Record<PlayerLogEntry['type'], Category> = {
   MOVE: 'Movement', VENT: 'Movement',
   OBSERVE: 'Evidence', INTERROGATE: 'Evidence', CONTRADICTION: 'Evidence',
   TELL: 'Evidence', BLOOD_TEST_RESULT: 'Evidence',
+  ACCUSE: 'Alerts', RESTRAIN: 'Alerts', MUTINY: 'Alerts', ASSIMILATION: 'Alerts',
   ATTACK: 'Alerts', SABOTAGE: 'Alerts', REPAIR: 'Alerts', THERMAL: 'Alerts',
   DEATH: 'Alerts', GAME_END: 'Alerts', BLOOD_TEST_START: 'Station', BLOOD_TEST_HEAT: 'Station',
 };
 
 export function start(seed: number) {
-  const state = createGame(seed);
+  return createWatch(createGame(seed));
+}
+
+function createWatch(state: SimState) {
+  let view = getPlayerView(state);
   const selection = { target: '', exit: '' };
-  const actions: Action[] = [];
   const notes = new Map<CrewId, Note>();
-  const negatives = new Map<CrewId, number>();
   const lines: Entry[] = [
     { turn: 0, category: 'Station', message: `Station link established. ${ROOMS.length} rooms / ${VENTS.length} vents.` },
     { turn: 0, category: 'Station', message: 'Find and eliminate the Things. Select nearby crew to observe or test.' },
   ];
+  function appendLog(offset: number) {
+    for (const { turn, type, message, subjectId } of view.log.slice(offset)) {
+      lines.push({ turn, message, subject: subjectId, category: categories[type] });
+    }
+  }
+  appendLog(0);
+
   function advance(action: Action) {
-    const offset = state.events.length;
-    const sample = state.bloodTest.targetId;
+    const offset = view.log.length;
     step(state, action);
-    actions.push(action);
-    const events = state.events.slice(offset);
-    const turn = state.turn;
-    if (action.type === 'WAIT') lines.push({ turn, category: 'Station', message: 'Waiting.' });
-    if (action.type === 'OBSERVE' && !events.some(e => e.type === 'OBSERVE')) {
-      lines.push({ turn, category: 'Evidence', subject: action.targetId,
-        message: `${state.crew[action.targetId].name} / Observation inconclusive.` });
-    }
-    // Only approved public event types enter the log, dossiers and report.
-    // Never index by actor. Sabotage events carry a private actor ID.
-    for (const event of events) {
-      const category = categories[event.type];
-      if (!category) continue;
-      const subject = event.targetId;
-      let message = event.message;
-      if (event.type === 'DEATH') {
-        message = subject ? state.crew[subject].name + ' died.' : 'Death reported.';
-      }
-      if (event.type === 'BLOOD_TEST_RESULT' && subject && message.startsWith('NEGATIVE')) {
-        negatives.set(subject, turn);
-      }
-      lines.push({ turn, category, message, subject });
-    }
-    if (sample && !state.bloodTest.targetId && !events.some(e => e.type === 'BLOOD_TEST_RESULT')) {
-      lines.push({ turn, category: 'Alerts', subject: sample,
-        message: `${state.crew[sample].name} / Test interrupted. No result.` });
-    }
+    view = getPlayerView(state);
+    appendLog(offset);
+    return view;
   }
-  // Store inputs, never the engine's private state or raw event stream.
+
   function tape() {
-    return JSON.stringify({ version: 1, interviews: interviews(state), seed: state.seed, selection, actions, notes: [...notes] });
+    // Keep UI annotations outside the simulation payload in the same atomic write.
+    const envelope = JSON.parse(serializeState(state));
+    return JSON.stringify({ ...envelope, ui: { selection, notes: [...notes] } });
   }
-  return { state, selection, advance, lines, notes, negatives, tape };
+  return { seed: state.seed, get view() { return view; }, selection, advance, lines, notes, tape };
 }
 
 export function restore(raw: string) {
   const data = JSON.parse(raw);
-  if (data.version !== 1 || !Number.isInteger(data.seed) || data.seed < 0 || data.seed > 0xffffffff) throw Error();
+  const legacy = data.schema === undefined && data.version === 1;
+  const watch = legacy ? replayLegacy(data) : createWatch(deserializeState(raw));
+  const ui = legacy ? data : data.ui;
+  if (ui === undefined) return watch;
+  if (typeof ui.selection.target !== 'string' || typeof ui.selection.exit !== 'string' ||
+      !Array.isArray(ui.notes)) throw Error();
+  watch.selection.target = ui.selection.target;
+  watch.selection.exit = ui.selection.exit;
+  for (const [id, note] of ui.notes) {
+    if (!watch.view.crew.some(m => m.id === id) || typeof note.text !== 'string' ||
+        note.text.length > 800 || typeof note.flagged !== 'boolean') throw Error();
+    watch.notes.set(id, { text: note.text, flagged: note.flagged });
+  }
+  return watch;
+}
+
+// Pre-schema Station Watch tapes recorded inputs instead of a snapshot.
+function replayLegacy(data: { seed: number; interviews: boolean; actions: Action[] }) {
+  if (!Number.isInteger(data.seed) || data.seed < 0 || data.seed > 0xffffffff) throw Error();
   const watch = start(data.seed);
-  const { state } = watch;
-  if (data.interviews !== interviews(state) || !Array.isArray(data.actions) ||
-      data.actions.length > state.maxTurns || !Array.isArray(data.notes)) throw Error();
-  if (typeof data.selection.target !== 'string' || typeof data.selection.exit !== 'string') throw Error();
-  watch.selection.target = data.selection.target;
-  watch.selection.exit = data.selection.exit;
+  if (data.interviews !== true || !Array.isArray(data.actions) ||
+      data.actions.length > watch.view.maxTurns) throw Error();
   for (const action of data.actions) {
-    if (state.ended) throw Error();
+    if (watch.view.ended) throw Error();
     switch (action.type) {
       case 'MOVE':
         if (!['N','S','E','W'].includes(action.dir)) throw Error();
@@ -92,19 +94,12 @@ export function restore(raw: string) {
       case 'OBSERVE':
       case 'ATTACK':
       case 'BLOOD_TEST_START':
-        if (!state.crewOrder.includes(action.targetId) || action.targetId === 'macready' ||
-            (action.type === 'INTERROGATE' && !interviews(state))) throw Error();
+        if (!watch.view.crew.some(m => m.id === action.targetId && !m.isPlayer)) throw Error();
         break;
       case 'BLOOD_TEST_HEAT': case 'BLOOD_TEST_APPLY': case 'REPAIR_GENERATOR': case 'WAIT': break;
       default: throw Error();
     }
     watch.advance(action);
   }
-  for (const [id, note] of data.notes) {
-    if (!state.crewOrder.includes(id) || typeof note.text !== 'string' ||
-        note.text.length > 800 || typeof note.flagged !== 'boolean') throw Error();
-    watch.notes.set(id, { text: note.text, flagged: note.flagged });
-  }
-  if (watch.tape() !== raw) throw Error();
   return watch;
 }

@@ -46,11 +46,14 @@
           <div>Power<strong id="power"></strong></div>
         </div>
         <div class="meter">Paranoia <meter id="fear" aria-label="Paranoia" max="100"></meter><b id="level"></b></div>
+        <div class="meter" id="social" role="status">
+          <span>Crew mood <b id="mood"></b></span><span>Mutiny <b id="mutiny"></b></span>
+        </div>
       </section>
       <section class="roster">
         <h2>Crew manifest <span id="count"></span></h2>
         <table>
-          <thead><tr><th>Name</th><th>HP</th><th>Location</th><th title="Suspicion">Susp.</th><th>Status</th></tr></thead>
+          <thead><tr><th>Name</th><th>HP</th><th>Location</th><th title="Evidence score out of 100">Evidence</th><th>Status</th></tr></thead>
           <tbody id="crew"></tbody>
         </table>
       </section>
@@ -76,7 +79,9 @@
       <div class="row">
         <select id="target" aria-label="Nearby crew target"></select>
         <button data-key="o">Observe</button>
-        <button data-key="i" hidden>Question</button>
+        <button data-key="i">Question</button>
+        <button data-key="c">Accuse</button>
+        <button data-key="l">Release</button>
         <button data-key="x">Attack</button>
         <button data-key="b">Start test</button>
         <button data-key="h">Heat</button>
@@ -101,12 +106,12 @@
     <p>The last radio check came back in your own voice. You hadn’t touched the transmitter.</p>
     <p>Keep the station warm. Identify and eliminate the Things before the station freezes or the watch ends. A clean sample only clears someone for that moment.</p>
     <p>Start with Garry in the Rec Room. Observe him or draw blood. Select a name in the manifest to review evidence and write notes. Reading costs no turns.</p>
-    <p class="interview" hidden>Question nearby crew with <kbd>I</kbd>. Compare their accounts with other statements and observations.</p>
-    <h3>Local tape</h3>
+    <p>Question nearby crew with <kbd>I</kbd>. Compare their accounts with other statements and observations.</p>
+    <h3>Local tape · v3</h3>
     <p id="slot" role="status"></p>
     <div class="row"><button id="save">Save watch</button><button id="load">Load watch</button></div>
     <button id="undo" hidden>Recover previous watch</button>
-    <p>Saving replaces this browser’s tape. Loading replaces the current watch.</p>
+    <p>Saving replaces this browser’s tape with the full simulation and your notes. Inspecting saved data can reveal hidden identities. Loading replaces the current watch.</p>
     <h3>Receiver</h3>
     <p><label><input type="checkbox" id="plain"> Clear screen / reduce motion</label></p>
     <label><input type="checkbox" id="sound"> Audio cues</label>
@@ -135,14 +140,15 @@
     <article>
       <h3>Read the station map</h3>
       <p>You’re MacReady <b>@</b>. Find and eliminate the Things before the outpost freezes or time runs out.</p>
-      <p>Letters mark living crew. Match them to the manifest. <b>Ch</b> and <b>Co</b> distinguish Childs and Copper. Only an exposed Thing gets a <b>!</b>.</p>
+      <p>Letters mark crew in sight. Remote scans show visit history and visible contacts only. Match them to the manifest. <b>Ch</b> and <b>Co</b> distinguish Childs and Copper. Only an exposed Thing gets a <b>!</b>.</p>
       <p>Each action costs a turn. You can read this manual, change the display or select a target for free.</p>
     </article>
     <article hidden>
       <h3>Move and observe</h3>
       <p>Use the arrow keys or <kbd>N</kbd> north, <kbd>S</kbd> south, <kbd>E</kbd> east and <kbd>W</kbd> west. Each move takes you one square.</p>
       <p>Enter a crew member’s room or stand directly beside them. Choose their name under Command input and press <kbd>O</kbd> to observe.</p>
-      <p>Select a name in the manifest for evidence and notes. <span class="interview" hidden>Press I to question nearby crew. Compare statements across turns. </span>Read the event log and check Susp. in the manifest. Suspicion is a clue. Use a blood test to check it.</p>
+      <p>Select a name in the manifest for evidence and notes. <span>Press I to question nearby crew. Compare statements across turns. </span>Evidence runs from 0 to 100. Higher scores mean more cause for concern. Check with a blood test.</p>
+      <p>Press <kbd>C</kbd> to accuse someone before witnesses. They may restrain the suspect. Press <kbd>L</kbd> to release them. Failed accusations can turn the crew against you. Watch for a mutiny warning.</p>
     </article>
     <article hidden>
       <h3>Jump through a vent</h3>
@@ -170,7 +176,8 @@
       <dl>
         <dt>Arrows / N S E W</dt><dd>Move</dd>
         <dt>V</dt><dd>Jump to selected vent</dd>
-        <dt>O / X</dt><dd>Observe / attack</dd>
+        <dt>O / I / X</dt><dd>Observe / question / attack</dd>
+        <dt>C / L</dt><dd>Accuse / release</dd>
         <dt>B / H / A</dt><dd>Start test / heat / apply</dd>
         <dt>R / .</dt><dd>Repair / wait</dd>
         <dt>M</dt><dd>Briefing, save, load, display and audio</dd>
