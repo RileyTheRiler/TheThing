@@ -1,59 +1,102 @@
 import { describe, expect, it } from 'vitest';
-import { runBotGame, type EndReason } from '../../src/sim';
+import { runBotGame, type BotOptions, type EndReason } from '../../src/sim';
 
 declare const console: { log(...args: unknown[]): void };
 
-const RUNS = 500;
+const RUNS = 1000;
 const MAX_TURNS = 120;
 
-describe('Monte Carlo balance harness (500 seeded bot games)', () => {
-  it('completes 500 seeded runs with zero crashes, zero infinite loops, and deterministic replay', () => {
-    const causes: Record<EndReason, number> = {
-      HUMANS_WIN: 0,
-      THINGS_WIN: 0,
-      MACREADY_DEAD: 0,
-      MACREADY_ASSIMILATED: 0,
-      FROZEN_OUTPOST: 0,
-      TURN_LIMIT: 0,
-    };
+// Balance envelope. Milestone 1 baseline (500 runs) was 25.4% human wins, 29.0 avg turns.
+const MIN_WIN_RATE = 0.15;
+const MAX_WIN_RATE = 0.4;
+const MIN_AVG_TURNS = 15;
+const MAX_AVG_TURNS = 50;
 
-    let totalTurns = 0;
-    let minTurns = Infinity;
-    let maxTurnsSeen = 0;
+interface BatchResult {
+  causes: Record<EndReason, number>;
+  winRate: number;
+  avgTurns: number;
+  minTurns: number;
+  maxTurns: number;
+}
 
-    for (let seed = 1; seed <= RUNS; seed++) {
-      const summary = runBotGame(seed, { maxTurns: MAX_TURNS });
-      expect(summary.turns).toBeGreaterThan(0);
-      expect(summary.turns).toBeLessThanOrEqual(MAX_TURNS);
-      expect(Object.prototype.hasOwnProperty.call(causes, summary.endReason)).toBe(true);
+function runBatch(options: BotOptions): BatchResult {
+  const causes: Record<EndReason, number> = {
+    HUMANS_WIN: 0,
+    THINGS_WIN: 0,
+    MACREADY_DEAD: 0,
+    MACREADY_ASSIMILATED: 0,
+    FROZEN_OUTPOST: 0,
+    TURN_LIMIT: 0,
+  };
+  let totalTurns = 0;
+  let minTurns = Infinity;
+  let maxTurns = 0;
 
-      causes[summary.endReason] += 1;
-      totalTurns += summary.turns;
-      if (summary.turns < minTurns) minTurns = summary.turns;
-      if (summary.turns > maxTurnsSeen) maxTurnsSeen = summary.turns;
+  for (let seed = 1; seed <= RUNS; seed++) {
+    // runBotGame throws on an infinite loop; any throw fails the test (zero crashes).
+    const summary = runBotGame(seed, { maxTurns: MAX_TURNS }, options);
+    expect(summary.turns).toBeGreaterThan(0);
+    expect(summary.turns).toBeLessThanOrEqual(MAX_TURNS);
+    expect(Object.prototype.hasOwnProperty.call(causes, summary.endReason)).toBe(true);
+
+    causes[summary.endReason] += 1;
+    totalTurns += summary.turns;
+    minTurns = Math.min(minTurns, summary.turns);
+    maxTurns = Math.max(maxTurns, summary.turns);
+  }
+
+  return { causes, winRate: causes.HUMANS_WIN / RUNS, avgTurns: totalTurns / RUNS, minTurns, maxTurns };
+}
+
+function report(label: string, r: BatchResult): void {
+  const lines = [
+    '',
+    `=== THE SICK ROSE — MONTE CARLO (${RUNS} SEEDED BOT GAMES, ${label}) ===`,
+    `Human Win Rate : ${(r.winRate * 100).toFixed(1)}% (${r.causes.HUMANS_WIN}/${RUNS})`,
+    `Average Turns  : ${r.avgTurns.toFixed(1)} (min ${r.minTurns}, max ${r.maxTurns})`,
+    'Cause of End   :',
+    ...Object.entries(r.causes).map(
+      ([reason, count]) =>
+        `  - ${reason.padEnd(20)} : ${String(count).padStart(4)} (${((count / RUNS) * 100).toFixed(1)}%)`,
+    ),
+    '',
+  ];
+  console.log(lines.join('\n'));
+}
+
+function assertBalance(r: BatchResult): void {
+  expect(r.causes.TURN_LIMIT).toBe(0);
+  expect(r.winRate).toBeGreaterThanOrEqual(MIN_WIN_RATE);
+  expect(r.winRate).toBeLessThanOrEqual(MAX_WIN_RATE);
+  expect(r.avgTurns).toBeGreaterThanOrEqual(MIN_AVG_TURNS);
+  expect(r.avgTurns).toBeLessThanOrEqual(MAX_AVG_TURNS);
+  // No single loss mode should dominate the outcome space.
+  for (const [reason, count] of Object.entries(r.causes)) {
+    if (reason !== 'HUMANS_WIN') expect(count / RUNS).toBeLessThan(0.6);
+  }
+}
+
+describe(`Monte Carlo balance harness (${RUNS} seeded bot games per mode)`, () => {
+  it('baseline bot: zero crashes, zero TURN_LIMIT stalls, win rate within bounds', () => {
+    const r = runBatch({});
+    report('BASELINE', r);
+    assertBalance(r);
+  });
+
+  it('forensics bot: zero crashes, zero TURN_LIMIT stalls, win rate within bounds', () => {
+    const r = runBatch({ forensics: true });
+    report('FORENSICS', r);
+    assertBalance(r);
+  });
+
+  it('replays deterministically in both modes', () => {
+    for (const options of [{}, { forensics: true }] as BotOptions[]) {
+      for (const seed of [1, 42, 1982]) {
+        expect(runBotGame(seed, { maxTurns: MAX_TURNS }, options)).toEqual(
+          runBotGame(seed, { maxTurns: MAX_TURNS }, options),
+        );
+      }
     }
-
-    // Verify deterministic replay on fixed seed.
-    const replayA = runBotGame(1982, { maxTurns: MAX_TURNS });
-    const replayB = runBotGame(1982, { maxTurns: MAX_TURNS });
-    expect(replayA).toEqual(replayB);
-
-    const winRate = ((causes.HUMANS_WIN / RUNS) * 100).toFixed(1);
-    const avgTurns = (totalTurns / RUNS).toFixed(1);
-
-    const lines = [
-      '',
-      `=== THE SICK ROSE — MONTE CARLO (${RUNS} SEEDED BOT GAMES) ===`,
-      `Human Win Rate : ${winRate}% (${causes.HUMANS_WIN}/${RUNS})`,
-      `Average Turns  : ${avgTurns} (min ${minTurns}, max ${maxTurnsSeen})`,
-      'Cause of End   :',
-      ...Object.entries(causes).map(
-        ([reason, count]) =>
-          `  - ${reason.padEnd(20)} : ${String(count).padStart(3)} (${((count / RUNS) * 100).toFixed(1)}%)`,
-      ),
-      '==============================================================',
-      '',
-    ];
-    console.log(lines.join('\n'));
   });
 });

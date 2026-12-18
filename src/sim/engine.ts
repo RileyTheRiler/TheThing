@@ -7,6 +7,12 @@ import {
 } from './bloodTest';
 import { CREW_IDS, createInitialCrew } from './crew';
 import {
+  applyObserveForensics,
+  createEmptyForensics,
+  interrogate,
+  recordWhereabouts,
+} from './forensics';
+import {
   computeThermalDecay,
   directionToward,
   getNearestVent,
@@ -36,7 +42,7 @@ export function createGame(seed: number, config: SimConfig = {}): SimState {
   const rng = new SeededRng(seed);
   const crew = createInitialCrew(rng, cfg.initialInfectedCount);
 
-  return {
+  const state: SimState = {
     seed,
     rngState: rng.state,
     turn: 0,
@@ -50,10 +56,13 @@ export function createGame(seed: number, config: SimConfig = {}): SimState {
     crew,
     crewOrder: [...CREW_IDS],
     bloodTest: createIdleBloodTest(),
+    forensics: createEmptyForensics(),
     ended: false,
     endReason: null,
     events: [],
   };
+  recordWhereabouts(state);
+  return state;
 }
 
 export function getLivingCrew(state: SimState): CrewMember[] {
@@ -241,7 +250,13 @@ function handlePlayerAction(state: SimState, rng: SeededRng, action: Action): vo
             message: `MacReady observes ${target.name} (${target.infected ? 'subtle anomaly noticed' : 'behavior appears normal'}).`,
           });
         }
+        applyObserveForensics(state, rng, target, roll);
       }
+      break;
+    }
+
+    case 'INTERROGATE': {
+      interrogate(state, rng, action.targetId);
       break;
     }
 
@@ -580,6 +595,9 @@ export function step(state: SimState, action: Action): SimState {
   // 3. Environmental thermal decay & hypothermia.
   applyThermalTick(state);
   finalizeIfEnded(state);
+
+  // 4. Forensic whereabouts ledger (RNG-free, so legacy seeds replay unchanged).
+  recordWhereabouts(state);
 
   state.rngState = rng.state;
   return state;
