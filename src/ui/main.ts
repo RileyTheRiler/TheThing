@@ -185,11 +185,6 @@ function bindActions() {
     const key = action.type === 'MOVE' ? action.dir.toLowerCase() : shortcuts[action.type];
     commands.set(key, action);
   }
-  // The helper suggests only attack for exposed targets. The engine still
-  // accepts questioning any nearby target, including follow-up testimony.
-  if (target.value && !commands.has('i')) {
-    commands.set('i', { type: 'INTERROGATE', targetId: target.value as CrewId });
-  }
   for (const [key, button] of buttons) button.disabled = !commands.has(key);
 }
 
@@ -253,10 +248,23 @@ function guideAction() {
   if (commands.has('k')) tasks.push('[K] Call rescue. Restrain all Things before landing.');
   if (!view.powerOn) tasks.push(`${view.stationTemp}°C. ${buttons.get('r')!.disabled ? 'Reach Generator (SE).' : '[R] Attempt restart.'}`);
   if (test.targetId) tasks.push(dossier(test.targetId).name + (test.phase === 'READY' ? ' / [A] Apply wire now.' : ' / [H] Heat wire. Stay in range.'));
-  if (!tasks.length && selected?.restrained) tasks.push(`[B] Test ${person} or [L] release them.`);
-  if (!tasks.length && !selected?.exposed) tasks.push(target.value ? `[O] Observe ${person}, [I] Question or [B] draw blood.` :
-    destination.value ? 'On vent. Choose an exit and jump [V].' : 'Enter a crew member’s room or move beside them to investigate.');
-  if (selected?.exposed && test.phase === 'IDLE') tasks.unshift(`${person} exposed / [X] Attack.`);
+
+  const question = commands.has('i') && '[I] Question';
+  if (selected?.exposed && test.phase === 'IDLE') {
+    const choices = [commands.has('x') && '[X] Attack', question];
+    tasks.unshift(`${person} exposed / ${choices.filter(Boolean).join(' or ')}.`);
+  } else if (!tasks.length && selected?.restrained) {
+    tasks.push(`[B] Test ${person} or [L] release them.`);
+  } else if (!tasks.length && selected) {
+    const choices = [
+      commands.has('o') && `[O] Observe ${person}`,
+      question,
+      commands.has('b') && '[B] Draw blood',
+    ];
+    tasks.push(choices.filter(Boolean).join(' / ') + '.');
+  } else if (!tasks.length) {
+    tasks.push(destination.value ? 'On vent. Choose an exit and jump [V].' : 'Enter a crew member’s room or move beside them to investigate.');
+  }
   show('orders', view.ended ? 'Review the log or replay this seed.' : tasks.join(' '));
   document.body.classList.toggle('emergency', !view.powerOn);
   byId('phase').classList.toggle('ready', test.phase === 'READY');
