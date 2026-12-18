@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildEvidenceReceipt,
   chooseFairBotAction,
   computeEvidenceScore,
   createGame,
@@ -200,5 +201,40 @@ describe('Fair bot', () => {
     const b = play();
     expect(a.endReason).not.toBe('TURN_LIMIT');
     expect(a).toEqual(b);
+  });
+});
+
+describe('Evidence receipt', () => {
+  it('ranks CONTRADICTION, then TELL, then BLOOD_TEST_RESULT, then the rest; newest first within a rank', () => {
+    const state = staged(['garry']);
+    state.turn = 12;
+    state.forensics.tells.push({ turn: 3, targetId: 'garry', kind: 'LINGUISTIC_SLIP', detail: 'slip' });
+    state.forensics.tells.push({ turn: 7, targetId: 'garry', kind: 'BREATH_VAPOR', detail: 'no vapor' });
+    state.forensics.contradictions.push({ turn: 5, kind: 'TESTIMONY', aboutTurn: 2, crewIds: ['garry', 'blair'], message: 'disagree' });
+    state.forensics.statements.push({ turn: 9, speakerId: 'garry', aboutTurn: 8, claimedRoom: 'lab', claimedCompanions: [], text: '"I was in the lab."' });
+    state.perception.bloodResults.garry = { turn: 2, verdict: 'HUMAN' };
+    state.perception.vaporClears.garry = [10];
+
+    const dossier = getPlayerView(state).crew.find((c) => c.id === 'garry')!;
+    const receipt = buildEvidenceReceipt(dossier);
+    expect(receipt.map((r) => r.kind)).toEqual([
+      'CONTRADICTION',
+      'TELL',
+      'TELL',
+      'BLOOD_TEST_RESULT',
+      'VAPOR_CLEAR',
+      'STATEMENT',
+    ]);
+    expect(receipt[1]!.turn).toBe(7);
+    expect(receipt[1]!.weight).toBe(30);
+    expect(receipt[0]!.weight).toBe(12);
+    // Blair's dossier shows the shared TESTIMONY contradiction too.
+    const blair = getPlayerView(state).crew.find((c) => c.id === 'blair')!;
+    expect(buildEvidenceReceipt(blair).map((r) => r.kind)).toEqual(['CONTRADICTION']);
+  });
+
+  it('is empty for a crew member with no evidence', () => {
+    const view = getPlayerView(staged(['garry']));
+    expect(buildEvidenceReceipt(view.crew.find((c) => c.id === 'norris')!)).toEqual([]);
   });
 });
