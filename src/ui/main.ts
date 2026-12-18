@@ -1,11 +1,12 @@
 import { getLivingCrew } from '../sim/engine';
 import { WIRE_READY_TEMP } from '../sim/bloodTest';
 import {
-  MAP_HEIGHT, MAP_WIDTH, ROOMS, VENTS, VENT_BY_ID, getLocalTemperature,
+  ROOM_BY_ID, MAP_HEIGHT, MAP_WIDTH, ROOMS, VENTS, VENT_BY_ID, getLocalTemperature,
   getRoomIdAt, getRoomNameAt, getVentAt, inBounds, inSameRoomOrAdjacent, stepCoord,
 } from '../sim/map';
 import type { Action, Coord, CrewId, CrewMember, Direction, EndReason } from '../sim/types';
 
+import { timeline } from './timeline';
 import { start, restore, interviews, type Entry } from './watch';
 
 const byId = (id: string) => document.getElementById(id)!;
@@ -159,7 +160,31 @@ function render() {
   buttons.get('b')!.disabled = !target.value || test.phase !== 'IDLE';
   buttons.get('h')!.disabled = test.phase !== 'HEATING';
   buttons.get('a')!.disabled = test.phase !== 'READY';
+  const lastSample = watch.lastSample;
+  byId('sample').hidden = !lastSample;
+  if (test.targetId && !state.ended) {
+    const next = test.phase === 'READY' ? '[A] Apply before it cools.' : '[H] Heat again. Leaving range cancels the test.';
+    show('sample', `Sample / ${state.crew[test.targetId].name} · ${test.wireTemp}/${WIRE_READY_TEMP}°C · ${next}`);
+  } else if (lastSample) {
+    show('sample', `Last sample / T${pad(lastSample.turn)} · ${lastSample.message}`);
+  }
   guideAction();
+}
+
+const locate = byId('locate');
+locate.onclick = () => {
+  document.querySelector<HTMLButtonElement>('.views [data-view="map"]')!.click();
+  sector.value = 'generator';
+  inspect();
+  buttons.get(state.crew.macready.pos.x < ROOM_BY_ID.generator.x1 ? 'e' : 's')!.focus();
+  grid.scrollIntoView({ block: 'center' });
+};
+
+function bearing({ x, y }: Coord) {
+  const room = ROOM_BY_ID.generator;
+  const east = Math.max(0, room.x1 - x);
+  const south = Math.max(0, room.y1 - y);
+  return [east && `E × ${east}`, south && `S × ${south}`].filter(Boolean).join(' / ');
 }
 
 function guideAction() {
@@ -169,7 +194,8 @@ function guideAction() {
   show('signal', state.ended ? 'Watch closed' : !state.powerOn ? 'Power failure' :
     test.phase !== 'IDLE' ? 'Blood test' : 'Night watch');
   const tasks: string[] = [];
-  if (!state.powerOn) tasks.push(`${state.stationTemp}°C / Freeze at ${state.freezeTemp}°C. ${buttons.get('r')!.disabled ? 'Reach Generator (SE).' : '[R] Attempt restart.'}`);
+  locate.hidden = state.ended || state.powerOn || !buttons.get('r')!.disabled;
+  if (!state.powerOn) tasks.push(`${state.stationTemp}°C / Freeze at ${state.freezeTemp}°C. ${buttons.get('r')!.disabled ? 'Generator: ' + bearing(state.crew.macready.pos) + '.' : '[R] Attempt restart.'}`);
   if (test.targetId) tasks.push(state.crew[test.targetId].name + (test.phase === 'READY' ? ' / [A] Apply wire now.' : ' / [H] Heat wire. Stay in range.'));
   if (!tasks.length && !state.crew[target.value as CrewId]?.exposed) tasks.push(target.value ? `[O] Observe ${person} or [B] draw blood. Select a name for case notes.` :
     destination.value ? 'On vent. Choose an exit and jump [V].' : 'Enter a crew member’s room or move beside them to investigate.');
@@ -286,8 +312,12 @@ document.addEventListener('keydown', event => {
   }
   if (document.querySelector('dialog[open]') || event.target instanceof HTMLInputElement ||
       event.target instanceof HTMLTextAreaElement) return;
-  if (event.target instanceof HTMLSelectElement && (event.target === sector || event.target === filter)) {
+  if (event.target instanceof HTMLSelectElement) {
     if (event.key === 'Escape') event.target.blur();
+    return;
+  }
+  if (event.key.toLowerCase() === 'l') {
+    ledger.show();
     return;
   }
   if (event.key.toLowerCase() === 'm') {
@@ -299,7 +329,6 @@ document.addEventListener('keydown', event => {
     byId('help').click();
     return;
   }
-  if (event.target instanceof HTMLSelectElement && event.key.startsWith('Arrow')) return;
   const key = arrows[event.key] ?? event.key.toLowerCase();
   if (key === 'g') form.requestSubmit();
   else if (buttons.has(key)) {
@@ -322,12 +351,19 @@ for (const view of views) {
   };
 }
 
+const ledger = timeline(() => watch, openFile);
+byId('ledger').onclick = () => ledger.show();
+
 function openFile(id: CrewId) {
+  byId('trace').onclick = () => {
+    file.close();
+    ledger.show(id);
+  };
   const member = state.crew[id];
   show('identity', member.name);
   show('bio', member.role);
   show('last', `${getRoomNameAt(member.pos)} / ${position(member.pos)} · ${member.alive ? member.hp + ' HP' : 'Dead'} · Suspicion ${member.suspicion}%`);
-  const entries = watch.lines.filter(e => e.subject === id && e.category !== 'Station');
+  const entries = watch.lines.filter(e => e.subject === id);
   const history = byId('history');
   history.replaceChildren();
   if (!entries.length) history.textContent = 'No reports on file.';
@@ -342,6 +378,7 @@ function openFile(id: CrewId) {
     target.value = id;
     guideAction();
     file.close();
+    ledger.panel.close();
     target.focus();
   };
   file.showModal();
@@ -414,7 +451,9 @@ function rememberSelection() {
 byId('undo').onclick = () => {
   if (!previous) return;
   menu.close();
-  initialize(previous);
+  const recovered = previous;
+  previous = undefined;
+  initialize(recovered);
 };
 
 const slotKey = 'rose.watch.v1';
@@ -442,7 +481,21 @@ byId('brief').onclick = () => {
 byId('save').onclick = () => {
   try {
     rememberSelection();
-    localStorage.setItem(slotKey, watch.tape());
+    const next = watch.tape();
+    restore(next);
+    const raw = localStorage.getItem(slotKey);
+    if (raw !== null && raw !== next) {
+      let label = 'unreadable or incompatible tape';
+      try {
+        const saved = restore(raw).state;
+        label = `seed ${saved.seed}, turn ${saved.turn} and all its notes`;
+      } catch {
+        // An older engine's tape may still be valuable to its owner.
+      }
+      if (!confirm(`Erase ${label}? Replace with seed ${state.seed}, turn ${state.turn}?`)) return;
+      if (localStorage.getItem(slotKey) !== raw) return show('slot', 'Tape changed. Reopen Station to check it.');
+    }
+    localStorage.setItem(slotKey, next);
     checkTape();
     if (!load.disabled) show('slot', 'Saved / ' + byId('slot').textContent);
   } catch {
@@ -464,7 +517,7 @@ load.onclick = () => {
 function initialize(nextWatch: typeof watch) {
   if (nextWatch !== watch) {
     rememberSelection();
-    previous = state.turn || watch.notes.size ? watch : undefined;
+    if (state.turn || watch.notes.size) previous = watch;
     byId('undo').hidden = !previous;
   }
   watch = nextWatch;

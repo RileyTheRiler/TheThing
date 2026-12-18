@@ -8,6 +8,7 @@ export interface Entry {
   message: string;
   category: Category;
   subject?: CrewId;
+  sample?: boolean;
 }
 export interface Note { text: string; flagged: boolean }
 export const interviews = (state: SimState) => 'forensics' in state;
@@ -30,7 +31,9 @@ export function start(seed: number) {
     { turn: 0, category: 'Station', message: `Station link established. ${ROOMS.length} rooms / ${VENTS.length} vents.` },
     { turn: 0, category: 'Station', message: 'Find and eliminate the Things. Select nearby crew to observe or test.' },
   ];
+  let lastSample: Entry | undefined;
   function advance(action: Action) {
+    const first = lines.length;
     const offset = state.events.length;
     const sample = state.bloodTest.targetId;
     step(state, action);
@@ -54,19 +57,23 @@ export function start(seed: number) {
       }
       if (event.type === 'BLOOD_TEST_RESULT' && subject && message.startsWith('NEGATIVE')) {
         negatives.set(subject, turn);
+        message = `NEGATIVE. ${state.crew[subject].name}’s blood hisses normally. Human at the time of the test.`;
       }
-      lines.push({ turn, category, message, subject });
+      lines.push({ turn, category, message, subject, sample: event.type.startsWith('BLOOD_TEST_') });
     }
     if (sample && !state.bloodTest.targetId && !events.some(e => e.type === 'BLOOD_TEST_RESULT')) {
-      lines.push({ turn, category: 'Alerts', subject: sample,
+      lines.push({ turn, category: 'Alerts', subject: sample, sample: true,
         message: `${state.crew[sample].name} / Test interrupted. No result.` });
+    }
+    for (const line of lines.slice(first)) {
+      if (line.sample) lastSample = line;
     }
   }
   // Store inputs, never the engine's private state or raw event stream.
   function tape() {
     return JSON.stringify({ version: 1, interviews: interviews(state), seed: state.seed, selection, actions, notes: [...notes] });
   }
-  return { state, selection, advance, lines, notes, negatives, tape };
+  return { state, selection, advance, lines, notes, negatives, tape, get lastSample() { return lastSample; } };
 }
 
 export function restore(raw: string) {

@@ -293,3 +293,31 @@ body.plain::after { display: none }
 #boot { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 10px; background: var(--fill); font-size: 13px }
 #undo { width: 100%; margin-top: 8px }
 #dispatch { color: var(--bright) }
+
+#sample, #locate {
+  width: 100%;
+  padding: 7px 12px;
+  font-size: 13px;
+  background: var(--fill);
+  color: var(--bright);
+}
+#sample { text-transform: none; border-left: 3px solid var(--bright) }
+#timeline { width: min(94%, 680px) }
+.selectors { display: flex; gap: 8px }
+.selectors select { flex: 1; min-width: 0; min-height: 40px }
+#matches { font-size: 13px }
+#records { height: 48dvh; overflow: auto; scrollbar-color: var(--line) var(--bg) }
+#records h3 { margin: 0; padding: 4px 8px; background: var(--fill); letter-spacing: .12em }
+#records div { margin: 8px 0; padding: 0 8px; font-size: 14px }
+#records button { padding: 4px 8px; font-size: 12px }
+@media (max-width: 760px) {
+  nav { display: grid; grid-template-columns: 1fr 1fr; gap: 4px }
+  nav button, .views button, #records button, #locate { min-height: 40px }
+  #timeline .paper { padding: 10px }
+  #file footer { flex-wrap: wrap; gap: 4px }
+  #file footer button { font-size: 12px }
+  .emergency #bulletin { flex-wrap: wrap; gap: 2px }
+  .emergency #orders { padding-inline: 8px }
+}
+#records summary { padding: 8px; font-size: 13px; cursor: pointer }
+#records details { border-top: 1px dashed var(--line); margin-bottom: 8px }

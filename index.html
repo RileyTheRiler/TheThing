@@ -16,6 +16,7 @@
     </svg>
     <div><h1>The Sick Rose</h1>U.S. Outpost 31 / Antarctica / 1982</div>
     <nav aria-label="Terminal">
+      <button id="ledger" aria-haspopup="dialog" aria-controls="timeline"><kbd>L</kbd> Timeline</button>
       <button id="menu" aria-haspopup="dialog"><kbd>M</kbd> Station</button>
       <button id="help" aria-haspopup="dialog" aria-controls="guide"><kbd>?</kbd> Walkthrough</button>
       <button id="theme" aria-label="Toggle amber phosphor" aria-pressed="false">Green / Amber</button>
@@ -24,6 +25,7 @@
   <div class="receiver">
     <div id="boot" hidden><span id="carrier"></span><button id="skip">Skip</button></div>
     <div id="bulletin" role="status"><b id="signal"></b><span id="orders"></span></div>
+    <button id="locate" hidden>Locate generator</button>
   </div>
   <div class="views" aria-label="Station views">
     <button aria-pressed="true" data-view="map">Map</button>
@@ -83,6 +85,7 @@
         <button data-key="a">Apply</button>
       </div>
     </fieldset>
+    <div id="sample" role="status" hidden></div>
     <div id="receipt" role="status"></div>
   </section>
   <section class="radio">
@@ -106,12 +109,27 @@
     <p id="slot" role="status"></p>
     <div class="row"><button id="save">Save watch</button><button id="load">Load watch</button></div>
     <button id="undo" hidden>Recover previous watch</button>
-    <p>Saving replaces this browser’s tape. Loading replaces the current watch.</p>
+    <p>One local tape. Confirm before replacing it. Recover the last watch here before closing this tab.</p>
     <h3>Receiver</h3>
     <p><label><input type="checkbox" id="plain"> Clear screen / reduce motion</label></p>
     <label><input type="checkbox" id="sound"> Audio cues</label>
   </div>
   <footer><button id="brief">Field manual</button><button data-close autofocus>Resume</button></footer>
+</dialog>
+<dialog id="timeline" aria-labelledby="timeline-title">
+  <h2 id="timeline-title">Investigation timeline</h2>
+  <div class="paper">
+    <div class="selectors">
+      <select id="subject" aria-label="Filter by crew member" autofocus></select>
+      <select id="kind" aria-label="Filter by record type">
+        <option value="">All records</option><option>Evidence</option><option>Blood tests</option>
+        <option>Alerts</option><option>Movement</option><option>Station</option>
+      </select>
+    </div>
+    <p id="matches" role="status"></p>
+    <div id="records" tabindex="0" aria-label="Records by turn" role="region"></div>
+  </div>
+  <footer><button id="clear-ledger">All records</button><button data-close>Esc Close</button></footer>
 </dialog>
 <dialog id="file" aria-labelledby="file-title">
   <h2 id="file-title">Crew file <span id="identity"></span></h2>
@@ -122,7 +140,7 @@
     <textarea id="notes" rows="3" maxlength="800"></textarea>
     <label><input type="checkbox" id="flag"> Mark for follow-up (*)</label>
   </div>
-  <footer><button id="pick">Select target</button><button data-close>Close file</button></footer>
+  <footer><button id="trace">Timeline</button><button id="pick">Select target</button><button data-close>Close file</button></footer>
 </dialog>
 <dialog id="report" aria-labelledby="outcome">
   <h2 id="outcome">Incident report</h2>
