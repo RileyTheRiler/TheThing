@@ -22,9 +22,27 @@ export type EndDetail = 'RESCUED' | 'RESCUE_CONTAMINATED';
 
 export const RESCUE_DELAY = 20;
 
+/**
+ * Last turn a rescue call can still bring a helicopter in before the watch ends
+ * (`maxTurns`). Later calls are refused over the radio, so a called rescue can
+ * never run the game into TURN_LIMIT.
+ */
+export function rescueCallDeadline(maxTurns: number): number {
+  return maxTurns - RESCUE_DELAY;
+}
+
 export function callRescue(state: SimState): boolean {
   const s = state.station;
   if (getRoomIdAt(state.crew.macready.pos) !== 'radio_room' || s.radio !== 'ONLINE' || s.rescueEta !== null) {
+    return false;
+  }
+  if (state.turn > rescueCallDeadline(state.maxTurns)) {
+    state.events.push({
+      turn: state.turn,
+      type: 'REPAIR',
+      actorId: 'macready',
+      message: 'MacReady raises McMurdo, but no helicopter can reach Outpost 31 before the watch ends.',
+    });
     return false;
   }
   s.rescueEta = state.turn + RESCUE_DELAY;
@@ -37,28 +55,43 @@ export function callRescue(state: SimState): boolean {
   return true;
 }
 
-/** Holds the helicopter off while a blizzard blows. RNG-free; call once per turn. */
+/**
+ * Holds the helicopter off while a blizzard blows. RNG-free; call once per turn.
+ * The pilot will not wait past the end of the watch: a storm never pushes the
+ * landing beyond `maxTurns`.
+ */
 export function delayRescueForStorm(state: SimState): void {
   const s = state.station;
-  if (s.rescueEta !== null && s.stormActive && state.turn >= s.rescueEta - 1) {
+  if (s.rescueEta !== null && s.stormActive && state.turn >= s.rescueEta - 1 && s.rescueEta < state.maxTurns) {
     s.rescueEta += 1;
   }
 }
 
 /**
- * If the helicopter is landing this turn, decides the ending and records the
- * detail. Returns null if no rescue is landing.
+ * Which helicopter ending happens if the rescue lands this turn, or null if no
+ * rescue is landing. Pure: the engine records `endDetail` when it ends the game.
  */
-export function rescueArrivalOutcome(state: SimState): EndReason | null {
+export function rescueArrivalDetail(state: SimState): EndDetail | null {
   const eta = state.station.rescueEta;
   if (eta === null || state.turn < eta) return null;
   const looseThings = state.crewOrder.some((id) => {
     const m = state.crew[id];
     return m.alive && m.infected && state.social.restrained[id] === undefined;
   });
-  state.endDetail = looseThings ? 'RESCUE_CONTAMINATED' : 'RESCUED';
-  return looseThings ? 'THINGS_WIN' : 'HUMANS_WIN';
+  return looseThings ? 'RESCUE_CONTAMINATED' : 'RESCUED';
 }
+
+/** The EndReason a rescue landing this turn produces (null if none). Pure. */
+export function rescueArrivalOutcome(state: SimState): EndReason | null {
+  const detail = rescueArrivalDetail(state);
+  return detail === null ? null : END_REASON_FOR_DETAIL[detail];
+}
+
+/** The EndReason each EndDetail refines. */
+export const END_REASON_FOR_DETAIL: Readonly<Record<EndDetail, EndReason>> = Object.freeze({
+  RESCUED: 'HUMANS_WIN',
+  RESCUE_CONTAMINATED: 'THINGS_WIN',
+});
 
 // ---------------------------------------------------------------------------
 // Legal actions (from the PlayerView only)
@@ -114,7 +147,9 @@ export function getAvailableActions(view: PlayerView): ActionOption[] {
 
   const st = view.station;
   if (me.room === 'generator') {
-    if (!view.powerOn) add({ type: 'REPAIR_GENERATOR' }, 'Restart the generator');
+    // The gauge is read every turn MacReady stands here: a dry tank can't be restarted.
+    const knownDry = st.readings.fuel !== null && st.readings.fuel.value === 0;
+    if (!view.powerOn && !knownDry) add({ type: 'REPAIR_GENERATOR' }, 'Restart the generator');
     if (st.carryingFuel) add({ type: 'REFUEL' }, 'Pour fuel into the generator');
   }
   if (me.room === 'storage' && !st.carryingFuel && (st.readings.fuelDrums?.value ?? 1) > 0) {
@@ -123,7 +158,9 @@ export function getAvailableActions(view: PlayerView): ActionOption[] {
   if (me.room === 'radio_room') {
     const radio = st.readings.radio?.value;
     if (radio === 'SABOTAGED') add({ type: 'REPAIR_RADIO' }, 'Repair the radio');
-    if (radio === 'ONLINE' && st.rescueEta === null) add({ type: 'CALL_RESCUE' }, 'Call McMurdo for rescue');
+    if (radio === 'ONLINE' && st.rescueEta === null && view.turn + 1 <= rescueCallDeadline(view.maxTurns)) {
+      add({ type: 'CALL_RESCUE' }, 'Call McMurdo for rescue');
+    }
   }
 
   add({ type: 'WAIT' }, 'Wait');
@@ -253,8 +290,11 @@ export function getEndgameReport(state: SimState): EndgameReport {
 
 export type DifficultyName = 'easy' | 'normal' | 'hard';
 
-export const DIFFICULTY_PRESETS: Record<DifficultyName, SimConfig> = {
-  easy: { initialInfectedCount: 1, adversary: 'classic', maxTurns: 150 },
-  normal: { initialInfectedCount: 2, adversary: 'classic', maxTurns: 120 },
-  hard: { initialInfectedCount: 3, adversary: 'adaptive', maxTurns: 120 },
-};
+export const DIFFICULTY_NAMES: readonly DifficultyName[] = Object.freeze(['easy', 'normal', 'hard'] as const);
+
+/** Frozen: spread a preset (`{ ...DIFFICULTY_PRESETS.hard }`) before changing it. */
+export const DIFFICULTY_PRESETS: Readonly<Record<DifficultyName, Readonly<SimConfig>>> = Object.freeze({
+  easy: Object.freeze({ initialInfectedCount: 1, adversary: 'classic', maxTurns: 150 }),
+  normal: Object.freeze({ initialInfectedCount: 2, adversary: 'classic', maxTurns: 120 }),
+  hard: Object.freeze({ initialInfectedCount: 3, adversary: 'adaptive', maxTurns: 120 }),
+});
