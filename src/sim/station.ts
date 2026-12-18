@@ -46,19 +46,33 @@ export const STORM_GAP = [14, 24] as const;
 export const STORM_LENGTH = [5, 9] as const;
 const WEATHER_SALT = 0x5eed_b112;
 
-export function createStation(seed: number): StationState {
+/**
+ * A fresh station for `seed`. With `atTurn > 0` (used when migrating pre-v5 saves
+ * that had no station), the seeded storm schedule is fast-forwarded through turn
+ * `atTurn`, so the weather matches what a v5+ game of that seed would have had.
+ * Fuel, drums and the radio start fresh: older saves carry no history for them.
+ */
+export function createStation(seed: number, atTurn = 0): StationState {
   const weather = new SeededRng((seed ^ WEATHER_SALT) >>> 0);
-  const firstStorm = weather.nextInt(STORM_GAP[0], STORM_GAP[1]);
-  return {
+  const station: StationState = {
     fuel: FUEL_START,
     fuelDrums: FUEL_DRUMS_START,
     carryingFuel: false,
     radio: 'ONLINE',
     stormActive: false,
-    stormChangeTurn: firstStorm,
+    stormChangeTurn: weather.nextInt(STORM_GAP[0], STORM_GAP[1]),
     weatherRngState: weather.state,
     rescueEta: null,
   };
+  // Same transitions advanceWeather makes, one per schedule change up to atTurn.
+  while (station.stormChangeTurn <= atTurn) {
+    const at = station.stormChangeTurn;
+    station.stormActive = !station.stormActive;
+    station.stormChangeTurn =
+      at + (station.stormActive ? weather.nextInt(STORM_LENGTH[0], STORM_LENGTH[1]) : weather.nextInt(STORM_GAP[0], STORM_GAP[1]));
+  }
+  station.weatherRngState = weather.state;
+  return station;
 }
 
 /**
