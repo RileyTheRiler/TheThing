@@ -1,0 +1,215 @@
+// Guided on-screen tour. Pure view layer: it only reads layout, never the simulation.
+
+export const TUTORIAL_KEY = 'rose.tutorial.v1';
+
+type View = 'map' | 'crew' | 'radio';
+interface Step {
+  title: string;
+  text: string;
+  /** CSS selector of the element to spotlight. Omit for a centered card. */
+  target?: string;
+  /** Narrow screens show one panel at a time: switch to the one holding the target. */
+  view?: View;
+}
+
+export const STEPS: Step[] = [
+  {
+    title: 'Welcome to Outpost 31',
+    text: 'Winter, 1982. You are MacReady. Something that imitates people is loose among the crew. Find and eliminate every Thing before the station freezes or the watch runs out. This tour points out each part of the terminal. Use Next and Back, or the arrow keys. Esc leaves the tour at any time.',
+  },
+  {
+    title: 'Orders',
+    target: '#bulletin',
+    text: 'The orders line suggests your next useful action, with its key in [brackets]. When you are unsure what to do, read this first.',
+  },
+  {
+    title: 'Station map',
+    target: '.map',
+    view: 'map',
+    text: 'The outpost is a 20 × 20 grid of ten rooms. You are the bright @. Letters are crew you can see (Ch is Childs, Co is Copper). A boxed + is a vent you can crawl through. A ! marks an exposed Thing.',
+  },
+  {
+    title: 'Room scan',
+    target: '.scan',
+    view: 'map',
+    text: 'Click a room on the map, or pick one here, to read it remotely: its last visit, who you can see inside and where its vents are. Scanning costs no turn.',
+  },
+  {
+    title: 'Telemetry',
+    target: '.readouts > section:first-child',
+    view: 'map',
+    text: 'The turn counter, station and local temperature, and generator power. Fuel, drums and radio show the last reading you took in person, with the turn it was read. Weather warns of blizzards and Rescue shows the helicopter ETA.',
+  },
+  {
+    title: 'Paranoia and crew mood',
+    target: '.readouts > section:first-child .meter',
+    view: 'map',
+    text: 'Paranoia rises when you hurt humans or things go wrong. Crew mood and Mutiny track how far the others trust you. If they lose faith they may tie you up.',
+  },
+  {
+    title: 'Crew manifest',
+    target: '.roster',
+    view: 'crew',
+    text: 'Everyone at the station. Evidence is a 0 to 100 score: higher means more cause for concern. Status shows blood test verdicts and restraints. Select a name to open their file, read evidence and keep private notes.',
+  },
+  {
+    title: 'Blood test',
+    target: '.readouts > section:last-child',
+    view: 'map',
+    text: 'The only sure test. Draw blood from a nearby crew member [B], heat the copper wire [H] until it reads READY, then apply it [A]. A clean result only clears someone for that moment.',
+  },
+  {
+    title: 'Moving',
+    target: '#controls > .row:nth-of-type(1)',
+    view: 'map',
+    text: 'Move one square with the arrows or N, S, E, W. Standing on a vent lets you pick an exit and jump [V]. Wait [.] passes a turn. Every action here costs one turn.',
+  },
+  {
+    title: 'Investigating',
+    target: '#controls > .row:nth-of-type(2)',
+    view: 'map',
+    text: 'Pick a nearby crew member in the target menu, then Observe [O], Question [I], Accuse [C] before witnesses, Release [L], Attack [X] or run the blood test. Buttons light up only when the action is possible.',
+  },
+  {
+    title: 'Keeping the station alive',
+    target: '#controls > .row:nth-of-type(3)',
+    view: 'map',
+    text: 'Fetch fuel [F] in Storage and refuel [U] at the Generator. Repair the generator [R] after a blackout. In the Radio Room repair the radio [P] or call rescue [K]. Calling is final: restrain every Thing before the helicopter lands.',
+  },
+  {
+    title: 'Last result',
+    target: '#receipt',
+    text: 'After each action the most important thing that just happened is printed here.',
+  },
+  {
+    title: 'Event log and timeline',
+    target: '.radio',
+    view: 'radio',
+    text: 'Every transmission of the watch, newest at the bottom. Filter it by Evidence, Alerts or Movement. Timeline [T] lines up statements and sightings by turn so you can catch contradictions.',
+  },
+  {
+    title: 'New game',
+    target: 'main > form',
+    text: 'Choose a difficulty, toggle Adaptive Things and set a seed, then start a new game [G]. The same seed always plays out the same way.',
+  },
+  {
+    title: 'Terminal menu',
+    target: 'header nav',
+    text: 'Station [M] holds the briefing, save and load, display and audio, and the tutorial switch. Walkthrough [?] opens the field manual. Green / Amber changes the phosphor. Tutorial replays this tour.',
+  },
+  {
+    title: 'How to play',
+    text: 'Get close to crew, observe and question them, and compare their stories. Confirm suspicions with blood tests, then restrain or kill what you expose. Keep the generator fueled so the outpost doesn’t freeze. You can turn this tour off below, and back on from Station [M].',
+  },
+];
+
+function storedPreference(): boolean {
+  try {
+    return localStorage.getItem(TUTORIAL_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+export function createTutorial() {
+  const panel = document.getElementById('tutorial') as HTMLDialogElement;
+  const spot = panel.querySelector<HTMLElement>('.spot')!;
+  const card = panel.querySelector<HTMLElement>('.coach')!;
+  const title = document.getElementById('tutorial-title')!;
+  const count = document.getElementById('tutorial-step')!;
+  const text = document.getElementById('tutorial-text')!;
+  const back = document.getElementById('tutorial-back') as HTMLButtonElement;
+  const next = document.getElementById('tutorial-next') as HTMLButtonElement;
+  const auto = document.getElementById('tutorial-auto') as HTMLInputElement;
+  const pref = document.getElementById('tutorial-pref') as HTMLInputElement;
+  let index = 0;
+  let held: HTMLElement | null = null;
+
+  function setEnabled(on: boolean) {
+    auto.checked = pref.checked = on;
+    try {
+      localStorage.setItem(TUTORIAL_KEY, on ? 'on' : 'off');
+    } catch { /* storage blocked: the switch still works for this visit */ }
+  }
+  auto.onchange = () => setEnabled(auto.checked);
+  pref.onchange = () => setEnabled(pref.checked);
+  auto.checked = pref.checked = storedPreference();
+
+  function place() {
+    const step = STEPS[index]!;
+    const element = step.target ? document.querySelector<HTMLElement>(step.target) : null;
+    const rect = element?.getBoundingClientRect();
+    const visible = rect && rect.width > 0 && rect.height > 0;
+    panel.classList.toggle('centered', !visible);
+    spot.hidden = !visible;
+    card.style.top = card.style.bottom = card.style.left = card.style.translate = '';
+    if (!visible) return;
+    const margin = 4;
+    spot.style.left = `${rect.left - margin}px`;
+    spot.style.top = `${rect.top - margin}px`;
+    spot.style.width = `${rect.width + margin * 2}px`;
+    spot.style.height = `${rect.height + margin * 2}px`;
+    // Keep the card clear of the spotlight: below it, above it, or beside a tall target.
+    const gap = 16;
+    const width = card.offsetWidth;
+    const height = card.offsetHeight;
+    const below = innerHeight - rect.bottom;
+    const fitsVertically = below >= height + gap || rect.top >= height + gap;
+    const right = innerWidth - rect.right;
+    if (!fitsVertically && Math.max(rect.left, right) >= width + gap) {
+      const left = right >= width + gap ? rect.right + gap : rect.left - gap - width;
+      const middle = rect.top + rect.height / 2 - height / 2;
+      card.style.translate = 'none';
+      card.style.left = `${left}px`;
+      card.style.top = `${Math.max(8, Math.min(middle, innerHeight - height - 8))}px`;
+    } else if (below >= height + gap || below >= rect.top) {
+      card.style.top = `${Math.min(rect.bottom + 12, innerHeight - card.offsetHeight - 8)}px`;
+    } else {
+      card.style.bottom = `${Math.min(innerHeight - rect.top + 12, innerHeight - card.offsetHeight - 8)}px`;
+    }
+  }
+
+  function go(to: number) {
+    index = Math.max(0, Math.min(STEPS.length - 1, to));
+    const step = STEPS[index]!;
+    held?.classList.remove('tutorial-target');
+    if (step.view) document.querySelector<HTMLButtonElement>(`button[data-view="${step.view}"]`)?.click();
+    held = step.target ? document.querySelector<HTMLElement>(step.target) : null;
+    held?.classList.add('tutorial-target');
+    held?.scrollIntoView({ block: 'center', inline: 'nearest' });
+    panel.dataset.step = String(index + 1);
+    title.textContent = step.title;
+    text.textContent = step.text;
+    count.textContent = `${index + 1} / ${STEPS.length}`;
+    back.disabled = index === 0;
+    next.textContent = index === STEPS.length - 1 ? 'Done' : 'Next →';
+    place();
+  }
+
+  back.onclick = () => go(index - 1);
+  next.onclick = () => (index === STEPS.length - 1 ? panel.close() : go(index + 1));
+  document.getElementById('tutorial-skip')!.onclick = () => panel.close();
+  panel.addEventListener('keydown', event => {
+    if (event.target instanceof HTMLInputElement) return;
+    if (event.key === 'ArrowRight') next.click();
+    else if (event.key === 'ArrowLeft' && !back.disabled) back.click();
+  });
+  panel.addEventListener('close', () => {
+    held?.classList.remove('tutorial-target');
+    held = null;
+    document.querySelector<HTMLButtonElement>('button[data-view="map"]')?.click();
+    scrollTo({ top: 0 });
+  });
+  addEventListener('resize', () => panel.open && place());
+  addEventListener('scroll', () => panel.open && place(), { passive: true });
+
+  function show() {
+    for (const open of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) open.close();
+    auto.checked = storedPreference();
+    panel.showModal();
+    go(0);
+    next.focus();
+  }
+
+  return { panel, show, enabled: storedPreference };
+}
