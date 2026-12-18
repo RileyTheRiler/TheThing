@@ -4,7 +4,7 @@ import {
   MAP_HEIGHT, MAP_WIDTH, ROOMS, VENTS, VENT_BY_ID, getLocalTemperature,
   getRoomIdAt, getRoomNameAt, getVentAt, inBounds, inSameRoomOrAdjacent, stepCoord,
 } from '../sim/map';
-import type { Action, Coord, CrewId, CrewMember, Direction } from '../sim/types';
+import type { Action, Coord, CrewId, CrewMember, Direction, EndReason } from '../sim/types';
 
 import { start, restore, interviews, type Entry } from './watch';
 
@@ -353,10 +353,21 @@ file.onclose = () => {
   if (index >= 0) byId('crew').querySelectorAll('button')[index]?.focus();
 };
 
+const endings: Record<EndReason, [string, string]> = {
+  HUMANS_WIN: ['Containment confirmed', 'The outpost is clear. For the first time all night, you can turn your back on the door.'],
+  THINGS_WIN: ['Station lost', 'No human crew remain. The radio is still transmitting.'],
+  MACREADY_DEAD: ['MacReady killed', 'Your last transmission cuts off in the middle of a word.'],
+  MACREADY_ASSIMILATED: ['MacReady assimilated', 'You hear your own voice calling the others inside. You didn’t say a word.'],
+  FROZEN_OUTPOST: ['Outpost frozen', 'The temperature trace ends here. The pen froze against the paper.'],
+  TURN_LIMIT: ['Watch expired', 'Time ran out before you could clear the outpost. Containment remains unconfirmed.'],
+};
 function incident() {
-  show('verdict', state.endReason?.replaceAll('_', ' ') ?? '');
-  const evidence = watch.lines.filter(e => e.category === 'Evidence');
-  show('summary', `Seed ${state.seed} / ${state.turn} turns / ${getLivingCrew(state).length} alive / ${state.stationTemp}°C / ${evidence.length} evidence entries`);
+  if (!state.endReason) return;
+  const [title, message] = endings[state.endReason];
+  show('verdict', title);
+  show('dispatch', message);
+  const results = watch.lines.filter(e => e.category === 'Evidence' && /^(POSITIVE|NEGATIVE)/.test(e.message));
+  show('summary', `Seed ${state.seed} / ${state.turn} turns / ${getLivingCrew(state).length} alive / ${state.stationTemp}°C / ${results.length} completed tests / ${state.paranoia}% paranoia`);
   byId('highlights').replaceChildren();
   byId('review').hidden = false;
   report.showModal();
@@ -394,6 +405,17 @@ input('sound').onchange = () => {
 };
 input('plain').onchange = () => document.body.classList.toggle('plain', input('plain').checked);
 
+let previous: ReturnType<typeof start> | undefined;
+function rememberSelection() {
+  watch.selection.target = target.value;
+  watch.selection.exit = destination.value;
+}
+byId('undo').onclick = () => {
+  if (!previous) return;
+  menu.close();
+  initialize(previous);
+};
+
 const slotKey = 'rose.watch.v1';
 const load = byId('load') as HTMLButtonElement;
 function checkTape() {
@@ -418,8 +440,7 @@ byId('brief').onclick = () => {
 };
 byId('save').onclick = () => {
   try {
-    watch.selection.target = target.value;
-    watch.selection.exit = destination.value;
+    rememberSelection();
     localStorage.setItem(slotKey, watch.tape());
     checkTape();
     if (!load.disabled) show('slot', 'Saved / ' + byId('slot').textContent);
@@ -440,6 +461,11 @@ load.onclick = () => {
 };
 
 function initialize(nextWatch: typeof watch) {
+  if (nextWatch !== watch) {
+    rememberSelection();
+    previous = state.turn || watch.notes.size ? watch : undefined;
+    byId('undo').hidden = !previous;
+  }
   watch = nextWatch;
   state = watch.state;
   seed.value = String(state.seed);
@@ -466,3 +492,26 @@ form.onsubmit = event => {
   initialize(start(seed.valueAsNumber));
 };
 initialize(watch);
+
+// The receiver warms up without taking focus or swallowing the first command.
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const boot = byId('boot');
+  const events = new AbortController();
+  const frames = ['USAP / 31   ·   Tuning receiver…', 'Carrier locked   ·   Winter 1982', 'Night watch   /   MacReady'];
+  let frame = 0;
+  const stop = () => {
+    clearInterval(timer);
+    events.abort();
+    boot.hidden = true;
+  };
+  const timer = setInterval(() => {
+    const line = frames[++frame];
+    if (line) show('carrier', line);
+    else stop();
+  }, 750);
+  show('carrier', frames[0]!);
+  boot.hidden = false;
+  for (const event of ['keydown', 'pointerdown', 'click']) {
+    document.addEventListener(event, stop, { capture: true, signal: events.signal });
+  }
+}

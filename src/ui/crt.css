@@ -260,7 +260,7 @@ body.plain::after { display: none }
   .views [aria-pressed=true] { background: var(--ink); color: var(--bg) }
   .panels, .readouts { display: contents }
   main > header { order: -6 }
-  #bulletin { order: -5 }
+  .receiver { order: -5 }
   .readouts > :first-child { order: -4 }
   .views { order: -3 }
   .radio, .roster, .map { order: -2 }
@@ -289,3 +289,7 @@ body.plain::after { display: none }
   .name { padding-block: 0 }
   .legend { margin-block: 3px }
 }
+.receiver { position: relative }
+#boot { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 10px; background: var(--fill); font-size: 13px }
+#undo { width: 100%; margin-top: 8px }
+#dispatch { color: var(--bright) }

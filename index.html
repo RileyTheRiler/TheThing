@@ -21,7 +21,10 @@
       <button id="theme" aria-label="Toggle amber phosphor" aria-pressed="false">Green / Amber</button>
     </nav>
   </header>
-  <div id="bulletin" role="status"><b id="signal"></b><span id="orders"></span></div>
+  <div class="receiver">
+    <div id="boot" hidden><span id="carrier"></span><button id="skip">Skip</button></div>
+    <div id="bulletin" role="status"><b id="signal"></b><span id="orders"></span></div>
+  </div>
   <div class="views" aria-label="Station views">
     <button aria-pressed="true" data-view="map">Map</button>
     <button aria-pressed="false" data-view="crew">Crew files</button>
@@ -102,6 +105,7 @@
     <h3>Local tape</h3>
     <p id="slot" role="status"></p>
     <div class="row"><button id="save">Save watch</button><button id="load">Load watch</button></div>
+    <button id="undo" hidden>Recover previous watch</button>
     <p>Saving replaces this browser’s tape. Loading replaces the current watch.</p>
     <h3>Receiver</h3>
     <p><label><input type="checkbox" id="plain"> Clear screen / reduce motion</label></p>
@@ -122,7 +126,7 @@
 </dialog>
 <dialog id="report" aria-labelledby="outcome">
   <h2 id="outcome">Incident report</h2>
-  <div class="paper"><h3 id="verdict"></h3><p id="summary"></p><div id="highlights" tabindex="0"></div></div>
+  <div class="paper"><h3 id="verdict"></h3><p id="dispatch"></p><p id="summary"></p><h3>Final transmissions</h3><div id="highlights" tabindex="0"></div></div>
   <footer><button data-close>Review station</button><button id="replay">Replay seed</button></footer>
 </dialog>
 <dialog id="guide" aria-labelledby="guide-title">
@@ -173,7 +177,7 @@
         <dt>G</dt><dd>Restart with the entered seed</dd>
         <dt>? / Esc</dt><dd>Open / close manual</dd>
       </dl>
-      <p>To replay, enter the same seed and press Enter. A new game replaces the current run.</p>
+      <p>To replay, enter the same seed and press Enter. Recover the previous watch in Station until you reload the page or replace it again.</p>
     </article>
   </div>
   <footer>
