@@ -321,3 +321,5 @@ body.plain::after { display: none }
 }
 #records summary { padding: 8px; font-size: 13px; cursor: pointer }
 #records details { border-top: 1px dashed var(--line); margin-bottom: 8px }
+#mood { padding: 4px 10px; font-size: 13px; color: var(--bright) }
+#controls .row { flex-wrap: wrap }

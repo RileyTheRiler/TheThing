@@ -1,10 +1,10 @@
-import { getLivingCrew } from '../sim/engine';
+import type { CrewDossier } from '../sim/perception';
 import { WIRE_READY_TEMP } from '../sim/bloodTest';
 import {
   ROOM_BY_ID, MAP_HEIGHT, MAP_WIDTH, ROOMS, VENTS, VENT_BY_ID, getLocalTemperature,
-  getRoomIdAt, getRoomNameAt, getVentAt, inBounds, inSameRoomOrAdjacent, stepCoord,
+  getRoomIdAt, getRoomNameAt, getVentAt, inBounds, stepCoord,
 } from '../sim/map';
-import type { Action, Coord, CrewId, CrewMember, Direction, EndReason } from '../sim/types';
+import type { Action, Coord, CrewId, Direction, EndReason } from '../sim/types';
 
 import { timeline } from './timeline';
 import { start, restore, interviews, type Entry } from './watch';
@@ -35,7 +35,7 @@ const notes = byId('notes') as HTMLTextAreaElement;
 const flag = input('flag');
 const pick = byId('pick') as HTMLButtonElement;
 
-function symbol(member: CrewMember) {
+function symbol(member: CrewDossier) {
   if (member.isPlayer) return '@';
   if (member.exposed) return '!';
   return member.id === 'copper' ? 'Co' : member.id === 'childs' ? 'Ch' : member.name[0]!;
@@ -66,20 +66,20 @@ grid.onclick = event => {
   inspect();
 };
 function inspect() {
-  const pos = state.crew.macready.pos;
+  const pos = state.player.pos;
   const room = ROOMS.find(r => r.id === (sector.value || getRoomIdAt(pos)));
   const point = room ? { x: room.x1, y: room.y1 } : pos;
   const inside = (p: Coord) => room ? getRoomIdAt(p) === room.id : position(p) === position(pos);
-  const names = getLivingCrew(state).filter(m => inside(m.pos)).map(m => m.name);
+  const names = Object.values(state.crew).filter(m => m.alive).filter(m => m.pos && inside(m.pos)).map(m => m.name);
   const vents = VENTS.filter(v => inside(v.coord)).map(v => position(v.coord));
   for (const outline of grid.querySelectorAll<HTMLElement>('[data-room]')) {
     outline.classList.toggle('scanned', outline.dataset.room === room?.id);
   }
-  show('scan', `${getLocalTemperature(state.stationTemp, point)}°C / ${names.join(', ') || 'Empty'} / ${vents.length ? 'Vent ' + vents.join(' · ') : 'No vent'}`);
+  show('scan', `${getLocalTemperature(state.stationTemp, point)}°C / ${names.join(', ') || (room && state.roomVisits[room.id] !== undefined ? 'Visited T' + state.roomVisits[room.id] : 'No contact')} / ${vents.length ? 'Vent ' + vents.join(' · ') : 'No vent'}`);
 }
-function drawMap(living: CrewMember[]) {
+function drawMap(living: CrewDossier[]) {
   for (const { cell, pos, vent } of cells) {
-    const here = living.filter(m => m.pos.x === pos.x && m.pos.y === pos.y);
+    const here = living.filter(m => m.pos?.x === pos.x && m.pos.y === pos.y);
     const names = here.map(m => m.name);
     cell.title = [position(pos), getRoomNameAt(pos), ...(vent ? ['Vent'] : []), ...names].join(' / ');
     cell.className = vent ? 'vent' : '';
@@ -92,7 +92,12 @@ function drawMap(living: CrewMember[]) {
   }
 }
 
-function drawCrew(living: CrewMember[]) {
+function sighting(m: CrewDossier) {
+  if (m.pos) return getRoomNameAt(m.pos) + ' / ' + position(m.pos);
+  return m.lastSeen ? `Last T${m.lastSeen.turn} / ${getRoomNameAt(m.lastSeen.pos)} / ${position(m.lastSeen.pos)}` : 'No sighting';
+}
+
+function drawCrew(living: CrewDossier[]) {
   show('count', `${living.length} / ${state.crewOrder.length} alive`);
   const body = byId('crew') as HTMLTableSectionElement;
   body.replaceChildren();
@@ -100,17 +105,19 @@ function drawCrew(living: CrewMember[]) {
     const m = state.crew[id];
     const row = body.insertRow();
     const status = !m.alive ? 'Dead' : m.isPlayer ? 'You' : m.exposed ? '! Thing'
-      : watch.negatives.has(id) ? `Neg T${watch.negatives.get(id)}` : 'Unknown';
+      : m.restrained ? 'Tied' : m.bloodTest?.verdict === 'HUMAN' ? `Neg T${m.bloodTest.turn}` : 'Unknown';
     row.className = !m.alive ? 'dead' : m.isPlayer || m.exposed ? 'highlight' : '';
-    row.title = `${m.role} / ${position(m.pos)}`;
+    row.title = m.role + ' / ' + sighting(m);
     const name = document.createElement('button');
     name.className = 'name';
     name.textContent = m.name + (watch.notes.get(id)?.flagged ? '*' : '');
     name.setAttribute('aria-haspopup', 'dialog');
     name.onclick = () => openFile(id);
     row.insertCell().append(name);
-    for (const value of [ `${m.hp}/${m.maxHp}`, getRoomNameAt(m.pos), `${m.suspicion}%`, status]) {
-      row.insertCell().textContent = value;
+    const where = m.pos ? getRoomNameAt(m.pos) : m.lastSeen ? 'Last T' + m.lastSeen.turn : 'Unseen';
+    const health = m.hp === null ? '—' : `${m.hp}/${m.maxHp}`;
+    for (const value of [health, where, m.isPlayer ? '—' : m.evidenceScore, status]) {
+      row.insertCell().textContent = String(value);
     }
   }
 }
@@ -124,16 +131,16 @@ function options(select: HTMLSelectElement, items: HTMLOptionElement[], empty: s
 
 const directions: Direction[] = ['N', 'S', 'E', 'W'];
 function render() {
-  const pos = state.crew.macready.pos;
-  const living = getLivingCrew(state);
+  const pos = state.player.pos;
+  const living = Object.values(state.crew).filter(m => m.alive);
   drawMap(living);
   inspect();
   drawCrew(living);
   show('location', `${getRoomNameAt(pos)} / ${position(pos)}`);
   show('turn', `Turn ${pad(state.turn)} / ${state.maxTurns}`);
   show('station', `${state.stationTemp}°C`);
-  show('local', `${getLocalTemperature(state.stationTemp, pos)}°C`);
-  show('power', state.powerOn ? 'Online' : state.generatorDamaged ? 'Damaged' : 'Offline');
+  show('local', `${state.localTemp}°C`);
+  show('power', state.powerOn ? 'Online' : 'Offline');
   show('level', `${state.paranoia}%`);
   (byId('fear') as HTMLMeterElement).value = state.paranoia;
 
@@ -144,7 +151,7 @@ function render() {
   show('heat', `${test.wireTemp} / ${WIRE_READY_TEMP}°C`);
   show('phase', test.targetId ? `${state.crew[test.targetId].name} / ${test.phase}` : test.phase);
 
-  const nearby = living.filter(m => !m.isPlayer && inSameRoomOrAdjacent(pos, m.pos));
+  const nearby = living.filter(m => !m.isPlayer && m.inSight);
   options(target, nearby.map(m => new Option(m.name, m.id)), 'No crew nearby');
   const vent = getVentAt(pos);
   const exits = vent?.neighbors.map(id => VENT_BY_ID[id]!) ?? [];
@@ -176,7 +183,7 @@ locate.onclick = () => {
   document.querySelector<HTMLButtonElement>('.views [data-view="map"]')!.click();
   sector.value = 'generator';
   inspect();
-  buttons.get(state.crew.macready.pos.x < ROOM_BY_ID.generator.x1 ? 'e' : 's')!.focus();
+  buttons.get(state.player.pos.x < ROOM_BY_ID.generator.x1 ? 'e' : 's')!.focus();
   grid.scrollIntoView({ block: 'center' });
 };
 
@@ -189,18 +196,24 @@ function bearing({ x, y }: Coord) {
 
 function guideAction() {
   const test = state.bloodTest;
+  const selected = state.crew[target.value as CrewId];
+  buttons.get('c')!.disabled = !selected || selected.restrained || selected.exposed;
+  buttons.get('u')!.disabled = !selected?.restrained;
+  byId('mood').classList.toggle('ready', state.mutiny !== 'NONE');
+  show('mood', `Crew / ${state.crewMood}${state.mutiny === 'NONE' ? '' : ' · Mutiny / ' + state.mutiny}`);
   const person = target.selectedOptions[0]?.text;
-  show('prompt', state.endReason?.replaceAll('_', ' ') ?? (target.value ? 'In range / ' + person : 'No crew in range'));
+  const contact = selected ? `${person} / Ev. ${selected.evidenceScore}` : 'No crew in range';
+  show('prompt', state.endReason?.replaceAll('_', ' ') ?? contact);
   show('signal', state.ended ? 'Watch closed' : !state.powerOn ? 'Power failure' :
     test.phase !== 'IDLE' ? 'Blood test' : 'Night watch');
   const tasks: string[] = [];
   locate.hidden = state.ended || state.powerOn || !buttons.get('r')!.disabled;
-  if (!state.powerOn) tasks.push(`${state.stationTemp}°C / Freeze at ${state.freezeTemp}°C. ${buttons.get('r')!.disabled ? 'Generator: ' + bearing(state.crew.macready.pos) + '.' : '[R] Attempt restart.'}`);
+  if (!state.powerOn) tasks.push(`${state.stationTemp}°C / Freeze at ${state.freezeTemp}°C. ${buttons.get('r')!.disabled ? 'Generator: ' + bearing(state.player.pos) + '.' : '[R] Attempt restart.'}`);
   if (test.targetId) tasks.push(state.crew[test.targetId].name + (test.phase === 'READY' ? ' / [A] Apply wire now.' : ' / [H] Heat wire. Stay in range.'));
-  if (!tasks.length && !state.crew[target.value as CrewId]?.exposed) tasks.push(target.value ? `[O] Observe ${person} or [B] draw blood. Select a name for case notes.` :
+  if (selected?.restrained && test.phase === 'IDLE') tasks.push(`${person} restrained / [B] Test or [U] release.`);
+  if (!tasks.length && !selected?.exposed) tasks.push(target.value ? `[O] Observe ${person} or [B] draw blood. Select a name for case notes.` :
     destination.value ? 'On vent. Choose an exit and jump [V].' : 'Enter a crew member’s room or move beside them to investigate.');
-  const exposed = state.crew[target.value as CrewId]?.exposed;
-  if (exposed && test.phase === 'IDLE') tasks.unshift(`${person} exposed / [X] Attack.`);
+  if (selected?.exposed && test.phase === 'IDLE') tasks.unshift(`${person} exposed / [X] Attack.`);
   show('orders', state.ended ? 'Review the log or replay this seed.' : tasks.join(' '));
   document.body.classList.toggle('emergency', !state.powerOn);
   byId('phase').classList.toggle('ready', test.phase === 'READY');
@@ -238,6 +251,7 @@ function dispatch(action: Action) {
   if (state.ended) return;
   const offset = watch.lines.length;
   watch.advance(action);
+  state = watch.state;
   drawLog(offset);
   render();
   const fresh = watch.lines.slice(offset);
@@ -249,11 +263,9 @@ function dispatch(action: Action) {
 
 const commands: Record<string, () => Action> = {
   v: () => ({ type: 'VENT_MOVE', destVentId: destination.value }),
-  // The interrogation action ships with the optional forensics engine.
-  i: () => {
-    const request = { type: 'INTERROGATE', targetId: target.value as CrewId };
-    return request as Action;
-  },
+  i: () => ({ type: 'INTERROGATE', targetId: target.value as CrewId }),
+  c: () => ({ type: 'ACCUSE', targetId: target.value as CrewId }),
+  u: () => ({ type: 'RELEASE', targetId: target.value as CrewId }),
   o: () => ({ type: 'OBSERVE', targetId: target.value as CrewId }),
   x: () => ({ type: 'ATTACK', targetId: target.value as CrewId }),
   b: () => ({ type: 'BLOOD_TEST_START', targetId: target.value as CrewId }),
@@ -362,7 +374,7 @@ function openFile(id: CrewId) {
   const member = state.crew[id];
   show('identity', member.name);
   show('bio', member.role);
-  show('last', `${getRoomNameAt(member.pos)} / ${position(member.pos)} · ${member.alive ? member.hp + ' HP' : 'Dead'} · Suspicion ${member.suspicion}%`);
+  show('last', `${sighting(member)} · ${!member.alive ? 'Dead' : member.hp === null ? 'HP unknown' : member.hp + ' HP'} · Evidence ${member.evidenceScore} · ${member.contradictionCount} contradictions${member.restrained ? ' · Restrained' : ''}`);
   const entries = watch.lines.filter(e => e.subject === id);
   const history = byId('history');
   history.replaceChildren();
@@ -379,14 +391,14 @@ function openFile(id: CrewId) {
     guideAction();
     file.close();
     ledger.panel.close();
-    target.focus();
+    buttons.get('o')!.focus();
   };
   file.showModal();
   print(history, entries);
 }
 file.onclose = () => {
   const index = [...byId('crew').querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
-  drawCrew(getLivingCrew(state));
+  drawCrew(Object.values(state.crew).filter(m => m.alive));
   if (index >= 0) byId('crew').querySelectorAll('button')[index]?.focus();
 };
 
@@ -405,7 +417,7 @@ function incident() {
   show('verdict', title);
   show('dispatch', message);
   const results = watch.lines.filter(e => e.category === 'Evidence' && /^(POSITIVE|NEGATIVE)/.test(e.message));
-  show('summary', `Seed ${state.seed} / ${state.turn} turns / ${getLivingCrew(state).length} alive / ${state.stationTemp}°C / ${results.length} completed tests / ${state.paranoia}% paranoia`);
+  show('summary', `Seed ${state.seed} / ${state.turn} turns / ${Object.values(state.crew).filter(m => m.alive).length} alive / ${state.stationTemp}°C / ${results.length} completed tests / ${state.paranoia}% paranoia`);
   byId('highlights').replaceChildren();
   byId('review').hidden = false;
   report.showModal();
@@ -456,15 +468,24 @@ byId('undo').onclick = () => {
   initialize(recovered);
 };
 
-const slotKey = 'rose.watch.v1';
+const slotKey = 'rose.watch.m4';
+const legacyKey = 'rose.watch.v1';
+// Never write to the original slot. Only offer a legacy replay when its engine marker matches.
+function readTape() {
+  const current = localStorage.getItem(slotKey);
+  if (current !== null) return current;
+  const legacy = localStorage.getItem(legacyKey);
+  return legacy && JSON.parse(legacy).interviews === interviews(state) ? legacy : null;
+}
 const load = byId('load') as HTMLButtonElement;
 function checkTape() {
   load.disabled = true;
   try {
-    const raw = localStorage.getItem(slotKey);
-    if (!raw) return show('slot', 'Tape empty.');
+    const raw = readTape();
+    if (raw === null) return show('slot', localStorage.getItem(legacyKey) === null ? 'Tape empty.' :
+      'Earlier tape preserved separately. Use its original build to resume. Current slot empty.');
     const saved = restore(raw).state;
-    show('slot', `Seed ${saved.seed} / Turn ${saved.turn} / ${getRoomNameAt(saved.crew.macready.pos)}`);
+    show('slot', `Seed ${saved.seed} / Turn ${saved.turn} / ${getRoomNameAt(saved.player.pos)}`);
     load.disabled = false;
   } catch {
     show('slot', 'Tape unavailable or incompatible with this build.');
@@ -482,7 +503,9 @@ byId('save').onclick = () => {
   try {
     rememberSelection();
     const next = watch.tape();
-    restore(next);
+    if (restore(next).checkpoint() !== watch.checkpoint()) {
+      return show('slot', 'Replay differs from this watch. Tape untouched.');
+    }
     const raw = localStorage.getItem(slotKey);
     if (raw !== null && raw !== next) {
       let label = 'unreadable or incompatible tape';
@@ -505,7 +528,7 @@ byId('save').onclick = () => {
 load.onclick = () => {
   let saved;
   try {
-    saved = restore(localStorage.getItem(slotKey) ?? '');
+    saved = restore(readTape() ?? '');
   } catch {
     show('slot', 'Load failed. Current watch preserved.');
     return;

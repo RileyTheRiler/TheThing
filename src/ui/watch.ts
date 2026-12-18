@@ -1,4 +1,6 @@
 import { createGame, step } from '../sim/engine';
+import { getPlayerView, type CrewDossier } from '../sim/perception';
+import { serializeState, deserializeState } from '../sim/save';
 import type { Action, CrewId, SimState } from '../sim/types';
 import { ROOMS, VENTS } from '../sim/map';
 
@@ -11,22 +13,30 @@ export interface Entry {
   sample?: boolean;
 }
 export interface Note { text: string; flagged: boolean }
-export const interviews = (state: SimState) => 'forensics' in state;
+function project(engine: SimState) {
+  const view = getPlayerView(engine);
+  const crew = Object.fromEntries(view.crew.map(m => [m.id, m])) as Record<CrewId, CrewDossier>;
+  return { ...view, crew, crewOrder: view.crew.map(m => m.id), seed: engine.seed,
+    freezeTemp: engine.freezeTemp, interviews: 'forensics' in engine };
+}
+export const interviews = (state: ReturnType<typeof project>) => state.interviews;
 
 const categories: Record<string, Category> = {
+  ACCUSE: 'Evidence', RESTRAIN: 'Alerts', MUTINY: 'Alerts',
   MOVE: 'Movement', VENT: 'Movement',
   OBSERVE: 'Evidence', INTERROGATE: 'Evidence', CONTRADICTION: 'Evidence',
   TELL: 'Evidence', BLOOD_TEST_RESULT: 'Evidence',
-  ATTACK: 'Alerts', SABOTAGE: 'Alerts', REPAIR: 'Alerts', THERMAL: 'Alerts',
+  ASSIMILATION: 'Alerts', ATTACK: 'Alerts', SABOTAGE: 'Alerts', REPAIR: 'Alerts', THERMAL: 'Alerts',
   DEATH: 'Alerts', GAME_END: 'Alerts', BLOOD_TEST_START: 'Station', BLOOD_TEST_HEAT: 'Station',
 };
 
 export function start(seed: number) {
-  const state = createGame(seed);
+  let engine = createGame(seed);
+  let state = project(engine);
   const selection = { target: '', exit: '' };
   const actions: Action[] = [];
   const notes = new Map<CrewId, Note>();
-  const negatives = new Map<CrewId, number>();
+
   const lines: Entry[] = [
     { turn: 0, category: 'Station', message: `Station link established. ${ROOMS.length} rooms / ${VENTS.length} vents.` },
     { turn: 0, category: 'Station', message: 'Find and eliminate the Things. Select nearby crew to observe or test.' },
@@ -34,29 +44,24 @@ export function start(seed: number) {
   let lastSample: Entry | undefined;
   function advance(action: Action) {
     const first = lines.length;
-    const offset = state.events.length;
+    const offset = state.log.length;
     const sample = state.bloodTest.targetId;
-    step(state, action);
+    step(engine, action);
+    state = project(engine);
     actions.push(action);
-    const events = state.events.slice(offset);
+    const events = state.log.slice(offset);
     const turn = state.turn;
     if (action.type === 'WAIT') lines.push({ turn, category: 'Station', message: 'Waiting.' });
     if (action.type === 'OBSERVE' && !events.some(e => e.type === 'OBSERVE')) {
       lines.push({ turn, category: 'Evidence', subject: action.targetId,
         message: `${state.crew[action.targetId].name} / Observation inconclusive.` });
     }
-    // Only approved public event types enter the log, dossiers and report.
-    // Never index by actor. Sabotage events carry a private actor ID.
+    // PlayerView alone determines visibility and attribution.
     for (const event of events) {
-      const category = categories[event.type];
-      if (!category) continue;
-      const subject = event.targetId;
+      const category = categories[event.type] ?? 'Station';
+      const subject = event.subjectId;
       let message = event.message;
-      if (event.type === 'DEATH') {
-        message = subject ? state.crew[subject].name + ' died.' : 'Death reported.';
-      }
       if (event.type === 'BLOOD_TEST_RESULT' && subject && message.startsWith('NEGATIVE')) {
-        negatives.set(subject, turn);
         message = `NEGATIVE. ${state.crew[subject].name}’s blood hisses normally. Human at the time of the test.`;
       }
       lines.push({ turn, category, message, subject, sample: event.type.startsWith('BLOOD_TEST_') });
@@ -73,7 +78,19 @@ export function start(seed: number) {
   function tape() {
     return JSON.stringify({ version: 1, interviews: interviews(state), seed: state.seed, selection, actions, notes: [...notes] });
   }
-  return { state, selection, advance, lines, notes, negatives, tape, get lastSample() { return lastSample; } };
+  // Compare checkpoints in memory only. Serialized engine data contains private fields.
+  function checkpoint() {
+    return serializeState(engine);
+  }
+  function validateReplay() {
+    engine = deserializeState(checkpoint());
+    state = project(engine);
+  }
+  return {
+    get state() { return state; },
+    get lastSample() { return lastSample; },
+    selection, advance, lines, notes, checkpoint, tape, validateReplay,
+  };
 }
 
 export function restore(raw: string) {
@@ -87,7 +104,7 @@ export function restore(raw: string) {
   watch.selection.target = data.selection.target;
   watch.selection.exit = data.selection.exit;
   for (const action of data.actions) {
-    if (state.ended) throw Error();
+    if (watch.state.ended) throw Error();
     switch (action.type) {
       case 'MOVE':
         if (!['N','S','E','W'].includes(action.dir)) throw Error();
@@ -95,6 +112,8 @@ export function restore(raw: string) {
       case 'VENT_MOVE':
         if (!VENTS.some(v => v.id === action.destVentId)) throw Error();
         break;
+      case 'ACCUSE':
+      case 'RELEASE':
       case 'INTERROGATE':
       case 'OBSERVE':
       case 'ATTACK':
@@ -113,5 +132,6 @@ export function restore(raw: string) {
     watch.notes.set(id, { text: note.text, flagged: note.flagged });
   }
   if (watch.tape() !== raw) throw Error();
+  watch.validateReplay();
   return watch;
 }
