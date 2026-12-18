@@ -52,6 +52,8 @@ describe('Rescue', () => {
     state.station.stormActive = true;
     delayRescueForStorm(state);
     expect(state.station.rescueEta).toBe(31);
+    delayRescueForStorm(state); // at most one slip per turn
+    expect(state.station.rescueEta).toBe(31);
     state.station.stormActive = false;
     delayRescueForStorm(state);
     expect(state.station.rescueEta).toBe(31);
