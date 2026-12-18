@@ -7,6 +7,7 @@ import {
 } from '../sim/map';
 import type { Action, Coord, CrewId, EndReason } from '../sim/types';
 
+import { createTimeline } from './timeline';
 import { start, restore, type Entry } from './watch';
 
 const byId = (id: string) => document.getElementById(id)!;
@@ -42,6 +43,9 @@ const input = (id: string) => byId(id) as HTMLInputElement;
 const notes = byId('notes') as HTMLTextAreaElement;
 const flag = input('flag');
 const pick = byId('pick') as HTMLButtonElement;
+const trace = byId('trace');
+const timeline = createTimeline(() => watch, openFile);
+byId('ledger').onclick = () => timeline.show();
 
 function symbol(member: CrewDossier) {
   if (member.isPlayer) return '@';
@@ -123,6 +127,10 @@ function aliveCount() {
   return view.crew.filter(m => m.alive).length;
 }
 
+function crewLabel(member: CrewDossier) {
+  return member.name + (watch.notes.get(member.id)?.flagged ? '*' : '');
+}
+
 function drawCrew() {
   show('count', `${aliveCount()} / ${view.crew.length} alive`);
   const body = byId('crew') as HTMLTableSectionElement;
@@ -133,8 +141,9 @@ function drawCrew() {
     row.className = !m.alive ? 'dead' : m.isPlayer || m.exposed || m.restrained ? 'highlight' : '';
     row.title = `${m.role} / ${m.pos ? position(m.pos) : whereabouts(m)}`;
     const name = document.createElement('button');
+    name.id = 'crew-' + id;
     name.className = 'name';
-    name.textContent = m.name + (watch.notes.get(id)?.flagged ? '*' : '');
+    name.textContent = crewLabel(m);
     name.setAttribute('aria-haspopup', 'dialog');
     name.onclick = () => openFile(id);
     row.insertCell().append(name);
@@ -379,6 +388,10 @@ document.addEventListener('keydown', event => {
     byId('menu').click();
     return;
   }
+  if (event.key.toLowerCase() === 't') {
+    timeline.show();
+    return;
+  }
   if (event.key === '?') {
     event.preventDefault();
     byId('help').click();
@@ -457,9 +470,15 @@ function openFile(id: CrewId) {
   if (!entries.length) history.textContent = 'No reports on file.';
   notes.value = watch.notes.get(id)?.text ?? '';
   flag.checked = watch.notes.get(id)?.flagged ?? false;
-  notes.oninput = flag.onchange = () => {
+  notes.oninput = flag.onchange = event => {
     if (notes.value || flag.checked) watch.notes.set(id, { text: notes.value, flagged: flag.checked });
     else watch.notes.delete(id);
+    if (event.target === flag) show('crew-' + id, crewLabel(member));
+  };
+  trace.hidden = timeline.panel.open;
+  trace.onclick = () => {
+    file.close();
+    timeline.show(id);
   };
   pick.disabled = view.ended || ![...target.options].some(option => option.value === id);
   pick.textContent = pick.disabled ? 'Unavailable' : 'Select ' + member.name;
@@ -467,17 +486,13 @@ function openFile(id: CrewId) {
     target.value = id;
     guideAction();
     file.close();
+    timeline.panel.close();
     target.focus();
   };
   file.showModal();
   file.scrollTop = 0;
   print(history, entries);
 }
-file.onclose = () => {
-  const index = [...byId('crew').querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
-  drawCrew();
-  if (index >= 0) byId('crew').querySelectorAll('button')[index]?.focus();
-};
 
 const endings: Record<EndReason, [string, string]> = {
   HUMANS_WIN: ['Containment confirmed', 'The outpost is clear. For the first time all night, you can turn your back on the door.'],

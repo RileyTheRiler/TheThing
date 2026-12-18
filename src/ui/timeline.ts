@@ -1,0 +1,139 @@
+import type { CrewDossier, PlayerView } from '../sim/perception';
+import type { CrewId } from '../sim/types';
+import type { Entry } from './watch';
+
+interface TimelineSource {
+  view: Pick<PlayerView, 'crew' | 'turn'>;
+  lines: readonly Entry[];
+}
+
+// Event codes also cover failed attempts. A survivor who fights off an
+// ambush gets an ASSIMILATION event in the public log.
+const labels: Record<NonNullable<Entry['type']>, string> = {
+  MOVE: 'Movement', VENT: 'Vent', OBSERVE: 'Observation', INTERROGATE: 'Questioning',
+  BLOOD_TEST_START: 'Blood sample', BLOOD_TEST_HEAT: 'Wire heat', BLOOD_TEST_RESULT: 'Blood result',
+  ATTACK: 'Combat', ASSIMILATION: 'Ambush', DEATH: 'Death', SABOTAGE: 'Station alert',
+  REPAIR: 'Station report', THERMAL: 'Temperature', GAME_END: 'End of watch',
+  CONTRADICTION: 'Contradiction', TELL: 'Tell', ACCUSE: 'Accusation', RESTRAIN: 'Restraint',
+  MUTINY: 'Crew unrest',
+};
+
+// A testimony dispute may be filed under two names, even though the public
+// transmission has just one subject. Never guess a speaker from anonymous text.
+function subjects(line: Entry, crew: CrewDossier[]) {
+  return crew.filter(member => member.id === line.subjectId ||
+    (line.type === 'CONTRADICTION' && member.contradictions.some(
+      c => c.turn === line.turn && c.message === line.message,
+    )));
+}
+
+function matchesKind(line: Entry, kind: string) {
+  if (kind === 'blood') return line.type?.startsWith('BLOOD_TEST_');
+  if (kind === 'Station') return !line.type || ['REPAIR', 'SABOTAGE', 'THERMAL'].includes(line.type);
+  return !kind || kind === line.category || kind === line.type;
+}
+
+export function createTimeline(current: () => TimelineSource, openFile: (id: CrewId) => void) {
+  const panel = document.querySelector<HTMLDialogElement>('#timeline')!;
+  const crew = panel.querySelector<HTMLSelectElement>('#timeline-crew')!;
+  const kind = panel.querySelector<HTMLSelectElement>('#timeline-kind')!;
+  const records = panel.querySelector<HTMLElement>('#timeline-records')!;
+  const count = panel.querySelector<HTMLElement>('#timeline-count')!;
+  const stamp = panel.querySelector<HTMLElement>('#timeline-turn')!;
+  const reset = panel.querySelector<HTMLButtonElement>('#timeline-reset')!;
+
+  function transmission(line: Entry, people: CrewDossier[]) {
+    const item = document.createElement('div');
+    item.className = 'transmission';
+    const heading = document.createElement('div');
+    const label = document.createElement('b');
+    label.textContent = line.type ? labels[line.type] : line.category;
+    heading.append(label);
+    for (const person of people) {
+      const link = document.createElement('button');
+      link.textContent = person.name;
+      link.setAttribute('aria-haspopup', 'dialog');
+      link.setAttribute('aria-controls', 'file');
+      link.onclick = () => openFile(person.id);
+      heading.append(link);
+    }
+    item.append(heading, line.message);
+    return item;
+  }
+
+  function draw() {
+    const { view, lines } = current();
+    const turns = new Map<number, Entry[]>();
+    for (const line of lines) {
+      if (!turns.has(line.turn)) turns.set(line.turn, []);
+      turns.get(line.turn)!.push(line);
+    }
+    const fragment = document.createDocumentFragment();
+    let matches = 0;
+    for (const [turn, entries] of [...turns].sort(([a], [b]) => b - a)) {
+      const rows = entries.map(line => {
+        const people = subjects(line, view.crew);
+        const hit = matchesKind(line, kind.value) && (!crew.value || people.some(p => p.id === crew.value));
+        return { line, people, hit };
+      });
+      if (!rows.some(row => row.hit)) continue;
+      const group = document.createElement('div');
+      group.className = 'timeline-turn';
+      const title = document.createElement('h3');
+      title.textContent = 'T' + String(turn).padStart(2, '0');
+      const events = document.createElement('div');
+      const context = document.createElement('details');
+      const summary = document.createElement('summary');
+      context.append(summary);
+      let others = 0;
+      for (const { line, people, hit } of rows) {
+        if (hit) {
+          matches++;
+          events.append(transmission(line, people));
+        } else {
+          others++;
+          context.append(transmission(line, people));
+        }
+      }
+      if (others) {
+        summary.textContent = `Other transmissions this turn (${others})`;
+        events.append(context);
+      }
+      group.append(title, events);
+      fragment.append(group);
+    }
+    count.textContent = `${matches} record${matches === 1 ? '' : 's'}`;
+    if (!matches) {
+      const empty = document.createElement('p');
+      empty.textContent = 'No matching transmissions. Try another crew file or reset the filters.';
+      fragment.append(empty);
+    }
+    records.replaceChildren(fragment);
+    records.scrollTop = 0;
+  }
+
+  function show(id?: CrewId) {
+    const { view } = current();
+    crew.replaceChildren(new Option('All crew', ''), ...view.crew.map(m => new Option(m.name, m.id)));
+    crew.value = id ?? '';
+    kind.value = '';
+    stamp.textContent = `Turn ${String(view.turn).padStart(2, '0')}`;
+    draw();
+    panel.showModal();
+    panel.scrollTop = 0;
+  }
+  crew.onchange = kind.onchange = draw;
+  reset.onclick = () => {
+    crew.value = kind.value = '';
+    draw();
+    crew.focus();
+  };
+  panel.onclose = () => {
+    // A queued close event can arrive after a quick Escape, T sequence.
+    if (panel.open) return;
+    records.replaceChildren();
+    crew.replaceChildren();
+    stamp.textContent = count.textContent = '';
+  };
+  return { show, panel };
+}

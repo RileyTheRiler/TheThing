@@ -105,7 +105,11 @@
     <div id="receipt" role="status"></div>
   </section>
   <section class="radio">
-    <h2>Event log <select id="filter" aria-label="Filter log"><option>All</option><option>Evidence</option><option>Alerts</option><option>Movement</option></select><span id="session"></span></h2>
+    <h2>Event log
+      <select id="filter" aria-label="Filter log"><option>All</option><option>Evidence</option><option>Alerts</option><option>Movement</option></select>
+      <button id="ledger" aria-haspopup="dialog" aria-controls="timeline" aria-keyshortcuts="T"><kbd>T</kbd> Timeline</button>
+      <span id="session"></span>
+    </h2>
     <div id="log" role="log" tabindex="0"></div>
   </section>
   <form><button type="button" id="review" hidden>Incident report</button>
@@ -122,7 +126,7 @@
     <p>The last radio check came back in your own voice. You hadn’t touched the transmitter.</p>
     <p>Keep the station warm. Identify and eliminate the Things before the station freezes or the watch ends. A clean sample only clears someone for that moment.</p>
     <p>Start with Garry in the Rec Room. Observe him or draw blood. Select a name in the manifest to review evidence and write notes. Reading costs no turns.</p>
-    <p>Question nearby crew with <kbd>I</kbd>. Compare their accounts with other statements and observations.</p>
+    <p>Question nearby crew with <kbd>I</kbd>. Press <kbd>T</kbd> to compare statements and observations in the timeline.</p>
     <h3>Station duty</h3>
     <p>Read the tank at the Generator, count drums in Storage and check the radio in the Radio Room. T marks the turn of the last reading. A dash means no reading yet.</p>
     <p>Calling McMurdo commits you to extraction. Restrain every surviving Thing before landing or one may escape on the helicopter. Blizzards can delay its arrival.</p>
@@ -137,13 +141,36 @@
   </div>
   <footer><button id="brief">Field manual</button><button data-close autofocus>Resume</button></footer>
 </dialog>
+<dialog id="timeline" aria-labelledby="timeline-title">
+  <h2 id="timeline-title">Investigation timeline <span id="timeline-turn"></span></h2>
+  <div class="timeline-filters">
+    <label>Crew file<select id="timeline-crew" autofocus></select></label>
+    <label>Record type
+      <select id="timeline-kind">
+        <option value="">All records</option>
+        <option>Evidence</option>
+        <option value="INTERROGATE">Questioning</option>
+        <option value="CONTRADICTION">Contradictions</option>
+        <option value="blood">Blood tests</option>
+        <option>Alerts</option>
+        <option>Movement</option>
+        <option>Station</option>
+      </select>
+    </label>
+    <button id="timeline-reset">Reset filters</button>
+  </div>
+  <div class="timeline-summary"><span id="timeline-count" role="status"></span><span>Newest turn first</span></div>
+  <div id="timeline-records" role="region" aria-label="Matching transmissions" tabindex="0"></div>
+  <footer><span>Select a name to open a crew file.</span><button data-close><kbd>Esc</kbd> Close</button></footer>
+</dialog>
 <dialog id="file" aria-labelledby="file-title">
   <h2 id="file-title">Crew file <span id="identity"></span></h2>
   <div class="paper">
     <h3 id="bio"></h3><p id="last"></p>
     <div id="history">
       <div id="forensics" hidden><h3>Evidence receipt</h3><ol id="records" tabindex="0"></ol></div>
-      <h3>Watch log</h3><div id="reports" tabindex="0"></div>
+      <div class="file-log-heading"><h3>Watch log</h3><button id="trace" aria-haspopup="dialog" aria-controls="timeline">View timeline</button></div>
+      <div id="reports" tabindex="0"></div>
     </div>
     <label for="notes">Private notes · this watch</label>
     <textarea id="notes" rows="3" maxlength="800"></textarea>
@@ -177,7 +204,8 @@
       <h3>Move and observe</h3>
       <p>Use the arrow keys or <kbd>N</kbd> north, <kbd>S</kbd> south, <kbd>E</kbd> east and <kbd>W</kbd> west. Each move takes you one square.</p>
       <p>Enter a crew member’s room or stand directly beside them. Choose their name under Command input and press <kbd>O</kbd> to observe.</p>
-      <p>Select a name in the manifest for evidence and notes. <span>Press I to question nearby crew. Compare statements across turns. </span>Evidence runs from 0 to 100. Higher scores mean more cause for concern. Check with a blood test.</p>
+      <p>Press <kbd>I</kbd> to question nearby crew. Press <kbd>T</kbd> to compare accounts by crew member and turn. Expand a filtered turn to read its other transmissions.</p>
+      <p>Select a name to review evidence or take notes. Scores range from 0 to 100. A higher score means more cause for concern. Check with a blood test.</p>
       <p>Press <kbd>C</kbd> to accuse someone before witnesses. They may restrain the suspect. Press <kbd>L</kbd> to release them. Failed accusations can turn the crew against you. Watch for a mutiny warning.</p>
     </article>
     <article hidden>
@@ -209,6 +237,7 @@
         <dt>V</dt><dd>Jump to selected vent</dd>
         <dt>O / X</dt><dd>Observe / attack</dd>
         <dt><kbd>I</kbd></dt><dd>Question</dd>
+        <dt><kbd>T</kbd></dt><dd>Investigation timeline</dd>
         <dt>C / L</dt><dd>Accuse / release</dd>
         <dt>B / H / A</dt><dd>Start test / heat / apply</dd>
         <dt>F / U</dt><dd>Fetch fuel / refuel</dd>
