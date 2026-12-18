@@ -1,5 +1,6 @@
 import { getRoomIdAt, getVentAt, inBounds, stepCoord, VENT_BY_ID } from './map';
 import type { PlayerView } from './perception';
+import { STORM_LENGTH } from './station';
 import type { Action, CrewId, Direction, EndReason, SimConfig, SimState } from './types';
 
 /**
@@ -23,12 +24,20 @@ export type EndDetail = 'RESCUED' | 'RESCUE_CONTAMINATED';
 export const RESCUE_DELAY = 20;
 
 /**
- * Last turn a rescue call can still bring a helicopter in before the watch ends
- * (`maxTurns`). Later calls are refused over the radio, so a called rescue can
- * never run the game into TURN_LIMIT.
+ * The longest a blizzard can ground the helicopter: one whole storm. Storms last at
+ * most STORM_LENGTH[1] turns and are at least STORM_GAP[0] turns apart, so an
+ * arrival is caught by one storm at most.
+ */
+export const MAX_STORM_DELAY = STORM_LENGTH[1];
+
+/**
+ * Last turn a rescue call is accepted. A call on or before it sets an ETA no later
+ * than `maxTurns - MAX_STORM_DELAY`, so even a full blizzard on the arrival turn
+ * clears in time to land by `maxTurns`: a rescue called in play never lands in a
+ * blizzard and never runs the game into TURN_LIMIT. Later calls are refused.
  */
 export function rescueCallDeadline(maxTurns: number): number {
-  return maxTurns - RESCUE_DELAY;
+  return maxTurns - RESCUE_DELAY - MAX_STORM_DELAY;
 }
 
 export function callRescue(state: SimState): boolean {
@@ -56,14 +65,26 @@ export function callRescue(state: SimState): boolean {
 }
 
 /**
- * Holds the helicopter off while a blizzard blows. RNG-free; call once per turn.
- * The pilot will not wait past the end of the watch: a storm never pushes the
- * landing beyond `maxTurns`.
+ * Rescue timing policy. The weather of record for a turn is decided at the very
+ * start of that turn (the engine runs `advanceWeather` before MacReady acts, so a
+ * landing always sees the current turn's weather). Then, once per turn: if a
+ * blizzard is blowing and the helicopter is due this turn or next, its ETA slips
+ * one turn (and never stays at or before the current turn). Consequences:
+ * - it never lands while a blizzard blows (except the cap below);
+ * - a blizzard starting on the arrival turn grounds it until the storm clears;
+ * - a blizzard still blowing the turn before arrival slips it a turn, so one that
+ *   clears exactly on the arrival turn lands it the turn after;
+ * - `rescueEta` (and `PlayerView.station.rescueEta`) always names the next possible landing.
+ * One storm delays a landing by at most MAX_STORM_DELAY turns.
+ * Deadline cap (PR #299): the ETA is never pushed past `maxTurns`. Rescues called in
+ * play can't reach it (see `rescueCallDeadline`); it only guards ETAs set outside the
+ * deadline (older saves), which then land at `maxTurns` rather than stall.
+ * Call once per turn, right after `advanceWeather`. RNG-free.
  */
 export function delayRescueForStorm(state: SimState): void {
   const s = state.station;
-  if (s.rescueEta !== null && s.stormActive && state.turn >= s.rescueEta - 1 && s.rescueEta < state.maxTurns) {
-    s.rescueEta += 1;
+  if (s.rescueEta !== null && s.stormActive && s.rescueEta <= state.turn + 1 && s.rescueEta < state.maxTurns) {
+    s.rescueEta = Math.min(state.maxTurns, Math.max(s.rescueEta + 1, state.turn + 1));
   }
 }
 

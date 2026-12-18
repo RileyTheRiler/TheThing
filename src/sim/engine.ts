@@ -646,8 +646,6 @@ function stepHumanNpc(state: SimState, rng: SeededRng, npc: CrewMember): void {
 }
 
 function applyThermalTick(state: SimState): void {
-  advanceWeather(state);
-  delayRescueForStorm(state);
   burnFuel(state);
   const prevTemp = state.stationTemp;
   state.stationTemp = computeThermalDecay(
@@ -698,6 +696,12 @@ function runTurn(state: SimState, action: Action): SimState {
 
   const rng = new SeededRng(state.rngState);
   state.turn += 1;
+
+  // 0. Weather of record for this turn (own RNG stream), then ground an inbound
+  //    helicopter if a blizzard is blowing on its arrival turn. Decided before
+  //    anything else so a landing this turn always sees this turn's weather.
+  advanceWeather(state);
+  delayRescueForStorm(state);
 
   // 1. Player turn (MacReady).
   handlePlayerAction(state, rng, action);
