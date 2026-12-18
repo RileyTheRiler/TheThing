@@ -2,6 +2,7 @@ import { CREW_IDS } from './crew';
 import { inBounds, ROOM_BY_ID } from './map';
 import {
   createEmptyPerception,
+  createEmptyReadings,
   perceiveTurn,
   type BloodVerdict,
   type CrewSighting,
@@ -10,6 +11,7 @@ import {
 } from './perception';
 import { createInitialSocial, type MutinyPhase, type SocialState } from './social';
 import { createHiveMemory, MAX_ALIBI_DISCIPLINE, type AdversaryMode, type HiveMemory } from './adversary';
+import { createStation, FUEL_TANK_MAX, type RadioStatus, type StationState } from './station';
 import type {
   BloodTestPhase,
   BloodTestState,
@@ -38,8 +40,10 @@ export const SAVE_SCHEMA_ID = 'the-sick-rose/sim-state';
  *   start from the default station politics with nobody restrained.
  * - v4 (Milestone 5): adds `adversary` (hive memory + mode). Older saves load as
  *   classic Things with an empty memory.
+ * - v5 (Milestone 6): adds `station` (fuel, drums, radio, storms) and
+ *   `perception.readings`. Older saves get a fresh station for their seed and no readings.
  */
-export const SAVE_SCHEMA_VERSION = 4;
+export const SAVE_SCHEMA_VERSION = 5;
 export const OLDEST_SUPPORTED_SAVE_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -380,6 +384,7 @@ function readState(v: unknown, path: string, version: number): SimState {
     perception: createEmptyPerception(),
     social: createInitialSocial(CREW_IDS),
     adversary: createHiveMemory('classic'),
+    station: createStation(0),
     ended,
     endReason,
     events: arr(o.events, `${path}.events`).map((x, i) => readEvent(x, `${path}.events[${i}]`)),
@@ -399,7 +404,29 @@ function readState(v: unknown, path: string, version: number): SimState {
   if (version >= 4) {
     state.adversary = readHive(o.adversary, `${path}.adversary`);
   }
+  state.station = version >= 5 ? readStation(o.station, `${path}.station`) : createStation(state.seed);
   return state;
+}
+
+const RADIO_STATUSES: readonly RadioStatus[] = ['ONLINE', 'SABOTAGED'];
+
+function readStation(v: unknown, path: string): StationState {
+  const o = obj(v, path);
+  return {
+    fuel: int(o.fuel, `${path}.fuel`, 0, FUEL_TANK_MAX),
+    fuelDrums: int(o.fuelDrums, `${path}.fuelDrums`, 0),
+    carryingFuel: bool(o.carryingFuel, `${path}.carryingFuel`),
+    radio: oneOf(o.radio, RADIO_STATUSES, `${path}.radio`),
+    stormActive: bool(o.stormActive, `${path}.stormActive`),
+    stormChangeTurn: int(o.stormChangeTurn, `${path}.stormChangeTurn`, 0),
+    weatherRngState: int(o.weatherRngState, `${path}.weatherRngState`, 0, 0xffffffff),
+  };
+}
+
+function readReading<T>(v: unknown, path: string, read: (x: unknown, p: string) => T): { value: T; turn: number } | null {
+  if (v === null || v === undefined) return null;
+  const o = obj(v, path);
+  return { value: read(o.value, `${path}.value`), turn: int(o.turn, `${path}.turn`, 0) };
 }
 
 const ADVERSARY_MODES: readonly AdversaryMode[] = ['classic', 'adaptive'];
@@ -484,6 +511,17 @@ function readPerception(v: unknown, path: string): PerceptionState {
     ),
     knownDead: readCrewKeyed(o.knownDead, `${path}.knownDead`, (x, p) => int(x, p, 0)),
     roomVisits: readRoomVisits(o.roomVisits, `${path}.roomVisits`),
+    readings:
+      o.readings === undefined
+        ? createEmptyReadings()
+        : (() => {
+            const r = obj(o.readings, `${path}.readings`);
+            return {
+              fuel: readReading(r.fuel, `${path}.readings.fuel`, (x, p) => int(x, p, 0, FUEL_TANK_MAX)),
+              fuelDrums: readReading(r.fuelDrums, `${path}.readings.fuelDrums`, (x, p) => int(x, p, 0)),
+              radio: readReading(r.radio, `${path}.readings.radio`, (x, p) => oneOf(x, RADIO_STATUSES, p)),
+            };
+          })(),
   };
 }
 
