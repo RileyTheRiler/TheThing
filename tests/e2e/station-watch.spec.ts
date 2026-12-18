@@ -724,3 +724,39 @@ test('blizzard on arrival turn delays rescueEta 6 to 7 without ending the watch'
   await expect(page.locator('#rescue')).toHaveText('ETA T07');
   await expect(page.locator('#report')).not.toBeVisible();
 });
+
+test('exposed bulletin lists Attack and Question only, seed 4 yields slip then contradiction, and Question without target costs no turn', async ({ page }) => {
+  await start(page, 4);
+  await page.keyboard.press('i');
+  await expect(page.locator('#turn')).toHaveText('Turn 01 / 120');
+  await expect(page.locator('#orders')).toContainText('[X] Attack');
+  await expect(page.locator('#orders')).toContainText('[I] Question');
+  await expect(page.locator('#orders')).not.toContainText(/Observe|Draw blood|Test/i);
+  await expect(page.locator('button[data-key="x"]')).toBeEnabled();
+  await expect(page.locator('button[data-key="i"]')).toBeEnabled();
+  await expect(page.locator('button[data-key="o"]')).toBeDisabled();
+  await expect(page.locator('button[data-key="b"]')).toBeDisabled();
+
+  // Turn 2: call-sign linguistic slip; turn 3: Radio Room contradiction.
+  await page.keyboard.press('i');
+  await expect(page.locator('#receipt')).toContainText('station call sign');
+  await page.keyboard.press('i');
+  await expect(page.locator('#receipt')).toContainText('Garry claims Radio Room');
+
+  // Without an eligible target in sight, Question is disabled and pressing I spends no turn.
+  const empty = createGame(1982);
+  empty.turn = 4;
+  empty.crew.macready.pos = getRoomCenter('infirmary');
+  for (const id of empty.crewOrder) {
+    if (id !== 'macready') empty.crew[id].pos = getRoomCenter('storage');
+  }
+  await page.evaluate((payload) => localStorage.setItem('rose.watch.v3', payload), serializeState(empty));
+  await page.locator('#menu').click();
+  await page.locator('#load').click();
+
+  await expect(page.locator('#turn')).toHaveText('Turn 04 / 120');
+  await expect(page.locator('#target')).toBeDisabled();
+  await expect(page.locator('button[data-key="i"]')).toBeDisabled();
+  await page.keyboard.press('i');
+  await expect(page.locator('#turn')).toHaveText('Turn 04 / 120');
+});
