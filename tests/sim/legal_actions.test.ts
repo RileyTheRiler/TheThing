@@ -396,16 +396,6 @@ function tacticalOmission(view: PlayerView, action: Action): boolean {
   }
 }
 
-/**
- * Reported engine quirk (not a listing gap): handlePlayerAction sets heatedThisTurn for
- * every BLOOD_TEST_* action, even one bloodTest.ts rejects, so a rejected APPLY on a
- * wire that is still HEATING skips that turn's cooling / walk-away cancel. The helper
- * rightly does not offer it; it only "works" through that side effect.
- */
-function knownEngineQuirk(view: PlayerView, action: Action): boolean {
-  return action.type === 'BLOOD_TEST_APPLY' && view.bloodTest.phase !== 'READY';
-}
-
 describe('getAvailableActions parity with engine validation', () => {
   const MODES: SimConfig[] = [{}, { adversary: 'adaptive' }];
 
@@ -427,7 +417,7 @@ describe('getAvailableActions parity with engine validation', () => {
             accepted += 1;
             if (keys.includes(JSON.stringify(action))) continue;
             omitted += 1;
-            expect(tacticalOmission(view, action) || knownEngineQuirk(view, action), `${JSON.stringify(action)} accepted but not listed on turn ${state.turn + 1} (seed ${seed})`).toBe(true);
+            expect(tacticalOmission(view, action), `${JSON.stringify(action)} accepted but not listed on turn ${state.turn + 1} (seed ${seed})`).toBe(true);
           }
           step(state, chooseFairBotAction(view, { social: true, rescue: true }));
         }

@@ -311,21 +311,21 @@ function handlePlayerAction(state: SimState, rng: SeededRng, action: Action): vo
       break;
     }
 
+    // Only a blood-test action bloodTest.ts accepts spends the turn on the wire.
+    // A rejected one (no target in reach, wire not READY, ...) is an idle turn:
+    // the wire cools and the walk-away cancel runs exactly as on WAIT.
     case 'BLOOD_TEST_START': {
-      startBloodTest(state, action.targetId);
-      heatedThisTurn = true;
+      heatedThisTurn = startBloodTest(state, action.targetId);
       break;
     }
 
     case 'BLOOD_TEST_HEAT': {
-      heatBloodTestWire(state, rng);
-      heatedThisTurn = true;
+      heatedThisTurn = heatBloodTestWire(state, rng);
       break;
     }
 
     case 'BLOOD_TEST_APPLY': {
-      applyBloodTestWire(state, rng);
-      heatedThisTurn = true;
+      heatedThisTurn = applyBloodTestWire(state, rng).applied;
       break;
     }
 
