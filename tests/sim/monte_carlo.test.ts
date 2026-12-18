@@ -117,6 +117,14 @@ describe(`Monte Carlo balance harness (${RUNS} seeded bot games per mode)`, () =
     expect(r.causes.MACREADY_ASSIMILATED).toBeGreaterThan(r.causes.MACREADY_DEAD);
   });
 
+  it('rescue-calling fair + social bot: zero crashes, zero TURN_LIMIT stalls, win rate within bounds', () => {
+    const r = runBatch({ fair: true, social: true, rescue: true });
+    report('FAIR + SOCIAL + RESCUE', r);
+    assertBalance(r);
+    // A rescue with a Thing still loose is a loss (THINGS_WIN / RESCUE_CONTAMINATED).
+    expect(r.causes.THINGS_WIN).toBeGreaterThan(0);
+  });
+
   it('replays deterministically in every mode', () => {
     for (const options of [{}, { forensics: true }, { fair: true }, { fair: true, social: true }] as BotOptions[]) {
       for (const seed of [1, 42, 1982]) {

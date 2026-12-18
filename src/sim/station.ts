@@ -32,6 +32,8 @@ export interface StationState {
   /** Turn the current storm ends (if active) or the next one begins (if not). */
   stormChangeTurn: number;
   weatherRngState: number;
+  /** Milestone 7: turn the rescue helicopter is due (null until called). */
+  rescueEta: number | null;
 }
 
 export const FUEL_TANK_MAX = 100;
@@ -55,6 +57,7 @@ export function createStation(seed: number): StationState {
     stormActive: false,
     stormChangeTurn: firstStorm,
     weatherRngState: weather.state,
+    rescueEta: null,
   };
 }
 
