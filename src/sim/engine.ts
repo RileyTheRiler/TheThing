@@ -423,6 +423,11 @@ function moveCrewToward(member: CrewMember, target: { x: number; y: number }, ca
   }
 }
 
+/** Assimilation bonus in a blackout. */
+export const DARK_BONUS = 2;
+/** MacReady carries flares: the dark helps a Thing less against him. */
+export const DARK_BONUS_VS_PLAYER = 1;
+
 function attemptAssimilation(
   state: SimState,
   rng: SeededRng,
@@ -431,7 +436,8 @@ function attemptAssimilation(
   bonus = 0,
 ): void {
   let mod = bonus;
-  if (!state.powerOn) mod += 2;
+  // In a blackout the dark favours the Thing, less so against MacReady's flares.
+  if (!state.powerOn) mod += victim.isPlayer ? DARK_BONUS_VS_PLAYER : DARK_BONUS;
   if (victim.hp < victim.maxHp) mod += 1;
   if (victim.isPlayer) mod -= 1;
   if (victim.stats.prowess >= 4) mod -= 1;

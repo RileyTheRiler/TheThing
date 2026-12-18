@@ -31,6 +31,8 @@ export const TRUST_DEFAULT = 50;
 export const MUTINY_WARNING_TRUST = 35;
 export const MUTINY_TRUST = 20;
 export const RESTRAIN_TRUST = 30;
+/** Milestone 9: evidence at which MacReady can tie someone up with no witnesses. */
+export const SOLO_RESTRAIN_EVIDENCE = 50;
 
 export const TRUST_ACCUSE_SUCCESS = 25;
 export const TRUST_ACCUSE_BACKFIRE = 12;
@@ -151,7 +153,11 @@ export function accuse(state: SimState, rng: SeededRng, targetId: CrewId): boole
       witnesses.length === 0
         ? TRUST_DEFAULT
         : witnesses.reduce((s, w) => s + getTrust(state, w.id, targetId), 0) / witnesses.length;
-    const restrain = witnesses.length > 0 && (avg < RESTRAIN_TRUST || roll.outcome === 'CRITICAL');
+    // Alone, MacReady can still tie up someone the evidence damns, at flamethrower point.
+    const restrain =
+      witnesses.length > 0
+        ? avg < RESTRAIN_TRUST || roll.outcome === 'CRITICAL'
+        : computeEvidenceScore(state, targetId) >= SOLO_RESTRAIN_EVIDENCE;
     state.events.push({
       turn: state.turn,
       type: 'ACCUSE',
@@ -159,7 +165,9 @@ export function accuse(state: SimState, rng: SeededRng, targetId: CrewId): boole
       targetId,
       message:
         witnesses.length === 0
-          ? `MacReady accuses ${target.name}, but there is no one here to back him up (2d6=${roll.total}).`
+          ? restrain
+            ? `MacReady levels the flamethrower at ${target.name}. Nobody else is here, but the evidence is enough (2d6=${roll.total}).`
+            : `MacReady accuses ${target.name}, but there is no one here to back him up (2d6=${roll.total}).`
           : `MacReady accuses ${target.name}. ${witnesses.map((w) => w.name).join(', ')} ${witnesses.length === 1 ? 'is' : 'are'} convinced (2d6=${roll.total}).`,
     });
     if (restrain) {

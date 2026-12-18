@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createGame, SAVE_SCHEMA_VERSION, serializeState, step } from '../../src/sim';
+import { createGame, DIFFICULTY_PRESETS, SAVE_SCHEMA_VERSION, serializeState, step } from '../../src/sim';
 
 async function start(page: Page, seed: number) {
   await page.goto('/');
@@ -126,7 +126,7 @@ test('a blood verdict takes priority over a simultaneous attack', async ({ page 
   await expect(page.locator('#receipt')).toContainText('POSITIVE');
 });
 
-test('migrates v1-v3 simulation saves and rejects malformed or legacy action tapes', async ({ page }) => {
+test('migrates v1-v5 simulation saves into v6 and rejects malformed or legacy action tapes', async ({ page }) => {
   await start(page, 1982);
   await page.keyboard.press('s');
   await expect(page.locator('#turn')).toHaveText('Turn 01 / 120');
@@ -134,12 +134,19 @@ test('migrates v1-v3 simulation saves and rejects malformed or legacy action tap
   const baseState = createGame(42);
   step(baseState, { type: 'MOVE', dir: 'S' });
   step(baseState, { type: 'WAIT' });
-  const v4Env = JSON.parse(serializeState(baseState));
+  const v6Env = JSON.parse(serializeState(baseState));
+  expect(v6Env.version).toBe(6);
 
-  for (const version of [1, 2, 3] as const) {
-    const legacy = structuredClone(v4Env);
+  for (const version of [1, 2, 3, 4, 5] as const) {
+    const legacy = structuredClone(v6Env);
     legacy.version = version;
-    delete legacy.state.adversary;
+    delete legacy.state.endDetail;
+    if (legacy.state.station) delete legacy.state.station.rescueEta;
+    if (version < 5) {
+      delete legacy.state.station;
+      if (legacy.state.perception) delete legacy.state.perception.stationReadings;
+    }
+    if (version < 4) delete legacy.state.adversary;
     if (version < 3) delete legacy.state.social;
     if (version < 2) delete legacy.state.perception;
 
@@ -167,7 +174,7 @@ test('migrates v1-v3 simulation saves and rejects malformed or legacy action tap
   await expect(page.locator('#slot')).toContainText('incompatible');
 
   // Corrupting storage after the menu opens preserves the active watch on load attempt.
-  await page.evaluate((payload) => localStorage.setItem('rose.watch.v3', payload), JSON.stringify(v4Env));
+  await page.evaluate((payload) => localStorage.setItem('rose.watch.v3', payload), JSON.stringify(v6Env));
   await page.keyboard.press('Escape');
   await page.locator('#menu').click();
   await expect(page.locator('#load')).toBeEnabled();
@@ -421,4 +428,95 @@ test('Adaptive Things toggle persists via v4 saves, preserves mode on replay, an
   await expect(page.locator('#mode')).toHaveText('Adaptive Things');
   await expect(page.locator('#turn')).toHaveText('Turn 00 / 120');
   await expect(page.locator('#session')).toHaveText('Seed 77');
+});
+
+test('v6 saves round-trip M6-M7 station state without leaking unread gauges or hidden fields', async ({ page }) => {
+  await start(page, 1982);
+  const state = createGame(88, { adversary: 'adaptive' });
+  state.turn = 9;
+  state.station.fuel = 42;
+  state.station.fuelDrums = 2;
+  state.station.carryingFuel = true;
+  state.station.radio = 'SABOTAGED';
+  state.station.stormActive = true;
+  state.station.rescueEta = 32;
+  state.adversary.testsSeen = 2;
+  state.adversary.vaporLearned = true;
+  state.adversary.alibiDiscipline = 1;
+
+  await page.evaluate((payload) => localStorage.setItem('rose.watch.v3', payload), serializeState(state));
+  await page.locator('#menu').click();
+  await page.locator('#load').click();
+
+  await expect(page.locator('#session')).toHaveText('Seed 88');
+  await expect(page.locator('#turn')).toHaveText('Turn 09 / 120');
+  await expect(page.locator('#mode')).toHaveText('Adaptive Things');
+
+  // Unread station internals and hive memory must not leak into the live DOM.
+  const domText = await page.evaluate(() => document.body.innerText);
+  for (const secret of ['weatherRngState', 'fuelDrums', 'carryingFuel', 'testsSeen', 'vaporLearned', 'alibiDiscipline']) {
+    expect(domText).not.toContain(secret);
+  }
+
+  // Re-saving through the UI preserves all v6 station/rescue fields identically.
+  await page.locator('#menu').click();
+  await page.locator('#save').click();
+  await expect(page.locator('#slot')).toContainText('Seed 88 / Turn 9');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('rose.watch.v3')!));
+  expect(saved.version).toBe(6);
+  expect(saved.state.station).toMatchObject({
+    fuel: 42,
+    fuelDrums: 2,
+    carryingFuel: true,
+    radio: 'SABOTAGED',
+    stormActive: true,
+    rescueEta: 32,
+  });
+  expect(saved.state.adversary.mode).toBe('adaptive');
+});
+
+test('difficulty presets and M7 rescue endings load cleanly and preserve mode on replay', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+
+  await start(page, 1982);
+
+  for (const [preset, expectedMode] of [
+    ['easy', 'Classic'],
+    ['normal', 'Classic'],
+    ['hard', 'Adaptive Things'],
+  ] as const) {
+    const presetState = createGame(55, DIFFICULTY_PRESETS[preset]);
+    await page.evaluate((payload) => localStorage.setItem('rose.watch.v3', payload), serializeState(presetState));
+    await page.locator('#menu').click();
+    await page.locator('#load').click();
+    await expect(page.locator('#mode')).toHaveText(expectedMode);
+    if (expectedMode === 'Adaptive Things') await expect(page.locator('#adaptive')).toBeChecked();
+    else await expect(page.locator('#adaptive')).not.toBeChecked();
+  }
+
+  // Both rescue outcomes (RESCUED and RESCUE_CONTAMINATED) open #report cleanly with initial focus.
+  for (const [endReason, endDetail, verdict] of [
+    ['HUMANS_WIN', 'RESCUED', 'Containment confirmed'],
+    ['THINGS_WIN', 'RESCUE_CONTAMINATED', 'Station lost'],
+  ] as const) {
+    const ended = createGame(91, DIFFICULTY_PRESETS.hard);
+    ended.turn = 30;
+    ended.station.rescueEta = 30;
+    ended.ended = true;
+    ended.endReason = endReason;
+    ended.endDetail = endDetail;
+
+    await page.evaluate((payload) => localStorage.setItem('rose.watch.v3', payload), serializeState(ended));
+    await page.locator('#menu').click();
+    await page.locator('#load').click();
+    await expect(page.locator('#report')).toBeVisible();
+    await expect(page.locator('#verdict')).toHaveText(verdict);
+    await expect(page.locator('#report [data-close]')).toBeFocused();
+    await page.locator('#replay').click();
+    await expect(page.locator('#mode')).toHaveText('Adaptive Things');
+    await expect(page.locator('#turn')).toHaveText('Turn 00 / 120');
+  }
+
+  expect(errors).toEqual([]);
 });
