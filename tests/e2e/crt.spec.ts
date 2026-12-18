@@ -21,7 +21,8 @@ test.describe('The Sick Rose — 1982 CRT Terminal', () => {
     await expect(page.locator('#power')).toHaveText('Online');
     await expect(page.locator('#count')).toHaveText('8 / 8 alive');
     await expect(page.locator('#crew tr')).toHaveCount(8);
-    await expect(page.locator('#session')).toHaveText('Seed 1982');
+    await expect(page.locator('#session')).toHaveText('Incident ID 1982');
+    await expect(page.locator('#incident-options')).not.toHaveAttribute('open', '');
     await expect(page.locator('#log')).toContainText('10 rooms / 12 vents');
 
     expect(errors).toEqual([]);
@@ -125,9 +126,11 @@ test.describe('The Sick Rose — 1982 CRT Terminal', () => {
     await page.goto('/');
 
     const runSeedSequence = async () => {
+      await page.locator('#incident-options > summary').click();
       await page.locator('#seed').fill('42');
       await page.getByRole('button', { name: /New game/i }).click();
-      await expect(page.locator('#session')).toHaveText('Seed 42');
+      await expect(page.locator('#session')).toHaveText('Incident ID 42');
+      await expect(page.locator('#incident-options')).not.toHaveAttribute('open', '');
       await expect(page.locator('#turn')).toHaveText('Turn 00 / 120');
 
       await page.locator('button[data-key="o"]').click();
@@ -164,5 +167,62 @@ test.describe('The Sick Rose — 1982 CRT Terminal', () => {
     await questionBtn.click();
     await expect(page.locator('#turn')).toHaveText('Turn 01 / 120');
     await expect(page.locator('#log')).toContainText(/Garry/i);
+  });
+
+  test('assigns clock-based Incident ID on blank New game and supports manual ID, save/load, and Replay incident', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const advanced = page.locator('#incident-options');
+    await expect(page.locator('#session')).toHaveText('Incident ID 1982');
+    await expect(advanced).not.toHaveAttribute('open', '');
+
+    // Blank New game assigns a fresh clock-based Incident ID.
+    await page.getByRole('button', { name: /New game/i }).click();
+    const assigned = (await page.locator('#session').textContent()) ?? '';
+    expect(assigned).toMatch(/^Incident ID \d+$/);
+    expect(assigned).not.toBe('Incident ID 1982');
+    await expect(advanced).not.toHaveAttribute('open', '');
+
+    // Opening Advanced accepts a manual Incident ID, collapses after start, and clears #seed.
+    await advanced.locator('summary').click();
+    await expect(advanced).toHaveAttribute('open', '');
+    await page.locator('#seed').fill('7331');
+    await page.getByRole('button', { name: /New game/i }).click();
+    await expect(page.locator('#session')).toHaveText('Incident ID 7331');
+    await expect(advanced).not.toHaveAttribute('open', '');
+    await expect(page.locator('#seed')).toHaveValue('');
+
+    // Save/load preserves Incident ID in #slot and restores it cleanly.
+    await page.keyboard.press('.');
+    await expect(page.locator('#turn')).toHaveText('Turn 01 / 120');
+    await page.locator('#menu').click();
+    await page.locator('#save').click();
+    await expect(page.locator('#slot')).toContainText('Incident ID 7331 / Turn 1');
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: /New game/i }).click();
+    await expect(page.locator('#session')).not.toHaveText('Incident ID 7331');
+    await page.locator('#menu').click();
+    await page.locator('#load').click();
+    await expect(page.locator('#session')).toHaveText('Incident ID 7331');
+    await expect(page.locator('#turn')).toHaveText('Turn 01 / 120');
+
+    // Replay incident from an ended report keeps the exact Incident ID.
+    await page.evaluate(() => {
+      const saved = JSON.parse(localStorage.getItem('rose.watch.v3')!);
+      saved.state.ended = true;
+      saved.state.endReason = 'HUMANS_WIN';
+      localStorage.setItem('rose.watch.v3', JSON.stringify(saved));
+    });
+    await page.locator('#menu').click();
+    await page.locator('#load').click();
+    await expect(page.locator('#report')).toBeVisible();
+    await expect(page.locator('#summary')).toContainText('Incident ID 7331');
+    await expect(page.locator('#replay')).toHaveText('Replay incident');
+    await page.locator('#replay').click();
+    await expect(page.locator('#session')).toHaveText('Incident ID 7331');
+    await expect(page.locator('#turn')).toHaveText('Turn 00 / 120');
+    await expect(advanced).not.toHaveAttribute('open', '');
   });
 });

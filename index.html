@@ -26,6 +26,15 @@
     <div id="boot" hidden><span id="carrier"></span><button id="skip">Skip</button></div>
     <div id="bulletin" role="status"><b id="signal"></b><span id="orders"></span></div>
   </div>
+  <section id="guidance" hidden aria-label="Field guidance">
+    <div aria-live="polite">
+      <p id="last-action"></p>
+      <h3 id="lesson"></h3>
+      <p id="advice"></p>
+    </div>
+    <button id="try-action"></button>
+    <button id="end-guidance">Hide hints</button>
+  </section>
   <div class="views" role="group" aria-label="Station views">
     <button aria-pressed="true" data-view="map">Map</button>
     <button aria-pressed="false" data-view="crew">Crew files</button>
@@ -46,6 +55,7 @@
           <div>Local<strong id="local"></strong></div>
           <div>Power<strong id="power"></strong></div>
         </div>
+        <button id="expand-readings" hidden aria-controls="gauges">Show station readings</button>
         <div id="gauges" role="group" aria-label="Station readings">
           <div>Fuel <b id="fuel"></b></div>
           <div>Drums <b id="drums"></b></div>
@@ -54,9 +64,11 @@
           <div>Carrying <b id="cargo"></b></div>
           <div>Rescue <b id="rescue"></b></div>
         </div>
-        <div class="meter">Paranoia <meter id="fear" aria-label="Paranoia" max="100"></meter><b id="level"></b></div>
-        <div class="meter" id="social" role="status">
-          <span>Crew mood <b id="mood"></b></span><span>Mutiny <b id="mutiny"></b></span>
+        <div id="crew-trust">
+          <div class="meter">Paranoia <meter id="fear" aria-label="Paranoia" max="100"></meter><b id="level"></b></div>
+          <div class="meter" id="social" role="status">
+            <span>Crew mood <b id="mood"></b></span><span>Mutiny <b id="mutiny"></b></span>
+          </div>
         </div>
       </section>
       <section class="roster">
@@ -116,7 +128,11 @@
   <form><button type="button" id="review" hidden>Incident report</button>
     <label>Next game <select id="difficulty" aria-label="Difficulty preset"></select></label>
     <label class="difficulty"><input type="checkbox" id="adaptive"> Adaptive Things</label>
-    <label>Seed <input id="seed" type="number" value="1982" min="0" max="4294967295" required></label>
+    <details id="incident-options">
+      <summary>Advanced</summary>
+      <label>Incident ID <input id="seed" type="number" min="0" max="4294967295" placeholder="Auto" aria-describedby="id-help"></label>
+      <small id="id-help">Leave blank for a new incident. Use the same ID and settings to repeat a starting situation.</small>
+    </details>
     <button type="submit"><kbd>G</kbd> New game</button>
   </form>
 </main>
@@ -140,7 +156,11 @@
     <p><label><input type="checkbox" id="plain"> Clear screen / reduce motion</label></p>
     <label><input type="checkbox" id="sound"> Audio cues</label>
     <h3>Tutorial</h3>
-    <p><label><input type="checkbox" id="tutorial-pref"> Show the guided tour when the game opens</label></p>
+    <p><label><input type="checkbox" id="tutorial-pref"> Show tutorial on every launch</label></p>
+    <p><label>Field guidance <select id="guidance-mode">
+      <option value="guided">Guided</option><option value="hints">Hints only</option><option value="off">Off</option>
+    </select></label></p>
+    <p>Guided offers a next action. Hints only explains events as they happen. Off leaves the terminal to you.</p>
     <button id="tutorial-replay">Start tutorial</button>
   </div>
   <footer><button id="brief">Field manual</button><button data-close autofocus>Resume</button></footer>
@@ -193,7 +213,7 @@
     </table>
     <h3>Final transmissions</h3><div id="highlights" tabindex="0"></div>
   </div>
-  <footer><button data-close autofocus>Review station</button><button id="replay">Replay seed</button></footer>
+  <footer><button data-close autofocus>Review station</button><button id="replay">Replay incident</button></footer>
 </dialog>
 <dialog id="guide" aria-labelledby="guide-title">
   <h2 id="guide-title">Field manual <span id="page"></span></h2>
@@ -248,7 +268,7 @@
         <dt>P / K</dt><dd>Repair radio / call rescue</dd>
         <dt>R / .</dt><dd>Repair / wait</dd>
         <dt>M</dt><dd>Briefing, save, load, display and audio</dd>
-        <dt>G</dt><dd>Restart with the entered seed</dd>
+        <dt>G</dt><dd>Start a new incident. Enter an Incident ID under Advanced to repeat a setup.</dd>
         <dt>? / Esc</dt><dd>Open / close manual</dd>
       </dl>
       <p>Easy and Normal start in Classic mode. Hard enables Adaptive Things. You can override the mode before launch. Replay keeps both settings. Recover the previous watch in Station until you reload the page or replace it again.</p>
@@ -265,9 +285,10 @@
   <div class="coach">
     <h2><span id="tutorial-title"></span> <span id="tutorial-step"></span></h2>
     <p id="tutorial-text" aria-live="polite"></p>
-    <label class="tutorial-auto"><input type="checkbox" id="tutorial-auto"> Show this tour when the game opens</label>
+    <button id="guided-start">Play with guidance</button>
+    <label class="tutorial-auto"><input type="checkbox" id="tutorial-auto"> Show tutorial on every launch</label>
     <footer>
-      <button id="tutorial-skip">Esc Skip</button>
+      <button id="tutorial-skip">Skip tour</button>
       <span><button id="tutorial-back">← Back</button> <button id="tutorial-next">Next →</button></span>
     </footer>
   </div>

@@ -3,6 +3,7 @@ import { createGame, DIFFICULTY_PRESETS, getRoomCenter, SAVE_SCHEMA_VERSION, ser
 
 async function start(page: Page, seed: number) {
   await page.goto('/');
+  await page.locator('#incident-options > summary').click();
   await page.locator('#seed').fill(String(seed));
   await page.getByRole('button', { name: /New game/i }).click();
 }
@@ -152,10 +153,10 @@ test('migrates v1-v5 simulation saves into v6 and rejects malformed or legacy ac
 
     await page.evaluate((payload) => localStorage.setItem('rose.watch.v3', payload), JSON.stringify(legacy));
     await page.locator('#menu').click();
-    await expect(page.locator('#slot')).toContainText('Seed 42 / Turn 2');
+    await expect(page.locator('#slot')).toContainText('Incident ID 42 / Turn 2');
     await expect(page.locator('#load')).toBeEnabled();
     await page.locator('#load').click();
-    await expect(page.locator('#session')).toHaveText('Seed 42');
+    await expect(page.locator('#session')).toHaveText('Incident ID 42');
     await expect(page.locator('#turn')).toHaveText('Turn 02 / 120');
   }
 
@@ -181,7 +182,7 @@ test('migrates v1-v5 simulation saves into v6 and rejects malformed or legacy ac
   await page.evaluate(() => localStorage.setItem('rose.watch.v3', '{not-json'));
   await page.locator('#load').click();
   await expect(page.locator('#slot')).toContainText('Current watch preserved.');
-  await expect(page.locator('#session')).toHaveText('Seed 42');
+  await expect(page.locator('#session')).toHaveText('Incident ID 42');
   await expect(page.locator('#turn')).toHaveText('Turn 02 / 120');
 });
 
@@ -259,8 +260,9 @@ test('enforces mobile touch targets and narrow layout with zero horizontal overf
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 
+  await expect(page.locator('#incident-options')).not.toHaveAttribute('open', '');
   await expect(page.locator('.views')).toHaveAttribute('role', 'group');
-  for (const selector of ['nav button', '.views button', '#controls .row button', '#controls .row select', 'form .difficulty', '#difficulty', '#seed', 'form button[type=submit]']) {
+  for (const selector of ['nav button', '.views button', '#controls .row button', '#controls .row select', 'form .difficulty', '#difficulty', '#incident-options > summary', 'form button[type=submit]']) {
     const items = page.locator(selector);
     const count = await items.count();
     expect(count).toBeGreaterThan(0);
@@ -270,6 +272,11 @@ test('enforces mobile touch targets and narrow layout with zero horizontal overf
       expect(box!.height, `${selector}[${i}] height`).toBeGreaterThanOrEqual(40);
     }
   }
+  await page.locator('#incident-options > summary').click();
+  const seedBox = await page.locator('#seed').boundingBox();
+  expect(seedBox, '#seed boundingBox').not.toBeNull();
+  expect(seedBox!.height, '#seed height').toBeGreaterThanOrEqual(40);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
   await page.locator('.views button[data-view="crew"]').click();
   const names = page.locator('#crew .name');
@@ -419,7 +426,7 @@ test('Adaptive Things toggle persists via v4 saves, preserves mode on replay, an
   await page.locator('#menu').click();
   await page.locator('#load').click();
   await expect(page.locator('#report')).toBeVisible();
-  await expect(page.locator('#summary')).toContainText('Seed 77 / Adaptive Things');
+  await expect(page.locator('#summary')).toContainText('Incident ID 77 / Adaptive Things');
   const reportText = await page.locator('#report').innerText();
   for (const secret of ['testsSeen', 'vaporLearned', 'alibiDiscipline']) {
     expect(reportText).not.toContain(secret);
@@ -427,7 +434,7 @@ test('Adaptive Things toggle persists via v4 saves, preserves mode on replay, an
   await page.locator('#replay').click();
   await expect(page.locator('#mode')).toHaveText('Adaptive Things');
   await expect(page.locator('#turn')).toHaveText('Turn 00 / 120');
-  await expect(page.locator('#session')).toHaveText('Seed 77');
+  await expect(page.locator('#session')).toHaveText('Incident ID 77');
 });
 
 test('v6 saves round-trip M6-M7 station state without leaking unread gauges or hidden fields', async ({ page }) => {
@@ -448,7 +455,7 @@ test('v6 saves round-trip M6-M7 station state without leaking unread gauges or h
   await page.locator('#menu').click();
   await page.locator('#load').click();
 
-  await expect(page.locator('#session')).toHaveText('Seed 88');
+  await expect(page.locator('#session')).toHaveText('Incident ID 88');
   await expect(page.locator('#turn')).toHaveText('Turn 09 / 120');
   await expect(page.locator('#mode')).toHaveText('Adaptive Things');
 
@@ -461,7 +468,7 @@ test('v6 saves round-trip M6-M7 station state without leaking unread gauges or h
   // Re-saving through the UI preserves all v6 station/rescue fields identically.
   await page.locator('#menu').click();
   await page.locator('#save').click();
-  await expect(page.locator('#slot')).toContainText('Seed 88 / Turn 9');
+  await expect(page.locator('#slot')).toContainText('Incident ID 88 / Turn 9');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('rose.watch.v3')!));
   expect(saved.version).toBe(6);
   expect(saved.state.station).toMatchObject({
@@ -663,6 +670,7 @@ test('preset selector, Adaptive Things override, save/load, and previous-watch r
   await expect(page.locator('#mode')).toHaveText('Classic');
 
   // Selecting Hard checks Adaptive Things automatically; user can override back to Classic.
+  await page.locator('#incident-options > summary').click();
   await page.locator('#seed').fill('1');
   await page.locator('#difficulty').selectOption('hard');
   await expect(page.locator('#adaptive')).toBeChecked();
