@@ -1,4 +1,5 @@
 import type { AdversaryMode } from '../sim/adversary';
+import { DIFFICULTY_PRESETS, getEndgameReport, type DifficultyName } from '../sim/gameloop';
 import { createGame, step } from '../sim/engine';
 import type { Action, CrewId, SimState } from '../sim/types';
 import { getPlayerView, type PlayerLogEntry } from '../sim/perception';
@@ -24,11 +25,12 @@ const categories: Record<PlayerLogEntry['type'], Category> = {
   DEATH: 'Alerts', GAME_END: 'Alerts', BLOOD_TEST_START: 'Station', BLOOD_TEST_HEAT: 'Station',
 };
 
-export function start(seed: number, adversary: AdversaryMode = 'classic') {
-  return createWatch(createGame(seed, { adversary }));
+export function start(seed: number, preset: DifficultyName = 'normal', adversary?: AdversaryMode) {
+  const config = DIFFICULTY_PRESETS[preset];
+  return createWatch(createGame(seed, { ...config, adversary: adversary ?? config.adversary }), preset);
 }
 
-function createWatch(state: SimState) {
+function createWatch(state: SimState, preset: DifficultyName) {
   let view = getPlayerView(state);
   const selection = { target: '', exit: '' };
   const notes = new Map<CrewId, Note>();
@@ -54,14 +56,23 @@ function createWatch(state: SimState) {
   function tape() {
     // Keep UI annotations outside the simulation payload in the same atomic write.
     const envelope = JSON.parse(serializeState(state));
-    return JSON.stringify({ ...envelope, ui: { selection, notes: [...notes] } });
+    return JSON.stringify({ ...envelope, ui: { preset, selection, notes: [...notes] } });
   }
-  return { seed: state.seed, mode: state.adversary.mode, get view() { return view; }, selection, advance, lines, notes, tape };
+  return {
+    seed: state.seed, mode: state.adversary.mode, preset,
+    get view() { return view; },
+    get report() { return view.ended ? getEndgameReport(state) : null; },
+    selection, advance, lines, notes, tape,
+  };
 }
 
 export function restore(raw: string) {
-  const watch = createWatch(deserializeState(raw));
+  const state = deserializeState(raw);
   const { ui } = JSON.parse(raw);
+  // Legacy tapes predate the preset selector. Never infer a preset from hidden crew data.
+  const preset = ui?.preset ?? 'normal';
+  if (typeof preset !== 'string' || !Object.hasOwn(DIFFICULTY_PRESETS, preset)) throw Error();
+  const watch = createWatch(state, preset as DifficultyName);
   if (ui === undefined) return watch;
   if (typeof ui.selection.target !== 'string' || typeof ui.selection.exit !== 'string' ||
       !Array.isArray(ui.notes)) throw Error();

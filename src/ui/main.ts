@@ -1,10 +1,11 @@
-import { buildEvidenceReceipt, type CrewDossier, type EvidenceReceiptItem } from '../sim/perception';
+import { buildEvidenceReceipt, type CrewDossier, type EvidenceReceiptItem, type Reading } from '../sim/perception';
+import { DIFFICULTY_PRESETS, getAvailableActions, type DifficultyName } from '../sim/gameloop';
 import { WIRE_READY_TEMP } from '../sim/bloodTest';
 import {
   MAP_HEIGHT, MAP_WIDTH, ROOMS, VENTS, VENT_BY_ID,
-  getRoomIdAt, getRoomNameAt, getVentAt, inBounds, stepCoord,
+  getRoomIdAt, getRoomNameAt, getVentAt,
 } from '../sim/map';
-import type { Action, Coord, CrewId, Direction, EndReason } from '../sim/types';
+import type { Action, Coord, CrewId, EndReason } from '../sim/types';
 
 import { start, restore, type Entry } from './watch';
 
@@ -14,6 +15,12 @@ function show(id: string, value: string) {
 }
 const seed = byId('seed') as HTMLInputElement;
 const adaptive = byId('adaptive') as HTMLInputElement;
+const difficulty = byId('difficulty') as HTMLSelectElement;
+for (const name of Object.keys(DIFFICULTY_PRESETS)) difficulty.add(new Option(name, name));
+const chosenPreset = () => difficulty.value as DifficultyName;
+difficulty.onchange = () => {
+  adaptive.checked = DIFFICULTY_PRESETS[chosenPreset()].adversary === 'adaptive';
+};
 const modeLabel = { classic: 'Classic', adaptive: 'Adaptive Things' };
 const target = byId('target') as HTMLSelectElement;
 const destination = byId('destination') as HTMLSelectElement;
@@ -147,9 +154,48 @@ function options(select: HTMLSelectElement, items: HTMLOptionElement[], empty: s
   select.disabled = !items.length;
 }
 
-const directions: Direction[] = ['N', 'S', 'E', 'W'];
+function reading(gauge: Reading<string | number> | null) {
+  return gauge ? `${gauge.value} · T${pad(gauge.turn)}` : '—';
+}
+
+function drawStation() {
+  const { readings, stormActive, carryingFuel, rescueEta } = view.station;
+  show('fuel', reading(readings.fuel));
+  show('drums', reading(readings.fuelDrums));
+  show('radio-status', reading(readings.radio));
+  show('weather', stormActive ? 'Blizzard' : 'Clear');
+  byId('weather').classList.toggle('highlight', stormActive);
+  show('cargo', carryingFuel ? 'Fuel drum' : 'Nothing');
+  show('rescue', rescueEta === null ? 'No call' : `ETA T${pad(rescueEta)}`);
+}
+
+const shortcuts: Record<Exclude<Action['type'], 'MOVE'>, string> = {
+  VENT_MOVE: 'v', INTERROGATE: 'i', ACCUSE: 'c', RELEASE: 'l', OBSERVE: 'o', ATTACK: 'x',
+  BLOOD_TEST_START: 'b', BLOOD_TEST_HEAT: 'h', BLOOD_TEST_APPLY: 'a', WAIT: '.',
+  FETCH_FUEL: 'f', REFUEL: 'u', REPAIR_GENERATOR: 'r', REPAIR_RADIO: 'p', CALL_RESCUE: 'k',
+};
+
+let available: ReturnType<typeof getAvailableActions> = [];
+const commands = new Map<string, Action>();
+function bindActions() {
+  commands.clear();
+  for (const { action } of available) {
+    if ('targetId' in action && action.targetId !== target.value) continue;
+    if (action.type === 'VENT_MOVE' && action.destVentId !== destination.value) continue;
+    const key = action.type === 'MOVE' ? action.dir.toLowerCase() : shortcuts[action.type];
+    commands.set(key, action);
+  }
+  // The helper suggests only attack for exposed targets. The engine still
+  // accepts questioning any nearby target, including follow-up testimony.
+  if (target.value && !commands.has('i')) {
+    commands.set('i', { type: 'INTERROGATE', targetId: target.value as CrewId });
+  }
+  for (const [key, button] of buttons) button.disabled = !commands.has(key);
+}
+
 function render() {
   const pos = view.player.pos;
+  drawStation();
   drawMap();
   inspect();
   drawCrew();
@@ -171,22 +217,19 @@ function render() {
   show('heat', `${test.wireTemp} / ${WIRE_READY_TEMP}°C`);
   show('phase', test.targetId ? `${dossier(test.targetId).name} / ${test.phase}` : test.phase);
 
-  const nearby = view.crew.filter(m => m.alive && !m.isPlayer && m.inSight);
-  options(target, nearby.map(m => new Option(m.name, m.id)), 'No crew nearby');
-  const vent = getVentAt(pos);
-  const exits = vent?.neighbors.map(id => VENT_BY_ID[id]!) ?? [];
-  options(destination, exits.map(v => new Option(getRoomNameAt(v.coord), v.id)), 'Off vent');
-  controls.disabled = view.ended;
-  for (const dir of directions) {
-    buttons.get(dir.toLowerCase())!.disabled = !inBounds(stepCoord(pos, dir));
+  available = getAvailableActions(view);
+  const nearby = new Set<CrewId>();
+  const exits: HTMLOptionElement[] = [];
+  for (const { action } of available) {
+    if ('targetId' in action) nearby.add(action.targetId);
+    if (action.type === 'VENT_MOVE') {
+      const vent = VENT_BY_ID[action.destVentId]!;
+      exits.push(new Option(getRoomNameAt(vent.coord), vent.id));
+    }
   }
-  buttons.get('v')!.disabled = !destination.value;
-  buttons.get('r')!.disabled = view.powerOn || view.player.room !== 'generator';
-  buttons.get('i')!.disabled = !target.value;
-  buttons.get('x')!.disabled = buttons.get('o')!.disabled = !target.value;
-  buttons.get('b')!.disabled = !target.value || test.phase !== 'IDLE';
-  buttons.get('h')!.disabled = test.phase !== 'HEATING';
-  buttons.get('a')!.disabled = test.phase !== 'READY';
+  options(target, [...nearby].map(id => new Option(dossier(id).name, id)), 'No crew nearby');
+  options(destination, exits, 'Off vent');
+  controls.disabled = view.ended;
   guideAction();
 }
 
@@ -196,8 +239,7 @@ function dossier(id: CrewId) {
 
 function guideAction() {
   const selected = view.crew.find(m => m.id === target.value);
-  buttons.get('c')!.disabled = !selected || selected.restrained || selected.exposed;
-  buttons.get('l')!.disabled = !selected?.restrained;
+  bindActions();
   const test = view.bloodTest;
   const person = selected?.name;
   const restraint = selected?.restrained ? ' / Restrained' : '';
@@ -205,6 +247,10 @@ function guideAction() {
   show('signal', view.ended ? 'Watch closed' : !view.powerOn ? 'Power failure' :
     test.phase !== 'IDLE' ? 'Blood test' : 'Night watch');
   const tasks: string[] = [];
+  if (commands.has('u')) tasks.push('[U] Refuel the generator.');
+  if (commands.has('f')) tasks.push('[F] Collect a fuel drum for the generator.');
+  if (commands.has('p')) tasks.push('[P] Repair the radio.');
+  if (commands.has('k')) tasks.push('[K] Call rescue. Restrain all Things before landing.');
   if (!view.powerOn) tasks.push(`${view.stationTemp}°C. ${buttons.get('r')!.disabled ? 'Reach Generator (SE).' : '[R] Attempt restart.'}`);
   if (test.targetId) tasks.push(dossier(test.targetId).name + (test.phase === 'READY' ? ' / [A] Apply wire now.' : ' / [H] Heat wire. Stay in range.'));
   if (!tasks.length && selected?.restrained) tasks.push(`[B] Test ${person} or [L] release them.`);
@@ -215,7 +261,7 @@ function guideAction() {
   document.body.classList.toggle('emergency', !view.powerOn);
   byId('phase').classList.toggle('ready', test.phase === 'READY');
 }
-target.onchange = guideAction;
+target.onchange = destination.onchange = guideAction;
 
 function print(container: HTMLElement, entries: Entry[]) {
   const fragment = document.createDocumentFragment();
@@ -261,29 +307,18 @@ function dispatch(action: Action) {
   if (view.ended) incident();
 }
 
-const commands: Record<string, () => Action> = {
-  v: () => ({ type: 'VENT_MOVE', destVentId: destination.value }),
-  i: () => ({ type: 'INTERROGATE', targetId: target.value as CrewId }),
-  c: () => ({ type: 'ACCUSE', targetId: target.value as CrewId }),
-  l: () => ({ type: 'RELEASE', targetId: target.value as CrewId }),
-  o: () => ({ type: 'OBSERVE', targetId: target.value as CrewId }),
-  x: () => ({ type: 'ATTACK', targetId: target.value as CrewId }),
-  b: () => ({ type: 'BLOOD_TEST_START', targetId: target.value as CrewId }),
-  h: () => ({ type: 'BLOOD_TEST_HEAT' }),
-  a: () => ({ type: 'BLOOD_TEST_APPLY' }),
-  r: () => ({ type: 'REPAIR_GENERATOR' }),
-  '.': () => ({ type: 'WAIT' }),
-};
-for (const dir of directions) commands[dir.toLowerCase()] = () => ({ type: 'MOVE', dir });
 for (const button of controls.querySelectorAll('button')) {
   const key = button.dataset.key!;
   buttons.set(key, button);
-  if (!directions.includes(key.toUpperCase() as Direction)) {
+  if (!button.closest('.directions')) {
     const hint = document.createElement('kbd');
     hint.textContent = key;
     button.prepend(hint, ' ');
   }
-  button.onclick = () => dispatch(commands[key]!());
+  button.onclick = () => {
+    const action = commands.get(key);
+    if (action) dispatch(action);
+  };
 }
 
 const guide = byId('guide') as HTMLDialogElement;
@@ -427,6 +462,7 @@ function openFile(id: CrewId) {
     target.focus();
   };
   file.showModal();
+  file.scrollTop = 0;
   print(history, entries);
 }
 file.onclose = () => {
@@ -445,21 +481,41 @@ const endings: Record<EndReason, [string, string]> = {
   TURN_LIMIT: ['Watch expired', 'Time ran out before you could clear the outpost. Containment remains unconfirmed.'],
 };
 function incident() {
-  if (!view.endReason) return;
-  const [title, message] = endings[view.endReason];
+  const result = watch.report;
+  if (!result) return;
+  const { endReason, endDetail, stats, crew } = result;
+  const [title, message] = endings[endReason];
   show('verdict', title);
-  show('dispatch', message);
-  const results = view.log.filter(e => e.type === 'BLOOD_TEST_RESULT');
-  show('summary', `Seed ${watch.seed} / ${modeLabel[watch.mode]} / ${view.turn} turns / ${aliveCount()} alive / ${view.stationTemp}°C / ${results.length} completed tests / ${view.paranoia}% paranoia / Mood ${view.crewMood} / Mutiny ${view.mutiny}`);
+  show('rescue-verdict', endDetail ? ` · ${endDetail.replaceAll('_', ' ')}` : '');
+  show('dispatch', endDetail ? result.headline : message);
+  show('summary', `Seed ${watch.seed} / ${modeLabel[watch.mode]} / ${watch.preset.toUpperCase()} / ${result.turns} turns / ${view.stationTemp}°C / ${view.paranoia}% paranoia / Mood ${view.crewMood} / Mutiny ${view.mutiny}`);
+  show('score', `${result.outcome} · Score ${result.score}`);
+  show('results', [
+    `Survivors · Humans ${stats.humansSurviving} / Things ${stats.thingsSurviving}`,
+    `Tests ${stats.bloodTests} / Exposed ${stats.thingsExposed} / Cleared ${stats.humansCleared}`,
+    `Accusations on Things ${stats.accusationsOnThings}/${stats.accusations} / Contradictions ${stats.contradictionsFound}`,
+  ].join('\n'));
+  const fates = byId('fates') as HTMLTableSectionElement;
+  fates.replaceChildren();
+  for (const member of crew) {
+    const row = fates.insertRow();
+    row.insertCell().textContent = member.name;
+    row.insertCell().textContent = member.wasThing ? 'Thing' : 'Human';
+    row.insertCell().textContent = member.infectedOnTurn === null ? '—' : `T${pad(member.infectedOnTurn)}`;
+    row.insertCell().textContent = !member.alive ? 'Dead' : member.restrained ? 'Bound' : 'Alive';
+  }
   byId('highlights').replaceChildren();
   byId('review').hidden = false;
   report.showModal();
-  print(byId('highlights'), watch.lines.filter(e => e.category === 'Evidence' || e.category === 'Alerts'));
+  report.scrollTop = 0;
+  const highlights = byId('highlights');
+  print(highlights, watch.lines.filter(e => e.category === 'Evidence' || e.category === 'Alerts'));
+  if (!highlights.childElementCount) highlights.textContent = 'No transmissions recorded.';
 }
 byId('review').onclick = incident;
 byId('replay').onclick = () => {
   report.close();
-  initialize(start(watch.seed, watch.mode));
+  initialize(start(watch.seed, watch.preset, watch.mode));
 };
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-close]')) {
   button.onclick = () => button.closest('dialog')!.close();
@@ -507,7 +563,7 @@ function checkTape() {
     const raw = localStorage.getItem(slotKey);
     if (!raw) return show('slot', 'Tape empty.');
     const saved = restore(raw);
-    show('slot', `Seed ${saved.seed} / Turn ${saved.view.turn} / ${getRoomNameAt(saved.view.player.pos)} / ${modeLabel[saved.mode]}`);
+    show('slot', `Seed ${saved.seed} / Turn ${saved.view.turn} / ${getRoomNameAt(saved.view.player.pos)} / ${saved.preset} / ${modeLabel[saved.mode]}`);
     load.disabled = false;
   } catch {
     show('slot', 'Tape unavailable or incompatible with this build.');
@@ -553,6 +609,11 @@ function initialize(nextWatch: typeof watch) {
   watch = nextWatch;
   view = watch.view;
   seed.value = String(watch.seed);
+  difficulty.value = watch.preset;
+  show('preset', watch.preset);
+  for (const id of ['verdict', 'rescue-verdict', 'dispatch', 'summary', 'score', 'results', 'fates', 'highlights']) {
+    byId(id).replaceChildren();
+  }
   adaptive.checked = watch.mode === 'adaptive';
   show('mode', modeLabel[watch.mode]);
   sector.value = '';
@@ -574,7 +635,8 @@ form.onsubmit = event => {
   event.preventDefault();
   seed.blur();
   adaptive.blur();
-  initialize(start(seed.valueAsNumber, adaptive.checked ? 'adaptive' : 'classic'));
+  difficulty.blur();
+  initialize(start(seed.valueAsNumber, chosenPreset(), adaptive.checked ? 'adaptive' : 'classic'));
 };
 initialize(watch);
 

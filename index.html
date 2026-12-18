@@ -14,7 +14,7 @@
       <path d="M0 36 23 10 30 18 44 0 61 21 67 13 84 36H73L66 23 68 33 45 9 55 28 43 18 28 36H16L24 19Z"/>
       <path d="M0 39H84V42H0Z"/>
     </svg>
-    <div><h1>The Sick Rose</h1>U.S. Outpost 31 / Antarctica / 1982<br>Mode / <b id="mode"></b></div>
+    <div><h1>The Sick Rose</h1>U.S. Outpost 31 / Antarctica / 1982<br><b id="preset"></b> / <b id="mode"></b></div>
     <nav aria-label="Terminal">
       <button id="menu" aria-haspopup="dialog"><kbd>M</kbd> Station</button>
       <button id="help" aria-haspopup="dialog" aria-controls="guide"><kbd>?</kbd> Walkthrough</button>
@@ -45,6 +45,14 @@
           <div>Local<strong id="local"></strong></div>
           <div>Power<strong id="power"></strong></div>
         </div>
+        <div id="gauges" role="group" aria-label="Station readings">
+          <div>Fuel <b id="fuel"></b></div>
+          <div>Drums <b id="drums"></b></div>
+          <div>Radio <b id="radio-status"></b></div>
+          <div>Weather <b id="weather"></b></div>
+          <div>Carrying <b id="cargo"></b></div>
+          <div>Rescue <b id="rescue"></b></div>
+        </div>
         <div class="meter">Paranoia <meter id="fear" aria-label="Paranoia" max="100"></meter><b id="level"></b></div>
         <div class="meter" id="social" role="status">
           <span>Crew mood <b id="mood"></b></span><span>Mutiny <b id="mutiny"></b></span>
@@ -73,7 +81,6 @@
         </div>
         <select id="destination" aria-label="Vent destination"></select>
         <button data-key="v">Vent jump</button>
-        <button data-key="r">Repair generator</button>
         <button data-key=".">Wait</button>
       </div>
       <div class="row">
@@ -87,6 +94,13 @@
         <button data-key="h">Heat</button>
         <button data-key="a">Apply</button>
       </div>
+      <div class="row" aria-label="Station actions" role="group">
+        <button data-key="f">Fetch fuel</button>
+        <button data-key="u">Refuel</button>
+        <button data-key="r">Repair generator</button>
+        <button data-key="p">Repair radio</button>
+        <button data-key="k">Call rescue</button>
+      </div>
     </fieldset>
     <div id="receipt" role="status"></div>
   </section>
@@ -95,7 +109,8 @@
     <div id="log" role="log" tabindex="0"></div>
   </section>
   <form><button type="button" id="review" hidden>Incident report</button>
-    <label class="difficulty"><input type="checkbox" id="adaptive"> Adaptive Things (next game)</label>
+    <label>Next game <select id="difficulty" aria-label="Difficulty preset"></select></label>
+    <label class="difficulty"><input type="checkbox" id="adaptive"> Adaptive Things</label>
     <label>Seed <input id="seed" type="number" value="1982" min="0" max="4294967295" required></label>
     <button type="submit"><kbd>G</kbd> New game</button>
   </form>
@@ -108,6 +123,9 @@
     <p>Keep the station warm. Identify and eliminate the Things before the station freezes or the watch ends. A clean sample only clears someone for that moment.</p>
     <p>Start with Garry in the Rec Room. Observe him or draw blood. Select a name in the manifest to review evidence and write notes. Reading costs no turns.</p>
     <p>Question nearby crew with <kbd>I</kbd>. Compare their accounts with other statements and observations.</p>
+    <h3>Station duty</h3>
+    <p>Read the tank at the Generator, count drums in Storage and check the radio in the Radio Room. T marks the turn of the last reading. A dash means no reading yet.</p>
+    <p>Calling McMurdo commits you to extraction. Restrain every surviving Thing before landing or one may escape on the helicopter. Blizzards can delay its arrival.</p>
     <h3>Local tape</h3>
     <p id="slot" role="status"></p>
     <div class="row"><button id="save">Save watch</button><button id="load">Load watch</button></div>
@@ -135,7 +153,15 @@
 </dialog>
 <dialog id="report" aria-labelledby="outcome">
   <h2 id="outcome">Incident report</h2>
-  <div class="paper"><h3 id="verdict"></h3><p id="dispatch"></p><p id="summary"></p><h3>Final transmissions</h3><div id="highlights" tabindex="0"></div></div>
+  <div class="paper">
+    <h3><span id="verdict"></span><span id="rescue-verdict"></span></h3><p id="dispatch"></p><p id="summary"></p>
+    <h3 id="score"></h3><p id="results"></p>
+    <h3>Declassified crew manifest</h3>
+    <table><thead><tr><th>Name</th><th>Identity</th><th>Infected</th><th>Fate</th></tr></thead>
+      <tbody id="fates"></tbody>
+    </table>
+    <h3>Final transmissions</h3><div id="highlights" tabindex="0"></div>
+  </div>
   <footer><button data-close autofocus>Review station</button><button id="replay">Replay seed</button></footer>
 </dialog>
 <dialog id="guide" aria-labelledby="guide-title">
@@ -172,7 +198,8 @@
     <article hidden>
       <h3>Keep the station running</h3>
       <p><kbd>X</kbd> attacks the selected nearby target. Double-check the name first. Attacking a human raises paranoia.</p>
-      <p>If power fails, watch station temperature. Reach the Generator in the southeast and press <kbd>R</kbd> to attempt a repair. Local temperature reflects your current room.</p>
+      <p>Check the tank at the Generator. Fetch a drum in Storage with <kbd>F</kbd>, refuel at the Generator with <kbd>U</kbd> and restart it with <kbd>R</kbd>. A blackout during a blizzard drains heat faster.</p>
+      <p>In the Radio Room, repair with <kbd>P</kbd> or call rescue with <kbd>K</kbd>. The call is final. Restrain all surviving Things before the helicopter lands. Watch the ETA during storms.</p>
       <p>Press <kbd>.</kbd> to wait one turn. Check the log for changes before your next move.</p>
     </article>
     <article hidden>
@@ -184,12 +211,14 @@
         <dt><kbd>I</kbd></dt><dd>Question</dd>
         <dt>C / L</dt><dd>Accuse / release</dd>
         <dt>B / H / A</dt><dd>Start test / heat / apply</dd>
+        <dt>F / U</dt><dd>Fetch fuel / refuel</dd>
+        <dt>P / K</dt><dd>Repair radio / call rescue</dd>
         <dt>R / .</dt><dd>Repair / wait</dd>
         <dt>M</dt><dd>Briefing, save, load, display and audio</dd>
         <dt>G</dt><dd>Restart with the entered seed</dd>
         <dt>? / Esc</dt><dd>Open / close manual</dd>
       </dl>
-      <p>Check Adaptive Things before starting a new game to change modes. To replay, use the same seed and mode. Recover the previous watch in Station until you reload the page or replace it again.</p>
+      <p>Easy and Normal start in Classic mode. Hard enables Adaptive Things. You can override the mode before launch. Replay keeps both settings. Recover the previous watch in Station until you reload the page or replace it again.</p>
     </article>
   </div>
   <footer>
