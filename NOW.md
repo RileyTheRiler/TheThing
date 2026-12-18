@@ -1,7 +1,7 @@
 # NOW — The Sick Rose (U.S. Outpost 31)
 
 **Status:** Milestones 2–9 simulation (`M2`–`M9`, PRs #299, #300, #302 rejected-wire cooling parity) and Station Watch M3–M7 UI (PRs #295, #296, #297, #301 `getAvailableActions` Question parity, #303 investigation timeline) merged on `main`.
-**Stack:** Vite + TypeScript + Vitest + Playwright (Chromium) | **Save Schema:** **v6** (v1–v5 migrate cleanly) | **Legacy:** Frozen Python reference only.
+**Stack:** Vite + TypeScript + Vitest + Playwright (Chromium) | **Save Schema:** **v6** (v1–v5 migrate cleanly) | **Legacy:** Frozen Python reference excluded via `.ignore`/`.claudeignore`.
 
 ## Verified Baseline
 - `npm run typecheck` (`tsconfig.sim.json` headless + full `tsconfig.json`): PASS | `npm run build`: PASS

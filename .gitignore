@@ -13,3 +13,7 @@ dist/
 .vitest/
 playwright-report/
 test-results/
+*.log
+*.backup
+zz_*.ts
+.FullName

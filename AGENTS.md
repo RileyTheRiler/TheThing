@@ -6,7 +6,7 @@ Build *The Sick Rose* (1982 terminal systemic thriller at U.S. Outpost 31) with 
 - `src/sim/` MUST stay 100% headless TypeScript: zero DOM/browser/UI imports (enforced by `tsconfig.sim.json`) and deterministic `SeededRng` only.
 - `src/ui/` and `index.html` MUST be strictly a view layer over `src/sim/` (no game rules, RNG, or 2d6 math in UI code).
 - Keep `NOW.md` under 50 lines and `AGENTS.md` under 40 lines.
-- Legacy Python files (`main.py`, `server.py`, `src/systems/`, etc.) are frozen reference only; do not extend them.
+- Legacy Python files (`main.py`, `server.py`, `src/systems/`, etc.) are frozen reference only; do not extend or scan them (excluded via `.ignore` / `.claudeignore`; active code is strictly `src/sim/`, `src/ui/`, `index.html`, `tests/sim/`, `tests/e2e/`).
 
 ## 3-Tool Ownership (No Collisions)
 - **Claude (Systems & Simulation):** Owns `src/sim/`, `tests/sim/`, Monte Carlo harness, and save/load schema. Hands off `src/ui/`, `index.html`, CSS/CRT styling, and `NOW.md`.

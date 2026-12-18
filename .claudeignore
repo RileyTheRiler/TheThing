@@ -1,0 +1,28 @@
+# Exclude frozen legacy Python prototype and build/test noise from Claude context.
+# Active codebase lives strictly in: src/sim/, src/ui/, tests/sim/, tests/e2e/, index.html
+*.py
+*.bat
+*.sh
+*.log
+*.backup
+requirements*.txt
+README_WEB.md
+web/
+docs/
+data/
+config/
+verification/
+.agent/
+src/audio/
+src/core/
+src/entities/
+src/systems/
+tests/fixtures/
+tests/integration/
+tests/verification/
+tests/v-scripts/
+dist/
+node_modules/
+playwright-report/
+test-results/
+package-lock.json
