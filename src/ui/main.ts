@@ -1,10 +1,12 @@
-import { createGame, getLivingCrew, step } from '../sim/engine';
+import { getLivingCrew } from '../sim/engine';
 import { WIRE_READY_TEMP } from '../sim/bloodTest';
 import {
   MAP_HEIGHT, MAP_WIDTH, ROOMS, VENTS, VENT_BY_ID, getLocalTemperature,
   getRoomIdAt, getRoomNameAt, getVentAt, inBounds, inSameRoomOrAdjacent, stepCoord,
 } from '../sim/map';
-import type { Action, Coord, CrewId, CrewMember, Direction, SimEvent } from '../sim/types';
+import type { Action, Coord, CrewId, CrewMember, Direction } from '../sim/types';
+
+import { start, restore, interviews, type Entry } from './watch';
 
 const byId = (id: string) => document.getElementById(id)!;
 function show(id: string, value: string) {
@@ -20,10 +22,18 @@ const buttons = new Map<string, HTMLButtonElement>();
 const grid = byId('grid');
 const pad = (n: number) => String(n).padStart(2, '0');
 const position = ({ x, y }: Coord) => `${pad(x)},${pad(y)}`;
-let state = createGame(seed.valueAsNumber);
+let watch = start(seed.valueAsNumber);
+let { state } = watch;
+const sector = byId('sector') as HTMLSelectElement;
+const filter = byId('filter') as HTMLSelectElement;
+const menu = byId('station-menu') as HTMLDialogElement;
+const file = byId('file') as HTMLDialogElement;
+const report = byId('report') as HTMLDialogElement;
+const input = (id: string) => byId(id) as HTMLInputElement;
+const notes = byId('notes') as HTMLTextAreaElement;
+const flag = input('flag');
+const pick = byId('pick') as HTMLButtonElement;
 
-// Preserve only public test history. A later silent change must not erase a result.
-const negatives = new Map<CrewId, number>();
 function symbol(member: CrewMember) {
   if (member.isPlayer) return '@';
   if (member.exposed) return '!';
@@ -40,9 +50,32 @@ for (const room of ROOMS) {
   const outline = document.createElement('div');
   outline.style.gridArea = `${room.y1 + 1} / ${room.x1 + 1} / ${room.y2 + 2} / ${room.x2 + 2}`;
   outline.dataset.label = room.name.split(' ')[0]!;
+  outline.dataset.room = room.id;
   grid.append(outline);
+  sector.add(new Option(room.name, room.id));
 }
 
+sector.add(new Option('Follow @', ''), 0);
+sector.selectedIndex = 0;
+sector.onchange = inspect;
+grid.onclick = event => {
+  const item = cells.find(({ cell }) => cell === event.target);
+  if (!item) return;
+  sector.value = getRoomIdAt(item.pos) ?? '';
+  inspect();
+};
+function inspect() {
+  const pos = state.crew.macready.pos;
+  const room = ROOMS.find(r => r.id === (sector.value || getRoomIdAt(pos)));
+  const point = room ? { x: room.x1, y: room.y1 } : pos;
+  const inside = (p: Coord) => room ? getRoomIdAt(p) === room.id : position(p) === position(pos);
+  const names = getLivingCrew(state).filter(m => inside(m.pos)).map(m => m.name);
+  const vents = VENTS.filter(v => inside(v.coord)).map(v => position(v.coord));
+  for (const outline of grid.querySelectorAll<HTMLElement>('[data-room]')) {
+    outline.classList.toggle('scanned', outline.dataset.room === room?.id);
+  }
+  show('scan', `${getLocalTemperature(state.stationTemp, point)}°C / ${names.join(', ') || 'Empty'} / ${vents.length ? 'Vent ' + vents.join(' · ') : 'No vent'}`);
+}
 function drawMap(living: CrewMember[]) {
   for (const { cell, pos, vent } of cells) {
     const here = living.filter(m => m.pos.x === pos.x && m.pos.y === pos.y);
@@ -66,10 +99,16 @@ function drawCrew(living: CrewMember[]) {
     const m = state.crew[id];
     const row = body.insertRow();
     const status = !m.alive ? 'Dead' : m.isPlayer ? 'You' : m.exposed ? '! Thing'
-      : negatives.has(id) ? `Neg T${negatives.get(id)}` : 'Unknown';
+      : watch.negatives.has(id) ? `Neg T${watch.negatives.get(id)}` : 'Unknown';
     row.className = !m.alive ? 'dead' : m.isPlayer || m.exposed ? 'highlight' : '';
     row.title = `${m.role} / ${position(m.pos)}`;
-    for (const value of [m.name, `${m.hp}/${m.maxHp}`, getRoomNameAt(m.pos), `${m.suspicion}%`, status]) {
+    const name = document.createElement('button');
+    name.className = 'name';
+    name.textContent = m.name + (watch.notes.get(id)?.flagged ? '*' : '');
+    name.setAttribute('aria-haspopup', 'dialog');
+    name.onclick = () => openFile(id);
+    row.insertCell().append(name);
+    for (const value of [ `${m.hp}/${m.maxHp}`, getRoomNameAt(m.pos), `${m.suspicion}%`, status]) {
       row.insertCell().textContent = value;
     }
   }
@@ -87,6 +126,7 @@ function render() {
   const pos = state.crew.macready.pos;
   const living = getLivingCrew(state);
   drawMap(living);
+  inspect();
   drawCrew(living);
   show('location', `${getRoomNameAt(pos)} / ${position(pos)}`);
   show('turn', `Turn ${pad(state.turn)} / ${state.maxTurns}`);
@@ -114,49 +154,80 @@ function render() {
   }
   buttons.get('v')!.disabled = !destination.value;
   buttons.get('r')!.disabled = state.powerOn || getRoomIdAt(pos) !== 'generator';
+  buttons.get('i')!.disabled = !interviews(state) || !target.value;
   buttons.get('x')!.disabled = buttons.get('o')!.disabled = !target.value;
   buttons.get('b')!.disabled = !target.value || test.phase !== 'IDLE';
   buttons.get('h')!.disabled = test.phase !== 'HEATING';
   buttons.get('a')!.disabled = test.phase !== 'READY';
-  show('prompt', state.endReason?.replaceAll('_', ' ') ?? (nearby.length ? 'Target in range' : 'Awaiting input'));
+  guideAction();
 }
 
-function record(turn: number, message: string) {
-  const line = document.createElement('div');
-  const stamp = document.createElement('b');
-  stamp.textContent = `T${pad(turn)} > `;
-  line.append(stamp, message);
-  log.append(line);
-  log.scrollTop = log.scrollHeight;
+function guideAction() {
+  const test = state.bloodTest;
+  const person = target.selectedOptions[0]?.text;
+  show('prompt', state.endReason?.replaceAll('_', ' ') ?? (target.value ? 'In range / ' + person : 'No crew in range'));
+  show('signal', state.ended ? 'Watch closed' : !state.powerOn ? 'Power failure' :
+    test.phase !== 'IDLE' ? 'Blood test' : 'Night watch');
+  const tasks: string[] = [];
+  if (!state.powerOn) tasks.push(`${state.stationTemp}°C / Freeze at ${state.freezeTemp}°C. ${buttons.get('r')!.disabled ? 'Reach Generator (SE).' : '[R] Attempt restart.'}`);
+  if (test.targetId) tasks.push(state.crew[test.targetId].name + (test.phase === 'READY' ? ' / [A] Apply wire now.' : ' / [H] Heat wire. Stay in range.'));
+  if (!tasks.length && !state.crew[target.value as CrewId]?.exposed) tasks.push(target.value ? `[O] Observe ${person} or [B] draw blood. Select a name for case notes.` :
+    destination.value ? 'On vent. Choose an exit and jump [V].' : 'Enter a crew member’s room or move beside them to investigate.');
+  const exposed = state.crew[target.value as CrewId]?.exposed;
+  if (exposed && test.phase === 'IDLE') tasks.unshift(`${person} exposed / [X] Attack.`);
+  show('orders', state.ended ? 'Review the log or replay this seed.' : tasks.join(' '));
+  document.body.classList.toggle('emergency', !state.powerOn);
+  byId('phase').classList.toggle('ready', test.phase === 'READY');
 }
+target.onchange = guideAction;
 
-function report(event: SimEvent) {
-  if (event.type === 'ASSIMILATION') return;
-  if (event.type === 'DEATH' && event.targetId) {
-    // The engine's cause of death can identify an unseen attacker.
-    record(event.turn, `${state.crew[event.targetId].name} died.`);
-    return;
+function print(container: HTMLElement, entries: Entry[]) {
+  const fragment = document.createDocumentFragment();
+  for (const entry of entries) {
+    const line = document.createElement('div');
+    line.className = entry.category;
+    const stamp = document.createElement('b');
+    stamp.textContent = `T${pad(entry.turn)} > `;
+    line.append(stamp, entry.message);
+    fragment.append(line);
   }
-  if (event.type === 'BLOOD_TEST_RESULT' && event.targetId && event.message.startsWith('NEGATIVE')) {
-    negatives.set(event.targetId, event.turn);
-  }
-  record(event.turn, event.message);
+  container.append(fragment);
+  container.scrollTop = container.scrollHeight;
 }
+function drawLog(offset = 0) {
+  if (!offset) log.replaceChildren();
+  const entries = watch.lines.slice(offset).filter(e => !filter.selectedIndex || e.category === filter.value);
+  if (entries.length) {
+    log.querySelector('i')?.remove();
+    print(log, entries);
+  } else if (!log.childElementCount) {
+    const empty = document.createElement('i');
+    empty.textContent = 'No matching transmissions.';
+    log.append(empty);
+  }
+}
+filter.onchange = () => drawLog();
 
 function dispatch(action: Action) {
-  const start = state.events.length;
-  state = step(state, action);
-  const events = state.events.slice(start);
-  if (action.type === 'WAIT') record(state.turn, 'Waiting.');
-  if (action.type === 'OBSERVE' && !events.some(e => e.type === 'OBSERVE')) {
-    record(state.turn, 'Observation inconclusive.');
-  }
-  events.forEach(report);
+  if (state.ended) return;
+  const offset = watch.lines.length;
+  watch.advance(action);
+  drawLog(offset);
   render();
+  const fresh = watch.lines.slice(offset);
+  const priority = fresh.find(e => e.category === 'Evidence') ?? fresh.find(e => e.category === 'Alerts');
+  show('receipt', (priority ?? fresh[0])?.message ?? 'Turn complete.');
+  cue(fresh.some(e => e.category === 'Alerts'));
+  if (state.ended) incident();
 }
 
 const commands: Record<string, () => Action> = {
   v: () => ({ type: 'VENT_MOVE', destVentId: destination.value }),
+  // The interrogation action ships with the optional forensics engine.
+  i: () => {
+    const request = { type: 'INTERROGATE', targetId: target.value as CrewId };
+    return request as Action;
+  },
   o: () => ({ type: 'OBSERVE', targetId: target.value as CrewId }),
   x: () => ({ type: 'ATTACK', targetId: target.value as CrewId }),
   b: () => ({ type: 'BLOOD_TEST_START', targetId: target.value as CrewId }),
@@ -213,7 +284,16 @@ document.addEventListener('keydown', event => {
     }
     return;
   }
-  if (event.target instanceof HTMLInputElement) return;
+  if (document.querySelector('dialog[open]') || event.target instanceof HTMLInputElement ||
+      event.target instanceof HTMLTextAreaElement) return;
+  if (event.target instanceof HTMLSelectElement && (event.target === sector || event.target === filter)) {
+    if (event.key === 'Escape') event.target.blur();
+    return;
+  }
+  if (event.key.toLowerCase() === 'm') {
+    byId('menu').click();
+    return;
+  }
   if (event.key === '?') {
     event.preventDefault();
     byId('help').click();
@@ -233,18 +313,156 @@ byId('theme').onclick = () => {
   byId('theme').setAttribute('aria-pressed', String(amber));
 };
 
-function initialize() {
-  negatives.clear();
-  log.replaceChildren();
-  show('session', `Seed ${state.seed}`);
-  record(0, `Station link established. ${ROOMS.length} rooms / ${VENTS.length} vents.`);
-  record(0, 'Find and eliminate the Things. Select nearby crew to observe or test.');
-  render();
+const views = document.querySelectorAll<HTMLButtonElement>('[data-view]');
+for (const view of views) {
+  view.onclick = () => {
+    document.body.dataset.view = view.dataset.view;
+    for (const button of views) button.setAttribute('aria-pressed', String(button === view));
+    log.scrollTop = log.scrollHeight;
+  };
 }
+
+function openFile(id: CrewId) {
+  const member = state.crew[id];
+  show('identity', member.name);
+  show('bio', member.role);
+  show('last', `${getRoomNameAt(member.pos)} / ${position(member.pos)} · ${member.alive ? member.hp + ' HP' : 'Dead'} · Suspicion ${member.suspicion}%`);
+  const entries = watch.lines.filter(e => e.subject === id && e.category !== 'Station');
+  const history = byId('history');
+  history.replaceChildren();
+  if (!entries.length) history.textContent = 'No reports on file.';
+  notes.value = watch.notes.get(id)?.text ?? '';
+  flag.checked = watch.notes.get(id)?.flagged ?? false;
+  notes.oninput = flag.onchange = () => {
+    watch.notes.set(id, { text: notes.value, flagged: flag.checked });
+  };
+  pick.disabled = state.ended || ![...target.options].some(option => option.value === id);
+  pick.textContent = pick.disabled ? 'Unavailable' : 'Select ' + member.name;
+  pick.onclick = () => {
+    target.value = id;
+    guideAction();
+    file.close();
+    target.focus();
+  };
+  file.showModal();
+  print(history, entries);
+}
+file.onclose = () => {
+  const index = [...byId('crew').querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
+  drawCrew(getLivingCrew(state));
+  if (index >= 0) byId('crew').querySelectorAll('button')[index]?.focus();
+};
+
+function incident() {
+  show('verdict', state.endReason?.replaceAll('_', ' ') ?? '');
+  const evidence = watch.lines.filter(e => e.category === 'Evidence');
+  show('summary', `Seed ${state.seed} / ${state.turn} turns / ${getLivingCrew(state).length} alive / ${state.stationTemp}°C / ${evidence.length} evidence entries`);
+  byId('highlights').replaceChildren();
+  byId('review').hidden = false;
+  report.showModal();
+  print(byId('highlights'), watch.lines.filter(e => e.category === 'Evidence' || e.category === 'Alerts'));
+}
+byId('review').onclick = incident;
+byId('replay').onclick = () => {
+  report.close();
+  initialize(start(state.seed));
+};
+for (const button of document.querySelectorAll<HTMLButtonElement>('[data-close]')) {
+  button.onclick = () => button.closest('dialog')!.close();
+}
+
+let audio: AudioContext | undefined;
+function cue(alert: boolean) {
+  if (!input('sound').checked || !audio) return;
+  const tone = audio.createOscillator();
+  const gain = audio.createGain();
+  const now = audio.currentTime;
+  tone.frequency.value = alert ? 158 : 740;
+  tone.type = 'triangle';
+  gain.gain.setValueAtTime(0.045, now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + (alert ? .48 : .09));
+  tone.connect(gain).connect(audio.destination);
+  tone.start();
+  tone.stop(now + .5);
+}
+input('sound').disabled = !window.AudioContext;
+input('sound').onchange = () => {
+  if (!input('sound').checked) return;
+  audio ??= new AudioContext();
+  void audio.resume();
+  cue(false);
+};
+input('plain').onchange = () => document.body.classList.toggle('plain', input('plain').checked);
+
+const slotKey = 'rose.watch.v1';
+const load = byId('load') as HTMLButtonElement;
+function checkTape() {
+  load.disabled = true;
+  try {
+    const raw = localStorage.getItem(slotKey);
+    if (!raw) return show('slot', 'Tape empty.');
+    const saved = restore(raw).state;
+    show('slot', `Seed ${saved.seed} / Turn ${saved.turn} / ${getRoomNameAt(saved.crew.macready.pos)}`);
+    load.disabled = false;
+  } catch {
+    show('slot', 'Tape unavailable or incompatible with this build.');
+  }
+}
+byId('menu').onclick = () => {
+  checkTape();
+  menu.showModal();
+};
+byId('brief').onclick = () => {
+  menu.close();
+  byId('help').click();
+};
+byId('save').onclick = () => {
+  try {
+    watch.selection.target = target.value;
+    watch.selection.exit = destination.value;
+    localStorage.setItem(slotKey, watch.tape());
+    checkTape();
+    if (!load.disabled) show('slot', 'Saved / ' + byId('slot').textContent);
+  } catch {
+    show('slot', 'Save failed. Check browser storage.');
+  }
+};
+load.onclick = () => {
+  let saved;
+  try {
+    saved = restore(localStorage.getItem(slotKey) ?? '');
+  } catch {
+    show('slot', 'Load failed. Current watch preserved.');
+    return;
+  }
+  menu.close();
+  initialize(saved);
+};
+
+function initialize(nextWatch: typeof watch) {
+  watch = nextWatch;
+  state = watch.state;
+  seed.value = String(state.seed);
+  sector.value = '';
+  filter.selectedIndex = 0;
+  target.replaceChildren();
+  destination.replaceChildren();
+  byId('review').hidden = true;
+  show('session', `Seed ${state.seed}`);
+  show('receipt', state.turn ? 'Watch restored. Review the log for recent events.' : 'Link established / [M] Mission briefing & local tape · [?] Field manual');
+  drawLog();
+  render();
+  for (const [select, value] of [[target, watch.selection.target], [destination, watch.selection.exit]] as const) {
+    if ([...select.options].some(option => option.value === value)) select.value = value;
+  }
+  guideAction();
+  if (state.ended) incident();
+}
+buttons.get('i')!.hidden = !interviews(state);
+for (const hint of document.querySelectorAll<HTMLElement>('.interview')) hint.hidden = !interviews(state);
 form.onsubmit = event => {
   event.preventDefault();
-  state = createGame(seed.valueAsNumber);
   seed.blur();
-  initialize();
+  initialize(start(seed.valueAsNumber));
 };
-initialize();
+initialize(watch);
