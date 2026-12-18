@@ -11,6 +11,8 @@ import {
   step,
   type Action,
   type BotOptions,
+  type CrewId,
+  type PlayerView,
   type SimConfig,
   type SimState,
 } from '../../src/sim';
@@ -211,5 +213,227 @@ describe('Hidden information', () => {
     state.crew.macready.pos = getRoomCenter('radio_room');
     step(state, { type: 'WAIT' });
     expect(getPlayerView(state).station.readings.radio).toEqual({ value: 'SABOTAGED', turn: state.turn });
+  });
+});
+
+/**
+ * getAvailableActions(view) vs. engine validation. Regression for the exposed-target
+ * questioning gap (seed 4: Garry ambushes MacReady, is exposed, and can still be
+ * questioned into a slip and a contradiction), plus a full parity audit.
+ */
+
+const forGarry = (view: PlayerView): string[] =>
+  getAvailableActions(view)
+    .filter((o) => 'targetId' in o.action && o.action.targetId === 'garry')
+    .map((o) => o.action.type);
+
+describe('Seed 4: questioning an exposed Garry', () => {
+  function seed4(): SimState {
+    return createGame(4);
+  }
+
+  it('turn 1: questioning Garry gets MacReady ambushed and Garry exposed', () => {
+    const state = seed4();
+    expect(forGarry(getPlayerView(state))).toContain('INTERROGATE');
+    step(state, { type: 'INTERROGATE', targetId: 'garry' });
+    const garry = getPlayerView(state).crew.find((c) => c.id === 'garry')!;
+    expect(garry.exposed).toBe(true);
+    expect(garry.inSight).toBe(true);
+  });
+
+  it('once exposed, INTERROGATE stays listed beside ATTACK, once each, and the engine accepts it', () => {
+    const state = seed4();
+    step(state, { type: 'INTERROGATE', targetId: 'garry' });
+    const actions = forGarry(getPlayerView(state));
+    expect(actions.sort()).toEqual(['ATTACK', 'INTERROGATE']);
+
+    const option = getAvailableActions(getPlayerView(state)).find(
+      (o) => o.action.type === 'INTERROGATE' && o.action.targetId === 'garry',
+    )!;
+    expect(option.label).toBe('Question Garry');
+    const before = state.forensics.lastInterrogatedTurn.garry;
+    step(state, option.action);
+    expect(state.forensics.lastInterrogatedTurn.garry).toBe(state.turn);
+    expect(state.forensics.lastInterrogatedTurn.garry).not.toBe(before);
+  });
+
+  it('turns 2 and 3: the listed question yields the linguistic slip, then the Radio Room contradiction', () => {
+    const state = seed4();
+    const ask = (): void => {
+      const option = getAvailableActions(getPlayerView(state)).find(
+        (o) => o.action.type === 'INTERROGATE' && o.action.targetId === 'garry',
+      );
+      expect(option, `INTERROGATE Garry listed on turn ${state.turn + 1}`).toBeDefined();
+      step(state, option!.action);
+    };
+    step(state, { type: 'INTERROGATE', targetId: 'garry' }); // turn 1: ambush, exposed
+    ask(); // turn 2
+    const turn2 = getPlayerView(state).log.filter((l) => l.turn === 2);
+    expect(turn2.some((l) => l.type === 'TELL' && l.message.includes('station call sign'))).toBe(true);
+    ask(); // turn 3
+    const turn3 = getPlayerView(state).log.filter((l) => l.turn === 3);
+    expect(
+      turn3.some((l) => l.type === 'CONTRADICTION' && l.message.includes('Garry claims Radio Room')),
+    ).toBe(true);
+    const garry = getPlayerView(state).crew.find((c) => c.id === 'garry')!;
+    expect(garry.tells.length).toBeGreaterThan(0);
+    expect(garry.contradictionCount).toBeGreaterThan(0);
+    expect(garry.evidenceScore).toBeGreaterThan(0);
+  });
+
+  it('the exposed-target listing is spoiler-free: same view, same actions, whatever the hidden truth', () => {
+    const state = seed4();
+    step(state, { type: 'INTERROGATE', targetId: 'garry' });
+    const other = clone(state);
+    for (const id of CREW_IDS) {
+      if (id === 'macready' || id === 'garry') continue;
+      other.crew[id].infected = !other.crew[id].infected; // flip unseen ground truth
+      other.crew[id].infectedOnTurn = other.crew[id].infected ? 0 : null;
+    }
+    other.adversary.testsSeen += 5;
+    other.adversary.vaporLearned = !other.adversary.vaporLearned;
+    const view = getPlayerView(state);
+    expect(getPlayerView(other)).toEqual(view);
+    expect(getAvailableActions(getPlayerView(other))).toEqual(getAvailableActions(view));
+    const json = JSON.stringify(view);
+    for (const secret of ['"infected"', '"infectedOnTurn"', '"testsSeen"', '"vaporLearned"', '"alibiDiscipline"', '"suspicion"']) {
+      expect(json).not.toContain(secret);
+    }
+  });
+});
+
+describe('Exclusions', () => {
+  function room(): SimState {
+    const state = createGame(4, { maxTurns: 200 });
+    for (const id of CREW_IDS) {
+      state.crew[id].pos = id === 'macready' ? getRoomCenter('rec_room') : { x: 2, y: 17 };
+      state.crew[id].exposed = false;
+    }
+    state.crew.garry.pos = getRoomCenter('rec_room');
+    state.crew.garry.exposed = true;
+    state.crew.blair.pos = getRoomCenter('rec_room');
+    return state;
+  }
+  const targets = (state: SimState): Set<CrewId> =>
+    new Set(
+      getAvailableActions(getPlayerView(state)).flatMap((o) => ('targetId' in o.action ? [o.action.targetId] : [])),
+    );
+
+  it('dead, out-of-sight and player targets are never offered', () => {
+    const state = room();
+    let t = targets(state);
+    expect(t.has('garry')).toBe(true);
+    expect(t.has('blair')).toBe(true);
+    expect(t.has('norris')).toBe(false); // across the station
+    expect(t.has('macready')).toBe(false);
+
+    state.crew.garry.alive = false;
+    state.crew.garry.hp = 0;
+    state.crew.blair.pos = { x: 2, y: 17 };
+    t = targets(state);
+    expect(t.has('garry')).toBe(false);
+    expect(t.has('blair')).toBe(false);
+  });
+
+  it('an ended game offers nothing', () => {
+    const state = room();
+    state.crew.macready.hp = 0;
+    state.crew.macready.alive = false;
+    step(state, { type: 'WAIT' });
+    expect(state.ended).toBe(true);
+    expect(getAvailableActions(getPlayerView(state))).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Parity audit across seeded games
+// ---------------------------------------------------------------------------
+
+/** MacReady's half of a turn only (the watch ends right after his action). */
+function playerEffect(state: SimState, action: Action): string {
+  const c = clone(state);
+  c.maxTurns = c.turn + 1;
+  step(c, action);
+  const { events: _e, perception, ...rest } = c;
+  const { log: _l, ...seen } = perception;
+  return JSON.stringify({ ...rest, perception: seen }); // includes rngState: dice rolled = accepted
+}
+
+/** Every action MacReady could type this turn (all targets, all station actions). */
+function candidates(state: SimState): Action[] {
+  const out: Action[] = [];
+  for (const dir of ['N', 'S', 'E', 'W'] as const) out.push({ type: 'MOVE', dir });
+  for (const destVentId of ['V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8', 'V9', 'V10', 'V11', 'V12']) {
+    out.push({ type: 'VENT_MOVE', destVentId } as Action);
+  }
+  for (const targetId of CREW_IDS) {
+    for (const type of ['OBSERVE', 'INTERROGATE', 'ACCUSE', 'RELEASE', 'ATTACK', 'BLOOD_TEST_START'] as const) {
+      out.push({ type, targetId });
+    }
+  }
+  for (const type of ['BLOOD_TEST_HEAT', 'BLOOD_TEST_APPLY', 'FETCH_FUEL', 'REFUEL', 'REPAIR_RADIO', 'REPAIR_GENERATOR'] as const) {
+    out.push({ type });
+  }
+  void state;
+  return out;
+}
+
+/** Accepted actions the helper leaves off on purpose (documented on getAvailableActions). */
+function tacticalOmission(view: PlayerView, action: Action): boolean {
+  const target = 'targetId' in action ? view.crew.find((c) => c.id === action.targetId) : undefined;
+  switch (action.type) {
+    case 'OBSERVE':
+    case 'RELEASE':
+      return target?.exposed === true;
+    case 'BLOOD_TEST_START':
+      return target?.exposed === true || view.bloodTest.phase !== 'IDLE';
+    case 'BLOOD_TEST_HEAT':
+      return view.bloodTest.phase === 'READY';
+    case 'REPAIR_GENERATOR':
+      return view.station.readings.fuel?.value === 0;
+    default:
+      return false;
+  }
+}
+
+/**
+ * Reported engine quirk (not a listing gap): handlePlayerAction sets heatedThisTurn for
+ * every BLOOD_TEST_* action, even one bloodTest.ts rejects, so a rejected APPLY on a
+ * wire that is still HEATING skips that turn's cooling / walk-away cancel. The helper
+ * rightly does not offer it; it only "works" through that side effect.
+ */
+function knownEngineQuirk(view: PlayerView, action: Action): boolean {
+  return action.type === 'BLOOD_TEST_APPLY' && view.bloodTest.phase !== 'READY';
+}
+
+describe('getAvailableActions parity with engine validation', () => {
+  const MODES: SimConfig[] = [{}, { adversary: 'adaptive' }];
+
+  it('every accepted action is listed, except the documented tactical omissions; no duplicates', () => {
+    let accepted = 0;
+    let omitted = 0;
+    for (const config of MODES) {
+      for (const seed of [4, 9, 23, 77]) {
+        const state = createGame(seed, config);
+        for (let t = 0; t < 50 && !state.ended; t++) {
+          const view = getPlayerView(state);
+          const options = getAvailableActions(view);
+          const keys = options.map((o) => JSON.stringify(o.action));
+          expect(new Set(keys).size, `duplicates on turn ${state.turn}`).toBe(keys.length);
+
+          const waited = playerEffect(state, { type: 'WAIT' });
+          for (const action of candidates(state)) {
+            if (playerEffect(state, action) === waited) continue; // rejected (no effect, no dice)
+            accepted += 1;
+            if (keys.includes(JSON.stringify(action))) continue;
+            omitted += 1;
+            expect(tacticalOmission(view, action) || knownEngineQuirk(view, action), `${JSON.stringify(action)} accepted but not listed on turn ${state.turn + 1} (seed ${seed})`).toBe(true);
+          }
+          step(state, chooseFairBotAction(view, { social: true, rescue: true }));
+        }
+      }
+    }
+    expect(accepted).toBeGreaterThan(1000);
+    expect(omitted).toBeGreaterThan(0); // the audit really sees omissions, and each is documented
   });
 });

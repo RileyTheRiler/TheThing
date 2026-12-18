@@ -31,7 +31,9 @@ const PINNED_WINS: Record<string, number> = {
   'classic / fair+social': 241,
   'classic / fair+social+rescue': 240,
   'classic / fair+social+cautious': 237,
-  'classic / random': 63,
+  // 63 -> 62: the random bot picks uniformly from getAvailableActions, which now also
+  // offers INTERROGATE on exposed Things (fewer of its picks are ATTACK).
+  'classic / random': 62,
   'adaptive / baseline': 279,
   'adaptive / fair+social': 253,
   'adaptive / fair+social+rescue': 254,

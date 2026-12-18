@@ -128,13 +128,24 @@ const DIRECTIONS: readonly Direction[] = ['N', 'S', 'E', 'W'];
 
 /**
  * Every action MacReady can sensibly take right now, built from the PlayerView
- * alone (no ground truth). The engine still validates; this is a UI guide.
+ * alone (no ground truth), with no duplicate action/target pairs. The engine still
+ * validates. Every listed action is accepted by the engine. A few accepted actions
+ * are deliberately left off as tactical guidance, and a UI need not expose them:
+ * - OBSERVE / BLOOD_TEST_START / RELEASE on an exposed Thing;
+ * - BLOOD_TEST_START while a test is already under way (it would restart it);
+ * - BLOOD_TEST_HEAT once the wire is READY (more heat is wasted);
+ * - REPAIR_GENERATOR on a tank MacReady has read as dry.
+ * Every other action the engine accepts is listed (checked by tests/sim/legal_actions.test.ts).
  */
 export function getAvailableActions(view: PlayerView): ActionOption[] {
   if (view.ended) return [];
   const out: ActionOption[] = [];
   const me = view.player;
+  const listed = new Set<string>();
   const add = (action: Action, label: string): void => {
+    const key = JSON.stringify(action);
+    if (listed.has(key)) return; // one entry per action/target combination
+    listed.add(key);
     out.push({ action, label });
   };
 
@@ -153,7 +164,12 @@ export function getAvailableActions(view: PlayerView): ActionOption[] {
   const bt = view.bloodTest;
   for (const c of here) {
     if (c.exposed) {
+      // An exposed Thing can still be questioned: forensics.interrogate() accepts any
+      // living crew member in sight, and its slips and contradictions are evidence.
+      // OBSERVE, BLOOD_TEST_START and RELEASE would also be accepted but are left
+      // off on purpose (tactical guidance: it is already known to be a Thing).
       add({ type: 'ATTACK', targetId: c.id }, `Attack ${c.name}`);
+      add({ type: 'INTERROGATE', targetId: c.id }, `Question ${c.name}`);
       continue;
     }
     add({ type: 'OBSERVE', targetId: c.id }, `Observe ${c.name}`);
