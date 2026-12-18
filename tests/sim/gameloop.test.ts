@@ -199,3 +199,25 @@ describe('Save v6', () => {
     expect(loaded.endDetail).toBeNull();
   });
 });
+
+describe('Rescue bot planning', () => {
+  const rescueBot = (s: SimState): Action => chooseFairBotAction(getPlayerView(s), { fair: true, social: true, rescue: true });
+
+  it('holds off the radio while too many crew are unaccounted for', () => {
+    const state = at('radio_room');
+    state.turn = 30;
+    expect(rescueBot(state).type).not.toBe('CALL_RESCUE');
+  });
+
+  it('radios once a suspect is tied up and the rest are mostly cleared', () => {
+    const state = at('radio_room');
+    state.turn = 30;
+    state.social.restrained.norris = 28;
+    for (const id of ['garry', 'childs', 'blair'] as const) {
+      state.perception.bloodResults[id] = { turn: 25, verdict: 'HUMAN' };
+    }
+    expect(rescueBot(state)).toEqual({ type: 'CALL_RESCUE' });
+    state.turn = 20;
+    expect(rescueBot(state).type).not.toBe('CALL_RESCUE'); // never before turn 25
+  });
+});
