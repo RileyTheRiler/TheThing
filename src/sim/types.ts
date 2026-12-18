@@ -1,6 +1,7 @@
 import type { PerceptionState } from './perception';
 import type { SocialState } from './social';
 import type { AdversaryMode, HiveMemory } from './adversary';
+import type { StationState } from './station';
 
 export type Direction = 'N' | 'S' | 'E' | 'W';
 
@@ -137,6 +138,9 @@ export type Action =
   | { type: 'INTERROGATE'; targetId: CrewId }
   | { type: 'ACCUSE'; targetId: CrewId }
   | { type: 'RELEASE'; targetId: CrewId }
+  | { type: 'FETCH_FUEL' }
+  | { type: 'REFUEL' }
+  | { type: 'REPAIR_RADIO' }
   | { type: 'BLOOD_TEST_START'; targetId: CrewId }
   | { type: 'BLOOD_TEST_HEAT' }
   | { type: 'BLOOD_TEST_APPLY' }
@@ -171,6 +175,7 @@ export interface SimState {
   perception: PerceptionState;
   social: SocialState;
   adversary: HiveMemory;
+  station: StationState;
   ended: boolean;
   endReason: EndReason | null;
   events: SimEvent[];
