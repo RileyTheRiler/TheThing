@@ -1,5 +1,6 @@
 import { createGame, getCrewInSameRoom, getLivingCrew, step } from './engine';
 import { checkBreathVapor } from './forensics';
+import type { EndDetail } from './gameloop';
 import { getPlayerView, type CrewDossier, type PlayerView } from './perception';
 import {
   directionToward,
@@ -51,7 +52,7 @@ export interface BotOptions {
   rescue?: boolean;
 }
 
-/** Turn after which the rescue-minded fair bot heads for the radio. */
+/** Turn before which the rescue-minded fair bot never radios. */
 const RESCUE_CALL_TURN = 25;
 
 /** Evidence score at which the social fair bot accuses before testing. */
@@ -190,17 +191,9 @@ export function chooseFairBotAction(view: PlayerView, options: BotOptions = {}):
     .sort((a, b) => manhattan(me.pos, a.lastSeen!.pos) - manhattan(me.pos, b.lastSeen!.pos))[0];
   if (exposedKnown) return moveActionToward(me, exposedKnown.lastSeen!.pos);
 
-  if (
-    options.rescue &&
-    view.turn >= RESCUE_CALL_TURN &&
-    view.station.rescueEta === null &&
-    view.station.readings.radio?.value !== 'SABOTAGED'
-  ) {
-    if (me.room === 'radio_room') return { type: 'CALL_RESCUE' };
-    return moveActionToward(me, getRoomCenter('radio_room'));
-  }
-  if (options.rescue && me.room === 'radio_room' && view.station.readings.radio?.value === 'SABOTAGED' && view.station.rescueEta === null) {
-    return { type: 'REPAIR_RADIO' };
+  if (options.rescue) {
+    const rescueAction = chooseRescueStep(view);
+    if (rescueAction) return rescueAction;
   }
 
   if (!view.powerOn && view.stationTemp <= -4) {
@@ -233,7 +226,8 @@ export function chooseFairBotAction(view: PlayerView, options: BotOptions = {}):
     );
     if (cleared) return { type: 'RELEASE', targetId: cleared.id };
     // A restrained suspect is the safest blood test on the station.
-    const tied = here.find((c) => c.restrained && !c.exposed && isStale(c));
+    // (Rescue mode keeps them tied for the helicopter instead.)
+    const tied = options.rescue ? undefined : here.find((c) => c.restrained && !c.exposed && isStale(c));
     if (tied) return { type: 'BLOOD_TEST_START', targetId: tied.id };
     // Get a strong suspect tied up before they can slip away.
     const others_ = here.filter((c) => !c.restrained);
@@ -242,6 +236,18 @@ export function chooseFairBotAction(view: PlayerView, options: BotOptions = {}):
       .sort((a, b) => b.evidenceScore - a.evidenceScore)[0];
     if (suspect && others_.length >= 2 && view.crewMood !== 'hostile' && view.crewMood !== 'wary') {
       return { type: 'ACCUSE', targetId: suspect.id };
+    }
+    // Helicopter inbound: tie up anyone not freshly cleared, so nothing loose boards it.
+    if (options.rescue && view.station.rescueEta !== null && others_.length >= 2 && view.crewMood !== 'hostile') {
+      const holdout = others_
+        .filter(
+          (c) =>
+            !c.exposed &&
+            c.evidenceScore >= RESCUE_ACCUSE_SCORE &&
+            !(c.bloodTest?.verdict === 'HUMAN' && view.turn - c.bloodTest.turn <= RESCUE_CLEAR_AGE),
+        )
+        .sort((a, b) => b.evidenceScore - a.evidenceScore)[0];
+      if (holdout) return { type: 'ACCUSE', targetId: holdout.id };
     }
   }
 
@@ -298,6 +304,40 @@ export function chooseFairBotAction(view: PlayerView, options: BotOptions = {}):
   return moveActionToward(me, getRoomCenter(patrolRoom(view)));
 }
 
+/** A HUMAN verdict this recent still counts as cleared for the rescue call. */
+const RESCUE_CLEAR_AGE = 12;
+/** Past this turn the rescue bot radios regardless of who is unaccounted for. */
+const RESCUE_DESPERATE_TURN = 70;
+/** How many unaccounted crew the bot will tolerate when it radios with a suspect tied up. */
+const RESCUE_MAX_UNACCOUNTED = 3;
+/** While the helicopter is inbound, accuse anyone unaccounted for at this evidence score. */
+const RESCUE_ACCUSE_SCORE = 25;
+
+/**
+ * Rescue planning from the PlayerView. A crew member is "accounted for" when tied up
+ * or freshly blood-tested HUMAN. The bot radios once everyone is accounted for, or
+ * once a suspect is tied up and at most RESCUE_MAX_UNACCOUNTED crew are not (the
+ * helicopter then has someone to fly out under guard, and the inbound window is spent
+ * tying up the rest). A sabotaged radio (as last read) is repaired first. After
+ * RESCUE_DESPERATE_TURN the bot calls anyway.
+ */
+function chooseRescueStep(view: PlayerView): Action | null {
+  if (view.turn < RESCUE_CALL_TURN || view.station.rescueEta !== null) return null;
+  const me = view.player;
+  const others = view.crew.filter((c) => !c.isPlayer && c.alive);
+  const accounted = (c: CrewDossier): boolean =>
+    c.restrained ||
+    (c.bloodTest !== null && c.bloodTest.verdict === 'HUMAN' && view.turn - c.bloodTest.turn <= RESCUE_CLEAR_AGE);
+  const unaccounted = others.filter((c) => !accounted(c)).length;
+  const ready =
+    (others.some((c) => c.restrained) && unaccounted <= RESCUE_MAX_UNACCOUNTED) ||
+    unaccounted === 0 ||
+    view.turn >= RESCUE_DESPERATE_TURN;
+  if (!ready) return null;
+  if (me.room !== 'radio_room') return moveActionToward(me, getRoomCenter('radio_room'));
+  return view.station.readings.radio?.value === 'SABOTAGED' ? { type: 'REPAIR_RADIO' } : { type: 'CALL_RESCUE' };
+}
+
 const PATROL_ROUTE: readonly RoomId[] = [
   'rec_room',
   'generator',
@@ -330,6 +370,7 @@ export interface BotRunSummary {
   seed: number;
   turns: number;
   endReason: EndReason;
+  endDetail: EndDetail | null;
   humansAlive: number;
   thingsAlive: number;
   finalTemp: number;
@@ -360,6 +401,7 @@ export function runBotGame(
     seed,
     turns: state.turn,
     endReason: state.endReason!,
+    endDetail: state.endDetail,
     humansAlive: living.filter((c) => !c.infected).length,
     thingsAlive: living.filter((c) => c.infected).length,
     finalTemp: state.stationTemp,
