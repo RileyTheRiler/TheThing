@@ -150,4 +150,19 @@ test.describe('The Sick Rose — 1982 CRT Terminal', () => {
     expect(first.turn).toBe('Turn 03 / 120');
     expect(first.location).toBe('Rec Room / 07,08');
   });
+
+  test('unlocks and runs the Question (INTERROGATE) forensics action on a nearby crew member', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    const questionBtn = page.locator('button[data-key="i"]');
+    await expect(questionBtn).toBeVisible();
+    await expect(questionBtn).toBeEnabled();
+    await expect(page.locator('#target')).toHaveValue('garry');
+
+    await questionBtn.click();
+    await expect(page.locator('#turn')).toHaveText('Turn 01 / 120');
+    await expect(page.locator('#log')).toContainText(/Garry/i);
+  });
 });
