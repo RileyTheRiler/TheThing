@@ -1,6 +1,7 @@
 import { getLocalTemperature, getRoomIdAt, inSameRoomOrAdjacent } from './map';
 import { averageTrustInPlayer, isRestrained, moodFromTrust, type CrewMood, type MutinyPhase } from './social';
 import type { RadioStatus } from './station';
+import type { EndDetail } from './gameloop';
 import type {
   BloodTestState,
   Contradiction,
@@ -311,6 +312,8 @@ export interface PlayerView {
   log: PlayerLogEntry[];
   ended: boolean;
   endReason: EndReason | null;
+  /** Milestone 7: helicopter variant of endReason (RESCUED / RESCUE_CONTAMINATED); null until the game ends. */
+  endDetail: EndDetail | null;
 }
 
 /**
@@ -388,6 +391,7 @@ export function getPlayerView(state: SimState): PlayerView {
     log: p.log.map((l) => ({ ...l })),
     ended: state.ended,
     endReason: state.endReason,
+    endDetail: state.ended ? state.endDetail : null,
   };
 }
 

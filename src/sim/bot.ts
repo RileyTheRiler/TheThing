@@ -1,6 +1,6 @@
 import { createGame, getCrewInSameRoom, getLivingCrew, step } from './engine';
 import { checkBreathVapor } from './forensics';
-import type { EndDetail } from './gameloop';
+import { rescueCallDeadline, type EndDetail } from './gameloop';
 import { getPlayerView, type CrewDossier, type PlayerView } from './perception';
 import {
   directionToward,
@@ -319,10 +319,12 @@ const RESCUE_ACCUSE_SCORE = 25;
  * once a suspect is tied up and at most RESCUE_MAX_UNACCOUNTED crew are not (the
  * helicopter then has someone to fly out under guard, and the inbound window is spent
  * tying up the rest). A sabotaged radio (as last read) is repaired first. After
- * RESCUE_DESPERATE_TURN the bot calls anyway.
+ * RESCUE_DESPERATE_TURN the bot calls anyway, until the rescue call deadline passes.
  */
 function chooseRescueStep(view: PlayerView): Action | null {
   if (view.turn < RESCUE_CALL_TURN || view.station.rescueEta !== null) return null;
+  // Too late for a helicopter to make it before the watch ends: McMurdo would refuse.
+  if (view.turn + 1 > rescueCallDeadline(view.maxTurns)) return null;
   const me = view.player;
   const others = view.crew.filter((c) => !c.isPlayer && c.alive);
   const accounted = (c: CrewDossier): boolean =>

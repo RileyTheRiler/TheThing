@@ -26,7 +26,7 @@ import {
   repairRadio,
   stormThermalAdjustment,
 } from './station';
-import { callRescue, delayRescueForStorm, rescueArrivalOutcome } from './gameloop';
+import { callRescue, delayRescueForStorm, END_REASON_FOR_DETAIL, rescueArrivalDetail, type EndDetail } from './gameloop';
 import {
   computeThermalDecay,
   directionToward,
@@ -102,13 +102,18 @@ export function getCrewInSameRoom(state: SimState, actor: CrewMember): CrewMembe
   });
 }
 
-export function checkEndCondition(state: SimState): EndReason | null {
+interface EndCheck {
+  reason: EndReason;
+  detail: EndDetail | null;
+}
+
+function evaluateEnd(state: SimState): EndCheck | null {
   const player = state.crew.macready;
   if (!player.alive) {
-    return 'MACREADY_DEAD';
+    return { reason: 'MACREADY_DEAD', detail: null };
   }
   if (player.infected) {
-    return 'MACREADY_ASSIMILATED';
+    return { reason: 'MACREADY_ASSIMILATED', detail: null };
   }
 
   const living = getLivingCrew(state);
@@ -116,32 +121,39 @@ export function checkEndCondition(state: SimState): EndReason | null {
   const livingHumans = living.filter((c) => !c.infected);
 
   if (livingThings.length === 0) {
-    return 'HUMANS_WIN';
+    return { reason: 'HUMANS_WIN', detail: null };
   }
   if (livingHumans.length === 0) {
-    return 'THINGS_WIN';
+    return { reason: 'THINGS_WIN', detail: null };
   }
-  const rescue = rescueArrivalOutcome(state);
+  const rescue = rescueArrivalDetail(state);
   if (rescue) {
-    return rescue;
+    return { reason: END_REASON_FOR_DETAIL[rescue], detail: rescue };
   }
   if (state.social.mutiny === 'MUTINY') {
-    return 'MACREADY_RESTRAINED';
+    return { reason: 'MACREADY_RESTRAINED', detail: null };
   }
   if (state.stationTemp <= state.freezeTemp) {
-    return 'FROZEN_OUTPOST';
+    return { reason: 'FROZEN_OUTPOST', detail: null };
   }
   if (state.turn >= state.maxTurns) {
-    return 'TURN_LIMIT';
+    return { reason: 'TURN_LIMIT', detail: null };
   }
   return null;
 }
 
+/** Pure: which ending (if any) the current state has reached. Never mutates `state`. */
+export function checkEndCondition(state: SimState): EndReason | null {
+  return evaluateEnd(state)?.reason ?? null;
+}
+
 function finalizeIfEnded(state: SimState): boolean {
-  const reason = checkEndCondition(state);
-  if (reason) {
+  const end = evaluateEnd(state);
+  if (end) {
+    const reason = end.reason;
     state.ended = true;
     state.endReason = reason;
+    state.endDetail = end.detail;
     state.events.push({
       turn: state.turn,
       type: 'GAME_END',
