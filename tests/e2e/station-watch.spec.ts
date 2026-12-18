@@ -253,7 +253,7 @@ test('enforces mobile touch targets and narrow layout with zero horizontal overf
   expect(overflow).toBeLessThanOrEqual(0);
 
   await expect(page.locator('.views')).toHaveAttribute('role', 'group');
-  for (const selector of ['nav button', '.views button', '#controls .row button', '#controls .row select', 'form button[type=submit]']) {
+  for (const selector of ['nav button', '.views button', '#controls .row button', '#controls .row select', 'form .difficulty', '#seed', 'form button[type=submit]']) {
     const items = page.locator(selector);
     const count = await items.count();
     expect(count).toBeGreaterThan(0);
@@ -300,4 +300,125 @@ test('verifies accessibility and polish: manual page 6, #orders, Tab vs #boot, a
   await page.locator('#theme').click();
   const amberBg = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
   expect(amberBg).toBe('rgb(20, 13, 4)');
+});
+
+test('ranks dossier evidence receipts by severity and recency with exact weights', async ({ page }) => {
+  await start(page, 1982);
+  const state = createGame(1982);
+  state.turn = 12;
+  state.forensics.tells.push({ turn: 3, targetId: 'garry', kind: 'LINGUISTIC_SLIP', detail: 'Odd phrasing.' });
+  state.forensics.tells.push({ turn: 7, targetId: 'garry', kind: 'BREATH_VAPOR', detail: 'No vapor at -5.0°C.' });
+  state.forensics.contradictions.push({
+    turn: 5,
+    kind: 'TESTIMONY',
+    aboutTurn: 2,
+    crewIds: ['garry', 'blair'],
+    message: 'Garry and Blair disagree about where they were together (turn 2).',
+  });
+  state.forensics.contradictions.push({
+    turn: 8,
+    kind: 'WITNESS',
+    aboutTurn: 6,
+    crewIds: ['garry'],
+    message: 'Garry claims Lab, but MacReady saw them in Rec Room (turn 6).',
+  });
+  state.forensics.statements.push({
+    turn: 9,
+    speakerId: 'garry',
+    aboutTurn: 8,
+    claimedRoom: 'lab',
+    claimedCompanions: [],
+    text: '"Last shift I was in the Lab, by myself."',
+  });
+  state.perception.bloodResults.garry = { turn: 2, verdict: 'HUMAN' };
+  state.perception.vaporClears.garry = [10];
+  state.perception.log.push({
+    turn: 5,
+    type: 'CONTRADICTION',
+    subjectId: 'garry',
+    message: 'Garry and Blair disagree about where they were together (turn 2).',
+  });
+
+  await page.evaluate((payload) => localStorage.setItem('rose.watch.v3', payload), serializeState(state));
+  await page.locator('#menu').click();
+  await page.locator('#load').click();
+
+  await page.locator('#crew').getByRole('button', { name: 'Garry' }).click();
+  const stamps = await page.locator('#records li b').allInnerTexts();
+  expect(stamps).toEqual([
+    'T08 · +25 · CONTRADICTION',
+    'T05 · +12 · CONTRADICTION',
+    'T07 · +30 · BREATH VAPOR',
+    'T03 · +15 · LINGUISTIC SLIP',
+    'T02 · -100 · BLOOD TEST RESULT',
+    'T10 · -10 · VAPOR CLEAR',
+    'T09 · 0 · Statement about T08',
+  ]);
+  // Contradictions live in the ranked receipt, not duplicated in the watch log section.
+  await expect(page.locator('#reports')).not.toContainText('disagree about');
+  await page.keyboard.press('Escape');
+
+  // Shared TESTIMONY contradiction is also ranked in Blair's receipt with +12 weight.
+  await page.locator('#crew').getByRole('button', { name: 'Blair' }).click();
+  expect(await page.locator('#records li b').allInnerTexts()).toEqual(['T05 · +12 · CONTRADICTION']);
+});
+
+test('Adaptive Things toggle persists via v4 saves, preserves mode on replay, and hides hive memory', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#mode')).toHaveText('Classic');
+  await expect(page.locator('#adaptive')).not.toBeChecked();
+
+  // Toggling Adaptive Things and pressing G starts an adaptive watch.
+  await page.locator('#adaptive').check();
+  await page.keyboard.press('g');
+  await expect(page.locator('#mode')).toHaveText('Adaptive Things');
+  await expect(page.locator('#adaptive')).toBeChecked();
+
+  await page.keyboard.press('.');
+  await expect(page.locator('#turn')).toHaveText('Turn 01 / 120');
+
+  // Hive memory fields must never leak into rendered text.
+  const bodyText = await page.evaluate(() => document.body.innerText);
+  for (const secret of ['testsSeen', 'vaporLearned', 'alibiDiscipline']) {
+    expect(bodyText).not.toContain(secret);
+  }
+
+  // Save/load preserves Adaptive Things mode in v4 envelope.
+  await page.locator('#menu').click();
+  await page.locator('#save').click();
+  await expect(page.locator('#slot')).toContainText('Adaptive Things');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('rose.watch.v3')!));
+  expect(saved.version).toBe(SAVE_SCHEMA_VERSION);
+  expect(saved.state.adversary.mode).toBe('adaptive');
+
+  await page.reload();
+  await expect(page.locator('#mode')).toHaveText('Classic');
+  await page.locator('#menu').click();
+  await page.locator('#load').click();
+  await expect(page.locator('#mode')).toHaveText('Adaptive Things');
+  await expect(page.locator('#adaptive')).toBeChecked();
+  await expect(page.locator('#turn')).toHaveText('Turn 01 / 120');
+
+  // Incident report shows Adaptive Things and Replay keeps Adaptive Things mode.
+  const endedAdaptive = createGame(77, { adversary: 'adaptive' });
+  endedAdaptive.turn = 10;
+  endedAdaptive.adversary.testsSeen = 3;
+  endedAdaptive.adversary.vaporLearned = true;
+  endedAdaptive.adversary.alibiDiscipline = 2;
+  endedAdaptive.ended = true;
+  endedAdaptive.endReason = 'HUMANS_WIN';
+
+  await page.evaluate((payload) => localStorage.setItem('rose.watch.v3', payload), serializeState(endedAdaptive));
+  await page.locator('#menu').click();
+  await page.locator('#load').click();
+  await expect(page.locator('#report')).toBeVisible();
+  await expect(page.locator('#summary')).toContainText('Seed 77 / Adaptive Things');
+  const reportText = await page.locator('#report').innerText();
+  for (const secret of ['testsSeen', 'vaporLearned', 'alibiDiscipline']) {
+    expect(reportText).not.toContain(secret);
+  }
+  await page.locator('#replay').click();
+  await expect(page.locator('#mode')).toHaveText('Adaptive Things');
+  await expect(page.locator('#turn')).toHaveText('Turn 00 / 120');
+  await expect(page.locator('#session')).toHaveText('Seed 77');
 });
