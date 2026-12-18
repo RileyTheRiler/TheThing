@@ -2,6 +2,7 @@ import { getLocalTemperature, getRoomIdAt, inSameRoomOrAdjacent } from './map';
 import { averageTrustInPlayer, isRestrained, moodFromTrust, type CrewMood, type MutinyPhase } from './social';
 import type {
   BloodTestState,
+  Contradiction,
   Coord,
   CrewId,
   CrewMember,
@@ -237,6 +238,10 @@ export interface CrewDossier {
   tells: ForensicTell[];
   statements: CrewStatement[];
   contradictionCount: number;
+  /** Every contradiction this crew member is part of (public: MacReady found them). */
+  contradictions: Contradiction[];
+  /** Turns on which MacReady saw this crew member's breath fog in the cold. */
+  vaporClears: number[];
   lastInterrogatedTurn: number | null;
   /** Tied up after a successful accusation (public). */
   restrained: boolean;
@@ -301,6 +306,10 @@ export function getPlayerView(state: SimState): PlayerView {
         .filter((s) => s.speakerId === id)
         .map((s) => ({ ...s, claimedCompanions: [...s.claimedCompanions] })),
       contradictionCount: state.forensics.contradictions.filter((c) => c.crewIds.includes(id)).length,
+      contradictions: state.forensics.contradictions
+        .filter((c) => c.crewIds.includes(id))
+        .map((c) => ({ ...c, crewIds: [...c.crewIds] })),
+      vaporClears: [...(p.vaporClears[id] ?? [])],
       lastInterrogatedTurn: state.forensics.lastInterrogatedTurn[id] ?? null,
       restrained: isRestrained(state, id),
       evidenceScore: computeEvidenceScore(state, id),
@@ -331,4 +340,77 @@ export function getPlayerView(state: SimState): PlayerView {
     ended: state.ended,
     endReason: state.endReason,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Evidence receipt (UI helper)
+// ---------------------------------------------------------------------------
+
+export type EvidenceReceiptKind = 'CONTRADICTION' | 'TELL' | 'BLOOD_TEST_RESULT' | 'VAPOR_CLEAR' | 'STATEMENT';
+
+/** Higher is more damning. Ranking order: CONTRADICTION, TELL, BLOOD_TEST_RESULT, then the rest. */
+export const EVIDENCE_SEVERITY: Record<EvidenceReceiptKind, number> = {
+  CONTRADICTION: 3,
+  TELL: 2,
+  BLOOD_TEST_RESULT: 1,
+  VAPOR_CLEAR: 0,
+  STATEMENT: 0,
+};
+
+export interface EvidenceReceiptItem {
+  kind: EvidenceReceiptKind;
+  severity: number;
+  turn: number;
+  /** Positive points toward suspicion, negative toward clearing (mirrors evidenceScore). */
+  weight: number;
+  text: string;
+}
+
+/**
+ * Builds a ranked, player-safe evidence receipt for one dossier from `getPlayerView`.
+ * Sorted by severity (desc), then most recent first. Pure: no state access, no RNG.
+ */
+export function buildEvidenceReceipt(dossier: CrewDossier): EvidenceReceiptItem[] {
+  const items: EvidenceReceiptItem[] = [];
+  for (const c of dossier.contradictions) {
+    items.push({
+      kind: 'CONTRADICTION',
+      severity: EVIDENCE_SEVERITY.CONTRADICTION,
+      turn: c.turn,
+      weight: c.kind === 'TESTIMONY' ? EVIDENCE_TESTIMONY_CONTRADICTION : EVIDENCE_SOLO_CONTRADICTION,
+      text: `${c.kind}: ${c.message}`,
+    });
+  }
+  for (const t of dossier.tells) {
+    items.push({
+      kind: 'TELL',
+      severity: EVIDENCE_SEVERITY.TELL,
+      turn: t.turn,
+      weight: t.kind === 'BREATH_VAPOR' ? EVIDENCE_VAPOR_ANOMALY : EVIDENCE_SLIP,
+      text: t.detail,
+    });
+  }
+  if (dossier.bloodTest) {
+    const thing = dossier.bloodTest.verdict === 'THING';
+    items.push({
+      kind: 'BLOOD_TEST_RESULT',
+      severity: EVIDENCE_SEVERITY.BLOOD_TEST_RESULT,
+      turn: dossier.bloodTest.turn,
+      weight: thing ? 100 : -100,
+      text: thing ? `Blood test POSITIVE (turn ${dossier.bloodTest.turn}).` : `Blood test negative (turn ${dossier.bloodTest.turn}).`,
+    });
+  }
+  for (const turn of dossier.vaporClears) {
+    items.push({
+      kind: 'VAPOR_CLEAR',
+      severity: EVIDENCE_SEVERITY.VAPOR_CLEAR,
+      turn,
+      weight: -EVIDENCE_VAPOR_CLEAR,
+      text: `${dossier.name}'s breath fogged in the cold (turn ${turn}).`,
+    });
+  }
+  for (const s of dossier.statements) {
+    items.push({ kind: 'STATEMENT', severity: EVIDENCE_SEVERITY.STATEMENT, turn: s.turn, weight: 0, text: s.text });
+  }
+  return items.sort((a, b) => b.severity - a.severity || b.turn - a.turn);
 }
