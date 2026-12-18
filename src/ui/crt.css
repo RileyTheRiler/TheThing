@@ -125,6 +125,24 @@ b, strong { color: var(--bright) }
 .stats { padding: 10px 16px 0; color: var(--dim); font-size: 13px }
 .stats div { flex: 1 }
 .stats strong { display: block; font-size: 22px }
+#gauges {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px 8px;
+  margin: 6px 16px 0;
+  padding-block: 6px;
+  border-block: 1px dashed var(--line);
+  color: var(--dim);
+  font-size: 13px;
+}
+#gauges b { display: block; color: var(--bright); overflow-wrap: anywhere }
+#weather.highlight { width: fit-content; background: var(--bright); color: var(--bg); text-shadow: none }
+#results { white-space: pre-line; line-height: 1.6 }
+#report table { width: 100%; margin: 8px 0 16px; table-layout: auto }
+#report th { width: auto }
+#report td { border-bottom: 1px dotted var(--line) }
+#report .paper { overflow-wrap: anywhere }
+#score { padding: 6px 8px; background: var(--fill) }
 .meter { padding: 10px 16px; gap: 14px; font-size: 14px }
 meter {
   flex: 1;
@@ -242,7 +260,12 @@ body.plain::after { display: none }
   .scan { padding: 4px }
   .row { gap: 5px }
   nav button, .views button, .row button, .row select, form button { min-height: 44px }
-  #seed { min-height: 44px }
+  #seed, #difficulty, footer button, .paper button { min-height: 44px }
+  #gauges { margin: 4px 6px 0; font-size: 11px; gap: 4px; padding-block: 4px }
+  #report .paper { padding: 12px }
+  #results { font-size: 13px }
+  #report table { font-size: 12px }
+  form { justify-content: space-between }
   table { table-layout: fixed; overflow-wrap: anywhere }
   th:first-child { width: 23% }
   th:nth-child(2) { width: 12% }
@@ -287,6 +310,7 @@ body.plain::after { display: none }
   #grid { width: min(94%, 44vh); min-width: 306px }
   .readouts { gap: 6px }
   .meter, .stats { padding: 5px 10px }
+  #gauges { margin: 0 10px; padding-block: 4px; gap: 3px; font-size: 12px }
   .stats strong { font-size: 18px }
   td, th { padding-block: 2px }
   .scan { min-height: 36px; padding-block: 3px }
