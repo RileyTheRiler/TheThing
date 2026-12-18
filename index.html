@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Sick Rose • U.S. Outpost 31</title>
+  <link rel="stylesheet" href="/src/ui/crt.css">
+  <script type="module" src="/src/ui/main.ts"></script>
+</head>
+<body>
+<main>
+  <header>
+    <svg viewBox="0 0 84 44" aria-hidden="true" fill="currentColor">
+      <path d="M0 36 23 10 30 18 44 0 61 21 67 13 84 36H73L66 23 68 33 45 9 55 28 43 18 28 36H16L24 19Z"/>
+      <path d="M0 39H84V42H0Z"/>
+    </svg>
+    <div><h1>The Sick Rose</h1>U.S. Outpost 31 / Antarctica / 1982</div>
+    <nav aria-label="Terminal">
+      <button id="help" aria-haspopup="dialog" aria-controls="guide"><kbd>?</kbd> Walkthrough</button>
+      <button id="theme" aria-label="Toggle amber phosphor" aria-pressed="false">Green / Amber</button>
+    </nav>
+  </header>
+  <div class="panels">
+    <section class="map">
+      <h2>Station map <span id="location"></span></h2>
+      <div id="grid" role="img" aria-label="Outpost 31, 20 by 20"></div>
+      <div class="legend"><span><b>@</b> You</span><span><b>A–Z</b> Crew</span><span><b>!</b> Exposed</span><span><b class="vent">+</b> Vent</span></div>
+    </section>
+    <div class="readouts">
+      <section>
+        <h2>Telemetry <span id="turn"></span></h2>
+        <div class="stats">
+          <div>Station<strong id="station"></strong></div>
+          <div>Local<strong id="local"></strong></div>
+          <div>Power<strong id="power"></strong></div>
+        </div>
+        <div class="meter">Paranoia <meter id="fear" aria-label="Paranoia" max="100"></meter><b id="level"></b></div>
+      </section>
+      <section class="roster">
+        <h2>Crew manifest <span id="count"></span></h2>
+        <table>
+          <thead><tr><th>Name</th><th>HP</th><th>Location</th><th title="Suspicion">Susp.</th><th>Status</th></tr></thead>
+          <tbody id="crew"></tbody>
+        </table>
+      </section>
+      <section>
+        <h2>Blood test <span id="phase"></span></h2>
+        <div class="meter">Copper wire <meter id="wire" aria-label="Wire temperature"></meter><b id="heat"></b></div>
+      </section>
+    </div>
+  </div>
+  <section>
+    <h2>Command input <span id="prompt" role="status"></span></h2>
+    <fieldset id="controls">
+      <div class="row">
+        <div class="directions">
+          <button data-key="n">↑ N</button><button data-key="s">↓ S</button>
+          <button data-key="e">→ E</button><button data-key="w">← W</button>
+        </div>
+        <select id="destination" aria-label="Vent destination"></select>
+        <button data-key="v">Vent jump</button>
+        <button data-key="r">Repair generator</button>
+        <button data-key=".">Wait</button>
+      </div>
+      <div class="row">
+        <select id="target" aria-label="Nearby crew target"></select>
+        <button data-key="o">Observe</button>
+        <button data-key="x">Attack</button>
+        <button data-key="b">Start test</button>
+        <button data-key="h">Heat</button>
+        <button data-key="a">Apply</button>
+      </div>
+    </fieldset>
+  </section>
+  <section>
+    <h2>Event log <span id="session"></span></h2>
+    <div id="log" role="log" tabindex="0"></div>
+  </section>
+  <form>
+    <label>Seed <input id="seed" type="number" value="1982" min="0" max="4294967295" required></label>
+    <button type="submit"><kbd>G</kbd> New game</button>
+  </form>
+</main>
+<dialog id="guide" aria-labelledby="guide-title">
+  <h2 id="guide-title">Field manual <span id="page"></span></h2>
+  <div aria-live="polite" aria-atomic="true">
+    <article>
+      <h3>Read the station map</h3>
+      <p>You’re MacReady <b>@</b>. Find and eliminate the Things before the outpost freezes or time runs out.</p>
+      <p>Letters mark living crew. Match them to the manifest. <b>Ch</b> and <b>Co</b> distinguish Childs and Copper. Only an exposed Thing gets a <b>!</b>.</p>
+      <p>Each action costs a turn. You can read this manual, change the display or select a target for free.</p>
+    </article>
+    <article hidden>
+      <h3>Move and observe</h3>
+      <p>Use the arrow keys or <kbd>N</kbd> north, <kbd>S</kbd> south, <kbd>E</kbd> east and <kbd>W</kbd> west. Each move takes you one square.</p>
+      <p>Enter a crew member’s room or stand directly beside them. Choose their name under Command input and press <kbd>O</kbd> to observe.</p>
+      <p>Read the event log and check Susp. in the manifest. Suspicion is a clue. Use a blood test to check it.</p>
+    </article>
+    <article hidden>
+      <h3>Jump through a vent</h3>
+      <p>Look for a boxed <b class="vent">+</b>. A dashed box marks a vent even when a crew member covers the symbol.</p>
+      <p>From the starting square, move south once with <kbd>S</kbd>. The “Off vent” menu now lists connected exits. Choose one and press <kbd>V</kbd> to jump.</p>
+      <p>Check the event log. If you snag in the duct, you stay put and spend the turn. You can try again.</p>
+    </article>
+    <article hidden>
+      <h3>Run a blood test</h3>
+      <ol>
+        <li>Choose a nearby crew member. Press <kbd>B</kbd> to draw a sample. Check the name above the wire gauge.</li>
+        <li>Press <kbd>H</kbd> once per turn until the gauge says <b>READY</b>. Other actions let the wire cool. Leaving range can cancel the test.</li>
+        <li>Press <kbd>A</kbd> to apply the wire. Read the event log for the result.</li>
+      </ol>
+      <p>A positive result exposes a Thing. A negative result records the sample turn. It can’t guarantee anyone’s future safety.</p>
+    </article>
+    <article hidden>
+      <h3>Keep the station running</h3>
+      <p><kbd>X</kbd> attacks the selected nearby target. Double-check the name first. Attacking a human raises paranoia.</p>
+      <p>If power fails, watch station temperature. Reach the Generator in the southeast and press <kbd>R</kbd> to attempt a repair. Local temperature reflects your current room.</p>
+      <p>Press <kbd>.</kbd> to wait one turn. Check the log for changes before your next move.</p>
+    </article>
+    <article hidden>
+      <h3>Keyboard shortcuts</h3>
+      <dl>
+        <dt>Arrows / N S E W</dt><dd>Move</dd>
+        <dt>V</dt><dd>Jump to selected vent</dd>
+        <dt>O / X</dt><dd>Observe / attack</dd>
+        <dt>B / H / A</dt><dd>Start test / heat / apply</dd>
+        <dt>R / .</dt><dd>Repair / wait</dd>
+        <dt>G</dt><dd>Restart with the entered seed</dd>
+        <dt>? / Esc</dt><dd>Open / close manual</dd>
+      </dl>
+      <p>To replay, enter the same seed and press Enter. A new game replaces the current run.</p>
+    </article>
+  </div>
+  <footer>
+    <button id="back">← Back</button>
+    <button id="close-guide">Esc Close</button>
+    <button id="next" autofocus>Next →</button>
+  </footer>
+</dialog>
+</body>
+</html>
