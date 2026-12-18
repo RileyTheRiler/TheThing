@@ -166,7 +166,9 @@ kbd::after { content: "]" }
 #log { height: 6em; overflow-y: auto; padding: 7px 12px; scrollbar-color: var(--line) var(--bg); text-transform: none }
 #log b { color: var(--dim) }
 #log div:last-child::after { content: " ▮" }
-form { justify-content: end }
+form { justify-content: end; flex-wrap: wrap }
+.difficulty { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer }
+#adaptive { cursor: pointer }
 @media (max-width: 950px) {
   .row { flex-wrap: wrap }
   .panels { grid-template-columns: 43fr 57fr }
@@ -217,8 +219,8 @@ input[type=checkbox] { width: auto; accent-color: var(--ink) }
 textarea { width: 100%; font: inherit; background: var(--fill); color: var(--bright); border: 1px solid var(--line); resize: vertical }
 #records { list-style: none }
 #records li + li { margin-top: 8px }
-#records, #history, #highlights { margin: 12px 0; padding: 10px; max-height: 32dvh; overflow: auto; border-block: 1px dashed var(--line) }
-#history div + div, #highlights div + div { margin-top: 8px }
+#records, #reports, #highlights { margin: 12px 0; padding: 10px; max-height: 32dvh; overflow: auto; border-block: 1px dashed var(--line) }
+#reports div + div, #highlights div + div { margin-top: 8px }
 #review { margin-right: auto }
 body.plain { text-shadow: none; background: var(--bg) }
 body.plain::after { display: none }
@@ -240,7 +242,7 @@ body.plain::after { display: none }
   .scan { padding: 4px }
   .row { gap: 5px }
   nav button, .views button, .row button, .row select, form button { min-height: 44px }
-  form { flex-wrap: wrap }
+  #seed { min-height: 44px }
   table { table-layout: fixed; overflow-wrap: anywhere }
   th:first-child { width: 23% }
   th:nth-child(2) { width: 12% }
