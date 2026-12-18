@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { runBotGame, type BotOptions, type EndReason, type SimConfig } from '../../src/sim';
+import { runBotGame, type BotOptions, type EndDetail, type EndReason, type SimConfig } from '../../src/sim';
 
 declare const console: { log(...args: unknown[]): void };
 
@@ -14,6 +14,7 @@ const MAX_AVG_TURNS = 50;
 
 interface BatchResult {
   causes: Record<EndReason, number>;
+  details: Record<EndDetail, number>;
   winRate: number;
   avgTurns: number;
   minTurns: number;
@@ -30,6 +31,7 @@ function runBatch(options: BotOptions, config: SimConfig = {}): BatchResult {
     MACREADY_RESTRAINED: 0,
     TURN_LIMIT: 0,
   };
+  const details: Record<EndDetail, number> = { RESCUED: 0, RESCUE_CONTAMINATED: 0 };
   let totalTurns = 0;
   let minTurns = Infinity;
   let maxTurns = 0;
@@ -42,12 +44,13 @@ function runBatch(options: BotOptions, config: SimConfig = {}): BatchResult {
     expect(Object.prototype.hasOwnProperty.call(causes, summary.endReason)).toBe(true);
 
     causes[summary.endReason] += 1;
+    if (summary.endDetail) details[summary.endDetail] += 1;
     totalTurns += summary.turns;
     minTurns = Math.min(minTurns, summary.turns);
     maxTurns = Math.max(maxTurns, summary.turns);
   }
 
-  return { causes, winRate: causes.HUMANS_WIN / RUNS, avgTurns: totalTurns / RUNS, minTurns, maxTurns };
+  return { causes, details, winRate: causes.HUMANS_WIN / RUNS, avgTurns: totalTurns / RUNS, minTurns, maxTurns };
 }
 
 function report(label: string, r: BatchResult): void {
@@ -61,6 +64,7 @@ function report(label: string, r: BatchResult): void {
       ([reason, count]) =>
         `  - ${reason.padEnd(20)} : ${String(count).padStart(4)} (${((count / RUNS) * 100).toFixed(1)}%)`,
     ),
+    `Helicopter     : RESCUED ${r.details.RESCUED}, RESCUE_CONTAMINATED ${r.details.RESCUE_CONTAMINATED}`,
     '',
   ];
   console.log(lines.join('\n'));
@@ -121,12 +125,21 @@ describe(`Monte Carlo balance harness (${RUNS} seeded bot games per mode)`, () =
     const r = runBatch({ fair: true, social: true, rescue: true });
     report('FAIR + SOCIAL + RESCUE', r);
     assertBalance(r);
-    // A rescue with a Thing still loose is a loss (THINGS_WIN / RESCUE_CONTAMINATED).
-    expect(r.causes.THINGS_WIN).toBeGreaterThan(0);
+    // Both helicopter endings occur: everything tied up, and a Thing still loose.
+    expect(r.details.RESCUED).toBeGreaterThan(0);
+    expect(r.details.RESCUE_CONTAMINATED).toBeGreaterThan(0);
+    expect(r.causes.THINGS_WIN).toBe(r.details.RESCUE_CONTAMINATED);
+  });
+
+  it('rescue-calling fair + social bot vs adaptive Things: zero stalls, win rate within bounds', () => {
+    const r = runBatch({ fair: true, social: true, rescue: true }, { adversary: 'adaptive' });
+    report('ADAPTIVE / FAIR + SOCIAL + RESCUE', r);
+    assertBalance(r);
+    expect(r.details.RESCUED).toBeGreaterThan(0);
   });
 
   it('replays deterministically in every mode', () => {
-    for (const options of [{}, { forensics: true }, { fair: true }, { fair: true, social: true }] as BotOptions[]) {
+    for (const options of [{}, { forensics: true }, { fair: true }, { fair: true, social: true }, { fair: true, social: true, rescue: true }] as BotOptions[]) {
       for (const seed of [1, 42, 1982]) {
         expect(runBotGame(seed, { maxTurns: MAX_TURNS }, options)).toEqual(
           runBotGame(seed, { maxTurns: MAX_TURNS }, options),
