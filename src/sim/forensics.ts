@@ -1,4 +1,5 @@
-import { getLocalTemperature, getRoomIdAt, inSameRoomOrAdjacent, ROOM_BY_ID, ROOMS } from './map';
+import { disciplinedLie } from './adversary';
+import { getLocalTemperature, getRoomIdAt, inSameRoomOrAdjacent, ROOM_BY_ID } from './map';
 import { resolve2d6, type SeededRng } from './rng';
 import type {
   Contradiction,
@@ -364,13 +365,14 @@ export function interrogate(state: SimState, rng: SeededRng, targetId: CrewId): 
   let claimedCompanions = truthfulCompanions(targetId, snapshot);
 
   if (target.infected && isIncriminating(state, targetId, snapshot)) {
-    const actual = claimedRoom;
-    const alternatives = ROOMS.filter((r) => r.id !== actual && r.id !== 'generator');
-    claimedRoom = rng.pick(alternatives).id;
+    // Classic mode: plan.rooms equals every room but the real one and the Generator.
+    const plan = disciplinedLie(state, targetId, snapshot.turn, claimedRoom, snapshot.rooms.macready);
+    claimedRoom = plan.fixedRoom ?? rng.pick(plan.rooms);
     const living = state.crewOrder.filter(
       (id) => id !== targetId && id !== 'macready' && state.crew[id].alive,
     );
-    claimedCompanions = living.length > 0 && rng.nextFloat() < 0.5 ? [rng.pick(living)] : [];
+    claimedCompanions =
+      plan.allowCompanions && living.length > 0 && rng.nextFloat() < 0.5 ? [rng.pick(living)] : [];
   }
 
   const statement: CrewStatement = {

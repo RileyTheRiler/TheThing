@@ -1,5 +1,6 @@
 import type { PerceptionState } from './perception';
 import type { SocialState } from './social';
+import type { AdversaryMode, HiveMemory } from './adversary';
 
 export type Direction = 'N' | 'S' | 'E' | 'W';
 
@@ -148,6 +149,8 @@ export interface SimConfig {
   maxTurns?: number;
   startingTemp?: number;
   freezeTemp?: number;
+  /** Milestone 5: 'adaptive' Things learn from MacReady. Default 'classic'. */
+  adversary?: AdversaryMode;
 }
 
 export interface SimState {
@@ -167,6 +170,7 @@ export interface SimState {
   forensics: ForensicsState;
   perception: PerceptionState;
   social: SocialState;
+  adversary: HiveMemory;
   ended: boolean;
   endReason: EndReason | null;
   events: SimEvent[];

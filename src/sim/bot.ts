@@ -226,9 +226,11 @@ export function chooseFairBotAction(view: PlayerView, options: BotOptions = {}):
   );
   if (coldTarget) return { type: 'OBSERVE', targetId: coldTarget.id };
 
+  // Never-tested crew outrank anyone merely due a re-test.
+  const neverTested = (c: CrewDossier): number => (c.bloodTest === null ? 1 : 0);
   const testable = here
     .filter((c) => !c.exposed && isStale(c))
-    .sort((a, b) => b.evidenceScore - a.evidenceScore)[0];
+    .sort((a, b) => neverTested(b) - neverTested(a) || b.evidenceScore - a.evidenceScore)[0];
   if (testable) return { type: 'BLOOD_TEST_START', targetId: testable.id };
 
   // Walk toward the most worrying crew member whose last-known spot is somewhere else.

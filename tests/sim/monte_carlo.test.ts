@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { runBotGame, type BotOptions, type EndReason } from '../../src/sim';
+import { runBotGame, type BotOptions, type EndReason, type SimConfig } from '../../src/sim';
 
 declare const console: { log(...args: unknown[]): void };
 
@@ -20,7 +20,7 @@ interface BatchResult {
   maxTurns: number;
 }
 
-function runBatch(options: BotOptions): BatchResult {
+function runBatch(options: BotOptions, config: SimConfig = {}): BatchResult {
   const causes: Record<EndReason, number> = {
     HUMANS_WIN: 0,
     THINGS_WIN: 0,
@@ -36,7 +36,7 @@ function runBatch(options: BotOptions): BatchResult {
 
   for (let seed = 1; seed <= RUNS; seed++) {
     // runBotGame throws on an infinite loop; any throw fails the test (zero crashes).
-    const summary = runBotGame(seed, { maxTurns: MAX_TURNS }, options);
+    const summary = runBotGame(seed, { maxTurns: MAX_TURNS, ...config }, options);
     expect(summary.turns).toBeGreaterThan(0);
     expect(summary.turns).toBeLessThanOrEqual(MAX_TURNS);
     expect(Object.prototype.hasOwnProperty.call(causes, summary.endReason)).toBe(true);
@@ -101,6 +101,20 @@ describe(`Monte Carlo balance harness (${RUNS} seeded bot games per mode)`, () =
     const r = runBatch({ fair: true, social: true });
     report('FAIR + SOCIAL', r);
     assertBalance(r);
+  });
+
+  it('adaptive Things vs baseline bot: zero crashes, zero TURN_LIMIT stalls, win rate within bounds', () => {
+    const r = runBatch({}, { adversary: 'adaptive' });
+    report('ADAPTIVE THINGS / BASELINE', r);
+    assertBalance(r);
+  });
+
+  it('adaptive Things vs fair + social bot: zero crashes, zero TURN_LIMIT stalls, win rate within bounds', () => {
+    const r = runBatch({ fair: true, social: true }, { adversary: 'adaptive' });
+    report('ADAPTIVE THINGS / FAIR + SOCIAL', r);
+    assertBalance(r);
+    // The pack ambush makes assimilation, not combat, the leading way MacReady falls.
+    expect(r.causes.MACREADY_ASSIMILATED).toBeGreaterThan(r.causes.MACREADY_DEAD);
   });
 
   it('replays deterministically in every mode', () => {

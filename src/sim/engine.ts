@@ -14,6 +14,7 @@ import {
 } from './forensics';
 import { createEmptyPerception, perceiveTurn } from './perception';
 import { accuse, createInitialSocial, isRestrained, release, updateSocial } from './social';
+import { chooseAdaptiveIntent, createHiveMemory, isAdaptive, updateHive } from './adversary';
 import {
   computeThermalDecay,
   directionToward,
@@ -37,6 +38,7 @@ const DEFAULT_CONFIG: Required<SimConfig> = {
   maxTurns: 120,
   startingTemp: 12,
   freezeTemp: -45,
+  adversary: 'classic',
 };
 
 export function createGame(seed: number, config: SimConfig = {}): SimState {
@@ -61,6 +63,7 @@ export function createGame(seed: number, config: SimConfig = {}): SimState {
     forensics: createEmptyForensics(),
     perception: createEmptyPerception(),
     social: createInitialSocial(CREW_IDS),
+    adversary: createHiveMemory(cfg.adversary),
     ended: false,
     endReason: null,
     events: [],
@@ -380,8 +383,9 @@ function attemptAssimilation(
   rng: SeededRng,
   thing: CrewMember,
   victim: CrewMember,
+  bonus = 0,
 ): void {
-  let mod = 0;
+  let mod = bonus;
   if (!state.powerOn) mod += 2;
   if (victim.hp < victim.maxHp) mod += 1;
   if (victim.isPlayer) mod -= 1;
@@ -448,6 +452,19 @@ function stepInfectedNpc(state: SimState, rng: SeededRng, npc: CrewMember): void
   // Hidden Thing held for active blood test stays put unless exposed.
   if (state.bloodTest.phase !== 'IDLE' && state.bloodTest.targetId === npc.id) {
     return;
+  }
+
+  // Milestone 5: adaptive Things may flee, converge, or spring a pack ambush.
+  if (isAdaptive(state)) {
+    const intent = chooseAdaptiveIntent(state, npc);
+    if (intent) {
+      if (intent.kind === 'AMBUSH') {
+        attemptAssimilation(state, rng, npc, state.crew[intent.victimId], intent.bonus);
+      } else {
+        moveCrewToward(npc, intent.to, true);
+      }
+      return;
+    }
   }
 
   // Prime opportunity: isolated 1-on-1 with an uninfected human.
@@ -584,6 +601,8 @@ export function step(state: SimState, action: Action): SimState {
   const firstNewEvent = state.events.length;
   runTurn(state, action);
   // 5. Social dynamics: trust, restraints, mutiny (RNG-free).
+  // Hive memory: what the Things have learned this turn (RNG-free).
+  updateHive(state, firstNewEvent);
   if (!state.ended) {
     updateSocial(state, firstNewEvent);
     finalizeIfEnded(state);
