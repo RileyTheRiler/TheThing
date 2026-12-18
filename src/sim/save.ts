@@ -1,5 +1,13 @@
 import { CREW_IDS } from './crew';
 import { inBounds, ROOM_BY_ID } from './map';
+import {
+  createEmptyPerception,
+  perceiveTurn,
+  type BloodVerdict,
+  type CrewSighting,
+  type PerceptionState,
+  type PlayerLogEntry,
+} from './perception';
 import type {
   BloodTestPhase,
   BloodTestState,
@@ -19,7 +27,14 @@ import type {
 } from './types';
 
 export const SAVE_SCHEMA_ID = 'the-sick-rose/sim-state';
-export const SAVE_SCHEMA_VERSION = 1;
+/**
+ * Save history:
+ * - v1 (Milestone 2): forensics.
+ * - v2 (Milestone 3): adds `perception`. v1 saves are migrated on load by replaying
+ *   their event log "blind" (MacReady's own actions and public events only).
+ */
+export const SAVE_SCHEMA_VERSION = 2;
+export const OLDEST_SUPPORTED_SAVE_VERSION = 1;
 
 export interface SaveEnvelope {
   schema: typeof SAVE_SCHEMA_ID;
@@ -63,10 +78,13 @@ export function deserializeState(json: string): SimState {
     throw new SaveValidationError('$.schema', `expected "${SAVE_SCHEMA_ID}"`);
   }
   const version = int(env.version, '$.version');
-  if (version !== SAVE_SCHEMA_VERSION) {
-    throw new SaveValidationError('$.version', `unsupported version ${version} (expected ${SAVE_SCHEMA_VERSION})`);
+  if (version < OLDEST_SUPPORTED_SAVE_VERSION || version > SAVE_SCHEMA_VERSION) {
+    throw new SaveValidationError(
+      '$.version',
+      `unsupported version ${version} (expected ${OLDEST_SUPPORTED_SAVE_VERSION}–${SAVE_SCHEMA_VERSION})`,
+    );
   }
-  return readState(env.state, '$.state');
+  return readState(env.state, '$.state', version);
 }
 
 // ---------------------------------------------------------------------------
@@ -305,7 +323,7 @@ function readForensics(v: unknown, path: string): ForensicsState {
   };
 }
 
-function readState(v: unknown, path: string): SimState {
+function readState(v: unknown, path: string, version: number): SimState {
   const o = obj(v, path);
 
   const crewRaw = obj(o.crew, `${path}.crew`);
@@ -334,7 +352,7 @@ function readState(v: unknown, path: string): SimState {
     throw new SaveValidationError(`${path}.endReason`, 'must be set if and only if ended is true');
   }
 
-  return {
+  const state: SimState = {
     seed: int(o.seed, `${path}.seed`),
     rngState: int(o.rngState, `${path}.rngState`, 0, 0xffffffff),
     turn,
@@ -349,8 +367,75 @@ function readState(v: unknown, path: string): SimState {
     crewOrder,
     bloodTest: readBloodTest(o.bloodTest, `${path}.bloodTest`),
     forensics: readForensics(o.forensics, `${path}.forensics`),
+    perception: createEmptyPerception(),
     ended,
     endReason,
     events: arr(o.events, `${path}.events`).map((x, i) => readEvent(x, `${path}.events[${i}]`)),
   };
+
+  if (version >= 2) {
+    state.perception = readPerception(o.perception, `${path}.perception`);
+  } else {
+    perceiveTurn(state, 0, true);
+  }
+  return state;
+}
+
+const BLOOD_VERDICTS: readonly BloodVerdict[] = ['HUMAN', 'THING'];
+
+function readCrewKeyed<T>(v: unknown, path: string, read: (x: unknown, p: string) => T): Partial<Record<CrewId, T>> {
+  const o = obj(v, path);
+  const out: Partial<Record<CrewId, T>> = {};
+  for (const key of Object.keys(o)) {
+    const id = crewId(key, `${path}.${key}`);
+    out[id] = read(o[key], `${path}.${key}`);
+  }
+  return out;
+}
+
+function readSighting(v: unknown, path: string): CrewSighting {
+  const o = obj(v, path);
+  const pos = obj(o.pos, `${path}.pos`);
+  const coord = { x: int(pos.x, `${path}.pos.x`), y: int(pos.y, `${path}.pos.y`) };
+  if (!inBounds(coord)) throw new SaveValidationError(`${path}.pos`, 'outside the 20x20 grid');
+  return {
+    turn: int(o.turn, `${path}.turn`, 0),
+    room: nullable(o.room, `${path}.room`, roomId),
+    pos: coord,
+  };
+}
+
+function readLogEntry(v: unknown, path: string): PlayerLogEntry {
+  const o = obj(v, path);
+  const turn = int(o.turn, `${path}.turn`, 0);
+  const type = oneOf(o.type, EVENT_TYPES, `${path}.type`);
+  const message = str(o.message, `${path}.message`);
+  const subjectId = optional(o, 'subjectId', path, crewId);
+  return subjectId === undefined ? { turn, type, message } : { turn, type, message, subjectId };
+}
+
+function readPerception(v: unknown, path: string): PerceptionState {
+  const o = obj(v, path);
+  return {
+    log: arr(o.log, `${path}.log`).map((x, i) => readLogEntry(x, `${path}.log[${i}]`)),
+    lastSeen: readCrewKeyed(o.lastSeen, `${path}.lastSeen`, readSighting),
+    bloodResults: readCrewKeyed(o.bloodResults, `${path}.bloodResults`, (x, p) => {
+      const r = obj(x, p);
+      return { turn: int(r.turn, `${p}.turn`, 0), verdict: oneOf(r.verdict, BLOOD_VERDICTS, `${p}.verdict`) };
+    }),
+    vaporClears: readCrewKeyed(o.vaporClears, `${path}.vaporClears`, (x, p) =>
+      arr(x, p).map((t, i) => int(t, `${p}[${i}]`, 0)),
+    ),
+    knownDead: readCrewKeyed(o.knownDead, `${path}.knownDead`, (x, p) => int(x, p, 0)),
+    roomVisits: readRoomVisits(o.roomVisits, `${path}.roomVisits`),
+  };
+}
+
+function readRoomVisits(v: unknown, path: string): Partial<Record<RoomId, number>> {
+  const o = obj(v, path);
+  const out: Partial<Record<RoomId, number>> = {};
+  for (const key of Object.keys(o)) {
+    out[roomId(key, `${path}.${key}`)] = int(o[key], `${path}.${key}`, 0);
+  }
+  return out;
 }
