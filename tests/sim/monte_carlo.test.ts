@@ -90,8 +90,14 @@ describe(`Monte Carlo balance harness (${RUNS} seeded bot games per mode)`, () =
     assertBalance(r);
   });
 
-  it('replays deterministically in both modes', () => {
-    for (const options of [{}, { forensics: true }] as BotOptions[]) {
+  it('fair bot (PlayerView only, no ground truth): zero crashes, zero TURN_LIMIT stalls, win rate within bounds', () => {
+    const r = runBatch({ fair: true });
+    report('FAIR / PLAYER VIEW', r);
+    assertBalance(r);
+  });
+
+  it('replays deterministically in every mode', () => {
+    for (const options of [{}, { forensics: true }, { fair: true }] as BotOptions[]) {
       for (const seed of [1, 42, 1982]) {
         expect(runBotGame(seed, { maxTurns: MAX_TURNS }, options)).toEqual(
           runBotGame(seed, { maxTurns: MAX_TURNS }, options),

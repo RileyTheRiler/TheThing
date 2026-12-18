@@ -87,7 +87,8 @@ describe('Save validation', () => {
 
   it('rejects a wrong schema id or version', () => {
     expectReject((e) => (e.schema = 'something-else'), '$.schema');
-    expectReject((e) => (e.version = 2), '$.version');
+    expectReject((e) => (e.version = SAVE_SCHEMA_VERSION + 1), '$.version');
+    expectReject((e) => (e.version = 0), '$.version');
     expectReject((e) => delete e.version, '$.version');
   });
 
@@ -157,9 +158,42 @@ describe('Save validation', () => {
     expectReject((e) => (e.state.forensics.lastInterrogatedTurn.windows = 3), 'lastInterrogatedTurn.windows');
   });
 
+  it('rejects corrupted perception fields (v2)', () => {
+    expectReject((e) => delete e.state.perception, '$.state.perception');
+    expectReject((e) => (e.state.perception.log = 'none'), '$.state.perception.log');
+    expectReject((e) => (e.state.perception.lastSeen.blair = { turn: 1, room: null, pos: { x: 40, y: 0 } }), 'lastSeen.blair.pos');
+    expectReject((e) => (e.state.perception.bloodResults.blair = { turn: 1, verdict: 'MAYBE' }), 'bloodResults.blair.verdict');
+    expectReject((e) => (e.state.perception.knownDead.clark = 3), 'knownDead.clark');
+    expectReject((e) => (e.state.perception.roomVisits.bathroom = 3), 'roomVisits.bathroom');
+  });
   it('rejects non-finite or mistyped numbers', () => {
     expectReject((e) => (e.state.stationTemp = 'cold'), '$.state.stationTemp');
     expectReject((e) => (e.state.rngState = -5), '$.state.rngState');
     expectReject((e) => (e.state.events[0].type = 'EXPLODE'), '$.state.events[0].type');
+  });
+});
+
+describe('Save migration', () => {
+  it('loads a v1 save by rebuilding perception from MacReady-visible history', () => {
+    const original = midGame(31, 15);
+    const env = JSON.parse(serializeState(original));
+    env.version = 1;
+    delete env.state.perception;
+    const migrated = deserializeState(JSON.stringify(env));
+
+    expect({ ...migrated, perception: null }).toEqual({ ...original, perception: null });
+    // Facts that come straight from the event log are rebuilt exactly.
+    expect(migrated.perception.bloodResults).toEqual(original.perception.bloodResults);
+    expect(migrated.perception.knownDead).toEqual(original.perception.knownDead);
+    // The rebuilt log is a subset of what was actually perceived (blind to other crew).
+    const seen = new Set(original.perception.log.map((l) => JSON.stringify(l)));
+    for (const entry of migrated.perception.log) {
+      if (entry.type === 'SABOTAGE' || entry.type === 'REPAIR' || entry.type === 'DEATH') continue;
+      expect(seen.has(JSON.stringify(entry))).toBe(true);
+    }
+    // A migrated game re-saves as current version and keeps playing.
+    expect(JSON.parse(serializeState(migrated)).version).toBe(SAVE_SCHEMA_VERSION);
+    playOut(migrated);
+    expect(migrated.ended).toBe(true);
   });
 });

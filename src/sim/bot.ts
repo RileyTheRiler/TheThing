@@ -1,7 +1,9 @@
 import { createGame, getCrewInSameRoom, getLivingCrew, step } from './engine';
 import { checkBreathVapor } from './forensics';
+import { getPlayerView, type CrewDossier, type PlayerView } from './perception';
 import {
   directionToward,
+  getLocalTemperature,
   getRoomCenter,
   getRoomIdAt,
   getVentAt,
@@ -9,9 +11,9 @@ import {
   manhattan,
   VENT_BY_ID,
 } from './map';
-import type { Action, CrewMember, EndReason, SimConfig, SimState } from './types';
+import type { Action, Coord, CrewMember, EndReason, RoomId, SimConfig, SimState } from './types';
 
-function moveActionToward(player: CrewMember, target: { x: number; y: number }): Action {
+function moveActionToward(player: { pos: Coord }, target: Coord): Action {
   const vent = getVentAt(player.pos);
   if (vent) {
     let bestId: string | null = null;
@@ -38,6 +40,11 @@ function moveActionToward(player: CrewMember, target: { x: number; y: number }):
 export interface BotOptions {
   /** Use Milestone 2 forensics (INTERROGATE / OBSERVE) before blood-testing. */
   forensics?: boolean;
+  /**
+   * Milestone 3: decide from `getPlayerView` only (no ground truth at all).
+   * Implies forensics. Takes precedence over `forensics`.
+   */
+  fair?: boolean;
 }
 
 /** Turns before the forensic bot will re-question the same crew member. */
@@ -137,6 +144,119 @@ export function chooseBotAction(state: SimState, options: BotOptions = {}): Acti
   return { type: 'WAIT' };
 }
 
+/** Evidence score at which the fair bot treats someone as a blood-test priority. */
+const FAIR_PRIORITY_SCORE = 45;
+
+/**
+ * Milestone 3 fair bot: identical in spirit to the forensic bot, but reads only the
+ * player-observable `PlayerView`. It cannot see crew out of sight (it walks to where
+ * it last saw them) and ranks targets by public evidence, not hidden suspicion.
+ */
+export function chooseFairBotAction(view: PlayerView): Action {
+  const me = view.player;
+  const others = view.crew.filter((c) => !c.isPlayer && c.alive);
+  const here = others.filter((c) => c.inSight);
+
+  const exposedHere = here.find((c) => c.exposed);
+  if (exposedHere) return { type: 'ATTACK', targetId: exposedHere.id };
+
+  if (view.bloodTest.phase !== 'IDLE' && view.bloodTest.targetId) {
+    const target = here.find((c) => c.id === view.bloodTest.targetId);
+    if (target) return { type: view.bloodTest.phase === 'READY' ? 'BLOOD_TEST_APPLY' : 'BLOOD_TEST_HEAT' };
+  }
+
+  const exposedKnown = others
+    .filter((c) => c.exposed && c.lastSeen)
+    .sort((a, b) => manhattan(me.pos, a.lastSeen!.pos) - manhattan(me.pos, b.lastSeen!.pos))[0];
+  if (exposedKnown) return moveActionToward(me, exposedKnown.lastSeen!.pos);
+
+  if (!view.powerOn && view.stationTemp <= -4) {
+    if (me.room === 'generator') return { type: 'REPAIR_GENERATOR' };
+    return moveActionToward(me, getRoomCenter('generator'));
+  }
+
+  const isStale = (c: CrewDossier): boolean =>
+    c.bloodTest === null || c.bloodTest.verdict !== 'HUMAN' || view.turn - c.bloodTest.turn > 18;
+
+  // Strong public evidence: test immediately, skip the questioning.
+  const priority = here
+    .filter((c) => !c.exposed && isStale(c) && c.evidenceScore >= FAIR_PRIORITY_SCORE)
+    .sort((a, b) => b.evidenceScore - a.evidenceScore)[0];
+  if (priority) return { type: 'BLOOD_TEST_START', targetId: priority.id };
+
+  const toQuestion = here.find(
+    (c) =>
+      !c.exposed &&
+      isStale(c) &&
+      (c.lastInterrogatedTurn === null || view.turn - c.lastInterrogatedTurn > REINTERROGATE_AFTER),
+  );
+  if (toQuestion) return { type: 'INTERROGATE', targetId: toQuestion.id };
+
+  const coldTarget = here.find(
+    (c) =>
+      !c.exposed &&
+      isStale(c) &&
+      c.pos !== null &&
+      getLocalTemperature(view.stationTemp, c.pos) <= 0 &&
+      !view.log.some((l) => l.type === 'TELL' && l.subjectId === c.id && view.turn - l.turn <= REINTERROGATE_AFTER),
+  );
+  if (coldTarget) return { type: 'OBSERVE', targetId: coldTarget.id };
+
+  const testable = here
+    .filter((c) => !c.exposed && isStale(c))
+    .sort((a, b) => b.evidenceScore - a.evidenceScore)[0];
+  if (testable) return { type: 'BLOOD_TEST_START', targetId: testable.id };
+
+  // Walk toward the most worrying crew member whose last-known spot is somewhere else.
+  // A sighting in MacReady's own room is stale: they are not here any more.
+  // Old sightings and ones right next to us are dead ends; the patrol handles those.
+  const fresh = (c: CrewDossier): boolean =>
+    c.lastSeen !== null &&
+    view.turn - c.lastSeen.turn <= LEAD_MAX_AGE &&
+    manhattan(me.pos, c.lastSeen.pos) > 3 &&
+    (c.lastSeen.room === null || c.lastSeen.room !== me.room);
+  const leads = others.filter((c) => isStale(c) && fresh(c));
+  if (leads.length > 0) {
+    leads.sort((a, b) => {
+      const sa = manhattan(me.pos, a.lastSeen!.pos) - a.evidenceScore * 0.15;
+      const sb = manhattan(me.pos, b.lastSeen!.pos) - b.evidenceScore * 0.15;
+      return sa - sb;
+    });
+    return moveActionToward(me, leads[0]!.lastSeen!.pos);
+  }
+
+  // No leads: patrol to the room MacReady has gone longest without checking.
+  return moveActionToward(me, getRoomCenter(patrolRoom(view)));
+}
+
+const PATROL_ROUTE: readonly RoomId[] = [
+  'rec_room',
+  'generator',
+  'lab',
+  'radio_room',
+  'storage',
+  'mess_hall',
+  'infirmary',
+  'sleeping_quarters',
+  'kennel',
+  'hangar',
+];
+const LEAD_MAX_AGE = 15;
+
+function patrolRoom(view: PlayerView): RoomId {
+  let best: RoomId = PATROL_ROUTE[0]!;
+  let bestTurn = Infinity;
+  for (const room of PATROL_ROUTE) {
+    if (room === view.player.room) continue;
+    const visited = view.roomVisits[room] ?? -1;
+    if (visited < bestTurn) {
+      bestTurn = visited;
+      best = room;
+    }
+  }
+  return best;
+}
+
 export interface BotRunSummary {
   seed: number;
   turns: number;
@@ -160,7 +280,7 @@ export function runBotGame(
     if (iterations > hardGuard) {
       throw new Error(`Infinite loop detected on seed ${seed} at turn ${state.turn}`);
     }
-    const action = chooseBotAction(state, options);
+    const action = options.fair ? chooseFairBotAction(getPlayerView(state)) : chooseBotAction(state, options);
     step(state, action);
   }
 

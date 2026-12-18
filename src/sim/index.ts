@@ -7,3 +7,4 @@ export * from './engine';
 export * from './bot';
 export * from './forensics';
 export * from './save';
+export * from './perception';

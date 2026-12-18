@@ -12,6 +12,7 @@ import {
   interrogate,
   recordWhereabouts,
 } from './forensics';
+import { createEmptyPerception, perceiveTurn } from './perception';
 import {
   computeThermalDecay,
   directionToward,
@@ -57,11 +58,13 @@ export function createGame(seed: number, config: SimConfig = {}): SimState {
     crewOrder: [...CREW_IDS],
     bloodTest: createIdleBloodTest(),
     forensics: createEmptyForensics(),
+    perception: createEmptyPerception(),
     ended: false,
     endReason: null,
     events: [],
   };
   recordWhereabouts(state);
+  perceiveTurn(state, 0);
   return state;
 }
 
@@ -563,6 +566,14 @@ export function step(state: SimState, action: Action): SimState {
   if (state.ended) {
     return state;
   }
+  const firstNewEvent = state.events.length;
+  runTurn(state, action);
+  // 5. Project the turn into what MacReady could perceive (RNG-free).
+  perceiveTurn(state, firstNewEvent);
+  return state;
+}
+
+function runTurn(state: SimState, action: Action): SimState {
 
   const rng = new SeededRng(state.rngState);
   state.turn += 1;

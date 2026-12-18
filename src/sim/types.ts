@@ -1,3 +1,5 @@
+import type { PerceptionState } from './perception';
+
 export type Direction = 'N' | 'S' | 'E' | 'W';
 
 export interface Coord {
@@ -156,6 +158,7 @@ export interface SimState {
   crewOrder: CrewId[];
   bloodTest: BloodTestState;
   forensics: ForensicsState;
+  perception: PerceptionState;
   ended: boolean;
   endReason: EndReason | null;
   events: SimEvent[];
