@@ -9,6 +9,7 @@ import {
   type PlayerLogEntry,
 } from './perception';
 import { createInitialSocial, type MutinyPhase, type SocialState } from './social';
+import { createHiveMemory, MAX_ALIBI_DISCIPLINE, type AdversaryMode, type HiveMemory } from './adversary';
 import type {
   BloodTestPhase,
   BloodTestState,
@@ -35,8 +36,10 @@ export const SAVE_SCHEMA_ID = 'the-sick-rose/sim-state';
  *   their event log "blind" (MacReady's own actions and public events only).
  * - v3 (Milestone 4): adds `social` (trust matrix, restraints, mutiny). Older saves
  *   start from the default station politics with nobody restrained.
+ * - v4 (Milestone 5): adds `adversary` (hive memory + mode). Older saves load as
+ *   classic Things with an empty memory.
  */
-export const SAVE_SCHEMA_VERSION = 3;
+export const SAVE_SCHEMA_VERSION = 4;
 export const OLDEST_SUPPORTED_SAVE_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -376,6 +379,7 @@ function readState(v: unknown, path: string, version: number): SimState {
     forensics: readForensics(o.forensics, `${path}.forensics`),
     perception: createEmptyPerception(),
     social: createInitialSocial(CREW_IDS),
+    adversary: createHiveMemory('classic'),
     ended,
     endReason,
     events: arr(o.events, `${path}.events`).map((x, i) => readEvent(x, `${path}.events[${i}]`)),
@@ -392,7 +396,22 @@ function readState(v: unknown, path: string, version: number): SimState {
       throw new SaveValidationError(`${path}.social.mutiny`, 'MUTINY must match endReason MACREADY_RESTRAINED');
     }
   }
+  if (version >= 4) {
+    state.adversary = readHive(o.adversary, `${path}.adversary`);
+  }
   return state;
+}
+
+const ADVERSARY_MODES: readonly AdversaryMode[] = ['classic', 'adaptive'];
+
+function readHive(v: unknown, path: string): HiveMemory {
+  const o = obj(v, path);
+  return {
+    mode: oneOf(o.mode, ADVERSARY_MODES, `${path}.mode`),
+    testsSeen: int(o.testsSeen, `${path}.testsSeen`, 0),
+    vaporLearned: bool(o.vaporLearned, `${path}.vaporLearned`),
+    alibiDiscipline: int(o.alibiDiscipline, `${path}.alibiDiscipline`, 0, MAX_ALIBI_DISCIPLINE),
+  };
 }
 
 const MUTINY_PHASES: readonly MutinyPhase[] = ['NONE', 'WARNING', 'MUTINY'];

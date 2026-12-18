@@ -191,9 +191,11 @@ describe('Save migration', () => {
     env.version = 1;
     delete env.state.perception;
     delete env.state.social;
+    delete env.state.adversary;
     const migrated = deserializeState(JSON.stringify(env));
 
-    expect({ ...migrated, perception: null, social: null }).toEqual({ ...original, perception: null, social: null });
+    const core = (st: typeof original) => ({ ...st, perception: null, social: null, adversary: null });
+    expect(core(migrated)).toEqual(core(original));
     expect(migrated.social).toEqual(createGame(31).social);
     // Facts that come straight from the event log are rebuilt exactly.
     expect(migrated.perception.bloodResults).toEqual(original.perception.bloodResults);
