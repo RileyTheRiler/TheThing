@@ -485,7 +485,8 @@ function incident() {
   if (!result) return;
   const { endReason, endDetail, stats, crew } = result;
   const [title, message] = endings[endReason];
-  show('verdict', endDetail ? endDetail.replaceAll('_', ' ') : title);
+  show('verdict', title);
+  show('rescue-verdict', endDetail ? ` · ${endDetail.replaceAll('_', ' ')}` : '');
   show('dispatch', endDetail ? result.headline : message);
   show('summary', `Seed ${watch.seed} / ${modeLabel[watch.mode]} / ${watch.preset.toUpperCase()} / ${result.turns} turns / ${view.stationTemp}°C / ${view.paranoia}% paranoia / Mood ${view.crewMood} / Mutiny ${view.mutiny}`);
   show('score', `${result.outcome} · Score ${result.score}`);
@@ -610,7 +611,7 @@ function initialize(nextWatch: typeof watch) {
   seed.value = String(watch.seed);
   difficulty.value = watch.preset;
   show('preset', watch.preset);
-  for (const id of ['verdict', 'dispatch', 'summary', 'score', 'results', 'fates', 'highlights']) {
+  for (const id of ['verdict', 'rescue-verdict', 'dispatch', 'summary', 'score', 'results', 'fates', 'highlights']) {
     byId(id).replaceChildren();
   }
   adaptive.checked = watch.mode === 'adaptive';
