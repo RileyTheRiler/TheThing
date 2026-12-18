@@ -1,4 +1,5 @@
 import { getLocalTemperature, getRoomIdAt, inSameRoomOrAdjacent } from './map';
+import { averageTrustInPlayer, isRestrained, moodFromTrust, type CrewMood, type MutinyPhase } from './social';
 import type {
   BloodTestState,
   Coord,
@@ -237,6 +238,8 @@ export interface CrewDossier {
   statements: CrewStatement[];
   contradictionCount: number;
   lastInterrogatedTurn: number | null;
+  /** Tied up after a successful accusation (public). */
+  restrained: boolean;
   evidenceScore: number;
 }
 
@@ -257,6 +260,9 @@ export interface PlayerView {
   };
   crew: CrewDossier[];
   roomVisits: Partial<Record<RoomId, number>>;
+  /** How the crew is treating MacReady (readable from demeanor, not exact trust). */
+  crewMood: CrewMood;
+  mutiny: MutinyPhase;
   bloodTest: BloodTestState;
   log: PlayerLogEntry[];
   ended: boolean;
@@ -296,6 +302,7 @@ export function getPlayerView(state: SimState): PlayerView {
         .map((s) => ({ ...s, claimedCompanions: [...s.claimedCompanions] })),
       contradictionCount: state.forensics.contradictions.filter((c) => c.crewIds.includes(id)).length,
       lastInterrogatedTurn: state.forensics.lastInterrogatedTurn[id] ?? null,
+      restrained: isRestrained(state, id),
       evidenceScore: computeEvidenceScore(state, id),
     };
   });
@@ -317,6 +324,8 @@ export function getPlayerView(state: SimState): PlayerView {
     },
     crew,
     roomVisits: { ...p.roomVisits },
+    crewMood: moodFromTrust(averageTrustInPlayer(state)),
+    mutiny: state.social.mutiny,
     bloodTest: { ...state.bloodTest },
     log: p.log.map((l) => ({ ...l })),
     ended: state.ended,

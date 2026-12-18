@@ -166,6 +166,17 @@ describe('Save validation', () => {
     expectReject((e) => (e.state.perception.knownDead.clark = 3), 'knownDead.clark');
     expectReject((e) => (e.state.perception.roomVisits.bathroom = 3), 'roomVisits.bathroom');
   });
+  it('rejects corrupted social fields (v3)', () => {
+    expectReject((e) => delete e.state.social, '$.state.social');
+    expectReject((e) => (e.state.social.trust.blair.garry = 140), '$.state.social.trust.blair.garry');
+    expectReject((e) => (e.state.social.trust.blair.blair = 50), '$.state.social.trust.blair.blair');
+    expectReject((e) => delete e.state.social.trust.norris, '$.state.social.trust.norris');
+    expectReject((e) => (e.state.social.trust.clark = {}), '$.state.social.trust.clark');
+    expectReject((e) => (e.state.social.restrained.garry = -1), '$.state.social.restrained.garry');
+    expectReject((e) => (e.state.social.mutiny = 'RIOT'), '$.state.social.mutiny');
+    expectReject((e) => (e.state.social.mutiny = 'MUTINY'), '$.state.social.mutiny');
+  });
+
   it('rejects non-finite or mistyped numbers', () => {
     expectReject((e) => (e.state.stationTemp = 'cold'), '$.state.stationTemp');
     expectReject((e) => (e.state.rngState = -5), '$.state.rngState');
@@ -179,9 +190,11 @@ describe('Save migration', () => {
     const env = JSON.parse(serializeState(original));
     env.version = 1;
     delete env.state.perception;
+    delete env.state.social;
     const migrated = deserializeState(JSON.stringify(env));
 
-    expect({ ...migrated, perception: null }).toEqual({ ...original, perception: null });
+    expect({ ...migrated, perception: null, social: null }).toEqual({ ...original, perception: null, social: null });
+    expect(migrated.social).toEqual(createGame(31).social);
     // Facts that come straight from the event log are rebuilt exactly.
     expect(migrated.perception.bloodResults).toEqual(original.perception.bloodResults);
     expect(migrated.perception.knownDead).toEqual(original.perception.knownDead);
@@ -195,5 +208,15 @@ describe('Save migration', () => {
     expect(JSON.parse(serializeState(migrated)).version).toBe(SAVE_SCHEMA_VERSION);
     playOut(migrated);
     expect(migrated.ended).toBe(true);
+  });
+
+  it('loads a v2 save with default station politics', () => {
+    const original = midGame(9, 10);
+    const env = JSON.parse(serializeState(original));
+    env.version = 2;
+    delete env.state.social;
+    const migrated = deserializeState(JSON.stringify(env));
+    expect(migrated.perception).toEqual(original.perception);
+    expect(migrated.social).toEqual(createGame(9).social);
   });
 });

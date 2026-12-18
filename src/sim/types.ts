@@ -1,4 +1,5 @@
 import type { PerceptionState } from './perception';
+import type { SocialState } from './social';
 
 export type Direction = 'N' | 'S' | 'E' | 'W';
 
@@ -98,6 +99,7 @@ export type EndReason =
   | 'MACREADY_DEAD'
   | 'MACREADY_ASSIMILATED'
   | 'FROZEN_OUTPOST'
+  | 'MACREADY_RESTRAINED'
   | 'TURN_LIMIT';
 
 export interface SimEvent {
@@ -118,6 +120,9 @@ export interface SimEvent {
     | 'INTERROGATE'
     | 'CONTRADICTION'
     | 'TELL'
+    | 'ACCUSE'
+    | 'RESTRAIN'
+    | 'MUTINY'
     | 'GAME_END';
   actorId?: CrewId;
   targetId?: CrewId;
@@ -129,6 +134,8 @@ export type Action =
   | { type: 'VENT_MOVE'; destVentId: string }
   | { type: 'OBSERVE'; targetId: CrewId }
   | { type: 'INTERROGATE'; targetId: CrewId }
+  | { type: 'ACCUSE'; targetId: CrewId }
+  | { type: 'RELEASE'; targetId: CrewId }
   | { type: 'BLOOD_TEST_START'; targetId: CrewId }
   | { type: 'BLOOD_TEST_HEAT' }
   | { type: 'BLOOD_TEST_APPLY' }
@@ -159,6 +166,7 @@ export interface SimState {
   bloodTest: BloodTestState;
   forensics: ForensicsState;
   perception: PerceptionState;
+  social: SocialState;
   ended: boolean;
   endReason: EndReason | null;
   events: SimEvent[];

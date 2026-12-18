@@ -8,6 +8,7 @@ import {
   type PerceptionState,
   type PlayerLogEntry,
 } from './perception';
+import { createInitialSocial, type MutinyPhase, type SocialState } from './social';
 import type {
   BloodTestPhase,
   BloodTestState,
@@ -32,8 +33,10 @@ export const SAVE_SCHEMA_ID = 'the-sick-rose/sim-state';
  * - v1 (Milestone 2): forensics.
  * - v2 (Milestone 3): adds `perception`. v1 saves are migrated on load by replaying
  *   their event log "blind" (MacReady's own actions and public events only).
+ * - v3 (Milestone 4): adds `social` (trust matrix, restraints, mutiny). Older saves
+ *   start from the default station politics with nobody restrained.
  */
-export const SAVE_SCHEMA_VERSION = 2;
+export const SAVE_SCHEMA_VERSION = 3;
 export const OLDEST_SUPPORTED_SAVE_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -100,6 +103,7 @@ const END_REASONS: readonly EndReason[] = [
   'MACREADY_DEAD',
   'MACREADY_ASSIMILATED',
   'FROZEN_OUTPOST',
+  'MACREADY_RESTRAINED',
   'TURN_LIMIT',
 ];
 const BLOOD_PHASES: readonly BloodTestPhase[] = ['IDLE', 'HEATING', 'READY'];
@@ -119,6 +123,9 @@ const EVENT_TYPES: readonly SimEvent['type'][] = [
   'INTERROGATE',
   'CONTRADICTION',
   'TELL',
+  'ACCUSE',
+  'RESTRAIN',
+  'MUTINY',
   'GAME_END',
 ];
 const CONTRADICTION_KINDS: readonly ContradictionKind[] = ['SELF', 'WITNESS', 'TESTIMONY'];
@@ -368,6 +375,7 @@ function readState(v: unknown, path: string, version: number): SimState {
     bloodTest: readBloodTest(o.bloodTest, `${path}.bloodTest`),
     forensics: readForensics(o.forensics, `${path}.forensics`),
     perception: createEmptyPerception(),
+    social: createInitialSocial(CREW_IDS),
     ended,
     endReason,
     events: arr(o.events, `${path}.events`).map((x, i) => readEvent(x, `${path}.events[${i}]`)),
@@ -378,7 +386,36 @@ function readState(v: unknown, path: string, version: number): SimState {
   } else {
     perceiveTurn(state, 0, true);
   }
+  if (version >= 3) {
+    state.social = readSocial(o.social, `${path}.social`);
+    if ((state.social.mutiny === 'MUTINY') !== (state.endReason === 'MACREADY_RESTRAINED')) {
+      throw new SaveValidationError(`${path}.social.mutiny`, 'MUTINY must match endReason MACREADY_RESTRAINED');
+    }
+  }
   return state;
+}
+
+const MUTINY_PHASES: readonly MutinyPhase[] = ['NONE', 'WARNING', 'MUTINY'];
+
+function readSocial(v: unknown, path: string): SocialState {
+  const o = obj(v, path);
+  const trustRaw = obj(o.trust, `${path}.trust`);
+  const trust = {} as SocialState['trust'];
+  for (const observer of CREW_IDS) {
+    if (trustRaw[observer] === undefined) {
+      throw new SaveValidationError(`${path}.trust.${observer}`, 'missing trust row');
+    }
+    trust[observer] = readCrewKeyed(trustRaw[observer], `${path}.trust.${observer}`, pct);
+    if (trust[observer]![observer] !== undefined) {
+      throw new SaveValidationError(`${path}.trust.${observer}.${observer}`, 'self-trust is not tracked');
+    }
+  }
+  for (const key of Object.keys(trustRaw)) crewId(key, `${path}.trust.${key}`);
+  return {
+    trust,
+    restrained: readCrewKeyed(o.restrained, `${path}.restrained`, (x, p) => int(x, p, 0)),
+    mutiny: oneOf(o.mutiny, MUTINY_PHASES, `${path}.mutiny`),
+  };
 }
 
 const BLOOD_VERDICTS: readonly BloodVerdict[] = ['HUMAN', 'THING'];
