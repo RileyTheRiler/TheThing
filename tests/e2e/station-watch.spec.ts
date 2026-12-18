@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createGame, DIFFICULTY_PRESETS, SAVE_SCHEMA_VERSION, serializeState, step } from '../../src/sim';
+import { createGame, DIFFICULTY_PRESETS, getRoomCenter, SAVE_SCHEMA_VERSION, serializeState, step } from '../../src/sim';
 
 async function start(page: Page, seed: number) {
   await page.goto('/');
@@ -41,7 +41,7 @@ test('seed 1982 reports the remote repair anonymously after nine waits', async (
 test('all focused selects keep typing local until Escape', async ({ page }) => {
   await start(page, 1982);
   await page.keyboard.press('s');
-  for (const id of ['target', 'destination', 'sector', 'filter']) {
+  for (const id of ['target', 'destination', 'sector', 'filter', 'difficulty']) {
     const select = page.locator('#' + id);
     await select.focus();
     await expect(select).toBeFocused();
@@ -144,7 +144,7 @@ test('migrates v1-v5 simulation saves into v6 and rejects malformed or legacy ac
     if (legacy.state.station) delete legacy.state.station.rescueEta;
     if (version < 5) {
       delete legacy.state.station;
-      if (legacy.state.perception) delete legacy.state.perception.stationReadings;
+      if (legacy.state.perception) delete legacy.state.perception.readings;
     }
     if (version < 4) delete legacy.state.adversary;
     if (version < 3) delete legacy.state.social;
@@ -260,7 +260,7 @@ test('enforces mobile touch targets and narrow layout with zero horizontal overf
   expect(overflow).toBeLessThanOrEqual(0);
 
   await expect(page.locator('.views')).toHaveAttribute('role', 'group');
-  for (const selector of ['nav button', '.views button', '#controls .row button', '#controls .row select', 'form .difficulty', '#seed', 'form button[type=submit]']) {
+  for (const selector of ['nav button', '.views button', '#controls .row button', '#controls .row select', 'form .difficulty', '#difficulty', '#seed', 'form button[type=submit]']) {
     const items = page.locator(selector);
     const count = await items.count();
     expect(count).toBeGreaterThan(0);
@@ -495,10 +495,11 @@ test('difficulty presets and M7 rescue endings load cleanly and preserve mode on
     else await expect(page.locator('#adaptive')).not.toBeChecked();
   }
 
-  // Both rescue outcomes (RESCUED and RESCUE_CONTAMINATED) open #report cleanly with initial focus.
-  for (const [endReason, endDetail, verdict] of [
-    ['HUMANS_WIN', 'RESCUED', 'Containment confirmed'],
-    ['THINGS_WIN', 'RESCUE_CONTAMINATED', 'Station lost'],
+  // Both rescue outcomes (RESCUED and RESCUE_CONTAMINATED) open #report with declassified reveals & score,
+  // and Replay clears all previous identity reveals from the DOM.
+  for (const [endReason, endDetail, verdict, rescueVerdict, outcomePrefix] of [
+    ['HUMANS_WIN', 'RESCUED', 'Containment confirmed', ' · RESCUED', 'VICTORY · Score'],
+    ['THINGS_WIN', 'RESCUE_CONTAMINATED', 'Station lost', ' · RESCUE CONTAMINATED', 'DEFEAT · Score'],
   ] as const) {
     const ended = createGame(91, DIFFICULTY_PRESETS.hard);
     ended.turn = 30;
@@ -512,11 +513,191 @@ test('difficulty presets and M7 rescue endings load cleanly and preserve mode on
     await page.locator('#load').click();
     await expect(page.locator('#report')).toBeVisible();
     await expect(page.locator('#verdict')).toHaveText(verdict);
+    await expect(page.locator('#rescue-verdict')).toHaveText(rescueVerdict);
+    await expect(page.locator('#score')).toContainText(outcomePrefix);
+    await expect(page.locator('#results')).toContainText('Survivors');
+    await expect(page.locator('#fates tr')).toHaveCount(7);
+    await expect(page.locator('#fates')).toContainText('Thing');
     await expect(page.locator('#report [data-close]')).toBeFocused();
     await page.locator('#replay').click();
     await expect(page.locator('#mode')).toHaveText('Adaptive Things');
     await expect(page.locator('#turn')).toHaveText('Turn 00 / 120');
+    await expect(page.locator('#fates tr')).toHaveCount(0);
+    await expect(page.locator('#verdict')).toHaveText('');
+    await expect(page.locator('#rescue-verdict')).toHaveText('');
+    await expect(page.locator('#score')).toHaveText('');
   }
 
   expect(errors).toEqual([]);
+});
+
+test('station telemetry, fuel fetch/refuel/generator recovery, and room-scoped readings', async ({ page }) => {
+  await start(page, 1982);
+  // Before visiting Storage, Generator, or Radio Room, gauges show unknown dashes.
+  await expect(page.locator('#fuel')).toHaveText('—');
+  await expect(page.locator('#drums')).toHaveText('—');
+  await expect(page.locator('#radio-status')).toHaveText('—');
+  await expect(page.locator('#weather')).toHaveText('Clear');
+  await expect(page.locator('#cargo')).toHaveText('Nothing');
+  await expect(page.locator('#rescue')).toHaveText('No call');
+  for (const key of ['f', 'u', 'r', 'p', 'k']) {
+    await expect(page.locator(`button[data-key="${key}"]`)).toBeDisabled();
+  }
+
+  // In Storage with drums available: F fetches a fuel drum; unread Generator fuel stays hidden.
+  const storage = createGame(1982);
+  storage.turn = 4;
+  storage.crew.macready.pos = getRoomCenter('storage');
+  storage.station.fuel = 60;
+  storage.station.fuelDrums = 2;
+  storage.perception.readings.fuelDrums = { value: 2, turn: 4 };
+  await page.evaluate((payload) => localStorage.setItem('rose.watch.v3', payload), serializeState(storage));
+  await page.locator('#menu').click();
+  await page.locator('#load').click();
+
+  await expect(page.locator('#drums')).toHaveText('2 · T04');
+  await expect(page.locator('#fuel')).toHaveText('—');
+  await expect(page.locator('button[data-key="f"]')).toBeEnabled();
+  await expect(page.locator('button[data-key="u"]')).toBeDisabled();
+  await page.keyboard.press('f');
+  await expect(page.locator('#cargo')).toHaveText('Fuel drum');
+  await expect(page.locator('#drums')).toHaveText('1 · T05');
+  await expect(page.locator('button[data-key="f"]')).toBeDisabled();
+
+  // At dry damaged Generator carrying a fuel drum: U refuels, R attempts generator recovery.
+  const gen = createGame(1982);
+  gen.turn = 6;
+  gen.powerOn = false;
+  gen.generatorDamaged = true;
+  gen.crew.macready.pos = getRoomCenter('generator');
+  gen.station.fuel = 0;
+  gen.station.carryingFuel = true;
+  gen.perception.readings.fuel = { value: 0, turn: 6 };
+  await page.evaluate((payload) => localStorage.setItem('rose.watch.v3', payload), serializeState(gen));
+  await page.locator('#menu').click();
+  await page.locator('#load').click();
+
+  await expect(page.locator('#fuel')).toHaveText('0 · T06');
+  await expect(page.locator('#cargo')).toHaveText('Fuel drum');
+  await expect(page.locator('button[data-key="u"]')).toBeEnabled();
+  await page.keyboard.press('u');
+  await expect(page.locator('#cargo')).toHaveText('Nothing');
+  await expect(page.locator('#fuel')).toContainText('40 · T07');
+  await expect(page.locator('button[data-key="r"]')).toBeEnabled();
+  await page.keyboard.press('r');
+  await expect(page.locator('#turn')).toHaveText('Turn 08 / 120');
+  await expect(page.locator('#log')).toContainText(/generator/i);
+});
+
+test('radio repair, rescue call, blizzard highlight, storm ETA delay, and Question on exposed target', async ({ page }) => {
+  await start(page, 1982);
+
+  // Sabotaged Radio Room: P enabled, K disabled until repaired.
+  const radio = createGame(1982);
+  radio.turn = 4;
+  radio.crew.macready.pos = getRoomCenter('radio_room');
+  radio.station.radio = 'SABOTAGED';
+  radio.perception.readings.radio = { value: 'SABOTAGED', turn: 4 };
+  await page.evaluate((payload) => localStorage.setItem('rose.watch.v3', payload), serializeState(radio));
+  await page.locator('#menu').click();
+  await page.locator('#load').click();
+
+  await expect(page.locator('#radio-status')).toHaveText('SABOTAGED · T04');
+  await expect(page.locator('button[data-key="p"]')).toBeEnabled();
+  await expect(page.locator('button[data-key="k"]')).toBeDisabled();
+  await page.keyboard.press('p');
+  await expect(page.locator('#turn')).toHaveText('Turn 05 / 120');
+
+  // Online Radio Room: K calls rescue and populates ETA.
+  const online = createGame(1982);
+  online.turn = 5;
+  online.crew.macready.pos = getRoomCenter('radio_room');
+  online.station.radio = 'ONLINE';
+  online.perception.readings.radio = { value: 'ONLINE', turn: 5 };
+  await page.evaluate((payload) => localStorage.setItem('rose.watch.v3', payload), serializeState(online));
+  await page.locator('#menu').click();
+  await page.locator('#load').click();
+
+  await expect(page.locator('#radio-status')).toHaveText('ONLINE · T05');
+  await expect(page.locator('button[data-key="k"]')).toBeEnabled();
+  await page.keyboard.press('k');
+  await expect(page.locator('#rescue')).toHaveText('ETA T26');
+  await expect(page.locator('button[data-key="k"]')).toBeDisabled();
+
+  // Blizzard highlights weather and delays an imminent rescue ETA (turn 5, stormChangeTurn 12, eta 7 -> 8).
+  const storm = createGame(1982);
+  storm.turn = 5;
+  storm.station.stormActive = true;
+  storm.station.stormChangeTurn = 12;
+  storm.station.rescueEta = 7;
+  await page.evaluate((payload) => localStorage.setItem('rose.watch.v3', payload), serializeState(storm));
+  await page.locator('#menu').click();
+  await page.locator('#load').click();
+
+  await expect(page.locator('#weather')).toHaveText('Blizzard');
+  await expect(page.locator('#weather')).toHaveClass(/highlight/);
+  await expect(page.locator('#rescue')).toHaveText('ETA T07');
+  await page.keyboard.press('.');
+  await expect(page.locator('#rescue')).toHaveText('ETA T08');
+
+  // Exposed nearby target keeps Question (I) enabled alongside Attack (X).
+  const exposed = createGame(1982);
+  exposed.turn = 3;
+  exposed.crew.garry.pos = { ...exposed.crew.macready.pos };
+  exposed.crew.garry.infected = true;
+  exposed.crew.garry.exposed = true;
+  await page.evaluate((payload) => localStorage.setItem('rose.watch.v3', payload), serializeState(exposed));
+  await page.locator('#menu').click();
+  await page.locator('#load').click();
+
+  await expect(page.locator('button[data-key="x"]')).toBeEnabled();
+  await expect(page.locator('button[data-key="i"]')).toBeEnabled();
+  await expect(page.locator('button[data-key="o"]')).toBeDisabled();
+  await page.keyboard.press('i');
+  await expect(page.locator('#turn')).toHaveText('Turn 04 / 120');
+});
+
+test('preset selector, Adaptive Things override, save/load, and previous-watch recovery', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#preset')).toHaveText('normal');
+  await expect(page.locator('#mode')).toHaveText('Classic');
+
+  // Selecting Hard checks Adaptive Things automatically; user can override back to Classic.
+  await page.locator('#seed').fill('1');
+  await page.locator('#difficulty').selectOption('hard');
+  await expect(page.locator('#adaptive')).toBeChecked();
+  await page.locator('#adaptive').uncheck();
+  await page.getByRole('button', { name: /New game/i }).click();
+
+  await expect(page.locator('#preset')).toHaveText('hard');
+  await expect(page.locator('#mode')).toHaveText('Classic');
+  await page.keyboard.press('s');
+  await expect(page.locator('#turn')).toHaveText('Turn 01 / 120');
+
+  // Save/load preserves preset + overridden mode in v6 tape.
+  await page.locator('#menu').click();
+  await page.locator('#save').click();
+  await expect(page.locator('#slot')).toContainText('hard / Classic');
+  await page.keyboard.press('Escape');
+
+  await page.reload();
+  await page.locator('#menu').click();
+  await page.locator('#load').click();
+  await expect(page.locator('#preset')).toHaveText('hard');
+  await expect(page.locator('#mode')).toHaveText('Classic');
+  await expect(page.locator('#turn')).toHaveText('Turn 01 / 120');
+
+  // Starting an Easy + Adaptive watch and clicking Recover previous watch restores Hard + Classic.
+  await page.locator('#difficulty').selectOption('easy');
+  await expect(page.locator('#adaptive')).not.toBeChecked();
+  await page.locator('#adaptive').check();
+  await page.getByRole('button', { name: /New game/i }).click();
+  await expect(page.locator('#preset')).toHaveText('easy');
+  await expect(page.locator('#mode')).toHaveText('Adaptive Things');
+
+  await page.locator('#menu').click();
+  await page.locator('#undo').click();
+  await expect(page.locator('#preset')).toHaveText('hard');
+  await expect(page.locator('#mode')).toHaveText('Classic');
+  await expect(page.locator('#turn')).toHaveText('Turn 01 / 120');
 });
