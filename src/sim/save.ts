@@ -395,7 +395,7 @@ function readState(v: unknown, path: string, version: number): SimState {
   };
 
   if (version >= 2) {
-    state.perception = readPerception(o.perception, `${path}.perception`);
+    state.perception = readPerception(o.perception, `${path}.perception`, version);
   } else {
     perceiveTurn(state, 0, true);
   }
@@ -408,7 +408,9 @@ function readState(v: unknown, path: string, version: number): SimState {
   if (version >= 4) {
     state.adversary = readHive(o.adversary, `${path}.adversary`);
   }
-  state.station = version >= 5 ? readStation(o.station, `${path}.station`) : createStation(state.seed);
+  // Pre-v5 saves had no station: build one for the seed with storms caught up to the saved turn.
+  state.station =
+    version >= 5 ? readStation(o.station, `${path}.station`, version) : createStation(state.seed, state.turn);
   if (version >= 6) {
     state.endDetail = nullable(o.endDetail, `${path}.endDetail`, (x, p) => oneOf(x, END_DETAILS, p));
     const expected = state.endDetail === 'RESCUED' ? 'HUMANS_WIN' : state.endDetail === 'RESCUE_CONTAMINATED' ? 'THINGS_WIN' : null;
@@ -423,7 +425,7 @@ const END_DETAILS: readonly EndDetail[] = ['RESCUED', 'RESCUE_CONTAMINATED'];
 
 const RADIO_STATUSES: readonly RadioStatus[] = ['ONLINE', 'SABOTAGED'];
 
-function readStation(v: unknown, path: string): StationState {
+function readStation(v: unknown, path: string, version: number): StationState {
   const o = obj(v, path);
   return {
     fuel: int(o.fuel, `${path}.fuel`, 0, FUEL_TANK_MAX),
@@ -433,8 +435,11 @@ function readStation(v: unknown, path: string): StationState {
     stormActive: bool(o.stormActive, `${path}.stormActive`),
     stormChangeTurn: int(o.stormChangeTurn, `${path}.stormChangeTurn`, 0),
     weatherRngState: int(o.weatherRngState, `${path}.weatherRngState`, 0, 0xffffffff),
+    // v5 had no rescue: absent means not called. From v6 the field is required.
     rescueEta:
-      o.rescueEta === undefined ? null : nullable(o.rescueEta, `${path}.rescueEta`, (x, p) => int(x, p, 0)),
+      version < 6 && o.rescueEta === undefined
+        ? null
+        : nullable(o.rescueEta, `${path}.rescueEta`, (x, p) => int(x, p, 0)),
   };
 }
 
@@ -512,7 +517,7 @@ function readLogEntry(v: unknown, path: string): PlayerLogEntry {
   return subjectId === undefined ? { turn, type, message } : { turn, type, message, subjectId };
 }
 
-function readPerception(v: unknown, path: string): PerceptionState {
+function readPerception(v: unknown, path: string, version: number): PerceptionState {
   const o = obj(v, path);
   return {
     log: arr(o.log, `${path}.log`).map((x, i) => readLogEntry(x, `${path}.log[${i}]`)),
@@ -526,8 +531,9 @@ function readPerception(v: unknown, path: string): PerceptionState {
     ),
     knownDead: readCrewKeyed(o.knownDead, `${path}.knownDead`, (x, p) => int(x, p, 0)),
     roomVisits: readRoomVisits(o.roomVisits, `${path}.roomVisits`),
+    // Readings arrived in v5; older saves have none, and from v5 on they are required.
     readings:
-      o.readings === undefined
+      version < 5
         ? createEmptyReadings()
         : (() => {
             const r = obj(o.readings, `${path}.readings`);

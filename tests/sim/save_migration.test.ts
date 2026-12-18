@@ -1,0 +1,236 @@
+import { describe, expect, it } from 'vitest';
+import {
+  chooseFairBotAction,
+  createGame,
+  createHiveMemory,
+  createInitialSocial,
+  CREW_IDS,
+  deserializeState,
+  FUEL_DRUMS_START,
+  FUEL_START,
+  getEndgameReport,
+  getPlayerView,
+  getRoomCenter,
+  SAVE_SCHEMA_VERSION,
+  SaveValidationError,
+  serializeState,
+  step,
+  type BotOptions,
+  type SimConfig,
+  type SimState,
+} from '../../src/sim';
+
+/**
+ * Milestones 6–7 save coverage: every older schema (v1–v5) migrates into a playable
+ * v6 game, and v6 saves round-trip exactly, mid-game and after both helicopter endings.
+ */
+
+const BOT: BotOptions = { fair: true, social: true, rescue: true };
+const botStep = (s: SimState): void => {
+  step(s, chooseFairBotAction(getPlayerView(s), BOT));
+};
+
+/** A deterministic mid-game: the first seed from `from` still running at `turns`. */
+function midGame(turns: number, config: SimConfig = {}, from = 1): SimState {
+  for (let seed = from; seed < from + 500; seed++) {
+    const s = createGame(seed, config);
+    while (!s.ended && s.turn < turns) botStep(s);
+    if (!s.ended) return s;
+  }
+  throw new Error('no running mid-game found');
+}
+
+function playOut(s: SimState): SimState {
+  let guard = 0;
+  while (!s.ended) {
+    if (guard++ > s.maxTurns + 5) throw new Error('stalled');
+    botStep(s);
+  }
+  return s;
+}
+
+type Env = { schema: string; version: number; state: Record<string, any> };
+
+/** Downgrades a current save to `version` by stripping every field added after it. */
+function downgrade(state: SimState, version: number): string {
+  const env = JSON.parse(serializeState(state)) as Env;
+  env.version = version;
+  const st = env.state;
+  if (version < 6) {
+    delete st.endDetail;
+    delete st.station.rescueEta;
+  }
+  if (version < 5) {
+    delete st.station;
+    delete st.perception.readings;
+  }
+  if (version < 4) delete st.adversary;
+  if (version < 3) delete st.social;
+  if (version < 2) delete st.perception;
+  return JSON.stringify(env);
+}
+
+function rejectPath(json: string): string {
+  try {
+    deserializeState(json);
+  } catch (err) {
+    expect(err).toBeInstanceOf(SaveValidationError);
+    return (err as SaveValidationError).path;
+  }
+  throw new Error('save was accepted');
+}
+
+describe('Save migration v1–v5 → v6', () => {
+  // Turn 40 is past the first storm change (turn 14–24) for every seed.
+  const original = midGame(40);
+
+  it('the fixture is a running mid-game past the first storm change', () => {
+    expect(original.ended).toBe(false);
+    expect(original.turn).toBe(40);
+    expect(original.station.stormChangeTurn).toBeGreaterThan(40);
+  });
+
+  for (const version of [1, 2, 3, 4, 5]) {
+    describe(`v${version}`, () => {
+      const json = downgrade(original, version);
+
+      it('loads, keeps the core simulation, and defaults only what the version lacked', () => {
+        const migrated = deserializeState(json);
+        // Core simulation state is identical.
+        for (const key of ['seed', 'rngState', 'turn', 'maxTurns', 'powerOn', 'stationTemp', 'crew', 'crewOrder', 'bloodTest', 'forensics', 'events', 'ended', 'endReason'] as const) {
+          expect(migrated[key]).toEqual(original[key]);
+        }
+        // Older layers survive; newer ones get their defaults.
+        if (version >= 2) {
+          expect({ ...migrated.perception, readings: null }).toEqual({ ...original.perception, readings: null });
+        } else {
+          expect(migrated.perception.bloodResults).toEqual(original.perception.bloodResults);
+          expect(migrated.perception.knownDead).toEqual(original.perception.knownDead);
+        }
+        expect(migrated.social).toEqual(version >= 3 ? original.social : createInitialSocial(CREW_IDS));
+        expect(migrated.adversary).toEqual(version >= 4 ? original.adversary : createHiveMemory('classic'));
+        expect(migrated.endDetail).toBeNull();
+        expect(migrated.station.rescueEta).toBeNull();
+
+        if (version >= 5) {
+          expect({ ...migrated.station, rescueEta: original.station.rescueEta }).toEqual(original.station);
+          expect(migrated.perception.readings).toEqual(original.perception.readings);
+        } else {
+          // No station history: fresh fuel, drums and radio, and no gauge readings...
+          expect(migrated.station.fuel).toBe(FUEL_START);
+          expect(migrated.station.fuelDrums).toBe(FUEL_DRUMS_START);
+          expect(migrated.station.radio).toBe('ONLINE');
+          expect(migrated.station.carryingFuel).toBe(false);
+          expect(migrated.perception.readings).toEqual({ fuel: null, fuelDrums: null, radio: null });
+          // ...but the seeded blizzard schedule is caught up to the saved turn exactly.
+          const weather = (s: SimState) => ({
+            stormActive: s.station.stormActive,
+            stormChangeTurn: s.station.stormChangeTurn,
+            weatherRngState: s.station.weatherRngState,
+          });
+          expect(weather(migrated)).toEqual(weather(original));
+        }
+      });
+
+      it('re-saves as v6, round-trips exactly, and plays on deterministically to an ending', () => {
+        const migrated = deserializeState(json);
+        const resaved = serializeState(migrated);
+        expect(JSON.parse(resaved).version).toBe(SAVE_SCHEMA_VERSION);
+        expect(SAVE_SCHEMA_VERSION).toBe(6);
+        expect(deserializeState(resaved)).toEqual(migrated);
+
+        const a = playOut(deserializeState(json));
+        const b = playOut(deserializeState(json));
+        expect(a.ended).toBe(true);
+        expect(a.endReason).not.toBe('TURN_LIMIT');
+        expect(serializeState(a)).toBe(serializeState(b));
+      });
+    });
+  }
+
+  it('v4 keeps adaptive hive memory; v3 falls back to classic Things', () => {
+    const adaptive = midGame(30, { adversary: 'adaptive' });
+    expect(deserializeState(downgrade(adaptive, 4)).adversary).toEqual(adaptive.adversary);
+    expect(deserializeState(downgrade(adaptive, 3)).adversary.mode).toBe('classic');
+  });
+
+  it('a pre-v5 save from turn 0 gets exactly the fresh station of its seed', () => {
+    const fresh = createGame(44);
+    expect(deserializeState(downgrade(fresh, 4)).station).toEqual(fresh.station);
+  });
+
+  it('rejects versions outside v1–v6', () => {
+    for (const version of [0, 7]) {
+      const env = JSON.parse(serializeState(original)) as Env;
+      env.version = version;
+      expect(rejectPath(JSON.stringify(env))).toContain('version');
+    }
+  });
+});
+
+describe('Save v6 round trips', () => {
+  it('a mid-game with a storm, an inbound helicopter, a drum in hand and a tied suspect', () => {
+    const state = midGame(30);
+    state.crew.macready.pos = getRoomCenter('generator');
+    state.station.stormActive = true;
+    state.station.rescueEta = state.turn + 12;
+    state.station.carryingFuel = true;
+    state.station.radio = 'SABOTAGED';
+    const suspect = CREW_IDS.find((id) => id !== 'macready' && state.crew[id].alive)!;
+    state.social.restrained[suspect] = state.turn;
+    step(state, { type: 'WAIT' }); // take a fuel reading in the generator room
+    expect(state.perception.readings.fuel).not.toBeNull();
+
+    const copy = deserializeState(serializeState(state));
+    expect(copy).toEqual(state);
+    expect(serializeState(playOut(copy))).toBe(serializeState(playOut(deserializeState(serializeState(state)))));
+  });
+
+  for (const detail of ['RESCUED', 'RESCUE_CONTAMINATED'] as const) {
+    it(`a finished ${detail} game, including its endgame report`, () => {
+      const state = midGame(25);
+      const things = CREW_IDS.filter((id) => state.crew[id].alive && state.crew[id].infected);
+      expect(things.length).toBeGreaterThan(0);
+      // Tie up every Thing for RESCUED; leave one loose for RESCUE_CONTAMINATED.
+      for (const id of detail === 'RESCUED' ? things : things.slice(1)) state.social.restrained[id] = state.turn;
+      state.station.rescueEta = state.turn + 1;
+      state.station.stormActive = false;
+      state.station.stormChangeTurn = 999;
+      step(state, { type: 'WAIT' });
+      expect(state.ended).toBe(true);
+      expect(state.endDetail).toBe(detail);
+
+      const copy = deserializeState(serializeState(state));
+      expect(copy).toEqual(state);
+      expect(getEndgameReport(copy)).toEqual(getEndgameReport(state));
+      expect(getPlayerView(copy).endDetail).toBe(detail);
+    });
+  }
+
+  describe('rejects saves missing or corrupting v5–v6 fields', () => {
+    const json = serializeState(midGame(20));
+    const mutated = (version: number, mutate: (st: Record<string, any>) => void): string => {
+      const env = JSON.parse(json) as Env;
+      env.version = version;
+      mutate(env.state);
+      return JSON.stringify(env);
+    };
+
+    it('v6 requires station.rescueEta and endDetail', () => {
+      expect(rejectPath(mutated(6, (st) => delete st.station.rescueEta))).toBe('$.state.station.rescueEta');
+      expect(rejectPath(mutated(6, (st) => delete st.endDetail))).toBe('$.state.endDetail');
+      expect(rejectPath(mutated(6, (st) => (st.station.rescueEta = -1)))).toBe('$.state.station.rescueEta');
+      expect(rejectPath(mutated(6, (st) => (st.endDetail = 'AIRLIFTED')))).toBe('$.state.endDetail');
+      // An end detail on a game that has not ended.
+      expect(rejectPath(mutated(6, (st) => (st.endDetail = 'RESCUED')))).toBe('$.state.endDetail');
+    });
+
+    it('v5+ requires perception.readings and a station', () => {
+      expect(rejectPath(mutated(5, (st) => delete st.perception.readings))).toBe('$.state.perception.readings');
+      expect(rejectPath(mutated(6, (st) => delete st.perception.readings))).toBe('$.state.perception.readings');
+      expect(rejectPath(mutated(5, (st) => delete st.station))).toBe('$.state.station');
+      expect(rejectPath(mutated(6, (st) => (st.station.weatherRngState = 2 ** 32)))).toBe('$.state.station.weatherRngState');
+      expect(rejectPath(mutated(6, (st) => (st.station.carryingFuel = 'yes')))).toBe('$.state.station.carryingFuel');
+    });
+  });
+});
