@@ -359,6 +359,7 @@ const endings: Record<EndReason, [string, string]> = {
   MACREADY_DEAD: ['MacReady killed', 'Your last transmission cuts off in the middle of a word.'],
   MACREADY_ASSIMILATED: ['MacReady assimilated', 'You hear your own voice calling the others inside. You didn’t say a word.'],
   FROZEN_OUTPOST: ['Outpost frozen', 'The temperature trace ends here. The pen froze against the paper.'],
+  MACREADY_RESTRAINED: ['MacReady restrained', 'The crew has had enough. They wrestle MacReady to the floor and tie him up.'],
   TURN_LIMIT: ['Watch expired', 'Time ran out before you could clear the outpost. Containment remains unconfirmed.'],
 };
 function incident() {

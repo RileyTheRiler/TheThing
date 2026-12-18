@@ -45,7 +45,12 @@ export interface BotOptions {
    * Implies forensics. Takes precedence over `forensics`.
    */
   fair?: boolean;
+  /** Milestone 4: let the fair bot ACCUSE strong suspects and RELEASE cleared crew. */
+  social?: boolean;
 }
+
+/** Evidence score at which the social fair bot accuses before testing. */
+const ACCUSE_SCORE = 60;
 
 /** Turns before the forensic bot will re-question the same crew member. */
 const REINTERROGATE_AFTER = 8;
@@ -152,7 +157,7 @@ const FAIR_PRIORITY_SCORE = 45;
  * player-observable `PlayerView`. It cannot see crew out of sight (it walks to where
  * it last saw them) and ranks targets by public evidence, not hidden suspicion.
  */
-export function chooseFairBotAction(view: PlayerView): Action {
+export function chooseFairBotAction(view: PlayerView, options: BotOptions = {}): Action {
   const me = view.player;
   const others = view.crew.filter((c) => !c.isPlayer && c.alive);
   const here = others.filter((c) => c.inSight);
@@ -177,6 +182,25 @@ export function chooseFairBotAction(view: PlayerView): Action {
 
   const isStale = (c: CrewDossier): boolean =>
     c.bloodTest === null || c.bloodTest.verdict !== 'HUMAN' || view.turn - c.bloodTest.turn > 18;
+
+  if (options.social) {
+    // Untie anyone the wire has cleared.
+    const cleared = here.find(
+      (c) => c.restrained && c.bloodTest?.verdict === 'HUMAN' && view.turn - c.bloodTest.turn <= 1,
+    );
+    if (cleared) return { type: 'RELEASE', targetId: cleared.id };
+    // A restrained suspect is the safest blood test on the station.
+    const tied = here.find((c) => c.restrained && !c.exposed && isStale(c));
+    if (tied) return { type: 'BLOOD_TEST_START', targetId: tied.id };
+    // Get a strong suspect tied up before they can slip away.
+    const others_ = here.filter((c) => !c.restrained);
+    const suspect = others_
+      .filter((c) => !c.exposed && isStale(c) && c.evidenceScore >= ACCUSE_SCORE)
+      .sort((a, b) => b.evidenceScore - a.evidenceScore)[0];
+    if (suspect && others_.length >= 2 && view.crewMood !== 'hostile' && view.crewMood !== 'wary') {
+      return { type: 'ACCUSE', targetId: suspect.id };
+    }
+  }
 
   // Strong public evidence: test immediately, skip the questioning.
   const priority = here
@@ -280,7 +304,9 @@ export function runBotGame(
     if (iterations > hardGuard) {
       throw new Error(`Infinite loop detected on seed ${seed} at turn ${state.turn}`);
     }
-    const action = options.fair ? chooseFairBotAction(getPlayerView(state)) : chooseBotAction(state, options);
+    const action = options.fair
+      ? chooseFairBotAction(getPlayerView(state), options)
+      : chooseBotAction(state, options);
     step(state, action);
   }
 

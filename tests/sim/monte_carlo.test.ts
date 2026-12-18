@@ -27,6 +27,7 @@ function runBatch(options: BotOptions): BatchResult {
     MACREADY_DEAD: 0,
     MACREADY_ASSIMILATED: 0,
     FROZEN_OUTPOST: 0,
+    MACREADY_RESTRAINED: 0,
     TURN_LIMIT: 0,
   };
   let totalTurns = 0;
@@ -96,8 +97,14 @@ describe(`Monte Carlo balance harness (${RUNS} seeded bot games per mode)`, () =
     assertBalance(r);
   });
 
+  it('social fair bot (PlayerView + ACCUSE/RELEASE): zero crashes, zero TURN_LIMIT stalls, win rate within bounds', () => {
+    const r = runBatch({ fair: true, social: true });
+    report('FAIR + SOCIAL', r);
+    assertBalance(r);
+  });
+
   it('replays deterministically in every mode', () => {
-    for (const options of [{}, { forensics: true }, { fair: true }] as BotOptions[]) {
+    for (const options of [{}, { forensics: true }, { fair: true }, { fair: true, social: true }] as BotOptions[]) {
       for (const seed of [1, 42, 1982]) {
         expect(runBotGame(seed, { maxTurns: MAX_TURNS }, options)).toEqual(
           runBotGame(seed, { maxTurns: MAX_TURNS }, options),

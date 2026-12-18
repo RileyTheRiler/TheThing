@@ -13,6 +13,7 @@ import {
   recordWhereabouts,
 } from './forensics';
 import { createEmptyPerception, perceiveTurn } from './perception';
+import { accuse, createInitialSocial, isRestrained, release, updateSocial } from './social';
 import {
   computeThermalDecay,
   directionToward,
@@ -59,6 +60,7 @@ export function createGame(seed: number, config: SimConfig = {}): SimState {
     bloodTest: createIdleBloodTest(),
     forensics: createEmptyForensics(),
     perception: createEmptyPerception(),
+    social: createInitialSocial(CREW_IDS),
     ended: false,
     endReason: null,
     events: [],
@@ -101,6 +103,9 @@ export function checkEndCondition(state: SimState): EndReason | null {
   }
   if (livingHumans.length === 0) {
     return 'THINGS_WIN';
+  }
+  if (state.social.mutiny === 'MUTINY') {
+    return 'MACREADY_RESTRAINED';
   }
   if (state.stationTemp <= state.freezeTemp) {
     return 'FROZEN_OUTPOST';
@@ -260,6 +265,16 @@ function handlePlayerAction(state: SimState, rng: SeededRng, action: Action): vo
 
     case 'INTERROGATE': {
       interrogate(state, rng, action.targetId);
+      break;
+    }
+
+    case 'ACCUSE': {
+      accuse(state, rng, action.targetId);
+      break;
+    }
+
+    case 'RELEASE': {
+      release(state, action.targetId);
       break;
     }
 
@@ -568,7 +583,12 @@ export function step(state: SimState, action: Action): SimState {
   }
   const firstNewEvent = state.events.length;
   runTurn(state, action);
-  // 5. Project the turn into what MacReady could perceive (RNG-free).
+  // 5. Social dynamics: trust, restraints, mutiny (RNG-free).
+  if (!state.ended) {
+    updateSocial(state, firstNewEvent);
+    finalizeIfEnded(state);
+  }
+  // 6. Project the turn into what MacReady could perceive (RNG-free).
   perceiveTurn(state, firstNewEvent);
   return state;
 }
@@ -590,6 +610,8 @@ function runTurn(state: SimState, action: Action): SimState {
     if (id === 'macready') continue;
     const npc = state.crew[id];
     if (!npc.alive) continue;
+    // Tied up: no movement, no assimilation, no sabotage, no repairs.
+    if (isRestrained(state, id) && !npc.exposed) continue;
 
     if (npc.infected) {
       stepInfectedNpc(state, rng, npc);
