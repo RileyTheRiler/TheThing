@@ -18,6 +18,7 @@
     <nav aria-label="Terminal">
       <button id="menu" aria-haspopup="dialog"><kbd>M</kbd> Station</button>
       <button id="help" aria-haspopup="dialog" aria-controls="guide"><kbd>?</kbd> Walkthrough</button>
+      <button id="tutorial-open" aria-haspopup="dialog" aria-controls="tutorial">Tutorial</button>
       <button id="theme" aria-label="Toggle amber phosphor" aria-pressed="false">Green / Amber</button>
     </nav>
   </header>
@@ -138,6 +139,9 @@
     <h3>Receiver</h3>
     <p><label><input type="checkbox" id="plain"> Clear screen / reduce motion</label></p>
     <label><input type="checkbox" id="sound"> Audio cues</label>
+    <h3>Tutorial</h3>
+    <p><label><input type="checkbox" id="tutorial-pref"> Show the guided tour when the game opens</label></p>
+    <button id="tutorial-replay">Start tutorial</button>
   </div>
   <footer><button id="brief">Field manual</button><button data-close autofocus>Resume</button></footer>
 </dialog>
@@ -255,6 +259,18 @@
     <button id="close-guide">Esc Close</button>
     <button id="next" autofocus>Next →</button>
   </footer>
+</dialog>
+<dialog id="tutorial" aria-labelledby="tutorial-title" aria-describedby="tutorial-text">
+  <div class="spot" aria-hidden="true"></div>
+  <div class="coach">
+    <h2><span id="tutorial-title"></span> <span id="tutorial-step"></span></h2>
+    <p id="tutorial-text" aria-live="polite"></p>
+    <label class="tutorial-auto"><input type="checkbox" id="tutorial-auto"> Show this tour when the game opens</label>
+    <footer>
+      <button id="tutorial-skip">Esc Skip</button>
+      <span><button id="tutorial-back">← Back</button> <button id="tutorial-next">Next →</button></span>
+    </footer>
+  </div>
 </dialog>
 </body>
 </html>

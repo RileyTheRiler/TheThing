@@ -424,3 +424,42 @@ body.plain::after { display: none }
   .timeline-summary { padding: 5px 10px; font-size: 11px; border-top: 0 }
   #timeline footer { padding: 4px 8px }
 }
+
+/* Guided tour: a transparent full-screen layer with a spotlight cut into its shade. */
+#tutorial {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  overflow: hidden;
+}
+#tutorial::backdrop { background: transparent }
+#tutorial .spot {
+  position: fixed;
+  border: 2px solid var(--bright);
+  box-shadow: 0 0 0 200vmax #000c, 0 0 18px var(--ink);
+  pointer-events: none;
+}
+#tutorial.centered { background: #000c }
+#tutorial .coach {
+  position: fixed;
+  left: 50%;
+  translate: -50% 0;
+  width: min(94vw, 460px);
+  border: 1px solid var(--ink);
+  background: var(--bg);
+  box-shadow: 0 0 28px var(--fill);
+}
+#tutorial.centered .coach { top: 50%; translate: -50% -50% }
+#tutorial .coach p { margin: 0; padding: 14px 16px 6px; line-height: 1.5; text-transform: none }
+.tutorial-auto { display: block; padding: 6px 16px 12px; color: var(--dim); font-size: 13px }
+@media (max-width: 650px) {
+  #tutorial .coach p { padding: 10px 12px 4px; font-size: 14px }
+  .tutorial-auto { padding: 4px 12px 8px }
+}

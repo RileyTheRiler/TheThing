@@ -8,6 +8,7 @@ import {
 import type { Action, Coord, CrewId, EndReason } from '../sim/types';
 
 import { createTimeline } from './timeline';
+import { createTutorial } from './tutorial';
 import { start, restore, type Entry } from './watch';
 
 const byId = (id: string) => document.getElementById(id)!;
@@ -662,6 +663,11 @@ form.onsubmit = event => {
   initialize(start(seed.valueAsNumber, chosenPreset(), adaptive.checked ? 'adaptive' : 'classic'));
 };
 initialize(watch);
+
+const tutorial = createTutorial();
+byId('tutorial-open').onclick = () => tutorial.show();
+byId('tutorial-replay').onclick = () => tutorial.show();
+if (tutorial.enabled()) tutorial.show();
 
 // The receiver warms up without taking focus or swallowing the first command.
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
