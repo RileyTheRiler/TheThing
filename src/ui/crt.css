@@ -189,6 +189,7 @@ form { justify-content: end }
 #grid .stack { font-size: 2.2cqw }
 
 html { min-height: 100%; background: #04110c }
+html:has(body.amber) { background: #140d04 }
 body { min-height: 100vh }
 
 /* Watch desk */
@@ -214,7 +215,9 @@ body { min-height: 100vh }
 .paper button { text-transform: uppercase }
 input[type=checkbox] { width: auto; accent-color: var(--ink) }
 textarea { width: 100%; font: inherit; background: var(--fill); color: var(--bright); border: 1px solid var(--line); resize: vertical }
-#history, #highlights { margin: 12px 0; padding: 10px; max-height: 32dvh; overflow: auto; border-block: 1px dashed var(--line) }
+#records { list-style: none }
+#records li + li { margin-top: 8px }
+#records, #history, #highlights { margin: 12px 0; padding: 10px; max-height: 32dvh; overflow: auto; border-block: 1px dashed var(--line) }
 #history div + div, #highlights div + div { margin-top: 8px }
 #review { margin-right: auto }
 body.plain { text-shadow: none; background: var(--bg) }
@@ -236,14 +239,14 @@ body.plain::after { display: none }
   #signal { white-space: normal; max-width: 11ch; padding: 6px }
   .scan { padding: 4px }
   .row { gap: 5px }
-  .row button, .row select { min-height: 36px }
+  nav button, .views button, .row button, .row select, form button { min-height: 44px }
   form { flex-wrap: wrap }
   table { table-layout: fixed; overflow-wrap: anywhere }
   th:first-child { width: 23% }
   th:nth-child(2) { width: 12% }
-  th:nth-child(3) { width: 28% }
-  th:nth-child(4) { width: 15% }
-  .name { font-size: 12px; padding: 4px 0 }
+  th:nth-child(3) { width: 24% }
+  th:nth-child(4) { width: 19% }
+  .name { min-height: 28px; font-size: 12px; padding: 4px 0 }
   #location { max-width: 60% }
   h2 { padding: 5px 6px; letter-spacing: 0 }
 }
@@ -293,3 +296,7 @@ body.plain::after { display: none }
 #boot { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 10px; background: var(--fill); font-size: 13px }
 #undo { width: 100%; margin-top: 8px }
 #dispatch { color: var(--bright) }
+
+#social { justify-content: space-between; flex-wrap: wrap; border-top: 1px dashed var(--line) }
+#controls .row { flex-wrap: wrap }
+#crew td:nth-child(3) { max-width: 17ch }
