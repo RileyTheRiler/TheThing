@@ -476,6 +476,9 @@ body.plain::after { display: none }
 #guidance > div { flex: 1 }
 #last-action:empty, body:not(.guided) #last-action { display: none }
 #guidance #last-action { margin: 0 0 8px; color: var(--bright) }
+#expand-readings { margin: 6px 12px 0; min-height: 44px }
+.introductory:not(:has(#tutorial[open])) :is(#gauges, .readouts > section:last-child),
+body:has(#tutorial[open]) #expand-readings { display: none }
 #guidance h3 { font-size: 13px }
 #guidance p { margin: 4px 0 0; text-transform: none; font-size: 14px }
 #guided-start, #try-action {
@@ -486,8 +489,8 @@ body.plain::after { display: none }
 }
 #guided-start { margin: 6px 12px; width: calc(100% - 24px); min-height: 44px }
 #end-guidance { color: var(--dim); font-size: 12px }
-.guided #controls .row > button:disabled,
-.guided #controls .row:has(button):not(:has(button:enabled)) { display: none }
+.guided:not(:has(#tutorial[open])) #controls .row > button:disabled,
+.guided:not(:has(#tutorial[open])) #controls .row:has(button):not(:has(button:enabled)) { display: none }
 #incident-options { max-width: min(100%, 320px); text-transform: none }
 #incident-options summary { cursor: pointer; padding: 8px; color: var(--bright) }
 #incident-options label, #id-help { display: block; padding: 4px 8px }

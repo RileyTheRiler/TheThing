@@ -27,7 +27,11 @@
     <div id="bulletin" role="status"><b id="signal"></b><span id="orders"></span></div>
   </div>
   <section id="guidance" hidden aria-label="Field guidance">
-    <div aria-live="polite"><p id="last-action"></p><h3 id="lesson"></h3><p id="advice"></p></div>
+    <div aria-live="polite">
+      <p id="last-action"></p>
+      <h3 id="lesson"></h3>
+      <p id="advice"></p>
+    </div>
     <button id="try-action"></button>
     <button id="end-guidance">Hide hints</button>
   </section>
@@ -51,6 +55,7 @@
           <div>Local<strong id="local"></strong></div>
           <div>Power<strong id="power"></strong></div>
         </div>
+        <button id="expand-readings" hidden aria-controls="gauges">Show station readings</button>
         <div id="gauges" role="group" aria-label="Station readings">
           <div>Fuel <b id="fuel"></b></div>
           <div>Drums <b id="drums"></b></div>
@@ -60,10 +65,10 @@
           <div>Rescue <b id="rescue"></b></div>
         </div>
         <div id="crew-trust">
-        <div class="meter">Paranoia <meter id="fear" aria-label="Paranoia" max="100"></meter><b id="level"></b></div>
-        <div class="meter" id="social" role="status">
-          <span>Crew mood <b id="mood"></b></span><span>Mutiny <b id="mutiny"></b></span>
-        </div>
+          <div class="meter">Paranoia <meter id="fear" aria-label="Paranoia" max="100"></meter><b id="level"></b></div>
+          <div class="meter" id="social" role="status">
+            <span>Crew mood <b id="mood"></b></span><span>Mutiny <b id="mutiny"></b></span>
+          </div>
         </div>
       </section>
       <section class="roster">
@@ -155,6 +160,7 @@
     <p><label>Field guidance <select id="guidance-mode">
       <option value="guided">Guided</option><option value="hints">Hints only</option><option value="off">Off</option>
     </select></label></p>
+    <p>Guided offers a next action. Hints only explains events as they happen. Off leaves the terminal to you.</p>
     <button id="tutorial-replay">Start tutorial</button>
   </div>
   <footer><button id="brief">Field manual</button><button data-close autofocus>Resume</button></footer>

@@ -49,6 +49,12 @@ const timeline = createTimeline(() => watch, openFile);
 const guidance = byId('guidance');
 const mode = byId('guidance-mode') as HTMLSelectElement;
 const tryAction = byId('try-action');
+const expandReadings = byId('expand-readings');
+let expanded = false;
+expandReadings.onclick = () => {
+  expanded = true;
+  coach();
+};
 const guidanceKey = 'rose.guidance.v1';
 let observed = false;
 let questioned = false;
@@ -71,14 +77,25 @@ function reviewTimeline() {
 }
 byId('ledger').onclick = reviewTimeline;
 mode.onchange = () => setGuidance(mode.value);
-byId('end-guidance').onclick = () => setGuidance('off');
+byId('end-guidance').onclick = () => {
+  const finished = mode.value === 'guided' && view.log.some(line => line.type === 'BLOOD_TEST_RESULT');
+  setGuidance(finished ? 'hints' : 'off');
+};
 
 function coach() {
   const guided = mode.value === 'guided';
   document.body.classList.toggle('guided', guided && !view.ended);
+  // Defer idle gauges until the first action. Never cover a storm or outage.
+  const introductory = guided && !expanded && !view.ended && view.turn === 0
+    && view.powerOn && !view.station.stormActive && view.station.rescueEta === null
+    && view.bloodTest.phase === 'IDLE';
+  document.body.classList.toggle('introductory', introductory);
+  expandReadings.hidden = !introductory;
   guidance.hidden = true;
   if (mode.value === 'off' || view.ended) return;
   const name = target.selectedOptions[0]?.textContent;
+  const tested = view.log.some(line => line.type === 'BLOOD_TEST_RESULT');
+  show('end-guidance', guided && tested ? 'Hints only' : 'Hide hints');
   function hint(title: string, detail: string, key?: string, label?: string) {
     show('lesson', title);
     show('advice', detail);
@@ -94,17 +111,19 @@ function coach() {
   if (!view.powerOn) return hint('Power failure', 'Check Orders for the route to the Generator. Bring fuel from Storage if the tank is empty.');
   if (commands.has('a')) return hint('Wire ready', 'Apply the wire to the sample before it cools. A clean result only clears someone for this moment.', 'a', '[A] Apply wire');
   if (commands.has('h')) return hint('Heat the sample wire', 'Stay close to the subject. Heat the wire until the meter reads READY, then apply it.', 'h', '[H] Heat wire');
-  if (has('BLOOD_TEST_RESULT')) return hint('Test result', 'Read the verdict in the log. A negative result cannot rule out a later infection.', 't', '[T] Review log');
+  if (has('BLOOD_TEST_RESULT')) return hint('Test result', 'A negative result only clears someone for this moment. Use the arrows to find another crew member, or check the timeline.', 't', '[T] Review log');
   if (has('CONTRADICTION')) return hint('Conflicting accounts', 'Compare the statement with earlier sightings. A contradiction alone does not prove infection.', 't', '[T] Compare reports');
   if (view.station.rescueEta !== null) return hint('Rescue inbound', 'Watch the arrival time. Blizzards can delay rescue. Restrain every surviving Thing before landing.');
   if (commands.has('k')) return hint('Before calling rescue', 'Calling commits you to extraction. Check the crew and plan how to contain exposed Things before landing.');
   if (commands.has('u') || commands.has('f') || commands.has('p')) return hint('Station duty', 'Bring fuel from Storage to the Generator. A working radio lets you call for rescue.');
   if (commands.has('x') && view.crew.find(m => m.id === target.value)?.exposed)
     return hint('Exposed threat', 'Check Orders for your options. An exposed Thing may attack. Review the evidence before spending another turn.', 't', '[T] Review log');
+  if (has('TELL')) return hint('A clue', 'Check the crew file for details. Compare what you noticed with other reports before making an accusation.', 't', '[T] Timeline');
   if (!guided) return;
   if (!observed && commands.has('o')) return hint('01 / Observe', 'Watch ' + name + ' for clues. This takes one turn. Read the result before acting again.', 'o', '[O] Observe ' + name);
   if (!questioned && commands.has('i')) return hint('02 / Question', 'Ask ' + name + ' where they were. Compare the answer with what you saw.', 'i', '[I] Question ' + name);
   if (!reviewed && (observed || questioned)) return hint('03 / Compare reports', 'Open the timeline and select a name to read their file. Reading costs no turns. Esc returns here.', 't', '[T] Timeline');
+  if (tested) return hint('Take the lead', 'Move with the arrows to find another crew member. Follow Orders or switch to Hints only for occasional help.');
   if (commands.has('b')) return hint('Check a suspicion', 'Choose a nearby subject under Command input. Drawing blood starts a test and costs a turn. You can also keep investigating.', 'b', '[B] Test ' + name);
   hint('Find the crew', 'You are @. Move one square with the arrow keys or direction buttons. Reach a crew member’s room to investigate.');
 }
@@ -703,6 +722,7 @@ function initialize(nextWatch: typeof watch) {
   view = watch.view;
   seed.value = '';
   advanced.open = false;
+  expanded = false;
   recent = [];
   show('last-action', '');
   observed = view.turn > 0;
