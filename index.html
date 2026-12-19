@@ -26,6 +26,7 @@
     <div id="boot" hidden><span id="carrier"></span><button id="skip">Skip</button></div>
     <div id="bulletin" role="status"><b id="signal"></b><span id="orders"></span></div>
   </div>
+  <div id="hypothermia" role="alert" aria-atomic="true"></div>
   <section id="guidance" hidden aria-label="Field guidance">
     <div aria-live="polite">
       <p id="last-action"></p>
@@ -191,6 +192,7 @@
   <h2 id="file-title">Crew file <span id="identity"></span></h2>
   <div class="paper">
     <h3 id="bio"></h3><p id="last"></p>
+    <section id="death-report" hidden aria-labelledby="death-title"></section>
     <div id="history">
       <div id="forensics" hidden><h3>Evidence receipt</h3><ol id="records" tabindex="0"></ol></div>
       <div class="file-log-heading"><h3>Watch log</h3><button id="trace" aria-haspopup="dialog" aria-controls="timeline">View timeline</button></div>
