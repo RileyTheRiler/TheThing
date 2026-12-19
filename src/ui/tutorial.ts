@@ -26,13 +26,13 @@ export const STEPS: Step[] = [
     title: 'Station map',
     target: '.map',
     view: 'map',
-    text: 'The outpost is a 20 × 20 grid of ten rooms. You are the bright @. Letters are crew you can see (Ch is Childs, Co is Copper). A boxed + is a vent you can crawl through. A ! marks an exposed Thing.',
+    text: 'You wear orange. Tap a crew member to open their file. Floor grates mark vents. Switch to CRT map to see all ten rooms. There, @ marks you, letters mark visible crew and + marks vents. A ! means an exposed Thing.',
   },
   {
     title: 'Room scan',
     target: '.scan',
     view: 'map',
-    text: 'Click a room on the map, or pick one here, to read it remotely: its last visit, who you can see inside and where its vents are. Scanning costs no turn.',
+    text: 'Choose a room here to check its last visit, visible crew and vents without spending a turn. Choose Follow player to return to your position. You can also select rooms directly on the CRT map.',
   },
   {
     title: 'Telemetry',
