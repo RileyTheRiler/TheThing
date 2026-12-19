@@ -1,6 +1,5 @@
 import { buildEvidenceReceipt, type CrewDossier, type Reading } from '../sim/perception';
 import { DIFFICULTY_PRESETS, getAvailableActions, type DifficultyName } from '../sim/gameloop';
-import { WIRE_READY_TEMP } from '../sim/bloodTest';
 import {
   tileIndex, VENT_BY_ID,
   getRoomIdAt, getRoomNameAt, getVentAt,
@@ -17,7 +16,8 @@ import { station } from './station';
 import { projectField } from './traces';
 import { arrows as trackArrows, createFieldControls, createSchematic, type MapReference } from './field';
 import { createFoley, createOutput } from './audio';
-import { sampleChange } from './sample';
+import { sampleChange, type SampleChange } from './sample';
+import { createInstrument } from './instrument';
 import { createScore } from './music';
 import { createReplay } from './replay';
 import { createTimeline } from './timeline';
@@ -431,7 +431,8 @@ function drawHypothermia() {
   banner.textContent = parts.join(' / ');
 }
 
-function render() {
+const drawSample = createInstrument(openFile);
+function render(change?: SampleChange) {
   drawHypothermia();
   const pos = view.player.pos;
   drawStation();
@@ -460,12 +461,7 @@ function render() {
   show('level', `${view.paranoia}%`);
   (byId('fear') as HTMLMeterElement).value = view.paranoia;
 
-  const test = view.bloodTest;
-  const wire = byId('wire') as HTMLMeterElement;
-  wire.max = WIRE_READY_TEMP;
-  wire.value = test.wireTemp;
-  show('heat', `${test.wireTemp} / ${WIRE_READY_TEMP}°C`);
-  show('phase', test.targetId ? `${dossier(test.targetId).name} / ${test.phase}` : test.phase);
+  drawSample(view, change);
 
   available = getAvailableActions(view);
   plan.update();
@@ -540,7 +536,6 @@ function guideAction() {
   }
   show('orders', view.ended ? 'Review the log or replay this incident.' : tasks.join(' '));
   document.body.classList.toggle('emergency', !view.powerOn);
-  byId('phase').classList.toggle('ready', test.phase === 'READY');
 }
 target.onchange = destination.onchange = guideAction;
 
@@ -608,7 +603,8 @@ function dispatch(action: PlayerAction, label?: string) {
   observed ||= action.type === 'OBSERVE';
   questioned ||= action.type === 'INTERROGATE';
   drawLog(offset);
-  render();
+  const sample = sampleChange(before, view, recent);
+  render(sample);
   const priority = recent.find(e => e.type === 'CONTRADICTION')
     ?? recent.find(e => e.type === 'TELL')
     ?? recent.find(e => e.type === 'BLOOD_TEST_RESULT')
@@ -628,7 +624,7 @@ function dispatch(action: PlayerAction, label?: string) {
   ack.hidden = view.ended || !priority || priority.category === 'Station';
   ack.disabled = false;
   ack.textContent = 'Ack';
-  foley?.turn(recent, action.type, before.powerOn, view, sampleChange(before, view, recent));
+  foley?.turn(recent, action.type, before.powerOn, view, sample);
   if (view.ended) incident();
 }
 
