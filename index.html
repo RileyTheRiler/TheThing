@@ -26,9 +26,9 @@
       <span class="setup"><b id="preset"></b> / <b id="mode"></b></span>
     </div>
     <nav aria-label="Terminal">
-      <button id="menu" aria-haspopup="dialog"><kbd>M</kbd> Station</button>
+      <button id="menu" aria-haspopup="dialog" aria-controls="station-menu" aria-keyshortcuts="M"><kbd>M</kbd> Station</button>
       <button id="journal" aria-haspopup="dialog" aria-controls="notebook" aria-keyshortcuts="J"><kbd>J</kbd> Notebook</button>
-      <button id="help" aria-haspopup="dialog" aria-controls="guide"><kbd>?</kbd> Manual</button>
+      <button id="help" aria-haspopup="dialog" aria-controls="guide" aria-keyshortcuts="?"><kbd>?</kbd> Manual</button>
       <button id="tutorial-open" aria-haspopup="dialog" aria-controls="tutorial">Tutorial</button>
       <button id="theme" aria-label="Toggle amber phosphor" aria-pressed="false">Amber</button>
     </nav>
@@ -71,11 +71,12 @@
         <span id="field-status"></span><span id="split-mood"></span>
         <button id="layout" aria-pressed="false">Split view</button>
       </h2>
-      <canvas id="deck" hidden role="img" aria-label="Overhead station view"></canvas>
+      <canvas id="deck" hidden role="img" aria-label="Overhead station view" aria-describedby="map-reading"></canvas>
+      <p id="map-reading" hidden></p>
       <button id="plan-inset" hidden aria-label="Open station plan" aria-haspopup="dialog" aria-controls="station-plan" title="Expand station plan">
         <b>Plan ↗</b><svg class="diagram" aria-hidden="true"></svg>
       </button>
-      <div id="grid" role="img" aria-label="Outpost 31, 20 by 20"></div>
+      <div id="grid" role="img" aria-label="Outpost 31, 20 by 20" aria-describedby="map-reading"></div>
       <div class="scan"><select id="sector" aria-label="Inspect room"></select><span id="scan"></span><span id="map-reference" hidden role="status"></span><span id="route-readout"></span>
         <button id="traces" aria-haspopup="dialog" aria-controls="field-report">Traces</button>
       </div>
@@ -148,7 +149,7 @@
       <button id="turn-log" hidden aria-haspopup="dialog" aria-controls="timeline"></button>
       <button id="ack" hidden aria-label="Acknowledge receiver bulletin" title="Acknowledge bulletin · no turn">Ack</button>
     </div>
-    <fieldset id="controls">
+    <fieldset id="controls" aria-label="Turn commands" aria-describedby="prompt">
       <div class="row">
         <div class="directions">
           <button data-key="n">↑ N</button><button data-key="s">↓ S</button>
@@ -189,7 +190,7 @@
       <div class="channels" id="log-channels" role="group" aria-label="Event log categories"></div>
       <span id="log-count"></span>
     </div>
-    <div id="log" role="log" tabindex="0"></div>
+    <div id="log" role="log" tabindex="0" aria-label="Event log"></div>
   </section>
   <form><button type="button" id="review" hidden>Incident report</button>
     <label>Next game <select id="difficulty" aria-label="Difficulty preset"></select></label>
@@ -199,7 +200,7 @@
       <label>Incident ID <input id="seed" type="number" min="0" max="4294967295" placeholder="Auto" aria-describedby="id-help"></label>
       <small id="id-help">Leave blank for a new incident. Use the same ID and settings to repeat a starting situation.</small>
     </details>
-    <button type="submit"><kbd>G</kbd> New game</button>
+    <button type="submit" aria-keyshortcuts="G"><kbd>G</kbd> New game</button>
   </form>
 </main>
 <dialog id="station-menu" aria-labelledby="watch-title">
@@ -478,6 +479,7 @@
         <dt>G</dt><dd>Start a new incident. Enter an Incident ID under Advanced to repeat a setup.</dd>
         <dt>? / Esc</dt><dd>Open / close manual</dd>
       </dl>
+      <p>Arrows scroll a focused log or change a focused menu. Press Esc to return to movement keys. Press once per turn.</p>
       <p>Easy and Normal start in Classic mode. Hard enables Adaptive Things. You can override the mode before launch. Replay keeps both settings. Recover the previous watch in Station until you reload the page or replace it again.</p>
     </article>
   </div>

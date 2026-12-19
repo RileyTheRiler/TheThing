@@ -3,6 +3,7 @@ import { getRoomNameAt } from '../sim/map';
 import type { Coord, CrewId } from '../sim/types';
 import { buildFloor, center, station, tile } from './station';
 import type { Field } from './traces';
+import { stillFrames, onMotionChange } from './motion';
 import { paintLight, paintWeather } from './atmosphere';
 import { paintSignals, signalsFor } from './activity';
 import { nameplates, paintNames, type Plate } from './nameplates';
@@ -44,11 +45,11 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   let signalStart = 0, still = false;
   let expiry = 0;
   let settling = 1, switched = false;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   function clearHover() {
     hover = undefined;
     route = undefined;
     readout.textContent = canvas.title = '';
+    readout.classList.remove('blocked');
     canvas.style.cursor = 'default';
     cancelAnimationFrame(hoverFrame);
     hoverFrame = 0;
@@ -71,7 +72,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     clearSignals();
     clearHover();
   }
-  reduced.addEventListener('change', () => {
+  onMotionChange(() => {
     stop();
     draw(1);
   });
@@ -354,7 +355,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       if (fresh.length) signals = signalsFor(fresh, field, ink);
       // Static for reduced motion. Otherwise share the short walk loop, then
       // stop repainting entirely once the signal has faded.
-      still = document.body.classList.contains('plain') || reduced.matches;
+      still = stillFrames();
       if (!before.length || still) {
         if (signals.length) expiry = window.setTimeout(() => {
           clearSignals();

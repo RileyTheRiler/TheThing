@@ -18,6 +18,7 @@ import { arrows as trackArrows, createFieldControls, createSchematic, type MapRe
 import { createFoley, createOutput } from './audio';
 import { sampleChange, type SampleChange } from './sample';
 import { createInstrument } from './instrument';
+import { stillFrames, onMotionChange } from './motion';
 import { createScore } from './music';
 import { createReplay } from './replay';
 import { course, saveTranscript } from './archive';
@@ -270,13 +271,26 @@ function inspect() {
   } else show('map-reference', '');
   const local = !room || room.id === view.player.room;
   const visit = room && view.roomVisits[room.id];
-  const inside = (p: Coord) => room ? getRoomIdAt(p) === room.id : position(p) === position(pos);
-  const names = view.crew.filter(m => m.alive && m.inSight && m.pos && inside(m.pos)).map(m => m.name);
+  const inside = (p: Coord) => room ? getRoomIdAt(p) === room.id : position(p) === position(reference?.pos ?? pos);
+  const sighted = view.crew.filter(m => m.alive && m.inSight && m.pos && inside(m.pos));
+  const names = sighted.map(m => m.name);
   const vents = VENTS.filter(v => inside(v.coord)).map(v => position(v.coord));
   for (const outline of grid.querySelectorAll<HTMLElement>('[data-room]')) {
     outline.classList.toggle('scanned', outline.dataset.room === room?.id);
   }
   const reading = local ? `${view.localTemp}°C` : visit === undefined ? 'Unvisited' : `Last visit T${pad(visit)}`;
+  // Both map modes describe the same scan. A reference or a remembered
+  // sighting never becomes a contact in the live description.
+  const contacts = sighted.filter(m => !m.isPlayer).map(m =>
+    m.name + ' at ' + position(m.pos!) + (m.exposed ? ', exposed' : '') +
+    (m.restrained ? ', restrained' : '') + (m.inReach ? ', in reach' : ', out of reach'));
+  show('map-reading', [
+    'MacReady at ' + position(pos) + ' in ' + getRoomNameAt(pos) + ', ' + view.player.hp + ' HP.',
+    reference ? 'Recorded tile ' + position(reference.pos) + '.'
+      : sector.value ? 'Inspecting ' + room?.name + '. ' + reading + '.' : '',
+    contacts.length ? 'In sight here. ' + contacts.join('. ') + '.' : 'No other crew in sight here.',
+    vents.length ? 'Vents at ' + vents.join(' and ') + '.' : 'No vent here.',
+  ].filter(Boolean).join(' '));
   const occupants = names.length ? names.join(', ') : 'No visual';
   const stamp = document.createElement('span');
   if (local) stamp.className = 'local-reading';
@@ -598,9 +612,12 @@ function dispatch(action: PlayerAction, label?: string) {
   if (view.ended) incident();
 }
 
+const arrows: Record<string, string> = { ArrowUp: 'n', ArrowDown: 's', ArrowRight: 'e', ArrowLeft: 'w' };
 for (const button of controls.querySelectorAll<HTMLButtonElement>('button[data-key]')) {
   const key = button.dataset.key!;
   buttons.set(key, button);
+  const arrow = Object.keys(arrows).find(a => arrows[a] === key);
+  button.setAttribute('aria-keyshortcuts', (arrow ? arrow + ' ' : '') + key.toUpperCase());
   if (!button.closest('.directions')) {
     const hint = document.createElement('kbd');
     hint.textContent = key;
@@ -636,9 +653,24 @@ back.onclick = () => showPage(page - 1);
 next.onclick = () => page === pages.length - 1 ? guide.close() : showPage(page + 1);
 byId('close-guide').onclick = () => guide.close();
 
-const arrows: Record<string, string> = { ArrowUp: 'n', ArrowDown: 's', ArrowRight: 'e', ArrowLeft: 'w' };
 document.addEventListener('keydown', event => {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || event.isComposing) return;
+  if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+  // A native button repeats Enter even when command shortcuts ignore it.
+  // One physical keypress can submit at most one action or new incident.
+  if (event.repeat && event.key === 'Enter' && (event.target instanceof HTMLButtonElement || event.target === seed)) {
+    event.preventDefault();
+    return;
+  }
+  if (event.target === log) {
+    if (event.key === 'Escape') log.blur();
+    if (Object.hasOwn(arrows, event.key)) return;
+  }
+  if (event.repeat) {
+    if (Object.hasOwn(arrows, event.key) && !document.querySelector('dialog[open]') &&
+        !(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement ||
+          event.target instanceof HTMLTextAreaElement)) event.preventDefault();
+    return;
+  }
   // Modal keyboard input must never reach a turn command or restart the game.
   if (guide.open) {
     if (event.key === 'PageUp' || event.key === 'PageDown') {
@@ -1143,7 +1175,7 @@ byId('tutorial-replay').onclick = () => tutorial.show();
 if (tutorial.enabled()) tutorial.show();
 
 // The receiver warms up without taking focus or swallowing the first command.
-if (!tutorial.panel.open && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+if (!tutorial.panel.open && !stillFrames()) {
   const boot = byId('boot');
   const events = new AbortController();
   const frames = ['USAP / 31   ·   Tuning receiver…', 'Carrier locked   ·   Winter 1982', 'Night watch   /   MacReady'];
@@ -1159,6 +1191,7 @@ if (!tutorial.panel.open && !matchMedia('(prefers-reduced-motion: reduce)').matc
     if (line) show('carrier', line);
     else stop();
   }, 750);
+  onMotionChange(stop, events.signal);
   show('carrier', frames[0]!);
   boot.hidden = false;
   document.addEventListener('keydown', event => {

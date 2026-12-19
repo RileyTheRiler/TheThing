@@ -2,6 +2,7 @@ import { WIRE_READY_TEMP } from '../sim/bloodTest';
 import type { PlayerView } from '../sim/perception';
 import type { CrewId } from '../sim/types';
 import { portrait } from './cast';
+import { stillFrames, onMotionChange } from './motion';
 import type { SampleChange } from './sample';
 import { pad } from './watch';
 
@@ -13,8 +14,10 @@ export function createInstrument(open: (id: CrewId) => void) {
   const pic = file.querySelector<HTMLElement>('.photo')!;
   const wire = element('wire') as HTMLMeterElement;
   wire.max = WIRE_READY_TEMP;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let flash: Animation | undefined;
+  const cancel = () => { flash?.cancel(); flash = undefined; };
+  onMotionChange(cancel);
+  document.addEventListener('visibilitychange', cancel);
   const relay = strip.querySelector('.sample-dial')!;
   const name = element('sample-name');
   const stamp = element('sample-stamp');
@@ -22,7 +25,7 @@ export function createInstrument(open: (id: CrewId) => void) {
   const reading = element('sample-reading');
 
   return function drawSample(view: PlayerView, change?: SampleChange) {
-    flash?.cancel();
+    cancel();
     const test = view.bloodTest;
     const subject = view.crew.find(m => m.id === test.targetId);
     const temp = test.wireTemp + ' / ' + WIRE_READY_TEMP + '°C';
@@ -71,7 +74,7 @@ export function createInstrument(open: (id: CrewId) => void) {
     name.textContent = person.name + ' ↗';
     state.textContent = label;
     reading.textContent = value;
-    if (change && !reduced.matches && !document.body.classList.contains('plain')) {
+    if (change && !stillFrames() && !document.hidden) {
       flash = relay.animate([{ boxShadow: 'inset 0 0 16px var(--lamp)' }, { boxShadow: 'none' }],
         { duration: 460, easing: 'ease-out' });
     }
