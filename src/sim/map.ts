@@ -171,3 +171,15 @@ export function computeThermalDecay(
   const drop = generatorDamaged ? 3 : 2;
   return Math.max(exteriorTemp - 10, stationTemp - drop);
 }
+
+/** Station temperature (°C) at or below which unprotected humans suffer hypothermia. */
+export const HYPOTHERMIA_TEMP = -30;
+/** Hypothermia strikes on every turn divisible by this. */
+export const HYPOTHERMIA_INTERVAL = 4;
+/** HP lost per hypothermia strike. */
+export const HYPOTHERMIA_DAMAGE = 1;
+
+/** First turn after `turn` on which hypothermia strikes. */
+export function nextHypothermiaTurn(turn: number): number {
+  return (Math.floor(turn / HYPOTHERMIA_INTERVAL) + 1) * HYPOTHERMIA_INTERVAL;
+}

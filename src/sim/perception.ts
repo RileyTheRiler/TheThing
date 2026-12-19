@@ -1,4 +1,13 @@
-import { getLocalTemperature, getRoomIdAt, inSameRoomOrAdjacent } from './map';
+import {
+  getLocalTemperature,
+  getRoomIdAt,
+  HYPOTHERMIA_DAMAGE,
+  HYPOTHERMIA_TEMP,
+  inSameRoomOrAdjacent,
+  manhattan,
+  nextHypothermiaTurn,
+  ROOM_BY_ID,
+} from './map';
 import { averageTrustInPlayer, isRestrained, moodFromTrust, type CrewMood, type MutinyPhase } from './social';
 import type { RadioStatus } from './station';
 import type { EndDetail } from './gameloop';
@@ -41,8 +50,41 @@ export interface PlayerLogEntry {
   subjectId?: CrewId;
 }
 
+/**
+ * How word of a death reached MacReady.
+ * - WITNESSED: he saw it happen (or it was his own death).
+ * - INTERCOM: a crew member at the scene called it in over the station intercom (power on).
+ * - RUNNER: power is out, so the crew member at the scene ran to tell him.
+ * - ROLL_CALL: nobody was near; the victim missed the head count and was found where they fell.
+ */
+export type DeathReportMethod = 'WITNESSED' | 'INTERCOM' | 'RUNNER' | 'ROLL_CALL';
+
+/**
+ * Public account of one death. Only facts MacReady could know: the killer and the
+ * cause are named only when he witnessed it, and an unwitnessed death never says
+ * who (or what) did it, or whether the victim was human.
+ */
+export interface DeathReport {
+  victimId: CrewId;
+  /** Turn the death became known (deaths are found the turn they happen). */
+  turn: number;
+  witnessed: boolean;
+  /** Crew MacReady saw at the scene (himself included); empty when unwitnessed. */
+  witnesses: CrewId[];
+  /** Where the body lies. room null = corridor. */
+  location: { room: RoomId | null; roomName: string; pos: Coord };
+  /** Who found the body and raised the alarm; null for a roll-call discovery. */
+  discovererId: CrewId | null;
+  method: DeathReportMethod;
+  /** How they died, only when witnessed (else null: undetermined). */
+  cause: string | null;
+  message: string;
+}
+
 export interface PerceptionState {
   log: PlayerLogEntry[];
+  /** Milestone 10: one public report per known death, in discovery order. */
+  deathReports: DeathReport[];
   lastSeen: Partial<Record<CrewId, CrewSighting>>;
   bloodResults: Partial<Record<CrewId, { turn: number; verdict: BloodVerdict }>>;
   /** Turns on which MacReady saw this crew member's breath fog in the cold. */
@@ -72,6 +114,7 @@ export function createEmptyReadings(): StationReadings {
 export function createEmptyPerception(): PerceptionState {
   return {
     log: [],
+    deathReports: [],
     lastSeen: {},
     bloodResults: {},
     vaporClears: {},
@@ -115,6 +158,10 @@ export function perceiveEvent(state: SimState, e: SimEvent, blind = false): Play
 
   switch (e.type) {
     case 'THERMAL':
+      // Personal hypothermia warnings: MacReady feels his own; others only if he can see them.
+      if (e.targetId && e.targetId !== 'macready' && !seen_(e.targetId)) return null;
+      return entry(e.message, e.targetId);
+
     case 'GAME_END':
       return entry(e.message);
 
@@ -134,10 +181,7 @@ export function perceiveEvent(state: SimState, e: SimEvent, blind = false): Play
 
     case 'DEATH': {
       if (!e.targetId) return null;
-      const name = state.crew[e.targetId].name;
-      return seen_(e.targetId) || e.targetId === 'macready'
-        ? entry(e.message, e.targetId)
-        : entry(`${name} is found dead.`, e.targetId);
+      return entry(buildDeathReport(state, e, blind).message, e.targetId);
     }
 
     case 'ASSIMILATION':
@@ -159,6 +203,88 @@ export function perceiveEvent(state: SimState, e: SimEvent, blind = false): Play
   }
 }
 
+// ---------------------------------------------------------------------------
+// Death reports
+// ---------------------------------------------------------------------------
+
+function crewNear(state: SimState, pos: Coord, exclude: CrewId): CrewMember[] {
+  return state.crewOrder
+    .map((id) => state.crew[id])
+    .filter((m) => m.id !== exclude && m.alive && inSameRoomOrAdjacent(m.pos, pos));
+}
+
+/**
+ * Builds the public report for one DEATH event, from end-of-turn positions (the
+ * body does not move). RNG-free and never reads `infected`, so the choice of
+ * discoverer cannot hint at who is a Thing. `blind` (old-save rebuild) assumes
+ * nobody's position but the body's is known.
+ */
+export function buildDeathReport(state: SimState, e: SimEvent, blind = false): DeathReport {
+  const victimId = e.targetId!;
+  const victim = state.crew[victimId];
+  const player = state.crew.macready;
+  const body = { ...victim.pos };
+  const room = getRoomIdAt(body);
+  const roomName = room ? ROOM_BY_ID[room].name : 'a corridor';
+  const location = { room, roomName, pos: body };
+
+  const witnessed =
+    victimId === 'macready' || (!blind && player.alive && inSameRoomOrAdjacent(player.pos, body));
+  if (witnessed) {
+    // MacReady first, then everyone he could see standing at the scene.
+    const others = blind
+      ? []
+      : crewNear(state, body, victimId).filter((m) => !m.isPlayer && inSameRoomOrAdjacent(player.pos, m.pos));
+    const witnesses: CrewId[] = ['macready', ...others.map((m) => m.id)];
+    return {
+      victimId,
+      turn: e.turn,
+      witnessed: true,
+      witnesses,
+      location,
+      discovererId: 'macready',
+      method: 'WITNESSED',
+      cause: e.message,
+      message: e.message,
+    };
+  }
+
+  // Someone at the scene finds the body: nearest first, ties in crew order.
+  const finders = blind
+    ? []
+    : crewNear(state, body, victimId)
+        .filter((m) => !m.isPlayer && !isRestrained(state, m.id))
+        .sort((a, b) => manhattan(a.pos, body) - manhattan(b.pos, body));
+  const finder = finders[0];
+  const where = room ? `in the ${roomName}` : 'in a corridor';
+  if (finder) {
+    const method: DeathReportMethod = state.powerOn ? 'INTERCOM' : 'RUNNER';
+    const how = method === 'INTERCOM' ? 'over the intercom' : 'out of breath, having run through the dark';
+    return {
+      victimId,
+      turn: e.turn,
+      witnessed: false,
+      witnesses: [],
+      location,
+      discovererId: finder.id,
+      method,
+      cause: null,
+      message: `${finder.name} reports ${how}: ${victim.name} is found dead ${where}.`,
+    };
+  }
+  return {
+    victimId,
+    turn: e.turn,
+    witnessed: false,
+    witnesses: [],
+    location,
+    discovererId: null,
+    method: 'ROLL_CALL',
+    cause: null,
+    message: `${victim.name} misses the head count and is found dead ${where}.`,
+  };
+}
+
 /** Folds the events emitted since `fromIndex` into the player's perception. RNG-free. */
 export function perceiveTurn(state: SimState, fromIndex: number, blind = false): void {
   const p = state.perception;
@@ -173,6 +299,7 @@ export function perceiveTurn(state: SimState, fromIndex: number, blind = false):
 
     if (e.type === 'DEATH' && e.targetId && p.knownDead[e.targetId] === undefined) {
       p.knownDead[e.targetId] = e.turn;
+      p.deathReports.push(buildDeathReport(state, e, blind));
     }
     if (e.type === 'BLOOD_TEST_RESULT' && e.targetId) {
       const verdict: BloodVerdict | null = e.message.startsWith('POSITIVE')
@@ -280,6 +407,15 @@ export interface CrewDossier {
   evidenceScore: number;
 }
 
+export interface HypothermiaOutlook {
+  /** Station temperature is at or below HYPOTHERMIA_TEMP. */
+  active: boolean;
+  /** Turn of the next exposure strike while active, else null. */
+  nextStrikeTurn: number | null;
+  /** The next strike would kill MacReady (he has been, or is being, warned). */
+  lethalForPlayer: boolean;
+}
+
 export interface PlayerView {
   turn: number;
   maxTurns: number;
@@ -310,6 +446,10 @@ export interface PlayerView {
   };
   bloodTest: BloodTestState;
   log: PlayerLogEntry[];
+  /** Milestone 10: public death reports (witnesses, body location, discoverer, method). */
+  deathReports: DeathReport[];
+  /** Milestone 10: public cold-exposure outlook, read off the station thermometer. */
+  hypothermia: HypothermiaOutlook;
   ended: boolean;
   endReason: EndReason | null;
   /** Milestone 7: helicopter variant of endReason (RESCUED / RESCUE_CONTAMINATED); null until the game ends. */
@@ -389,10 +529,20 @@ export function getPlayerView(state: SimState): PlayerView {
     },
     bloodTest: { ...state.bloodTest },
     log: p.log.map((l) => ({ ...l })),
+    deathReports: p.deathReports.map(copyDeathReport),
+    hypothermia: {
+      active: state.stationTemp <= HYPOTHERMIA_TEMP,
+      nextStrikeTurn: state.stationTemp <= HYPOTHERMIA_TEMP ? nextHypothermiaTurn(state.turn) : null,
+      lethalForPlayer: state.stationTemp <= HYPOTHERMIA_TEMP && player.alive && player.hp <= HYPOTHERMIA_DAMAGE,
+    },
     ended: state.ended,
     endReason: state.endReason,
     endDetail: state.ended ? state.endDetail : null,
   };
+}
+
+export function copyDeathReport(r: DeathReport): DeathReport {
+  return { ...r, witnesses: [...r.witnesses], location: { ...r.location, pos: { ...r.location.pos } } };
 }
 
 // ---------------------------------------------------------------------------

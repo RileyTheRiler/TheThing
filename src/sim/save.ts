@@ -1,11 +1,14 @@
 import { CREW_IDS } from './crew';
 import { inBounds, ROOM_BY_ID } from './map';
 import {
+  buildDeathReport,
   createEmptyPerception,
   createEmptyReadings,
   perceiveTurn,
   type BloodVerdict,
   type CrewSighting,
+  type DeathReport,
+  type DeathReportMethod,
   type PerceptionState,
   type PlayerLogEntry,
 } from './perception';
@@ -45,8 +48,11 @@ export const SAVE_SCHEMA_ID = 'the-sick-rose/sim-state';
  *   `perception.readings`. Older saves get a fresh station for their seed and no readings.
  * - v6 (Milestone 7): adds `station.rescueEta` and `endDetail`. Older saves: no rescue
  *   called, no end detail.
+ * - v7 (Milestone 10): adds `perception.deathReports`. Older saves rebuild them "blind"
+ *   from their DEATH events: the body's location is kept, every other death is a
+ *   roll-call discovery with no named witnesses or discoverer.
  */
-export const SAVE_SCHEMA_VERSION = 6;
+export const SAVE_SCHEMA_VERSION = 7;
 export const OLDEST_SUPPORTED_SAVE_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -396,6 +402,7 @@ function readState(v: unknown, path: string, version: number): SimState {
 
   if (version >= 2) {
     state.perception = readPerception(o.perception, `${path}.perception`, version);
+    if (version < 7) state.perception.deathReports = rebuildDeathReports(state);
   } else {
     perceiveTurn(state, 0, true);
   }
@@ -419,6 +426,49 @@ function readState(v: unknown, path: string, version: number): SimState {
     }
   }
   return state;
+}
+
+/** Pre-v7 saves: one blind report per first DEATH event of each known-dead crew member. */
+function rebuildDeathReports(state: SimState): DeathReport[] {
+  const out: DeathReport[] = [];
+  const done = new Set<CrewId>();
+  for (const e of state.events) {
+    if (e.type !== 'DEATH' || !e.targetId || done.has(e.targetId)) continue;
+    if (state.perception.knownDead[e.targetId] === undefined) continue;
+    done.add(e.targetId);
+    out.push(buildDeathReport(state, e, true));
+  }
+  return out;
+}
+
+const DEATH_METHODS: readonly DeathReportMethod[] = ['WITNESSED', 'INTERCOM', 'RUNNER', 'ROLL_CALL'];
+
+function readDeathReport(v: unknown, path: string): DeathReport {
+  const o = obj(v, path);
+  const loc = obj(o.location, `${path}.location`);
+  const pos = obj(loc.pos, `${path}.location.pos`);
+  const coord = { x: int(pos.x, `${path}.location.pos.x`), y: int(pos.y, `${path}.location.pos.y`) };
+  if (!inBounds(coord)) throw new SaveValidationError(`${path}.location.pos`, 'outside the 20x20 grid');
+  const witnessed = bool(o.witnessed, `${path}.witnessed`);
+  const method = oneOf(o.method, DEATH_METHODS, `${path}.method`);
+  if (witnessed !== (method === 'WITNESSED')) {
+    throw new SaveValidationError(`${path}.method`, 'WITNESSED method must match witnessed');
+  }
+  return {
+    victimId: crewId(o.victimId, `${path}.victimId`),
+    turn: int(o.turn, `${path}.turn`, 0),
+    witnessed,
+    witnesses: arr(o.witnesses, `${path}.witnesses`).map((x, i) => crewId(x, `${path}.witnesses[${i}]`)),
+    location: {
+      room: nullable(loc.room, `${path}.location.room`, roomId),
+      roomName: str(loc.roomName, `${path}.location.roomName`),
+      pos: coord,
+    },
+    discovererId: nullable(o.discovererId, `${path}.discovererId`, crewId),
+    method,
+    cause: nullable(o.cause, `${path}.cause`, str),
+    message: str(o.message, `${path}.message`),
+  };
 }
 
 const END_DETAILS: readonly EndDetail[] = ['RESCUED', 'RESCUE_CONTAMINATED'];
@@ -521,6 +571,11 @@ function readPerception(v: unknown, path: string, version: number): PerceptionSt
   const o = obj(v, path);
   return {
     log: arr(o.log, `${path}.log`).map((x, i) => readLogEntry(x, `${path}.log[${i}]`)),
+    // Death reports arrived in v7; older saves rebuild them in readState once crew are known.
+    deathReports:
+      version < 7
+        ? []
+        : arr(o.deathReports, `${path}.deathReports`).map((x, i) => readDeathReport(x, `${path}.deathReports[${i}]`)),
     lastSeen: readCrewKeyed(o.lastSeen, `${path}.lastSeen`, readSighting),
     bloodResults: readCrewKeyed(o.bloodResults, `${path}.bloodResults`, (x, p) => {
       const r = obj(x, p);

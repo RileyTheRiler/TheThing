@@ -116,9 +116,11 @@ describe('Player log redaction', () => {
     const fix = perceiveEvent(state, { turn: 3, type: 'REPAIR', actorId: 'norris', message: 'Norris restores generator power.' })!;
     expect(fix.message).not.toContain('Norris');
 
+    state.crew.childs.pos = { x: 2, y: 17 }; // the killer has left the scene
     const death = perceiveEvent(state, { turn: 3, type: 'DEATH', targetId: 'norris', message: "Norris was killed by Childs's counterattack." })!;
-    expect(death.message).toBe('Norris is found dead.');
+    expect(death.message).toContain('Norris is found dead');
     expect(death.message).not.toContain('Childs');
+    expect(death.message).not.toContain('killed by');
   });
 
   it('shows the full event when MacReady witnessed it', () => {
