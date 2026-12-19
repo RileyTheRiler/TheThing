@@ -1,9 +1,11 @@
 import { getStationLayout, type DoorState, type DoorView } from '../sim/environment';
 import type { WallSegment } from '../sim/map';
+import { serviceDeck } from './passage';
 import type { RoomId } from '../sim/types';
 
 export const station = getStationLayout();
 export const tile = 96;
+export const passage = serviceDeck(station, tile);
 export const center = (v: number) => (v + .5) * tile;
 
 type Brush = CanvasRenderingContext2D;
@@ -151,6 +153,7 @@ export function buildFloor(quarters: HTMLImageElement, plant: HTMLImageElement) 
     }
   }
   paintRooms(ctx, quarters, plant);
+  passage.base(ctx);
   for (const segment of station.walls) {
     ctx.save();
     alignEdge(ctx, segment);
@@ -173,21 +176,44 @@ export function buildFloor(quarters: HTMLImageElement, plant: HTMLImageElement) 
   }
   for (const { coord } of station.vents) {
     const x = center(coord.x), y = center(coord.y);
-    ctx.fillStyle = '#091e2b';
-    ctx.fillRect(x-33,y-21,66,42);
-    ctx.fillStyle = '#05111c';
-    ctx.fillRect(x-30,y-18,60,36);
+    ctx.save();
+    ctx.translate(x, y);
+    // Recessed flange and captive bolts. Keep the original teal louvres
+    // distinct from door sills and from the diamond-shaped trace markers.
+    ctx.fillStyle = '#020a16c9';
+    ctx.fillRect(-38, -24, 76, 53);
+    ctx.fillStyle = '#456370';
+    ctx.fillRect(-36, -24, 72, 48);
+    ctx.fillStyle = '#88b0b9';
+    ctx.fillRect(-36, -24, 72, 2);
+    ctx.fillStyle = '#213b48';
+    ctx.fillRect(-36, 21, 72, 3);
+    ctx.fillStyle = '#071826';
+    ctx.fillRect(-33, -21, 66, 42);
     ctx.strokeStyle = '#81c3ce';
     ctx.lineWidth = 3;
-    ctx.strokeRect(x-30,y-18,60,36);
-    ctx.fillStyle = '#497282';
-    for (let i=-23;i<28;i+=8) ctx.fillRect(x+i,y-15,3,30);
-    ctx.fillStyle = '#a1ffef';
-    ctx.fillRect(x+14,y+10,11,4);
-    for (const side of [-1, 1]) {
-      ctx.fillRect(x+side*27-1,y-15,3,3);
-      ctx.fillRect(x+side*27-1,y+12,3,3);
+    ctx.strokeRect(-30, -18, 60, 36);
+    for (let i = -23; i < 28; i += 8) {
+      ctx.fillStyle = '#2b495b';
+      ctx.fillRect(i, -16, 4, 32);
+      ctx.fillStyle = '#729ba5';
+      ctx.fillRect(i, -16, 2, 32);
     }
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = '#a1ffef';
+      ctx.fillRect(side*27-1, -15, 3, 3);
+      ctx.fillRect(side*27-1, 12, 3, 3);
+      ctx.fillStyle = '#142f37';
+      ctx.fillRect(side*33-1, -22, 3, 3);
+      ctx.fillRect(side*33-1, 19, 3, 3);
+      ctx.fillStyle = '#192735';
+      ctx.fillRect(side*21-5, 19, 10, 6);
+      ctx.fillStyle = '#acbec3';
+      ctx.fillRect(side*21-4, 19, 7, 3);
+    }
+    ctx.fillStyle = '#a1ffef';
+    ctx.fillRect(14, 10, 11, 4);
+    ctx.restore();
   }
   return floor;
 }

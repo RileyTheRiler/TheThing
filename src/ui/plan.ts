@@ -8,13 +8,8 @@ import type { ActionOption } from '../sim/gameloop';
 import { locationRecord } from './dossier';
 import { arrows, type MapReference } from './field';
 import { station } from './station';
+import { codes } from './passage';
 import { pad, position } from './watch';
-
-const codes: Record<RoomId, string> = {
-  infirmary: 'Med', mess_hall: 'Mess', radio_room: 'Radio', storage: 'Store',
-  sleeping_quarters: 'Bunks', rec_room: 'Rec', lab: 'Lab', kennel: 'Kennel',
-  hangar: 'Hangar', generator: 'Gen',
-};
 
 interface Snapshot {
   view: PlayerView;

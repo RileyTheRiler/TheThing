@@ -318,8 +318,13 @@ function inspect() {
   } else show('map-reference', '');
   const local = !room || room.id === view.player.room;
   const visit = room && view.roomVisits[room.id];
-  const inside = (p: Coord) => room ? getRoomIdAt(p) === room.id : position(p) === position(reference?.pos ?? pos);
-  const sighted = view.crew.filter(m => m.alive && m.inSight && m.pos && inside(m.pos));
+  // A corridor has no room ID. Follow the lit passage instead of
+  // describing only the tile underfoot. A record still marks one fix.
+  const passage = !room && !reference && new Set(watch.environment.visibleTiles.map(tileIndex));
+  const inside = (p: Coord) => room ? getRoomIdAt(p) === room.id
+    : passage ? !getRoomIdAt(p) && passage.has(tileIndex(p)) : tileIndex(p) === tileIndex(reference!.pos);
+  const visible = view.crew.filter(m => m.alive && m.inSight && m.pos);
+  const sighted = visible.filter(m => inside(m.pos!));
   const names = sighted.map(m => m.name);
   const vents = VENTS.filter(v => inside(v.coord)).map(v => position(v.coord));
   for (const outline of grid.querySelectorAll<HTMLElement>('[data-room]')) {
@@ -328,7 +333,7 @@ function inspect() {
   const reading = local ? `${view.localTemp}°C` : visit === undefined ? 'Unvisited' : `Last visit T${pad(visit)}`;
   // Both map modes describe the same scan. A reference or a remembered
   // sighting never becomes a contact in the live description.
-  const contacts = sighted.filter(m => !m.isPlayer).map(m =>
+  const contacts = (inspecting ? sighted : visible).filter(m => !m.isPlayer).map(m =>
     m.name + ' at ' + position(m.pos!) + (m.exposed ? ', exposed' : '') +
     (m.restrained ? ', restrained' : '') + (m.inReach ? ', in reach' : ', out of reach'));
   show('map-reading', [
@@ -337,6 +342,7 @@ function inspect() {
       : sector.value ? 'Inspecting ' + room?.name + '. ' + reading + '.' : '',
     contacts.length ? 'In sight here. ' + contacts.join('. ') + '.' : 'No other crew in sight here.',
     vents.length ? 'Vents at ' + vents.join(' and ') + '.' : 'No vent here.',
+    !inspecting && walk ? 'Walking route. ' + walk.text + '.' : '',
   ].filter(Boolean).join(' '));
   const occupants = names.length ? names.join(', ') : 'No visual';
   const stamp = document.createElement('span');

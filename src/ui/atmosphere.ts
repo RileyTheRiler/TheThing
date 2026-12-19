@@ -1,6 +1,6 @@
 import type { Coord, RoomId } from '../sim/types';
 import { tileIndex } from '../sim/map';
-import { banks, center, station, tile } from './station';
+import { banks, center, passage, station, tile } from './station';
 import type { Field } from './traces';
 
 type Brush = CanvasRenderingContext2D;
@@ -172,6 +172,23 @@ export function paintLight(ctx: Brush, field: Field, ox: number, oy: number,
     bench(ctx, bank, field, progress, floor);
     ctx.restore();
   }
+  // Light only visible fixtures. Paint the guards over the source, then
+  // let the spill travel along the deck, clipped by the same sight mask.
+  for (const { x, y, p, dx, dy } of passage.fixtures) {
+    if (!field.lit.has(tileIndex(p)) || x < ox-160 || x > ox+width+160 || y < oy-160 || y > oy+height+160) continue;
+    const color = on ? '#ffa249' : '#45d9ff';
+    ctx.save();
+    ctx.transform(-dy, dx, -dx, -dy, x, y);
+    pool(ctx, 0, 18, 65, color, on ? .56 : .47);
+    ctx.fillStyle = on ? '#ffe8a7' : '#b2ffff';
+    ctx.fillRect(-15, 12, 30, 10);
+    ctx.fillStyle = '#283844';
+    for (const col of [-10, -1, 8]) ctx.fillRect(col, 11, 2, 13);
+    ctx.scale(.68, 1);
+    pool(ctx, 0, 38, 155, color, on ? .22 : .25);
+    ctx.restore();
+  }
+  if (!on) passage.backlight(ctx, field.lit);
   for (const { coord } of station.vents) {
     if (!field.lit.has(tileIndex(coord))) continue;
     const x = center(coord.x), y = center(coord.y);
