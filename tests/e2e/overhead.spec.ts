@@ -145,7 +145,7 @@ test.describe('Overhead pixel-art renderer & graphical UI', () => {
     await expect(page.locator('#location')).not.toHaveText('Rec Room / 07,08');
     await expect.poll(() => canvasHash(page)).not.toBe(beforeVent);
 
-    // Save/load v7 round-trip keeps overhead view visible and restores turn/position.
+    // Save/load v8 round-trip keeps overhead view visible and restores turn/position.
     await page.locator('#menu').click();
     await page.locator('#save').click();
     await expect(page.locator('#slot')).toContainText('Saved');

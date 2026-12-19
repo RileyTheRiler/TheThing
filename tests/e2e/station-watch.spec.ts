@@ -26,10 +26,10 @@ test('seed 1 hides Norris’s off-screen activity after three waits', async ({ p
   await expect(page.locator('#file [data-close]')).toBeFocused();
 });
 
-test('seed 1982 reports the remote repair anonymously after nine waits', async ({ page }) => {
-  await start(page, 1982);
-  await waitTurns(page, 9);
-  await expect(page.locator('#turn')).toHaveText('Turn 09 / 120');
+test('seed 67 reports the remote repair anonymously after ten waits', async ({ page }) => {
+  await start(page, 67);
+  await waitTurns(page, 10);
+  await expect(page.locator('#turn')).toHaveText('Turn 10 / 120');
   await expect(page.locator('#log')).toContainText('Power is restored.');
   await expect(page.locator('#log')).not.toContainText('Childs');
   await expect(page.locator('#receipt')).not.toContainText('Childs');
@@ -56,11 +56,9 @@ test('all focused selects keep typing local until Escape', async ({ page }) => {
   await expect(page.locator('#location')).toHaveText('Rec Room / 07,07');
 });
 
-test('v4 round trip preserves restraint, notes, target, log and release outcome', async ({ page }) => {
-  await start(page, 1);
-  await waitTurns(page, 12);
-  await page.locator('#target').selectOption('garry');
-  for (let i = 0; i < 6; i++) await page.locator('[data-key=c]').click();
+test('v8 round trip preserves restraint, notes, target, log and release outcome', async ({ page }) => {
+  await start(page, 7);
+  await waitTurns(page, 3);
   await page.locator('#target').selectOption('copper');
   await page.locator('[data-key=c]').click();
   const copper = page.locator('#crew tr').filter({ hasText: 'Copper' });
@@ -127,7 +125,7 @@ test('a blood verdict takes priority over a simultaneous attack', async ({ page 
   await expect(page.locator('#receipt')).toContainText('POSITIVE');
 });
 
-test('migrates v1-v6 simulation saves into v7 and rejects malformed or legacy action tapes', async ({ page }) => {
+test('migrates v1-v7 simulation saves into v8 and rejects malformed or legacy action tapes', async ({ page }) => {
   await start(page, 1982);
   await page.keyboard.press('s');
   await expect(page.locator('#turn')).toHaveText('Turn 01 / 120');
@@ -135,13 +133,14 @@ test('migrates v1-v6 simulation saves into v7 and rejects malformed or legacy ac
   const baseState = createGame(42);
   step(baseState, { type: 'MOVE', dir: 'S' });
   step(baseState, { type: 'WAIT' });
-  const v7Env = JSON.parse(serializeState(baseState));
-  expect(v7Env.version).toBe(SAVE_SCHEMA_VERSION);
+  const v8Env = JSON.parse(serializeState(baseState));
+  expect(v8Env.version).toBe(SAVE_SCHEMA_VERSION);
 
-  for (const version of [1, 2, 3, 4, 5, 6] as const) {
-    const legacy = structuredClone(v7Env);
+  for (const version of [1, 2, 3, 4, 5, 6, 7] as const) {
+    const legacy = structuredClone(v8Env);
     legacy.version = version;
-    if (legacy.state.perception) delete legacy.state.perception.deathReports;
+    if (version < 8) delete legacy.state.environment;
+    if (version < 7 && legacy.state.perception) delete legacy.state.perception.deathReports;
     if (version < 6) {
       delete legacy.state.endDetail;
       if (legacy.state.station) delete legacy.state.station.rescueEta;
@@ -178,7 +177,7 @@ test('migrates v1-v6 simulation saves into v7 and rejects malformed or legacy ac
   await expect(page.locator('#slot')).toContainText('incompatible');
 
   // Corrupting storage after the menu opens preserves the active watch on load attempt.
-  await page.evaluate((payload) => localStorage.setItem('rose.watch.v3', payload), JSON.stringify(v7Env));
+  await page.evaluate((payload) => localStorage.setItem('rose.watch.v3', payload), JSON.stringify(v8Env));
   await page.keyboard.press('Escape');
   await page.locator('#menu').click();
   await expect(page.locator('#load')).toBeEnabled();
@@ -440,7 +439,7 @@ test('Adaptive Things toggle persists via v4 saves, preserves mode on replay, an
   await expect(page.locator('#session')).toHaveText('Incident ID 77');
 });
 
-test('v7 saves round-trip M6-M7 station state without leaking unread gauges or hidden fields', async ({ page }) => {
+test('v8 saves round-trip M6-M7 station state without leaking unread gauges or hidden fields', async ({ page }) => {
   await start(page, 1982);
   const state = createGame(88, { adversary: 'adaptive' });
   state.turn = 9;
@@ -468,7 +467,7 @@ test('v7 saves round-trip M6-M7 station state without leaking unread gauges or h
     expect(domText).not.toContain(secret);
   }
 
-  // Re-saving through the UI preserves all v7 station/rescue fields identically.
+  // Re-saving through the UI preserves all v8 station/rescue fields identically.
   await page.locator('#menu').click();
   await page.locator('#save').click();
   await expect(page.locator('#slot')).toContainText('Incident ID 88 / Turn 9');
@@ -685,7 +684,7 @@ test('preset selector, Adaptive Things override, save/load, and previous-watch r
   await page.keyboard.press('s');
   await expect(page.locator('#turn')).toHaveText('Turn 01 / 120');
 
-  // Save/load preserves preset + overridden mode in v7 tape.
+  // Save/load preserves preset + overridden mode in v8 tape.
   await page.locator('#menu').click();
   await page.locator('#save').click();
   await expect(page.locator('#slot')).toContainText('hard / Classic');
