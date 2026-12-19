@@ -1,6 +1,6 @@
 import { getRoomNameAt } from '../sim/map';
 import { action, el } from './paper';
-import { pad, restore } from './watch';
+import { modeLabel, pad, restore } from './watch';
 
 type Watch = ReturnType<typeof restore>;
 type Summary = Pick<Watch, 'seed' | 'preset' | 'mode' | 'view'>;
@@ -25,7 +25,89 @@ interface Options {
   load: (watch: Watch) => void;
 }
 
-export function createLibrary({ current, record, load }: Options) {
+// Quick tape and library both preserve the running watch if the copy on
+// disk has changed since the player read its label. Compare opaque tapes.
+// An equal incident and turn can still have different actions or notes.
+export function bindTapes(options: Options) {
+  const quickKey = 'rose.watch.v3';
+  const panel = document.getElementById('station-menu') as HTMLDialogElement;
+  const slot = document.getElementById('slot')!;
+  const load = document.getElementById('load') as HTMLButtonElement;
+  const save = document.getElementById('save')!;
+  const library = document.getElementById('open-library')!;
+  const conflict = 'Tape changed. Current watch preserved. Review before choosing again.';
+  let shown: string | null | undefined;
+
+  function display(raw?: string | null, notice = '') {
+    shown = raw;
+    const missing = 'Tape unavailable or incompatible with this build.';
+    let line = raw === null ? 'Tape empty.' : missing;
+    let readable = false;
+    if (raw != null) {
+      try {
+        const saved = restore(raw);
+        const where = getRoomNameAt(saved.view.player.pos);
+        line = `Incident ID ${saved.seed} / Turn ${saved.view.turn} / ${where} / ${saved.preset} / ${modeLabel[saved.mode]}`;
+        readable = true;
+      } catch {
+        line = missing;
+      }
+    }
+    load.disabled = !readable;
+    slot.classList.toggle('fault', !!notice || (!readable && raw !== null));
+    slot.textContent = line;
+    if (notice) {
+      slot.prepend(el('b', notice + ' '));
+      // Stop a repeated keyboard activation on a newly changed tape.
+      slot.focus({ preventScroll: true });
+      slot.scrollIntoView({ block: 'start' });
+    }
+  }
+
+  function unchanged() {
+    const raw = localStorage.getItem(quickKey);
+    if (raw === shown) return true;
+    display(raw, conflict);
+    return false;
+  }
+
+  save.onclick = () => {
+    try {
+      if (!unchanged()) return;
+      const tape = options.record();
+      localStorage.setItem(quickKey, tape);
+      const stored = localStorage.getItem(quickKey);
+      display(stored, stored === tape ? '' : conflict);
+      if (!load.disabled && stored === tape) slot.prepend('Saved / ');
+    } catch {
+      display(shown, 'Save failed. Check browser storage.');
+    }
+  };
+  load.onclick = () => {
+    let saved;
+    try {
+      if (!unchanged()) return;
+      saved = restore(shown!);
+    } catch {
+      display(undefined, 'Load failed. Current watch preserved.');
+      return;
+    }
+    options.load(saved);
+  };
+  library.onclick = createLibrary(options);
+  panel.addEventListener('close', () => { if (!panel.open) shown = undefined; });
+  return (previous?: Summary) => {
+    try {
+      display(localStorage.getItem(quickKey));
+    } catch {
+      display();
+    }
+    document.getElementById('watch-reading')!.textContent = station(options.current());
+    document.getElementById('previous-reading')!.textContent = previous ? station(previous) : '';
+  };
+}
+
+function createLibrary({ current, record, load }: Options) {
   const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const panel = find<HTMLDialogElement>('library');
   const tray = find('tape-rack');

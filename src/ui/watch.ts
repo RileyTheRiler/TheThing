@@ -7,6 +7,7 @@ import { getPlayerView, type DeathReport, type PlayerView, type PlayerLogEntry }
 import { deserializeState, serializeState } from '../sim/save';
 import { getRoomIdAt, getRoomNameAt, ROOMS, VENTS } from '../sim/map';
 
+export const modeLabel = { classic: 'Classic', adaptive: 'Adaptive Things' };
 export const pad = (n: number) => String(n).padStart(2, '0');
 // Use next to a separate coordinate stamp. getRoomNameAt already includes
 // the unpadded coordinates for a corridor on its own.

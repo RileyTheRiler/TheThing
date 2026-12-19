@@ -25,11 +25,15 @@
 #station-menu p { margin: 8px 0 12px }
 #station-menu .dispatch { color: var(--bright); border-left: 3px solid var(--ink); padding: 7px 12px; background: var(--fill) }
 #station-menu .briefing h3:not(:first-child) { margin-top: 15px; border-top: 1px dashed var(--line); padding-top: 12px }
-#watch-reading { display: block; margin: 3px 0 12px; font-size: 13px; text-transform: uppercase; color: var(--dim) }
+#watch-reading, #previous-reading { display: block; margin-top: 3px; font-size: 13px; text-transform: uppercase }
+#watch-reading { margin: 6px 0 10px; color: var(--bright) }
+#previous-reading { font-size: 12px }
+#slot.fault { color: #ffba92; padding-left: 8px; border-left: 2px solid currentColor }
 #station-menu .switches section { border: 0 }
 #station-menu .switches h3 { background: var(--fill); padding: 5px 8px; margin-bottom: 4px }
 #station-menu .switches p:not(#slot) { color: var(--dim); font-size: 13px; line-height: 1.4 }
-#slot { color: var(--bright); margin-block: 10px }
+#slot { color: var(--bright); margin-block: 10px; scroll-margin-top: 6px }
+#slot b { display: block; margin-bottom: 4px }
 #station-menu .switches label { display: flex; align-items: center; min-height: 44px; gap: 6px; cursor: pointer }
 #station-menu .switches input { cursor: pointer }
 #station-menu .sound-mix { font-size: inherit; margin-bottom: 14px }

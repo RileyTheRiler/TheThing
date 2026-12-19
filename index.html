@@ -222,15 +222,17 @@
   <div class="paper" tabindex="0" role="region" aria-label="Watch settings and briefing">
     <div class="switches">
       <section class="tape-slot">
-        <h3>Local tape</h3>
-        <p id="slot" role="status"></p>
-        <div class="row"><button id="save">Save watch</button><button id="load">Load watch</button></div>
+        <h3>On screen</h3>
+        <b id="watch-reading"></b>
+        <h3>Quick tape</h3>
+        <p id="slot" role="status" tabindex="-1"></p>
+        <div class="row"><button id="save" aria-describedby="watch-reading slot">Save watch</button><button id="load" aria-describedby="slot">Load watch</button></div>
         <div class="watch-tools">
           <button id="open-library" aria-haspopup="dialog" aria-controls="library">Watch library</button>
           <button id="open-setup" aria-haspopup="dialog" aria-controls="watch-setup">Set up watch</button>
         </div>
-        <button id="undo" hidden>Recover previous watch</button>
-        <p>Save replaces the quick tape, including notes. Load replaces your watch. The library holds three more tapes here. Sight records restart on load. Inspecting a save can reveal hidden identities.</p>
+        <button id="undo" hidden>Recover previous watch<span id="previous-reading"></span></button>
+        <p>Save replaces the quick tape and notes. Load replaces your watch and restarts sight records. Three more tapes are in the library. Inspecting a save can reveal hidden identities.</p>
       </section>
       <section>
         <h3>Receiver</h3>
@@ -261,7 +263,6 @@
     </div>
     <div class="briefing">
       <h3>Night watch · MacReady</h3>
-      <b id="watch-reading"></b>
       <p class="dispatch">The last radio check came back in your own voice. You hadn’t touched the transmitter.</p>
       <p>Find and eliminate the imitations before the outpost freezes or the watch ends.</p>
       <h3>Investigation</h3>

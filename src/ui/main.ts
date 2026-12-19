@@ -9,7 +9,7 @@ import type { Action, Coord, CrewId, EndReason } from '../sim/types';
 import type { PlayerAction } from '../sim/environment';
 import { createSources, locationRecord, receiptDetail, sourceOf } from './dossier';
 import { action as paperButton } from './paper';
-import { createLibrary } from './library';
+import { bindTapes } from './library';
 import { createManual } from './manual';
 import { createNotebook } from './notebook';
 import { createNotes } from './notes';
@@ -33,7 +33,7 @@ import { createTimeline, labels } from './timeline';
 import { createChannels, type Selection } from './channels';
 import { createTutorial } from './tutorial';
 import { bulletin, lesson } from './orders';
-import { start, restore, pad, position, deathDetails, type Entry } from './watch';
+import { start, modeLabel, pad, position, deathDetails, type Entry } from './watch';
 
 const byId = (id: string) => document.getElementById(id)!;
 function show(id: string, value: string) {
@@ -47,7 +47,6 @@ const chosenPreset = () => difficulty.value as DifficultyName;
 difficulty.onchange = () => {
   adaptive.checked = DIFFICULTY_PRESETS[chosenPreset()].adversary === 'adaptive';
 };
-const modeLabel = { classic: 'Classic', adaptive: 'Adaptive Things' };
 const target = byId('target') as HTMLSelectElement;
 const destination = byId('destination') as HTMLSelectElement;
 const controls = byId('controls') as HTMLFieldSetElement;
@@ -1112,7 +1111,7 @@ function recordTape() {
   rememberSelection();
   return watch.tape();
 }
-byId('open-library').onclick = createLibrary({
+const checkTapes = bindTapes({
   current: () => watch,
   record: recordTape,
   load(saved) {
@@ -1121,49 +1120,14 @@ byId('open-library').onclick = createLibrary({
   },
 });
 
-const slotKey = 'rose.watch.v3';
-const load = byId('load') as HTMLButtonElement;
-function checkTape() {
-  load.disabled = true;
-  try {
-    const raw = localStorage.getItem(slotKey);
-    if (!raw) return show('slot', 'Tape empty.');
-    const saved = restore(raw);
-    show('slot', `Incident ID ${saved.seed} / Turn ${saved.view.turn} / ${getRoomNameAt(saved.view.player.pos)} / ${saved.preset} / ${modeLabel[saved.mode]}`);
-    load.disabled = false;
-  } catch {
-    show('slot', 'Tape unavailable or incompatible with this build.');
-  }
-}
 byId('menu').onclick = () => {
-  checkTape();
-  show('watch-reading', 'ID ' + watch.seed + ' · T' + pad(view.turn) + ' · ' + getRoomNameAt(view.player.pos));
+  checkTapes(previous);
   menu.showModal();
   menu.querySelector('.paper')!.scrollTop = 0;
 };
 byId('brief').onclick = () => {
   menu.close();
   byId('help').click();
-};
-byId('save').onclick = () => {
-  try {
-    localStorage.setItem(slotKey, recordTape());
-    checkTape();
-    if (!load.disabled) show('slot', 'Saved / ' + byId('slot').textContent);
-  } catch {
-    show('slot', 'Save failed. Check browser storage.');
-  }
-};
-load.onclick = () => {
-  let saved;
-  try {
-    saved = restore(localStorage.getItem(slotKey) ?? '');
-  } catch {
-    show('slot', 'Load failed. Current watch preserved.');
-    return;
-  }
-  menu.close();
-  initialize(saved);
 };
 
 function initialize(nextWatch: typeof watch) {
