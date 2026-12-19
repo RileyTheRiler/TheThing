@@ -14,6 +14,28 @@ import { paintCoat, positionCast, type Actor, type Sprite } from './cast';
 
 const clamp = (v: number, max: number) => Math.max(0, Math.min(v, max));
 
+// A contact two tiles away can lose their head or feet on a short
+// display. Shift just enough to fit, retaining the player and adjacent
+// parkas. A remote reference never steers the live camera.
+type Moving = ReturnType<typeof positionCast>[number];
+function frameContact(moving: Moving[], me: Moving, target: string, w: number, h: number) {
+  const selected = moving.find(s => s.actor.id === target);
+  const focus = selected?.actor.exposed ? selected
+    : moving.find(s => s.actor.exposed && s.actor.inReach) ?? selected;
+  if (!focus) return { x: me.cx, y: me.cy };
+  const group = moving.filter(s => s === focus ||
+    (Math.abs(s.cx-me.cx) <= tile && Math.abs(s.cy-me.cy) <= tile));
+  const fit = (center: number, span: number, start: number, end: number) => {
+    const low = Math.max(center+tile, end) - span/2;
+    const high = Math.min(center-tile, start) + span/2;
+    return low <= high ? Math.min(high, Math.max(low, center)) : center;
+  };
+  return {
+    x: fit(me.cx, w, Math.min(...group.map(s => s.x-44)), Math.max(...group.map(s => s.x+44))),
+    y: fit(me.cy, h, Math.min(...group.map(s => s.y-82)), Math.max(...group.map(s => s.y+48))),
+  };
+}
+
 function load(url: URL) {
   const image = new Image();
   image.src = url.href;
@@ -167,8 +189,9 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     const room = station.rooms.find(r => r.id === sector);
     const moving = positionCast(crew, before, t);
     const me = moving.find(m => m.actor.isPlayer);
-    const cx = reference ? center(reference.x) : room ? center((room.x1+room.x2)/2) : me?.cx ?? center(player.x);
-    const cy = reference ? center(reference.y) : room ? center((room.y1+room.y2)/2) : me?.cy ?? center(player.y);
+    const focus = !reference && !room && me ? frameContact(moving, me, target, w, h) : undefined;
+    const cx = reference ? center(reference.x) : room ? center((room.x1+room.x2)/2) : focus?.x ?? center(player.x);
+    const cy = reference ? center(reference.y) : room ? center((room.y1+room.y2)/2) : focus?.y ?? center(player.y);
     ox = Math.round(clamp(cx-w/2, floor.width-w));
     oy = Math.round(clamp(cy-h/2, floor.height-h));
     ctx.save();
@@ -354,6 +377,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     select(id: string) {
       const color = phosphor();
       if (target === id && ink === color) return;
+      if (target !== id) clearHover();
       target = id;
       ink = color;
       if (!frame) draw(1);
@@ -374,8 +398,8 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       plates = [];
       before = crew;
       previousHeading.clear();
-      crew = living.flatMap(({id, name, pos, exposed, isPlayer, hp, maxHp, restrained}) =>
-        pos ? [{id, name, ...pos, exposed, isPlayer, hp, maxHp, restrained}] : []);
+      crew = living.flatMap(({id, name, pos, exposed, inReach, isPlayer, hp, maxHp, restrained}) =>
+        pos ? [{id, name, ...pos, exposed, inReach, isPlayer, hp, maxHp, restrained}] : []);
       for (const actor of crew) {
         const last = before.find(other => other.id === actor.id);
         if (!last) {

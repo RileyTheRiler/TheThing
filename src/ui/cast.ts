@@ -12,7 +12,7 @@ export function portrait(el: HTMLElement, id: CrewId) {
 }
 
 export type Actor = Coord & Pick<CrewDossier,
-  'name' | 'id' | 'exposed' | 'isPlayer' | 'restrained' | 'hp' | 'maxHp'>;
+  'name' | 'id' | 'exposed' | 'inReach' | 'isPlayer' | 'restrained' | 'hp' | 'maxHp'>;
 export type Sprite = Coord & { actor: Actor; step: boolean; size: number };
 
 // All offsets are relative to the same floor tile. Use a second rank instead

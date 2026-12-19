@@ -177,8 +177,7 @@ function coach() {
   if (mode.value === 'off' || view.ended) return;
   const tested = view.log.some(line => line.type === 'BLOOD_TEST_RESULT');
   show('end-guidance', guided && tested ? 'Hints only' : 'Hide hints');
-  const selected = view.crew.find(m => m.id === target.value);
-  const next = lesson({ view, selected, commands }, { guided, tested, recent, observed, questioned, reviewed });
+  const next = lesson(desk(), { guided, tested, recent, observed, questioned, reviewed });
   if (!next) return;
   const { title, detail, key, label } = next;
   guidance.hidden = false;
@@ -539,7 +538,11 @@ function render(change?: SampleChange) {
       exits.push(new Option(getRoomNameAt(vent.coord), vent.id));
     }
   }
-  options(target, [...nearby].map(id => new Option(dossier(id).name, id)), 'No crew nearby');
+  options(target, [...nearby].map(id => {
+    const member = dossier(id);
+    const alert = nearby.size > 1 && member.inSight && member.exposed;
+    return new Option((alert ? '! ' : '') + member.name, id);
+  }), 'No crew nearby');
   options(destination, exits, 'Off vent');
   controls.disabled = view.ended;
   guideAction();
@@ -556,8 +559,28 @@ contactFile.onclick = () => {
   if (selected) openFile(selected.id);
 };
 
-function guideAction() {
+// Keep the existing selection, including the subject of a command the
+// player may be planning. Only a visible, selectable contact gets a switch.
+function desk() {
   const selected = view.crew.find(m => m.id === target.value);
+  const other = selected && !selected.exposed && !view.ended
+    ? view.crew.find(m => m.inSight && m.inReach && m.exposed && [...target.options].some(o => o.value === m.id))
+    : undefined;
+  return { view, selected, other, commands };
+}
+const selectExposed = byId('select-exposed');
+selectExposed.onclick = () => {
+  const { other } = desk();
+  if (!other) return;
+  if (document.body.dataset.view) views[0]!.click();
+  target.value = other.id;
+  guideAction();
+  contactFile.focus({ preventScroll: true });
+  target.scrollIntoView({ block: 'nearest' });
+};
+
+function guideAction() {
+  const { selected, other } = desk();
   deck.select(target.value);
   bindActions();
   coach();
@@ -569,7 +592,14 @@ function guideAction() {
   if (selected) portrait(contactFile, selected.id);
   const restraint = selected?.restrained ? ' / Restrained' : '';
   show('prompt', view.endReason?.replaceAll('_', ' ') ?? (target.value ? 'In range / ' + person + restraint : 'No crew in range'));
-  const { signal, orders } = bulletin({ view, selected, commands });
+  selectExposed.hidden = !other;
+  selectExposed.textContent = other ? 'Select ' + other.name : '';
+  selectExposed.title = other ? 'Select exposed ' + other.name + ' · no turn' : '';
+  grid.querySelector('.current-target')?.classList.remove('current-target');
+  if (target.options.length > 1 && selected?.inSight && selected.pos) {
+    cells[tileIndex(selected.pos)]?.cell.classList.add('current-target');
+  }
+  const { signal, orders } = bulletin({ view, selected, other, commands });
   show('signal', signal);
   show('orders', orders);
   byId('bulletin').classList.toggle('exposure', !!selected?.exposed && !view.ended);
@@ -616,8 +646,30 @@ ack.onclick = () => {
   foley?.relay();
 };
 
+const recall = byId('recall');
+function transmission(message: string) {
+  recall.hidden = true;
+  recall.textContent = '';
+  recall.onclick = null;
+  show('receipt', message);
+}
+
 function blocked(reason: string) {
   foley?.bump();
+  // A bump is not a new transmission. Hold the first receipt through
+  // repeated blocked steps, including its acknowledgement state.
+  if (recall.hidden) {
+    const last = byId('receipt').textContent!;
+    const more = !turnLog.hidden, acknowledge = !ack.hidden;
+    recall.hidden = false;
+    recall.textContent = '↩ T' + pad(view.turn);
+    recall.onclick = () => {
+      transmission(last);
+      turnLog.hidden = !more;
+      ack.hidden = !acknowledge;
+      byId('receipt').focus({ preventScroll: true });
+    };
+  }
   turnLog.hidden = ack.hidden = true;
   show('receipt', 'Blocked / ' + reason);
 }
@@ -651,7 +703,7 @@ function dispatch(action: PlayerAction, label?: string) {
     ?? recent.find(e => e.category === 'Evidence');
   const result = (priority ?? recent[0])?.message
     ?? (action.type === 'OBSERVE' ? 'Observation complete. Check the crew file for evidence.' : 'Turn complete.');
-  show('receipt', result);
+  transmission(result);
   show('last-action', result);
   turnLog.hidden = view.ended || recent.length < 2;
   if (!turnLog.hidden) {
@@ -1201,7 +1253,7 @@ function initialize(nextWatch: typeof watch) {
   destination.replaceChildren();
   byId('review').hidden = true;
   show('session', `Incident ID ${watch.seed}`);
-  show('receipt', view.turn ? 'Watch restored. Review the log for recent events.' : 'Link established / [M] Mission briefing & local tape · [?] Field manual');
+  transmission(view.turn ? 'Watch restored. Review the log for recent events.' : 'Link established / [M] Mission briefing & local tape · [?] Field manual');
   drawLog();
   render();
   for (const [select, value] of [[target, watch.selection.target], [destination, watch.selection.exit]] as const) {

@@ -4,12 +4,13 @@ import { pad, type Entry } from './watch';
 interface Desk {
   view: PlayerView;
   selected?: CrewDossier;
+  other?: CrewDossier;
   commands: ReadonlyMap<string, unknown>;
 }
 
 // Never turn an absence of power into a diagnosis. A gauge is an in-person
 // reading, stamped even when it has gone stale. Only offer bound commands.
-function outage({ view, commands, selected }: Desk) {
+function outage({ view, commands, selected, other }: Desk) {
   const { readings, carryingFuel } = view.station;
   const { fuel, fuelDrums } = readings;
   if (commands.has('r')) return '[R] Attempt restart.';
@@ -19,18 +20,19 @@ function outage({ view, commands, selected }: Desk) {
     const drums = fuelDrums?.value === 0 ? 'No drums at T' + pad(fuelDrums.turn) + '.' : '[Z] Find Storage.';
     return 'Tank empty at T' + pad(fuel.turn) + '. ' + drums;
   }
-  if (selected?.exposed || commands.has('k') || commands.has('p')) return '[Z] Generator.';
+  if (other || selected?.exposed || commands.has('k') || commands.has('p')) return '[Z] Generator.';
   return '[Z] Find the Generator and check the tank.';
 }
 
 export function bulletin(desk: Desk) {
-  const { view, commands, selected } = desk;
+  const { view, commands, selected, other } = desk;
   if (view.ended) return { signal: 'Watch closed', orders: 'Review the log or replay this incident.' };
   const can = (key: string) => commands.has(key);
   const test = view.bloodTest;
   const person = selected?.name;
   const tasks: string[] = [];
   const question = can('i') && '[I] Question';
+  if (other) tasks.push(other.name + ' exposed. Target is ' + person + '.');
   if (selected?.exposed) {
     const choices = [can('x') && '[X] Attack', question];
     tasks.push(person + ' exposed / ' + choices.filter(Boolean).join(' or ') + '.');
@@ -41,7 +43,7 @@ export function bulletin(desk: Desk) {
     if (can('a')) tasks.push(wire + ' / [A] Apply wire now.');
     if (can('h')) tasks.push(wire + ' / [H] Heat wire. Stay in range.');
   }
-  if (!view.powerOn && !selected?.exposed) tasks.push('Station ' + view.stationTemp + '°C.');
+  if (!view.powerOn && !selected?.exposed && !other) tasks.push('Station ' + view.stationTemp + '°C.');
   if (can('u')) tasks.push('[U] Refuel the generator.');
   if (can('f')) tasks.push('[F] Collect a fuel drum.');
   if (!view.powerOn) {
@@ -59,7 +61,7 @@ export function bulletin(desk: Desk) {
   if (!tasks.length) tasks.push(can('v') ? 'On vent. Choose an exit and jump [V].'
     : '[Z] Check last sightings. Move close to a crew member to investigate.');
   if (view.station.rescueEta !== null) tasks.push('Rescue ETA T' + pad(view.station.rescueEta) + '.');
-  const signal = !view.powerOn ? 'Power failure' : selected?.exposed ? 'Contact' :
+  const signal = !view.powerOn ? 'Power failure' : selected?.exposed || other ? 'Contact' :
     test.phase !== 'IDLE' ? 'Blood test' : view.station.rescueEta !== null ? 'Rescue' : 'Night watch';
   return { signal, orders: tasks.join(' ').trim() };
 }
@@ -74,7 +76,7 @@ interface Progress {
 }
 
 export function lesson(desk: Desk, progress: Progress) {
-  const { view, selected, commands } = desk;
+  const { view, selected, commands, other } = desk;
   const { recent, guided, reviewed, tested, observed, questioned } = progress;
   const has = (type: Entry['type']) => recent.some(e => e.type === type);
   const name = selected?.name;
@@ -91,6 +93,7 @@ export function lesson(desk: Desk, progress: Progress) {
     if (subject.bloodTest.verdict === 'HUMAN')
       return log('Negative sample', subject.name + ' tested clean at T' + pad(view.turn) + '. This only clears them at the time of the test.');
   }
+  if (other) return hint('Check target', other.name + ' is exposed. Your commands still target ' + name + '.');
   if (commands.has('a')) return hint('Wire ready', 'Apply the wire to the named sample before it cools.', 'a', '[A] Apply wire');
   if (commands.has('h')) return hint('Heat the sample wire', 'Stay in range. Heat until READY, then apply the wire.', 'h', '[H] Heat wire');
   if (has('CONTRADICTION')) return hint('Conflicting accounts', 'Compare the statement with earlier sightings. A contradiction alone cannot confirm infection.', 'j', '[J] Review conflict');
