@@ -1,4 +1,4 @@
-import type { AdversaryMode } from '../sim/adversary';
+import { isAdaptive, type AdversaryMode } from '../sim/adversary';
 import { DIFFICULTY_PRESETS, getEndgameReport, type DifficultyName } from '../sim/gameloop';
 import { createGame, step } from '../sim/engine';
 import { getEnvironmentView, type EnvironmentEvent, type PlayerAction } from '../sim/environment';
@@ -83,10 +83,11 @@ function channelOf(entry: PlayerLogEntry, crew: PlayerView['crew']): Channel {
 
 export function start(seed: number, preset: DifficultyName = 'normal', adversary?: AdversaryMode) {
   const config = DIFFICULTY_PRESETS[preset];
-  return createWatch(createGame(seed, { ...config, adversary: adversary ?? config.adversary }), preset);
+  const mode = adversary ?? config.adversary ?? 'classic';
+  return createWatch(createGame(seed, { ...config, adversary: mode }), preset, mode);
 }
 
-function createWatch(state: SimState, preset: DifficultyName) {
+function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMode) {
   let view = getPlayerView(state);
   let environment = getEnvironmentView(state);
   const selection = { target: '', exit: '' };
@@ -141,7 +142,7 @@ function createWatch(state: SimState, preset: DifficultyName) {
     return JSON.stringify({ ...envelope, ui: { preset, selection, notes: [...notes] } });
   }
   return {
-    seed: state.seed, mode: state.adversary.mode, preset,
+    seed: state.seed, mode, preset,
     get view() { return view; },
     get environment() { return environment; },
     get report() { return view.ended ? getEndgameReport(state) : null; },
@@ -155,7 +156,8 @@ export function restore(raw: string) {
   // Legacy tapes predate the preset selector. Never infer a preset from hidden crew data.
   const preset = ui?.preset ?? 'normal';
   if (typeof preset !== 'string' || !Object.hasOwn(DIFFICULTY_PRESETS, preset)) throw Error();
-  const watch = createWatch(state, preset as DifficultyName);
+  // Legacy tapes store the setup switch only in the simulation envelope.
+  const watch = createWatch(state, preset as DifficultyName, isAdaptive(state) ? 'adaptive' : 'classic');
   if (ui === undefined) return watch;
   if (typeof ui.selection.target !== 'string' || typeof ui.selection.exit !== 'string' ||
       !Array.isArray(ui.notes)) throw Error();

@@ -54,7 +54,8 @@ const input = (id: string) => byId(id) as HTMLInputElement;
 const notes = byId('notes') as HTMLTextAreaElement;
 const flag = input('flag');
 const pick = byId('pick') as HTMLButtonElement;
-const deck = createDeck(byId('deck') as HTMLCanvasElement, byId('display'), openFile);
+const deck = createDeck(byId('deck') as HTMLCanvasElement, byId('display'), openFile, key => buttons.get(key)?.click(),
+  obstacle => show('receipt', 'Blocked / ' + obstacle));
 const layout = byId('layout');
 layout.onclick = () => {
   const split = document.body.classList.toggle('split');
@@ -354,7 +355,9 @@ function render() {
   show('location', `${getRoomNameAt(pos)} / ${position(pos)}`);
   const weather = view.station.stormActive ? 'Blizzard' : 'Clear';
   const supply = view.powerOn ? 'Power on' : 'Power off';
-  show('field-status', [`T${pad(view.turn)}`, `${view.localTemp}°C`, supply, weather].join('  /  '));
+  const climate = view.mutiny === 'NONE' ? 'Crew ' + view.crewMood : '! ' + view.mutiny;
+  show('field-status', [`T${pad(view.turn)}`, `${view.localTemp}°C`, supply, weather, climate].join(' / '));
+  show('split-mood', climate);
   show('turn', `Turn ${pad(view.turn)} / ${view.maxTurns}`);
   show('station', `${view.stationTemp}°C`);
   show('local', `${view.localTemp}°C`);

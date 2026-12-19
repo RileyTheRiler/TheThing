@@ -4,7 +4,8 @@ import type { Coord, CrewId } from '../sim/types';
 import { buildFloor, center, station, tile } from './station';
 import type { Field } from './traces';
 import { paintSignals, signalsFor } from './activity';
-import type { Entry } from './watch';
+import { routeTo, arrows } from './field';
+import { position, type Entry } from './watch';
 
 export const coats: Record<CrewId, number> = {
   macready: 0, childs: 1, blair: 2, copper: 3, palmer: 4, fuchs: 5, garry: 6, norris: 7,
@@ -18,7 +19,8 @@ function load(url: URL) {
   return image.decode().then(() => image);
 }
 
-export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open: (id: CrewId) => void) {
+export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open: (id: CrewId) => void,
+  move: (key: string) => void, bump: (reason: string) => void) {
   const ctx = canvas.getContext('2d');
   const panel = canvas.closest('section')!;
   let floor: HTMLCanvasElement | undefined;
@@ -31,7 +33,25 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   let sector = '', angle = 0;
   let frame = 0, scale = 1, progress = 1;
   let signals: ReturnType<typeof signalsFor> = [];
+  const readout = document.getElementById('route-readout')!;
+  let route: ReturnType<typeof routeTo>;
+  let ox = 0, oy = 0, hoverFrame = 0;
+  let signalStart = 0, still = false;
   let expiry = 0;
+  function clearHover() {
+    route = undefined;
+    readout.textContent = canvas.title = '';
+    canvas.style.cursor = 'default';
+    cancelAnimationFrame(hoverFrame);
+    hoverFrame = 0;
+  }
+  function repaint() {
+    if (frame || hoverFrame) return;
+    hoverFrame = requestAnimationFrame(() => {
+      hoverFrame = 0;
+      draw(1);
+    });
+  }
   function clearSignals() {
     window.clearTimeout(expiry);
     signals = [];
@@ -49,6 +69,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   toggle.onclick = () => display(canvas.hidden);
 
   function resize() {
+    clearHover();
     if (!canvas.clientWidth || !canvas.clientHeight) return clearSignals();
     const aspect = canvas.clientWidth / canvas.clientHeight;
     // Even a short viewport must leave room for the camera to pan.
@@ -114,7 +135,8 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     const me = moving.find(m => m.actor.isPlayer);
     const cx = room ? center((room.x1+room.x2)/2) : me?.x ?? center(player.x);
     const cy = room ? center((room.y1+room.y2)/2) : me?.y ?? center(player.y);
-    const ox = Math.round(clamp(cx-w/2, floor.width-w)), oy = Math.round(clamp(cy-h/2, floor.height-h));
+    ox = Math.round(clamp(cx-w/2, floor.width-w));
+    oy = Math.round(clamp(cy-h/2, floor.height-h));
     ctx.save();
     ctx.translate(-ox,-oy);
     ctx.drawImage(floor,0,0);
@@ -145,7 +167,35 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       ctx.fill();
       ctx.restore();
     }
+    if (route?.dir) {
+      ctx.save();
+      ctx.strokeStyle = getComputedStyle(canvas).getPropertyValue('--ink').trim();
+      ctx.lineWidth = Math.max(4, 4*scale);
+      ctx.lineCap = 'round';
+      ctx.setLineDash([1, 15]);
+      ctx.beginPath();
+      ctx.moveTo(center(player.x), center(player.y));
+      for (const step of route.path) ctx.lineTo(center(step.x), center(step.y));
+      ctx.stroke();
+      ctx.restore();
+    }
     field.draw(ctx);
+    if (route) {
+      ctx.save();
+      ctx.translate(center(route.to.x), center(route.to.y));
+      ctx.strokeStyle = route.dir ? getComputedStyle(canvas).getPropertyValue('--ink').trim() : '#ff9474';
+      ctx.lineWidth = Math.max(3, 2*scale);
+      ctx.beginPath();
+      for (let i=0; i<4; i++) {
+        ctx.moveTo(18, 34); ctx.lineTo(34, 34); ctx.lineTo(34, 18);
+        ctx.rotate(Math.PI/2);
+      }
+      if (!route.dir) {
+        ctx.moveTo(-9,-9); ctx.lineTo(9,9); ctx.moveTo(-9,9); ctx.lineTo(9,-9);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
     const shade = ctx.createRadialGradient(ox+w/2,oy+h/2,h*.32,ox+w/2,oy+h/2,Math.hypot(w,h)/2);
     shade.addColorStop(0,'#01091400');
     shade.addColorStop(1,document.body.classList.contains('blizzard') ? '#a4e3ff9c' : '#010914aa');
@@ -158,7 +208,11 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       const offset = (group.indexOf(a)-(group.length-1)/2)*Math.min(46,100/group.length);
       return { x: m.x+offset-ox, y: m.y-oy, actor: a, step: m.step };
     });
-    if (signals.length && t > .55) paintSignals(ctx, signals, hits, ox, oy, scale, (t-.55)/.45);
+    if (signals.length && t > .55) {
+      const age = still ? 0 : clamp((performance.now()-signalStart)/1350, 1);
+      const fade = Math.min(1, (1-age)*3);
+      paintSignals(ctx, signals, hits, ox, oy, scale, fade*(t-.55)/.45, age);
+    }
     for (const { x, y, actor: a, step } of hits) {
       ctx.save();
       ctx.translate(x,y);
@@ -223,26 +277,59 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     }
     return closest;
   }
+  function locate(event: MouseEvent) {
+    return {
+      x: Math.floor((ox + event.offsetX*scale)/tile),
+      y: Math.floor((oy + event.offsetY*canvas.height/canvas.clientHeight)/tile),
+    };
+  }
   canvas.onmousemove = event => {
     const actor = hit(event);
-    canvas.style.cursor = actor ? 'pointer' : 'default';
     canvas.title = actor?.name ?? '';
+    canvas.style.cursor = actor ? 'pointer' : 'default';
+    const to = locate(event);
+    if (!actor && route && route.to.x === to.x && route.to.y === to.y) {
+      canvas.style.cursor = route.dir ? 'crosshair' : 'not-allowed';
+      return;
+    }
+    const old = route;
+    route = !actor && progress === 1 && matchMedia('(any-hover:hover)').matches
+      ? routeTo(field, player, to) : undefined;
+    if (!old && !route) return;
+    readout.classList.toggle('blocked', !!route?.reason);
+    if (route) {
+      canvas.style.cursor = route.dir ? 'crosshair' : 'not-allowed';
+      readout.textContent = position(to) + ' / ' + (route.dir
+        ? route.path.length + (route.path.length === 1 ? ' step' : ' steps') + ' / Click for 1 ' + arrows[route.dir]
+        : 'Blocked / ' + route.reason);
+    } else readout.textContent = '';
+    repaint();
+  };
+  canvas.onmouseleave = () => {
+    clearHover();
+    repaint();
   };
   canvas.onclick = event => {
     const actor = hit(event);
-    if (actor) open(actor.id);
+    if (actor) return open(actor.id);
+    // Only a displayed preview can spend a turn. Touch taps still inspect crew.
+    if (!route || event.pointerType === 'touch') return;
+    const to = locate(event);
+    if (route.to.x !== to.x || route.to.y !== to.y) return;
+    if (route.dir) move(route.dir.toLowerCase());
+    else bump(route.reason);
   };
   return {
     reset() { clearSignals(); crew = []; facing.clear(); angle = 0; },
     focus(id: string) {
       if (sector === id) return;
+      clearHover();
       sector = id;
       if (!frame) draw(1);
     },
     update(living: CrewDossier[], pos: Coord, snapshot: Field, fresh: readonly Entry[]) {
       field = snapshot;
-      canvas.title = '';
-      canvas.style.cursor = 'default';
+      clearHover();
       hits = [];
       before = crew;
       crew = living.flatMap(({id,name,pos,exposed,isPlayer}) => pos ? [{id,name,...pos,exposed,isPlayer}] : []);
@@ -263,20 +350,25 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       clearSignals();
       if (canvas.hidden || !canvas.clientWidth) return;
       if (fresh.length) signals = signalsFor(fresh, field, getComputedStyle(canvas).getPropertyValue('--ink').trim());
-      // One expiry repaint, no idle frame loop. Reduced motion gets a static tag.
-      if (signals.length) expiry = window.setTimeout(() => {
-        clearSignals();
-        draw(1);
-      }, 1800);
-      if (!before.length || document.body.classList.contains('plain') ||
-          matchMedia('(prefers-reduced-motion: reduce)').matches) return draw(1);
-      const start = performance.now();
-      function animate(now: number) {
-        const t = clamp((now-start)/285,1);
-        draw(t);
-        frame = t<1 ? requestAnimationFrame(animate) : 0;
+      // Static for reduced motion. Otherwise share the short walk loop, then
+      // stop repainting entirely once the signal has faded.
+      still = document.body.classList.contains('plain') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!before.length || still) {
+        if (signals.length) expiry = window.setTimeout(() => {
+          clearSignals();
+          draw(1);
+        }, 1350);
+        return draw(1);
       }
-      animate(start);
+      signalStart = performance.now();
+      function animate(now: number) {
+        const elapsed = now-signalStart;
+        const t = clamp(elapsed/285,1);
+        if (elapsed >= 1350) clearSignals();
+        draw(t);
+        frame = t<1 || signals.length ? requestAnimationFrame(animate) : 0;
+      }
+      animate(signalStart);
     },
   };
 }

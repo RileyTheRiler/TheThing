@@ -113,7 +113,8 @@ export function projectField(env: EnvironmentView, player: PlayerView) {
     for (const items of tags) items.forEach((item, i) => tag(ctx, item, i));
     ctx.restore();
   }
-  return { view, vision, lit, clues, tracks, draw };
+  return { view, vision, lit, clues, tracks, draw, doors: player.doors, ended: player.ended,
+    restrained: new Set(player.crew.filter(m => m.inSight && m.restrained).map(m => m.id)) };
 }
 
 export type Field = ReturnType<typeof projectField>;

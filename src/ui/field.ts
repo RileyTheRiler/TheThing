@@ -1,7 +1,7 @@
-import { getDoorActions, stepBlocker, type DoorAction } from '../sim/environment';
+import { findPath, getDoorActions, stepBlocker, type DoorAction } from '../sim/environment';
 import { directionToward, getRoomNameAt, tileIndex } from '../sim/map';
 import type { PlayerView } from '../sim/perception';
-import type { Direction } from '../sim/types';
+import type { Coord, Direction } from '../sim/types';
 import { station } from './station';
 import { pad, position } from './watch';
 import type { Field } from './traces';
@@ -10,6 +10,31 @@ export const arrows: Record<Direction, string> = { N: '↑', S: '↓', W: '←',
 const obstacles = {
   WALL: 'Wall', FURNITURE: 'Furniture', LOCKED: 'Locked door', OUT_OF_BOUNDS: 'Exterior wall',
 };
+
+// findPath also serves NPCs that can deal with locks. Check every edge
+// against the player's step helper, including the near face of a dark wall.
+export function routeTo(field: Field, from: Coord, to: Coord) {
+  if (field.ended || (from.x === to.x && from.y === to.y)) return;
+  const blocked = (reason: string) => ({ to, reason, path: [], dir: null });
+  const adjacent = Math.abs(from.x-to.x) + Math.abs(from.y-to.y) === 1;
+  if (adjacent) {
+    const stop = stepBlocker(field.doors, from, directionToward(from, to)!);
+    if (stop) return blocked(obstacles[stop]);
+  }
+  if (!field.lit.has(tileIndex(to))) return;
+  const path = findPath(field.doors, from, to);
+  if (!path?.length) {
+    return blocked(station.furniture.some(f => tileIndex(f) === tileIndex(to)) ? 'Furniture' : 'No route');
+  }
+  let prev = from;
+  for (const next of path) {
+    const stop = stepBlocker(field.doors, prev, directionToward(prev, next)!);
+    if (stop) return blocked(obstacles[stop]);
+    if (!field.lit.has(tileIndex(next))) return blocked('Route outside sight');
+    prev = next;
+  }
+  return { to, reason: '', path, dir: directionToward(from, path[0]!) };
+}
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = '') {
   const item = document.createElement(tag);

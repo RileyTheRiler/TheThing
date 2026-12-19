@@ -631,7 +631,14 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   background: url('./faces.webp') 0 0 / 400% 200%;
   border: 1px solid var(--line); box-shadow: inset 0 0 15px #00142180;
 }
-#layout, #field-status { display:none }
+#layout, #field-status, #split-mood, #route-readout:empty,
+.scan:has(#route-readout:not(:empty)) #scan { display:none }
+#route-readout { flex:1; color:var(--bright) }
+#route-readout.blocked { color:#ffb483 }
+#social[data-mutiny="MUTINY"] #mutiny { background:var(--alarm); color:#220905; padding:1px 4px }
+@media (min-width:761px) {
+  .split .explore #split-mood { display:block; font-size:12px }
+}
 .deck-head { gap:10px; flex-wrap:wrap }
 #field-status { white-space:pre-wrap; font-size:12px }
 .explore { position:relative }
