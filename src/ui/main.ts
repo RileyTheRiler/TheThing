@@ -11,6 +11,7 @@ import { createSources, locationRecord, receiptDetail, sourceOf } from './dossie
 import { action as paperButton } from './paper';
 import { createLibrary } from './library';
 import { createNotebook } from './notebook';
+import { createNotes } from './notes';
 import { createPlan } from './plan';
 import { chart, createNavigator, type Walk, type Goal } from './navigation';
 import { createDeck } from './deck';
@@ -83,6 +84,7 @@ const file = byId('file') as HTMLDialogElement;
 const report = byId('report') as HTMLDialogElement;
 const input = (id: string) => byId(id) as HTMLInputElement;
 const notes = byId('notes') as HTMLTextAreaElement;
+const memo = createNotes(notes);
 const flag = input('flag');
 const pick = byId('pick') as HTMLButtonElement;
 const display = createDisplay(() => deck.select(target.value));
@@ -110,7 +112,7 @@ const notebook = createNotebook(
   {
     file(id, edit) {
       openFile(id);
-      if (edit) notes.focus();
+      if (edit) memo.focus();
     },
     map: locateRecord,
     turn: turn => reviewTimeline({ turn }),
@@ -917,6 +919,7 @@ function clearFile() {
   }
   fileEntries = [];
   notes.value = '';
+  memo.clear();
   flag.checked = false;
   notes.oninput = flag.onchange = pick.onclick = trace.onclick = null;
   pick.textContent = 'Select target';
@@ -986,7 +989,10 @@ function openFile(id: CrewId, category: Selection = 'ALL') {
       badge.textContent = conflict.kind + ' / T' + pad(conflict.aboutTurn);
       item.append(badge);
     }
-    item.append(document.createElement('br'), conflict ? conflict.message : evidence.text);
+    const message = conflict ? conflict.message : evidence.text;
+    item.append(document.createElement('br'), message);
+    const tools = document.createElement('div');
+    tools.className = 'receipt-tools';
     if (about !== undefined) {
       const check = paperButton('Check alibis · T' + pad(about), () => {
         file.close();
@@ -994,13 +1000,17 @@ function openFile(id: CrewId, category: Selection = 'ALL') {
         notebook.review(about);
       }, 'notebook');
       check.dataset.about = String(about);
-      item.append(check);
+      tools.append(check);
     }
+    const source = conflict ? conflict.kind + ' / T' + pad(conflict.aboutTurn) + ' · Conflict' : label;
+    tools.append(memo.quote(member.name, 'T' + pad(evidence.turn) + ' · ' + source, message));
+    item.append(tools);
     records.append(item);
   }
   sources.populate(member);
   byId('file-channels').hidden = !fileEntries.length && !records.childElementCount;
   notes.value = watch.notes.get(id)?.text ?? '';
+  memo.sync();
   flag.checked = watch.notes.get(id)?.flagged ?? false;
   notes.oninput = flag.onchange = () => {
     updateNote(id, notes.value, flag.checked);

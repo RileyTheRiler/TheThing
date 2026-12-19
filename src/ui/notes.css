@@ -1,0 +1,66 @@
+/* Issued records carry the amber rule. Personal writing keeps its green
+   margin and an explicit label even on a monochrome terminal. */
+#history, #file-notes, #citation .paper { min-width: 0 }
+#file .file-log-heading h3, #file #receipt-heading, #citation-stamp { color: #ffcf86 }
+#file .file-log-heading h3 { border-left: 3px double #ffbf54; padding-left: 8px }
+#records .receipt-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 5px }
+#records .receipt-tools button { margin: 0; min-height: 44px; min-width: 44px; padding-inline: 7px; font-size: 12px }
+#records [data-quote], #jump-notes { color: #9af7b3; border-color: #65b880 }
+#records [data-quote]:is(:hover, :focus-visible, :active), #jump-notes:is(:hover, :focus-visible, :active) {
+  background: #a4ffbb; color: #04110c;
+}
+#file-notes {
+  padding: 10px; background: #061b13; color: #9af7b3; border: 1px solid #397556;
+  border-left: 3px solid #88faaa; scroll-margin-block: 6px;
+}
+#file-notes :is(h3, label), #file-notes #notes { color: #c1ffce }
+#file-notes #notes {
+  display: block; border-color: #65b880; background: #04110c; padding: 7px;
+  text-shadow: none; font-size: 14px; line-height: 1.4;
+}
+#file-notes .note-title, #file-notes .note-tools {
+  display: flex; align-items: center; justify-content: space-between; gap: 4px; flex-wrap: wrap;
+}
+#file-notes .note-tools { font-size: 13px; margin-top: 4px }
+#file-notes .note-tools label { min-height: 44px; display: flex; gap: 6px; align-items: center; cursor: pointer }
+#flag { accent-color: #88faaa; margin: 0 }
+#notes-count { font-size: 12px }
+#notes-help { font-size: 12px; margin: 4px 0 0; border-top: 1px dashed #397556; padding-top: 8px }
+#jump-notes.has-text { border-left: 4px solid #88faaa }
+#file footer button, #undo-quote, #citation button { min-width: 44px; min-height: 44px; overflow-wrap: anywhere }
+#undo-quote { padding: 4px; font-size: 12px }
+#citation[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(94vw, 510px) }
+#citation .paper { overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; outline-offset: -2px }
+#citation-text { margin: 3px 0 12px; padding-bottom: 12px; border-bottom: 1px dashed var(--line) }
+#citation-help { color: #a4ffbb; margin: 6px 0; border-left: 2px solid #88faaa; padding-left: 9px }
+#citation footer { gap: 6px }
+#citation footer button { flex: 1; padding-inline: 4px; font-size: 13px }
+#citation-space { color: var(--dim); font-size: 13px }
+#notebook .book-note { border-color: #88faaa; color: #aefcc3 }
+#notebook .book-note::before {
+  content: 'Your note'; display: block; font-weight: bold; font-size: 11px;
+  color: #88faaa; letter-spacing: .09em; text-transform: uppercase;
+}
+@media (min-width: 960px) and (min-height: 640px) {
+  #file { width: min(95vw, 1000px) }
+  #file > .paper {
+    display: grid; grid-template-columns: minmax(0,1.52fr) minmax(310px,1fr);
+    column-gap: 18px; align-items: start; align-content: start;
+  }
+  #file .personnel, #file-sources, #death-report { grid-column: 1 / -1 }
+  #file-notes { position: sticky; top: 0; margin-top: 2px }
+  #file-notes #notes { min-height: 150px; max-height: 40dvh }
+}
+@media (max-height: 420px) {
+  #file-notes { padding: 6px }
+  #file-notes #notes { height: 30dvh }
+}
+@media (max-width: 640px), (max-height: 480px) {
+  #file-notes #notes { font-size: 16px }
+  #file footer { gap: 4px }
+  #file footer button, #citation footer button { font-size: 12px; padding: 4px }
+  #file footer :is(#jump-notes,[data-close]) { flex-shrink: 0 }
+  #citation .paper { padding: 10px; font-size: 13px }
+  #citation h2 { letter-spacing: 0 }
+  #citation footer { padding: 6px; gap: 4px }
+}
