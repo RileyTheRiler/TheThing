@@ -1,16 +1,12 @@
 import type { CrewDossier } from '../sim/perception';
-import { MAP_WIDTH, MAP_HEIGHT, ROOMS, VENTS, getRoomNameAt } from '../sim/map';
-import type { Coord, CrewId, RoomId } from '../sim/types';
+import { getRoomNameAt } from '../sim/map';
+import type { Coord, CrewId } from '../sim/types';
+import { buildFloor, center, station, tile } from './station';
+import type { Field } from './traces';
 
-const rooms: Record<RoomId, number> = {
-  infirmary: 0, mess_hall: 1, radio_room: 2, storage: 3, sleeping_quarters: 4,
-  rec_room: 5, lab: 6, kennel: 7, hangar: 8, generator: 9,
-};
 export const coats: Record<CrewId, number> = {
   macready: 0, childs: 1, blair: 2, copper: 3, palmer: 4, fuchs: 5, garry: 6, norris: 7,
 };
-const tile = 96;
-const center = (v: number) => (v + .5) * tile;
 const clamp = (v: number, max: number) => Math.max(0, Math.min(v, max));
 type Actor = Coord & Pick<CrewDossier, 'name' | 'id' | 'exposed' | 'isPlayer'>;
 
@@ -18,51 +14,6 @@ function load(url: URL) {
   const image = new Image();
   image.src = url.href;
   return image.decode().then(() => image);
-}
-
-// Cache the station once. The engine owns every room boundary and vent position.
-function buildFloor(quarters: HTMLImageElement, plant: HTMLImageElement) {
-  const floor = document.createElement('canvas');
-  floor.width = MAP_WIDTH * tile;
-  floor.height = MAP_HEIGHT * tile;
-  const ctx = floor.getContext('2d')!;
-  for (let y = 0; y < floor.height; y += 4 * tile) {
-    for (let x = 0; x < floor.width; x += 4 * tile) {
-      ctx.drawImage(plant, 1040, 528, 480, 480, x, y, tile * 4, tile * 4);
-    }
-  }
-  for (const room of ROOMS) {
-    const index = rooms[room.id];
-    const x = room.x1 * tile, y = room.y1 * tile;
-    const w = (room.x2 - room.x1 + 1) * tile, h = (room.y2 - room.y1 + 1) * tile;
-    ctx.drawImage(index < 6 ? quarters : plant, index % 3 * 512,
-      Math.floor(index % 6 / 3) * 512, 512, 512, x, y, w, h);
-    // Painted threshold at the south edge.
-    ctx.fillStyle = '#091523';
-    ctx.fillRect(x + w/2 - 56, y+h-12, 112, 12);
-    ctx.fillStyle = '#de963b';
-    for (let i = -48; i < 48; i += 16) {
-      ctx.beginPath();
-      ctx.moveTo(x+w/2+i, y+h);
-      ctx.lineTo(x+w/2+i+9, y+h-11);
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = ctx.fillStyle;
-      ctx.stroke();
-    }
-  }
-  for (const { coord } of VENTS) {
-    const x = center(coord.x), y = center(coord.y);
-    ctx.fillStyle = '#05111c';
-    ctx.fillRect(x-30,y-18,60,36);
-    ctx.strokeStyle = '#81c3ce';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(x-30,y-18,60,36);
-    ctx.fillStyle = '#497282';
-    for (let i=-23;i<28;i+=8) ctx.fillRect(x+i,y-15,3,30);
-    ctx.fillStyle = '#a1ffef';
-    ctx.fillRect(x+14,y+10,11,4);
-  }
-  return floor;
 }
 
 export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open: (id: CrewId) => void) {
@@ -74,7 +25,8 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   const facing = new Map<CrewId, number>();
   let crew: Actor[] = [], before: Actor[] = [];
   let player: Coord = {x:0,y:0};
-  let power = true, sector = '', angle = 0;
+  let field: Field;
+  let sector = '', angle = 0;
   let frame = 0;
   let hits: (Coord & { actor: Actor })[] = [];
   toggle.hidden = true;
@@ -88,9 +40,10 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   toggle.onclick = () => display(canvas.hidden);
 
   function resize() {
-    if (!canvas.clientWidth) return;
+    if (!canvas.clientWidth || !canvas.clientHeight) return;
     const aspect = canvas.clientWidth / canvas.clientHeight;
-    canvas.width = Math.round(tile * Math.min(MAP_WIDTH, MAP_HEIGHT * aspect,
+    // Leave room to pan between opposite sectors even on a wide, short display.
+    canvas.width = Math.round(tile * Math.min(station.width-2, (station.height-2) * aspect,
       canvas.clientWidth < 540 ? 8 : Math.max(12, 6.6 * aspect)));
     canvas.height = Math.round(canvas.width / aspect);
     draw(1);
@@ -139,7 +92,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   function draw(t: number) {
     if (!ctx || !floor || canvas.hidden) return;
     const {width:w,height:h} = canvas;
-    const room = ROOMS.find(r => r.id === sector);
+    const room = station.rooms.find(r => r.id === sector);
     const moving = crew.map(actor => {
       const prior = before.find(a => a.id === actor.id);
       const dx = actor.x - (prior?.x ?? actor.x), dy = actor.y - (prior?.y ?? actor.y);
@@ -154,10 +107,10 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     ctx.save();
     ctx.translate(-ox,-oy);
     ctx.drawImage(floor,0,0);
-    if (!power) {
+    if (!field.view.powerOn) {
       ctx.fillStyle = '#03071bc4';
       ctx.fillRect(ox,oy,w,h);
-      for (const r of ROOMS) {
+      for (const r of station.rooms) {
         const x = center(r.x2), y = center(r.y1);
         const glow = ctx.createRadialGradient(x,y,0,x,y,180);
         glow.addColorStop(0,'#ff3016ad');
@@ -168,6 +121,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     }
     if (me) {
       ctx.save();
+      ctx.clip(field.vision);
       ctx.translate(me.x,me.y);
       ctx.rotate(angle);
       ctx.globalCompositeOperation = 'lighter';
@@ -185,6 +139,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     shade.addColorStop(1,document.body.classList.contains('blizzard') ? '#a4e3ff9c' : '#010914aa');
     ctx.fillStyle = shade;
     ctx.fillRect(ox,oy,w,h);
+    field.draw(ctx);
     hits = [];
     for (const m of moving.sort((a,b)=>a.y-b.y)) {
       const a = m.actor;
@@ -260,7 +215,11 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       sector = id;
       if (!frame) draw(1);
     },
-    update(living: CrewDossier[], pos: Coord, online: boolean) {
+    update(living: CrewDossier[], pos: Coord, snapshot: Field) {
+      field = snapshot;
+      canvas.title = '';
+      canvas.style.cursor = 'default';
+      hits = [];
       before = crew;
       crew = living.flatMap(({id,name,pos,exposed,isPlayer}) => pos ? [{id,name,...pos,exposed,isPlayer}] : []);
       for (const actor of crew) {
@@ -274,7 +233,6 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       }
       angle = facing.get('macready') ?? 0;
       player = {...pos};
-      power = online;
       canvas.setAttribute('aria-label', 'Orange parka / '+getRoomNameAt(pos)+' / Arrow keys to move');
       cancelAnimationFrame(frame);
       frame = 0;

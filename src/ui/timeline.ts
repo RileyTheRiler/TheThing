@@ -15,7 +15,7 @@ const labels: Record<NonNullable<Entry['type']>, string> = {
   ATTACK: 'Combat', ASSIMILATION: 'Ambush', DEATH: 'Death', SABOTAGE: 'Station alert',
   REPAIR: 'Station report', THERMAL: 'Temperature', GAME_END: 'End of watch',
   CONTRADICTION: 'Contradiction', TELL: 'Tell', ACCUSE: 'Accusation', RESTRAIN: 'Restraint',
-  MUTINY: 'Crew unrest',
+  MUTINY: 'Crew unrest', DOOR: 'Door', EVIDENCE_FOUND: 'Field evidence',
 };
 
 // A testimony dispute may be filed under two names, even though the public
@@ -29,7 +29,7 @@ function subjects(line: Entry, crew: CrewDossier[]) {
 
 function matchesKind(line: Entry, kind: string) {
   if (kind === 'blood') return line.type?.startsWith('BLOOD_TEST_');
-  if (kind === 'Station') return !line.type || ['REPAIR', 'SABOTAGE', 'THERMAL'].includes(line.type);
+  if (kind === 'Station') return !line.type || ['REPAIR', 'SABOTAGE', 'THERMAL', 'DOOR'].includes(line.type);
   return !kind || kind === line.category || kind === line.type;
 }
 
