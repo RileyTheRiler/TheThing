@@ -113,73 +113,73 @@
         <button id="lab-record" hidden aria-controls="file" aria-haspopup="dialog"></button>
       </section>
     </div>
-  </div>
-  <section id="console">
-    <h2>Command input
-      <span id="contact"><button id="contact-file" class="photo" aria-haspopup="dialog" aria-controls="file" hidden></button>
-        <span id="prompt" role="status"></span>
-      </span>
-    </h2>
-    <div id="sample" hidden role="group" aria-label="Blood test">
-      <button id="sample-file" aria-controls="file" aria-haspopup="dialog">
-        <span class="photo"></span>
-        <span><small id="sample-stamp"></small><b id="sample-name"></b></span>
-      </button>
-      <svg class="wire-assembly" viewBox="0 0 112 44" aria-hidden="true">
-        <g stroke="currentColor" stroke-width="1.4" fill="none">
-          <path d="M49 27v7c0 10 57 10 57 0v-7" fill="#163136"/>
-          <ellipse cx="77.5" cy="27" rx="28.5" ry="7.5" fill="#091823"/>
-          <path d="M53 32v3l5 2M92 37l7-2" stroke="#96bec0"/>
-          <ellipse cx="77" cy="27.5" rx="21" ry="4" fill="#902c27" stroke="#e7664d"/>
-          <path class="copper" d="M34 9h37q7 0 7 6v7" stroke-width="3"/>
-          <path d="M2 4h28v11H2zM30 6h6v7h-6z" fill="#3b3422" stroke="#d8b786"/>
-          <path d="M7 6v7m4-7v7m4-7v7m4-7v7" stroke="#948878"/>
-          <g class="reaction" stroke="#ff8769" stroke-width="2.4">
-            <path d="M64 26l8-8 4 5 6-16 3 16 6-10-2 15" fill="#d43a29"/>
-            <path d="M58 20l-3-4m38-7 3-4m-19 0-2-3"/>
+    <section id="console">
+      <h2>Command input
+        <span id="contact"><button id="contact-file" class="photo" aria-haspopup="dialog" aria-controls="file" hidden></button>
+          <span id="prompt" role="status"></span>
+        </span>
+      </h2>
+      <div id="sample" hidden role="group" aria-label="Blood test">
+        <button id="sample-file" aria-controls="file" aria-haspopup="dialog">
+          <span class="photo"></span>
+          <span><small id="sample-stamp"></small><b id="sample-name"></b></span>
+        </button>
+        <svg class="wire-assembly" viewBox="0 0 112 44" aria-hidden="true">
+          <g stroke="currentColor" stroke-width="1.4" fill="none">
+            <path d="M49 27v7c0 10 57 10 57 0v-7" fill="#163136"/>
+            <ellipse cx="77.5" cy="27" rx="28.5" ry="7.5" fill="#091823"/>
+            <path d="M53 32v3l5 2M92 37l7-2" stroke="#96bec0"/>
+            <ellipse cx="77" cy="27.5" rx="21" ry="4" fill="#902c27" stroke="#e7664d"/>
+            <path class="copper" d="M34 9h37q7 0 7 6v7" stroke-width="3"/>
+            <path d="M2 4h28v11H2zM30 6h6v7h-6z" fill="#3b3422" stroke="#d8b786"/>
+            <path d="M7 6v7m4-7v7m4-7v7m4-7v7" stroke="#948878"/>
+            <g class="reaction" stroke="#ff8769" stroke-width="2.4">
+              <path d="M64 26l8-8 4 5 6-16 3 16 6-10-2 15" fill="#d43a29"/>
+              <path d="M58 20l-3-4m38-7 3-4m-19 0-2-3"/>
+            </g>
           </g>
-        </g>
-      </svg>
-      <div class="sample-dial" role="status" aria-atomic="true">
-        <b id="sample-state"></b><span id="sample-reading"></span>
-      </div>
-    </div>
-    <div class="receiver-copy">
-      <div id="receipt" role="status"></div>
-      <button id="turn-log" hidden aria-haspopup="dialog" aria-controls="timeline"></button>
-      <button id="ack" hidden aria-label="Acknowledge receiver bulletin" title="Acknowledge bulletin · no turn">Ack</button>
-    </div>
-    <fieldset id="controls" aria-label="Turn commands" aria-describedby="prompt">
-      <div class="row">
-        <div class="directions">
-          <button data-key="n">↑ N</button><button data-key="s">↓ S</button>
-          <button data-key="e">→ E</button><button data-key="w">← W</button>
+        </svg>
+        <div class="sample-dial" role="status" aria-atomic="true">
+          <b id="sample-state"></b><span id="sample-reading"></span>
         </div>
-        <button data-key=".">Wait</button>
-        <select id="destination" aria-label="Vent destination"></select>
-        <button data-key="v">Vent jump</button>
       </div>
-      <aside id="door-actions" aria-label="Nearby doors" hidden></aside>
-      <div class="row">
-        <select id="target" aria-label="Nearby crew target"></select>
-        <button data-key="o">Observe</button>
-        <button data-key="i">Question</button>
-        <button data-key="b">Start test</button>
-        <button data-key="h">Heat</button>
-        <button data-key="a">Apply</button>
-        <button data-key="c">Accuse</button>
-        <button data-key="l">Release</button>
-        <button data-key="x">Attack</button>
+      <div class="receiver-copy">
+        <div id="receipt" role="status"></div>
+        <button id="turn-log" hidden aria-haspopup="dialog" aria-controls="timeline"></button>
+        <button id="ack" hidden aria-label="Acknowledge receiver bulletin" title="Acknowledge bulletin · no turn">Ack</button>
       </div>
-      <div class="row" aria-label="Station actions" role="group">
-        <button data-key="f">Fetch fuel</button>
-        <button data-key="u">Refuel</button>
-        <button data-key="r">Repair generator</button>
-        <button data-key="p">Repair radio</button>
-        <button data-key="k">Call rescue</button>
-      </div>
-    </fieldset>
-  </section>
+      <fieldset id="controls" aria-label="Turn commands" aria-describedby="prompt">
+        <div class="row">
+          <div class="directions">
+            <button data-key="n">↑ N</button><button data-key="s">↓ S</button>
+            <button data-key="e">→ E</button><button data-key="w">← W</button>
+          </div>
+          <button data-key=".">Wait</button>
+          <select id="destination" aria-label="Vent destination"></select>
+          <button data-key="v">Vent jump</button>
+        </div>
+        <aside id="door-actions" aria-label="Nearby doors" hidden></aside>
+        <div class="row">
+          <select id="target" aria-label="Nearby crew target"></select>
+          <button data-key="o">Observe</button>
+          <button data-key="i">Question</button>
+          <button data-key="b">Start test</button>
+          <button data-key="h">Heat</button>
+          <button data-key="a">Apply</button>
+          <button data-key="c">Accuse</button>
+          <button data-key="l">Release</button>
+          <button data-key="x">Attack</button>
+        </div>
+        <div class="row" aria-label="Station actions" role="group">
+          <button data-key="f">Fetch fuel</button>
+          <button data-key="u">Refuel</button>
+          <button data-key="r">Repair generator</button>
+          <button data-key="p">Repair radio</button>
+          <button data-key="k">Call rescue</button>
+        </div>
+      </fieldset>
+    </section>
+  </div>
   <section class="radio">
     <h2>Event log
       <select id="filter" aria-label="Filter log"><option>All</option><option>Evidence</option><option>Alerts</option><option>Movement</option></select>

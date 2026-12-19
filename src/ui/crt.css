@@ -827,7 +827,7 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   main:has(.explore) #console h2 { flex-wrap: wrap; gap: 4px }
 }
 @media (min-width: 568px) and (max-width: 760px) and (max-height: 480px) {
-  main:has(.explore) > #console, .explore + .readouts > section { grid-column: 1 / -1 }
+  main:has(.explore) #console, .explore + .readouts > section { grid-column: 1 / -1 }
   body:not(.split):not(:is([data-view=crew], [data-view=radio])) main:has(.explore) #console { grid-column: 2 }
   body:not(:has(#tutorial[open])) main:has(.explore) #controls .row > :disabled { display: none }
 }

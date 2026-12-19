@@ -82,11 +82,19 @@ const pick = byId('pick') as HTMLButtonElement;
 const deck = createDeck(byId('deck') as HTMLCanvasElement, byId('display'), openFile, key => buttons.get(key)?.click(),
   blocked);
 const layout = byId('layout');
-layout.onclick = () => {
-  const split = document.body.classList.toggle('split');
+const canSplit = matchMedia('(min-width: 761px) and (min-height: 481px)');
+let split = false;
+function syncLayout() {
+  // Keep the preference through rotations. A narrow screen needs the
+  // map, crew and log tabs regardless of the last desktop setting.
+  layout.hidden = !canSplit.matches;
+  document.body.classList.toggle('split', split && canSplit.matches);
   layout.setAttribute('aria-pressed', String(split));
   layout.textContent = split ? 'Wide view' : 'Split view';
-};
+}
+layout.onclick = () => { split = !split; syncLayout(); };
+canSplit.addEventListener('change', syncLayout);
+syncLayout();
 const trace = byId('trace');
 const locate = byId('locate') as HTMLButtonElement;
 const follow = byId('return-player');
@@ -215,6 +223,18 @@ for (const room of ROOMS) {
   sector.add(new Option(room.name, room.id));
 }
 
+function focusMap() {
+  follow.focus({ preventScroll: true });
+  // In the short CRT layout the map section uses display:contents and
+  // has no scroll box. Follow the visible title and chart in either mode.
+  const header = follow.closest('h2')!;
+  const canvas = byId('deck');
+  const chart = canvas.hidden ? grid : canvas;
+  if (header.getBoundingClientRect().top < 0 || chart.getBoundingClientRect().bottom > innerHeight) {
+    header.scrollIntoView({ block: 'start' });
+  }
+}
+
 const plan = createPlan(() => ({
   view, visible: watch.environment.visibleTiles,
   exits: available.flatMap(({ action }) => action.type === 'VENT_MOVE' ? [VENT_BY_ID[action.destVentId]!.coord] : []),
@@ -223,8 +243,7 @@ const plan = createPlan(() => ({
   reference = undefined;
   sector.value = room;
   inspect();
-  follow.focus({ preventScroll: true });
-  grid.closest('section')!.scrollIntoView({ block: 'nearest' });
+  focusMap();
 });
 
 const drawSills = createSchematic(grid);
@@ -236,8 +255,7 @@ function locateRecord(record: MapReference) {
   sector.value = '';
   reference = record;
   inspect();
-  follow.focus({ preventScroll: true });
-  grid.closest('section')!.scrollIntoView({ block: 'nearest' });
+  focusMap();
 }
 follow.onclick = () => {
   reference = undefined;
