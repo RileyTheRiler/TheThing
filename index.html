@@ -129,7 +129,10 @@
         <button data-key="k">Call rescue</button>
       </div>
     </fieldset>
-    <div id="receipt" role="status"></div>
+    <div class="receiver-copy">
+      <div id="receipt" role="status"></div>
+      <button id="ack" hidden aria-label="Acknowledge receiver bulletin" title="Acknowledge bulletin · no turn">Ack</button>
+    </div>
   </section>
   <section class="radio">
     <h2>Event log
@@ -172,7 +175,7 @@
     <p>Saving replaces this browser’s tape with the full simulation and your notes. Inspecting saved data can reveal hidden identities. Loading replaces the current watch.</p>
     <h3>Receiver</h3>
     <p><label><input type="checkbox" id="plain"> Clear screen / reduce motion</label></p>
-    <label><input type="checkbox" id="sound"> Audio cues</label>
+    <label><input type="checkbox" id="sound"> Audio cues &amp; wind</label>
     <label><input type="checkbox" id="soundtrack"> Music</label>
     <label>Volume <input type="range" id="volume" min="0" max="100" value="55"></label>
     <h3>Tutorial</h3>

@@ -225,7 +225,10 @@ body { min-height: 100vh }
 #grid .scanned { border-color: var(--bright); background: var(--fill) }
 #grid .scanned::before { color: var(--bright) }
 .name { padding: 1px 0; border: none; border-bottom: 1px dotted var(--line); background: none; color: inherit }
-#receipt { padding: 5px 12px; font-size: 14px; text-transform: none; border-top: 1px dashed var(--line); color: var(--bright) }
+.receiver-copy { display:flex; align-items:center; border-top:1px dashed var(--line) }
+#receipt { padding: 5px 12px; font-size: 14px; text-transform: none; color: var(--bright); flex:1; overflow-wrap:anywhere }
+#ack { margin: 3px 6px; font-size: 12px; font-weight: bold }
+#ack:disabled { opacity: 1; border-color: transparent }
 #filter { margin-right: auto }
 .Alerts { color: var(--bright); font-weight: bold }
 #hypothermia:empty { display: none }

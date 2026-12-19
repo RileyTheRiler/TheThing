@@ -13,6 +13,7 @@ import { createDeck, coats } from './deck';
 import { station } from './station';
 import { projectField } from './traces';
 import { arrows as trackArrows, createFieldControls, createSchematic } from './field';
+import { createFoley } from './audio';
 import { createScore } from './music';
 import { createTimeline } from './timeline';
 import { createChannels, type Selection } from './channels';
@@ -68,7 +69,7 @@ const notes = byId('notes') as HTMLTextAreaElement;
 const flag = input('flag');
 const pick = byId('pick') as HTMLButtonElement;
 const deck = createDeck(byId('deck') as HTMLCanvasElement, byId('display'), openFile, key => buttons.get(key)?.click(),
-  obstacle => show('receipt', 'Blocked / ' + obstacle));
+  blocked);
 const layout = byId('layout');
 layout.onclick = () => {
   const split = document.body.classList.toggle('split');
@@ -486,8 +487,21 @@ function drawLog(offset = 0) {
 }
 filter.onchange = () => drawLog();
 
+const ack = byId('ack') as HTMLButtonElement;
+ack.onclick = () => {
+  ack.textContent = 'Filed';
+  ack.disabled = true;
+  foley?.relay();
+};
+
+function blocked(reason: string) {
+  ack.hidden = true;
+  show('receipt', 'Blocked / ' + reason);
+}
+
 function dispatch(action: PlayerAction) {
   if (view.ended) return;
+  const wasOn = view.powerOn;
   const offset = watch.lines.length;
   view = watch.advance(action);
   if (action.type === 'MOVE' || action.type === 'VENT_MOVE' || action.type === 'DOOR') sector.value = '';
@@ -506,7 +520,10 @@ function dispatch(action: PlayerAction) {
     ?? (action.type === 'OBSERVE' ? 'Observation complete. Check the crew file for evidence.' : 'Turn complete.');
   show('receipt', result);
   show('last-action', result);
-  cue(recent.some(e => e.category === 'Alerts'), action.type === 'MOVE');
+  ack.hidden = view.ended || !priority || priority.category === 'Station';
+  ack.disabled = false;
+  ack.textContent = 'Ack';
+  foley?.turn(recent, action.type === 'MOVE', wasOn, view.powerOn);
   if (view.ended) incident();
 }
 
@@ -588,7 +605,7 @@ document.addEventListener('keydown', event => {
   else if (buttons.has(key)) {
     event.preventDefault();
     const button = buttons.get(key)!;
-    if (!view.ended && button.disabled && button.title) show('receipt', 'Blocked / ' + button.title);
+    if (!view.ended && button.disabled && button.title) blocked(button.title);
     else button.click();
   }
 });
@@ -804,69 +821,61 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-close]'
 
 let audio: AudioContext | undefined;
 let score: ReturnType<typeof createScore> | undefined;
+let foley: ReturnType<typeof createFoley> | undefined;
+const sound = input('sound');
 const enabled = input('soundtrack');
 const volume = input('volume');
-enabled.disabled = volume.disabled = !window.AudioContext;
+sound.disabled = enabled.disabled = volume.disabled = !window.AudioContext;
 
 function syncScore() {
+  mixFoley();
   score?.setScene(view.ended ? 'closed' : !view.powerOn ? 'outage' :
     view.bloodTest.phase !== 'IDLE' ? 'test' : 'watch');
 }
 function mixMusic() {
   score?.update(enabled.checked && !document.hidden, volume.valueAsNumber / 100);
 }
-function toggleMusic(on: boolean) {
-  if (on) {
-    audio ??= new AudioContext();
-    void audio.resume();
-    score ??= createScore(audio);
-    syncScore();
-  }
-  enabled.checked = on;
+function mixFoley() {
+  foley?.update(sound.checked && !document.hidden, volume.valueAsNumber / 100,
+    !view.ended && view.station.stormActive);
+}
+function mix() {
+  mixFoley();
   mixMusic();
 }
-enabled.onchange = () => toggleMusic(enabled.checked);
-volume.oninput = mixMusic;
-document.addEventListener('visibilitychange', mixMusic);
-
-function cue(alert: boolean, footstep = false) {
-  if (!input('sound').checked || !audio) return;
-  const now = audio.currentTime;
-  if (footstep && !alert) {
-    // Low boot impact with a short second contact on steel.
-    for (const delay of [0, .14]) {
-      const at = now + delay;
-      const boot = audio.createOscillator();
-      const level = audio.createGain();
-      boot.type = 'triangle';
-      boot.frequency.setValueAtTime(185, at);
-      boot.frequency.exponentialRampToValueAtTime(48, at + .10);
-      level.gain.setValueAtTime(.0001, at);
-      level.gain.linearRampToValueAtTime(.095, at + .007);
-      level.gain.exponentialRampToValueAtTime(.0001, at + .12);
-      boot.connect(level).connect(audio.destination);
-      boot.start(at);
-      boot.stop(at+.13);
-    }
-    return;
+function enableAudio() {
+  // Called only from a user gesture. A denied device must never block play.
+  try {
+    audio ??= new AudioContext();
+    void audio.resume().catch(mute);
+    return audio;
+  } catch {
+    mute();
   }
-  const tone = audio.createOscillator();
-  const gain = audio.createGain();
-  tone.frequency.value = alert ? 158 : 740;
-  tone.type = 'triangle';
-  gain.gain.setValueAtTime(0.045, now);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + (alert ? .48 : .09));
-  tone.connect(gain).connect(audio.destination);
-  tone.start();
-  tone.stop(now + .5);
 }
-input('sound').disabled = !window.AudioContext;
-input('sound').onchange = () => {
-  if (!input('sound').checked) return;
-  audio ??= new AudioContext();
-  void audio.resume();
-  cue(false);
+function mute() {
+  enabled.checked = sound.checked = false;
+  mix();
+}
+enabled.onchange = () => {
+  if (enabled.checked) {
+    const ctx = enableAudio();
+    if (ctx) score ??= createScore(ctx);
+    syncScore();
+  }
+  mixMusic();
 };
+sound.onchange = () => {
+  if (sound.checked) {
+    const ctx = enableAudio();
+    if (ctx) foley ??= createFoley(ctx);
+  }
+  mixFoley();
+  if (sound.checked) foley?.relay();
+};
+volume.oninput = mix;
+document.addEventListener('visibilitychange', mix);
+byId('display').addEventListener('click', () => foley?.relay());
 input('plain').onchange = () => document.body.classList.toggle('plain', input('plain').checked);
 
 let previous: ReturnType<typeof start> | undefined;
@@ -938,6 +947,7 @@ function initialize(nextWatch: typeof watch) {
   advanced.open = false;
   expanded = false;
   recent = [];
+  ack.hidden = true;
   show('last-action', '');
   observed = view.turn > 0;
   questioned = view.log.some(line => line.type === 'INTERROGATE');
@@ -994,6 +1004,7 @@ if (!tutorial.panel.open && !matchMedia('(prefers-reduced-motion: reduce)').matc
     clearInterval(timer);
     events.abort();
     boot.hidden = true;
+    if (frame < frames.length) foley?.relay();
   };
   const timer = setInterval(() => {
     const line = frames[++frame];
