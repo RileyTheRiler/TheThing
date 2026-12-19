@@ -3,6 +3,7 @@ import { getRoomNameAt } from '../sim/map';
 import type { Coord, CrewId } from '../sim/types';
 import { buildFloor, center, station, tile } from './station';
 import type { Field } from './traces';
+import { paintLight, paintWeather } from './atmosphere';
 import { paintSignals, signalsFor } from './activity';
 import { nameplates, paintNames, type Plate } from './nameplates';
 import { routeTo, arrows } from './field';
@@ -43,6 +44,8 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   let ox = 0, oy = 0, hoverFrame = 0;
   let signalStart = 0, still = false;
   let expiry = 0;
+  let settling = 1, switched = false;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   function clearHover() {
     route = undefined;
     readout.textContent = canvas.title = '';
@@ -61,6 +64,21 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     window.clearTimeout(expiry);
     signals = [];
   }
+  function stop() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    progress = settling = 1;
+    clearSignals();
+    clearHover();
+  }
+  reduced.addEventListener('change', () => {
+    stop();
+    draw(1);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stop();
+    else draw(1);
+  });
   let hits: (Coord & { actor: Actor; step: boolean })[] = [];
   toggle.hidden = true;
   function display(active: boolean) {
@@ -69,13 +87,13 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     toggle.textContent = active ? 'CRT map' : 'Overhead';
     toggle.setAttribute('aria-pressed', String(active));
     if (active) resize();
-    else clearSignals();
+    else stop();
   }
   toggle.onclick = () => display(canvas.hidden);
 
   function resize() {
     clearHover();
-    if (!canvas.clientWidth || !canvas.clientHeight) return clearSignals();
+    if (!canvas.clientWidth || !canvas.clientHeight) return stop();
     const aspect = canvas.clientWidth / canvas.clientHeight;
     // Even a short viewport must leave room for the camera to pan.
     canvas.width = Math.round(tile * Math.min(station.width-2, (station.height-2) * aspect,
@@ -145,33 +163,13 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     ctx.save();
     ctx.translate(-ox,-oy);
     ctx.drawImage(floor,0,0);
-    if (!field.view.powerOn) {
-      ctx.fillStyle = '#03071bc4';
-      ctx.fillRect(ox,oy,w,h);
-      for (const r of station.rooms) {
-        const x = center(r.x2), y = center(r.y1);
-        const glow = ctx.createRadialGradient(x,y,0,x,y,180);
-        glow.addColorStop(0,'#ff3016ad');
-        glow.addColorStop(1,'#ff000000');
-        ctx.fillStyle = glow;
-        ctx.fillRect(x-180,y-180,360,360);
-      }
-    }
-    if (me) {
-      ctx.save();
-      ctx.clip(field.vision);
-      ctx.translate(me.x,me.y);
-      ctx.rotate(angle);
-      ctx.globalCompositeOperation = 'lighter';
-      const beam = ctx.createLinearGradient(18,0,260,0);
-      beam.addColorStop(0,'#ffc351ec');
-      beam.addColorStop(1,'#ffad2200');
-      ctx.fillStyle = beam;
-      ctx.beginPath();
-      ctx.moveTo(18,-5); ctx.lineTo(260,-80); ctx.lineTo(260,80); ctx.lineTo(18,5);
-      ctx.fill();
-      ctx.restore();
-    }
+    paintLight(ctx, field, ox, oy, floor, me, angle, settling, switched);
+    ctx.fillStyle = '#010916c7';
+    ctx.fill(field.fog, 'evenodd');
+    ctx.save();
+    ctx.translate(ox, oy);
+    paintWeather(ctx, field, settling);
+    ctx.restore();
     if (route?.dir) {
       ctx.save();
       ctx.strokeStyle = ink;
@@ -210,11 +208,6 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       ctx.stroke();
       ctx.restore();
     }
-    const shade = ctx.createRadialGradient(ox+w/2,oy+h/2,h*.32,ox+w/2,oy+h/2,Math.hypot(w,h)/2);
-    shade.addColorStop(0,'#01091400');
-    shade.addColorStop(1,document.body.classList.contains('blizzard') ? '#a4e3ff9c' : '#010914aa');
-    ctx.fillStyle = shade;
-    ctx.fillRect(ox,oy,w,h);
     ctx.restore();
     hits = moving.sort((a,b)=>a.y-b.y).map(m => {
       const a = m.actor;
@@ -340,7 +333,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     else bump(route.reason);
   };
   return {
-    reset() { clearSignals(); plates = []; crew = []; facing.clear(); angle = 0; },
+    reset() { stop(); plates = []; crew = []; facing.clear(); angle = 0; },
     select(id: string) {
       const color = phosphor();
       if (target === id && ink === color) return;
@@ -356,8 +349,9 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       if (!frame) draw(1);
     },
     update(living: CrewDossier[], pos: Coord, snapshot: Field, fresh: readonly Entry[]) {
+      switched = !!crew.length && field.view.powerOn !== snapshot.view.powerOn;
       field = snapshot;
-      clearHover();
+      stop();
       hits = [];
       plates = [];
       before = crew;
@@ -374,14 +368,11 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       angle = facing.get('macready') ?? 0;
       player = {...pos};
       canvas.setAttribute('aria-label', 'Orange parka / '+getRoomNameAt(pos)+' / Arrow keys to move');
-      cancelAnimationFrame(frame);
-      frame = 0;
-      clearSignals();
-      if (canvas.hidden || !canvas.clientWidth) return;
+      if (document.hidden || canvas.hidden || !canvas.clientWidth) return;
       if (fresh.length) signals = signalsFor(fresh, field, ink);
       // Static for reduced motion. Otherwise share the short walk loop, then
       // stop repainting entirely once the signal has faded.
-      still = document.body.classList.contains('plain') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      still = document.body.classList.contains('plain') || reduced.matches;
       if (!before.length || still) {
         if (signals.length) expiry = window.setTimeout(() => {
           clearSignals();
@@ -390,12 +381,22 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
         return draw(1);
       }
       signalStart = performance.now();
+      let nextFrame = signalStart;
+      const settleTime = switched || field.storm || field.room === 'generator' || field.room === 'radio_room' ? 760 : 380;
       function animate(now: number) {
+        if (now < nextFrame) {
+          frame = requestAnimationFrame(animate);
+          return;
+        }
         const elapsed = now-signalStart;
         const t = clamp(elapsed/285,1);
+        settling = clamp(elapsed/settleTime, 1);
         if (elapsed >= 1350) clearSignals();
         draw(t);
-        frame = t<1 || signals.length ? requestAnimationFrame(animate) : 0;
+        // Limit the high-resolution deck to 30 fps in motion and 12 fps for
+        // residual light and signal decay. No animation loop while idle.
+        nextFrame = now + (t < 1 ? 32 : 80);
+        frame = settling<1 || signals.length ? requestAnimationFrame(animate) : 0;
       }
       animate(signalStart);
     },

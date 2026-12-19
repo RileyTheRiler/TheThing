@@ -102,8 +102,6 @@ export function projectField(env: EnvironmentView, player: PlayerView) {
     })));
   function draw(ctx: CanvasRenderingContext2D) {
     ctx.save();
-    ctx.fillStyle = '#010916c7';
-    ctx.fill(fog, 'evenodd');
     for (const door of view.doors) {
       ctx.globalAlpha = lit.has(tileIndex(door.a)) || lit.has(tileIndex(door.b)) ? 1 : .38;
       paintDoor(ctx, door);
@@ -115,7 +113,10 @@ export function projectField(env: EnvironmentView, player: PlayerView) {
     for (const { item, x, y } of tags) tag(ctx, item, x, y);
     ctx.restore();
   }
-  return { view, vision, lit, clues, tracks, tags, draw, doors: player.doors, ended: player.ended,
+  const radio = player.station.readings.radio;
+  return { view, vision, fog, lit, clues, tracks, tags, draw, doors: player.doors, ended: player.ended,
+    storm: player.station.stormActive, localTemp: player.localTemp, room: player.player.room,
+    radio: radio?.turn === player.turn ? radio.value : undefined,
     restrained: new Set(player.crew.filter(m => m.inSight && m.restrained).map(m => m.id)) };
 }
 
