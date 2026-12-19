@@ -1,11 +1,11 @@
 # NOW — The Sick Rose (U.S. Outpost 31)
 
-**Status:** Milestones 2–10 simulation (`M2`–`M10`, PRs #299, #300, #302, M10) and Station Watch M3–M10 UI (PRs #295–#297, #301, #303 timeline, #304 Vercel Vite, #305 guided tutorial, #306 first-watch live guidance & Incident IDs, #307 M10 death reports & hypothermia alerts) merged on `main`.
+**Status:** Milestones 2–10 simulation (`M2`–`M10`, PRs #299, #300, #302, M10), Station Watch M3–M10 UI (PRs #295–#297, #301, #303–#307), and overhead pixel-art renderer (`codex/overhead-m10`: canvas deck, crew/room sprites, CRT toggle, optional music) merged on `main`.
 **Stack:** Vite + TypeScript + Vitest + Playwright (Chromium) | **Save Schema:** **v7** (v1–v6 migrate cleanly) | **Legacy:** Frozen Python reference excluded via `.ignore`/`.claudeignore`.
 
 ## Verified Baseline
 - `npm run typecheck` (`tsconfig.sim.json` headless + full `tsconfig.json`): PASS | `npm run build`: PASS
-- `npm test` (225/225 unit tests + 13,000 pinned Monte Carlo games, 0 stalls): PASS | `npm run test:e2e` (40/40 Playwright): PASS
+- `npm test` (225/225 unit tests + 13,000 pinned Monte Carlo games, 0 stalls): PASS | `npm run test:e2e` (44/44 Playwright): PASS
 - Balance changes must update `PINNED_WINS` in `tests/sim/monte_carlo.test.ts` and this table together:
 ```text
 batch                                  win%  avgT  p50  p90   dead  assim  frozen  tied  heli+/- stall
@@ -26,8 +26,9 @@ preset hard / fair+social+rescue      12.3%  23.2   19   43  41.1%  40.6%    5.9
 
 ## Current Modules on `main`
 - `src/sim/`: 20×20 map, 10 rooms, 12 vents, thermal decay & hypothermia warnings/outlook, 8 crew, Mulberry32 + `resolve2d6`, blood test (`bloodTest.ts`), forensics (`forensics.ts`), spoiler-free `PlayerView` + `buildEvidenceReceipt` + public `deathReports` (`perception.ts`), social trust/restraint/solo restraint/mutiny (`social.ts`), adaptive Things (`adversary.ts`), station fuel/radio/blizzards (`station.ts`), radio rescue/`getAvailableActions`/`getEndgameReport`/`DIFFICULTY_PRESETS` (`gameloop.ts`), headless balance harness (`harness.ts`), save/load v7 (`save.ts`), `engine.ts`, `bot.ts`.
-- `index.html`, `src/ui/`: 1982 CRT terminal (`getPlayerView()`, ranked receipts, `T` timeline + crew trace & same-turn context, `#death-report` & `#hypothermia` M10 alerts, 16-step guided tour + live `#guidance` (`guided`/`hints`/`off`, gradual reading reveal, post-test Hints only), `Incident ID` under collapsible `#incident-options`, `INTERROGATE`/`ACCUSE`/`RELEASE`, `#gauges` + `F`/`U`/`R`/`P`/`K` via `getAvailableActions`, presets + Adaptive override, `getEndgameReport`, v7 save/load, recovery, mobile layout, 6-page manual).
-- `tests/sim/`, `tests/e2e/`: 225 Vitest tests (18 files) + 40 Playwright E2E tests (`crt.spec.ts`, `station-watch.spec.ts`, `timeline.spec.ts`, `tutorial.spec.ts`, `m10-death-hypothermia.spec.ts`).
+- `index.html`, `src/ui/`: Overhead pixel-art station renderer (`deck.ts`, `quarters.png`/`plant.png`/`parkas.png`, camera tracking, `#display` Overhead/CRT toggle, power-outage lighting, canvas crew-file click, `music.ts`) + 1982 CRT terminal (`getPlayerView()`, ranked receipts, `T` timeline, `#death-report` & `#hypothermia` M10 alerts, 16-step guided tour + live `#guidance`, `Incident ID`, social/station actions via `getAvailableActions`, presets + Adaptive override, `getEndgameReport`, v7 save/load, recovery, mobile layout, 6-page manual).
+- `tests/sim/`, `tests/e2e/`: 225 Vitest tests (18 files) + 44 Playwright E2E tests (`crt.spec.ts`, `station-watch.spec.ts`, `timeline.spec.ts`, `tutorial.spec.ts`, `m10-death-hypothermia.spec.ts`, `overhead.spec.ts`).
 
 ## Next Up
-- **Playtesting:** Playtest the first watch and M10 watch alerts end-to-end (death reports, hypothermia countdown/lethal alert, live guidance, gradual readings reveal, Incident IDs, mobile layout) and capture feedback for the next scoped pass.
+- **Claude (`src/sim/`, `tests/sim/`):** Finish & commit `feat/environment-sim` (branched cleanly off `codex/overhead-m10`), bump save schema/migrations if persisted fields change, keep `PlayerView` spoiler-free, and re-pin Monte Carlo baselines if win rates shift.
+- **ChatGPT (`index.html`, `src/ui/`):** Graphical follow-up pass (tablet `761–950px` `#deck` flex height, mobile `#display` 44px touch target, compress ~9 MB PNG atlases, update tutorial/guidance overhead copy, front-to-back `hits` lookup in `deck.ts`; optional single-file HTML if `file://` standalone launch is required) + wire `feat/environment-sim` visuals once merged.
