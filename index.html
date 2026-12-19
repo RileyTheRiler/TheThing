@@ -6,6 +6,7 @@
   <title>The Sick Rose • U.S. Outpost 31</title>
   <link rel="stylesheet" href="/src/ui/crt.css">
   <link rel="stylesheet" href="/src/ui/notebook.css">
+  <link rel="stylesheet" href="/src/ui/plan.css">
   <script type="module" src="/src/ui/main.ts"></script>
 </head>
 <body>
@@ -60,12 +61,15 @@
   </div>
   <div class="panels">
     <section class="map">
-      <h2 class="deck-head"><button id="display" aria-controls="deck grid">Overhead</button><span id="location"></span><b id="vitals" title="MacReady health"></b>
+      <h2 class="deck-head"><button id="display" aria-controls="deck grid">Overhead</button><button id="overview" aria-haspopup="dialog" aria-controls="station-plan" aria-keyshortcuts="Z" title="Station plan · no turn"><kbd>Z</kbd> Plan</button><span id="location"></span><b id="vitals" title="MacReady health"></b>
         <button id="return-player" hidden aria-label="Return to MacReady" title="Follow player · no turn">↩ You</button>
         <span id="field-status"></span><span id="split-mood"></span>
         <button id="layout" aria-pressed="false">Split view</button>
       </h2>
       <canvas id="deck" hidden role="img" aria-label="Overhead station view"></canvas>
+      <button id="plan-inset" hidden aria-label="Open station plan" aria-haspopup="dialog" aria-controls="station-plan" title="Expand station plan">
+        <b>Plan ↗</b><svg class="diagram" aria-hidden="true"></svg>
+      </button>
       <div id="grid" role="img" aria-label="Outpost 31, 20 by 20"></div>
       <div class="scan"><select id="sector" aria-label="Inspect room"></select><span id="scan"></span><span id="map-reference" hidden role="status"></span><span id="route-readout"></span>
         <button id="traces" aria-haspopup="dialog" aria-controls="field-report">Traces</button>
@@ -253,6 +257,34 @@
   </div>
   <footer><button id="pick">Select target</button><button data-close autofocus>Close file</button></footer>
 </dialog>
+<dialog id="station-plan" aria-labelledby="plan-title">
+  <h2 id="plan-title">Station plan <span id="plan-time"></span></h2>
+  <div id="plan-body">
+    <div id="plan-plot">
+      <div id="plan-board">
+        <svg class="diagram" aria-hidden="true"></svg>
+        <div id="plan-rooms" role="group" aria-label="Inspect room"></div>
+      </div>
+      <div class="plan-key">
+        <span><b class="here">■</b> You</span><span>● In sight</span><span>○ Last seen</span>
+        <span><b class="trace-key">◆</b> Trace</span><span><b class="vent-key">+</b> Vent</span><span><b class="visited-key"></b> Visited</span>
+      </div>
+    </div>
+    <div id="plan-panel">
+      <div class="plan-address">
+        <select id="plan-zone" aria-label="Station sector" autofocus></select>
+        <button id="plan-locate">On map</button>
+      </div>
+      <div id="plan-report" role="region" aria-label="Sector report" tabindex="0">
+        <div id="plan-status" role="status"></div>
+        <div id="plan-contents"></div>
+      </div>
+    </div>
+  </div>
+  <footer><button id="plan-home">Your sector</button><button id="plan-pin" aria-pressed="false">Pin inset</button>
+    <span>Inspect only · no turn</span><button data-close>Close</button>
+  </footer>
+</dialog>
 <dialog id="notebook" aria-labelledby="notebook-title">
   <h2 id="notebook-title">Field notebook <span id="book-stamp"></span></h2>
   <div id="book-tools">
@@ -374,6 +406,7 @@
     <article hidden>
       <h3>Keyboard shortcuts</h3>
       <dl>
+        <dt>Z</dt><dd>Station plan and vent links</dd>
         <dt>J</dt><dd>Notebook, watch list and comparison</dd>
         <dt>Arrows / N S E W</dt><dd>Move</dd>
         <dt>V</dt><dd>Jump to selected vent</dd>

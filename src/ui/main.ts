@@ -10,6 +10,7 @@ import type { Action, Coord, CrewId, EndReason } from '../sim/types';
 import type { PlayerAction } from '../sim/environment';
 import { createSources, evidenceLabel, locationRecord, sourceOf } from './dossier';
 import { createNotebook } from './notebook';
+import { createPlan } from './plan';
 import { createDeck } from './deck';
 import { portrait } from './cast';
 import { station } from './station';
@@ -213,6 +214,18 @@ for (const room of ROOMS) {
   grid.append(outline);
   sector.add(new Option(room.name, room.id));
 }
+
+const plan = createPlan(() => ({
+  view, visible: watch.environment.visibleTiles,
+  exits: available.flatMap(({ action }) => action.type === 'VENT_MOVE' ? [VENT_BY_ID[action.destVentId]!.coord] : []),
+}), locateRecord, room => {
+  if (document.body.dataset.view) views[0]!.click();
+  reference = undefined;
+  sector.value = room;
+  inspect();
+  follow.focus({ preventScroll: true });
+  grid.closest('section')!.scrollIntoView({ block: 'nearest' });
+});
 
 const drawSills = createSchematic(grid);
 const drawFieldControls = createFieldControls(controls, dispatch, reviewTimeline, locateRecord);
@@ -454,6 +467,7 @@ function render() {
   show('phase', test.targetId ? `${dossier(test.targetId).name} / ${test.phase}` : test.phase);
 
   available = getAvailableActions(view);
+  plan.update();
   const nearby = new Set<CrewId>();
   const exits: HTMLOptionElement[] = [];
   for (const { action } of available) {
@@ -679,6 +693,10 @@ document.addEventListener('keydown', event => {
   }
   if (event.key.toLowerCase() === 'm') {
     byId('menu').click();
+    return;
+  }
+  if (event.key.toLowerCase() === 'z') {
+    plan.show();
     return;
   }
   if (event.key.toLowerCase() === 'j') {
