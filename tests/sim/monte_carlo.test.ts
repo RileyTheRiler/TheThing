@@ -12,6 +12,9 @@ import {
 declare const console: { log(...args: unknown[]): void };
 
 const RUNS = 1000;
+// Explicit per-batch budget: one 1,000-game batch can exceed Vitest's 5s default on a
+// loaded machine. Applied per test so global test configuration stays untouched.
+const BATCH_TIMEOUT_MS = 30_000;
 
 // Balance envelope. Milestone 1 baseline (500 runs) was 25.4% human wins, 29.0 avg turns.
 const MIN_WIN_RATE = 0.15;
@@ -101,7 +104,7 @@ describe(`Monte Carlo balance harness (${RUNS} seeded bot games per mode)`, () =
       if (spec.label === 'classic / fair+social+rescue') {
         expect(r.details.RESCUE_CONTAMINATED).toBeGreaterThan(0);
       }
-    });
+    }, BATCH_TIMEOUT_MS);
   }
 
   it('difficulty presets are ordered easy > normal > hard, with no stalls', () => {
@@ -121,7 +124,7 @@ describe(`Monte Carlo balance harness (${RUNS} seeded bot games per mode)`, () =
     }
     // Normal is the standard classic game under the same bot.
     expect(normal!.wins).toBe(PINNED_WINS['classic / fair+social+rescue']);
-  }, 60_000);
+  }, 3 * BATCH_TIMEOUT_MS); // three 1,000-game batches
 
   it('prints the balance table', () => {
     expect(results.length).toBe(STANDARD_MATRIX.length + 3);
