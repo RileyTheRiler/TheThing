@@ -204,12 +204,18 @@ test.describe('Environment UI — doors, fog, footprints, evidence, visibility, 
     const openLuma = await canvasMeanLuma(page);
     expect(openLuma).toBeGreaterThan(closedLuma);
 
-    // Crew File distinguishes 'Out of reach' (in sight, distant) from 'Unavailable' (unseen) and 'Select' (in reach).
+    // Crew File distinguishes 'In sight · Out of reach' (in sight, distant) from 'Unavailable' (unseen) and 'Select' (in reach).
     await page.locator('#crew-childs').click();
     await expect(page.locator('#file')).toBeVisible();
     await expect(page.locator('#pick')).toBeDisabled();
-    await expect(page.locator('#pick')).toHaveText('Out of reach');
+    await expect(page.locator('#pick')).toHaveText('In sight · Out of reach');
     await page.keyboard.press('Escape');
+
+    // Also confirm #target select omits Childs (in sight, out of reach) and Garry (unseen), while including Norris (in reach).
+    const targetOptions = await page.locator('#target option').evaluateAll((opts) => opts.map((o) => o.getAttribute('value')));
+    expect(targetOptions).toContain('norris');
+    expect(targetOptions).not.toContain('childs');
+    expect(targetOptions).not.toContain('garry');
 
     await page.locator('#crew-garry').click();
     await expect(page.locator('#pick')).toBeDisabled();
@@ -238,8 +244,9 @@ test.describe('Environment UI — doors, fog, footprints, evidence, visibility, 
 
     const state = buildEnvironmentState();
     state.environment.doors.rec_e = 'OPEN';
-    // Two visible prints (fresh snow at 11,7; older blood at 9,7) + one unseen print in Kennel (2,17).
+    // Three visible prints (MacReady's own at 10,6; fresh snow at 11,7; older blood at 9,7) + one unseen print in Kennel (2,17).
     state.environment.footprints = [
+      { x: 10, y: 6, turn: 6, dir: 'S', tread: 'BOOT', makerId: 'macready' },
       { x: 11, y: 7, turn: 6, dir: 'E', tread: 'SNOW', makerId: 'childs' },
       { x: 9, y: 7, turn: 4, dir: 'W', tread: 'BLOOD', makerId: 'norris' },
       { x: 2, y: 17, turn: 6, dir: 'N', tread: 'BOOT', makerId: 'garry' },
@@ -256,26 +263,33 @@ test.describe('Environment UI — doors, fog, footprints, evidence, visibility, 
 
     await loadState(page, state);
 
-    // Traces button counts only visible footprints (2) + discovered evidence (2) = 4.
+    // Traces button counts only visible footprints (3) + discovered evidence (2) = 5.
     const tracesBtn = page.locator('#traces');
     await expect(tracesBtn).toBeVisible();
-    await expect(tracesBtn).toHaveText('Traces · 4');
+    await expect(tracesBtn).toHaveText('Traces · 5');
 
-    // Open Field Report and verify evidence states, track details, and zero maker/undiscovered leaks.
+    // Open Field Report and verify evidence states, track ownership (Yours vs Unknown), and zero maker/undiscovered leaks.
     await tracesBtn.click();
     const report = page.locator('#field-report');
     await expect(report).toBeVisible();
     await expect(report).toContainText('Turn 06');
-    await expect(report).toContainText('In sight · 10,08');
+    await expect(report).toContainText('tampering · 10,08');
+    await expect(report).toContainText('In sight');
     await expect(report).toContainText('Fresh tool marks on the bulkhead.');
-    await expect(report).toContainText('Remembered · 02,02');
+    await expect(report).toContainText('blood · 02,02');
+    await expect(report).toContainText('Remembered');
     await expect(report).toContainText('Dark smear by the infirmary cot.');
     await expect(report).not.toContainText('Secret storage grate ajar.');
 
-    await expect(report).toContainText('11,07 → SNOW');
-    await expect(report).toContainText('Just now');
-    await expect(report).toContainText('09,07 ← BLOOD');
-    await expect(report).toContainText('2 turns ago');
+    const myTrackRow = report.locator('.tread', { hasText: '10,06 ↓ BOOT' });
+    const snowTrackRow = report.locator('.tread', { hasText: '11,07 → SNOW' });
+    const bloodTrackRow = report.locator('.tread', { hasText: '09,07 ← BLOOD' });
+    await expect(myTrackRow).toContainText('Yours');
+    await expect(myTrackRow).toContainText('Just now');
+    await expect(snowTrackRow).toContainText('Unknown');
+    await expect(snowTrackRow).toContainText('Just now');
+    await expect(bloodTrackRow).toContainText('Unknown');
+    await expect(bloodTrackRow).toContainText('2 turns ago');
     // Unseen Kennel print and hidden maker names must not appear.
     await expect(report).not.toContainText('02,17');
     await expect(report).not.toContainText(/Childs|Norris|Garry|makerId/i);
@@ -283,11 +297,12 @@ test.describe('Environment UI — doors, fog, footprints, evidence, visibility, 
     await report.getByRole('button', { name: 'Back to map' }).click();
     await expect(report).toBeHidden();
 
-    // Switch to CRT map and verify exact markers: ◆ visible evidence, ◇ remembered, arrows w/ freshness opacity.
+    // Switch to CRT map and verify exact markers: ◆ visible evidence, ◇ remembered, mine vs unknown track classes, and freshness opacity.
     await page.locator('#display').click();
     const visibleEvCell = page.locator('#grid > span').nth(tileIndex({ x: 10, y: 8 }));
     const rememberedEvCell = page.locator('#grid > span').nth(tileIndex({ x: 2, y: 2 }));
     const undiscoveredEvCell = page.locator('#grid > span').nth(tileIndex({ x: 17, y: 2 }));
+    const myPrintCell = page.locator('#grid > span').nth(tileIndex({ x: 10, y: 6 }));
     const freshPrintCell = page.locator('#grid > span').nth(tileIndex({ x: 11, y: 7 }));
     const olderPrintCell = page.locator('#grid > span').nth(tileIndex({ x: 9, y: 7 }));
 
@@ -298,7 +313,13 @@ test.describe('Environment UI — doors, fog, footprints, evidence, visibility, 
     await expect(undiscoveredEvCell).not.toHaveClass(/\bclue\b/);
     await expect(undiscoveredEvCell).not.toHaveText(/[◆◇]/);
 
+    await expect(myPrintCell).toHaveClass(/\btrack\b/);
+    await expect(myPrintCell).toHaveClass(/\bmine\b/);
+    await expect(myPrintCell).toHaveText('↓');
+    await expect(freshPrintCell).toHaveClass(/\btrack\b/);
+    await expect(freshPrintCell).not.toHaveClass(/\bmine\b/);
     await expect(freshPrintCell).toHaveText('→');
+    await expect(olderPrintCell).toHaveClass(/\btrack\b/);
     await expect(olderPrintCell).toHaveText('←');
     const freshOpacity = Number(await freshPrintCell.evaluate((el) => getComputedStyle(el).opacity));
     const olderOpacity = Number(await olderPrintCell.evaluate((el) => getComputedStyle(el).opacity));
@@ -367,6 +388,73 @@ test.describe('Environment UI — doors, fog, footprints, evidence, visibility, 
     await report.getByRole('button', { name: 'Back to map' }).click();
     await expect(report).toBeHidden();
 
+    expect(errors).toEqual([]);
+  });
+
+  test('annotates v9 physical clues and PHYSICAL contradictions in Crew Files with ranked evidence receipts', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.goto('/');
+    await waitForOverhead(page);
+
+    const state = buildEnvironmentState();
+    state.forensics.physical = [
+      {
+        turn: 5,
+        crewId: 'norris',
+        room: null,
+        kind: 'SNOW_TRACKS',
+        placedTurn: 4,
+        placedRoom: 'hangar',
+        evidenceId: null,
+        detail: 'Norris tracks fresh Kennel/Hangar snow into the corridors from the Hangar.',
+      },
+      {
+        turn: 6,
+        crewId: 'norris',
+        room: 'rec_room',
+        kind: 'VENT_EXIT',
+        placedTurn: 6,
+        placedRoom: 'rec_room',
+        evidenceId: 1,
+        detail: 'Norris climbs out of the vent grate in the Rec Room.',
+      },
+    ];
+    state.forensics.contradictions.push({
+      turn: 6,
+      kind: 'PHYSICAL',
+      aboutTurn: 4,
+      crewIds: ['norris'],
+      message: 'Norris claims the Lab on turn 4, but their snowy tracks lead in from the Hangar.',
+    });
+    await loadState(page, state);
+
+    await page.locator('#crew-norris').click();
+    await expect(page.locator('#file')).toBeVisible();
+    await expect(page.locator('#forensics')).toBeVisible();
+
+    const items = page.locator('#records > li');
+    await expect(items).toHaveCount(3);
+
+    // Ranked by severity: CONTRADICTION (3) -> PHYSICAL (2) -> TRACKS (0).
+    await expect(items.nth(0)).toHaveAttribute('data-kind', 'CONTRADICTION');
+    await expect(items.nth(0)).toContainText('T06 · +25 · PHYSICAL CONTRADICTION');
+    await expect(items.nth(0)).toContainText('Norris claims the Lab on turn 4, but their snowy tracks lead in from the Hangar.');
+
+    await expect(items.nth(1)).toHaveAttribute('data-kind', 'PHYSICAL');
+    await expect(items.nth(1)).toContainText('T06 · +25 · PHYSICAL / VENT EXIT · Rec Room T06');
+    await expect(items.nth(1)).toContainText('Norris climbs out of the vent grate in the Rec Room.');
+
+    await expect(items.nth(2)).toHaveAttribute('data-kind', 'TRACKS');
+    await expect(items.nth(2)).toContainText('T05 · 0 · TRACKS / SNOW TRACKS · Hangar T04');
+    await expect(items.nth(2)).toContainText('Norris tracks fresh Kennel/Hangar snow into the corridors from the Hangar.');
+
+    // Crew file never leaks hidden infection flags.
+    await expect(page.locator('#file')).not.toContainText(/infected|makerId/i);
+    await page.keyboard.press('Escape');
     expect(errors).toEqual([]);
   });
 });
