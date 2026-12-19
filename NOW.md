@@ -5,7 +5,7 @@
 
 ## Verified Baseline
 - `node scripts/check-pr-guardrails.mjs` (doc limits, zero-spend, PR ownership): PASS | `npm run typecheck` (`tsconfig.sim.json` + full): PASS | `npm run build`: PASS
-- `npm test` (275/275 unit tests + 13,000 pinned Monte Carlo games, 0 stalls): PASS | `npm run test:e2e` (49/49 Playwright): PASS
+- `npm test` (276/276 unit tests + 13,000 pinned Monte Carlo games, 0 stalls): PASS | `npm run test:e2e` (49/49 Playwright): PASS
 - Balance changes must update `PINNED_WINS` in `tests/sim/monte_carlo.test.ts` and this table together:
 ```text
 batch                                  win%  avgT  p50  p90   dead  assim  frozen  tied  heli+/- stall
@@ -27,7 +27,7 @@ preset hard / fair+social+rescue      11.5%  21.6   17   37  44.9%  34.8%    8.6
 ## Current Modules on `main`
 - `src/sim/`: 20×20 map w/ walls/20 doorways/furniture (`map.ts`), environment sim (`environment.ts`: doors, shortest-path BFS, line-of-sight, footprints, physical evidence, `ENVIRONMENT.md`), thermal decay & hypothermia outlook, 8 crew, Mulberry32 + `resolve2d6`, blood test, forensics (`forensics.ts`: alibis, contradictions incl. `PHYSICAL`, public `PhysicalClues`), spoiler-free `PlayerView` + `doors` + `evidence` + `tracks` + `inReach` + `deathReports` + `PHYSICAL`/`TRACKS` receipts (`perception.ts`), social trust/restraint/mutiny, adaptive Things w/ endgame hunt, station fuel/radio/blizzards/rescue, balance harness, save/load v9 (`save.ts`), `engine.ts`, `bot.ts` (evidence detours, opt-in `trails`, 1-HP door-lock tactics).
 - `index.html`, `src/ui/`: World-focused overhead pixel-art station (`deck.ts`, `station.ts`, `traces.ts`, `field.ts`, wide/split `#layout` HUD + `#field-status`, walls/furniture/doors `#door-actions` + CRT `.sill`, LOS fog, footprints, `◆`/`◇` evidence markers, `#traces`/`#field-report` dialog, `inReach` targeting, directional walk/idle sprites, 8 portraits, WebP atlases, footsteps & adaptive WebAudio `music.ts`, blizzard/power lighting, `#display` CRT toggle) + 1982 CRT terminal (`getPlayerView()`, ranked receipts, `T` timeline, M10 alerts, 16-step tour + `#guidance`, `Incident ID`, presets + Adaptive override, v9 save/load, mobile layout, 6-page manual).
-- `tests/sim/`, `tests/e2e/`, `scripts/`, `notes/`: 275 Vitest tests (20 files) + 49 Playwright E2E tests (`crt.spec.ts`, `station-watch.spec.ts`, `timeline.spec.ts`, `tutorial.spec.ts`, `m10-death-hypothermia.spec.ts`, `overhead.spec.ts`, `environment-ui.spec.ts`), `check-zero-spend.mjs`, `check-pr-guardrails.mjs` (`.github/workflows/pr-check.yml`), and per-role notes (`claude.md`, `chatgpt.md` w/ locked Style Guide, `integrator.md`).
+- `tests/sim/`, `tests/e2e/`, `scripts/`, `notes/`: 276 Vitest tests (21 files) + 49 Playwright E2E tests (`crt.spec.ts`, `station-watch.spec.ts`, `timeline.spec.ts`, `tutorial.spec.ts`, `m10-death-hypothermia.spec.ts`, `overhead.spec.ts`, `environment-ui.spec.ts`), `check-zero-spend.mjs`, `check-pr-guardrails.mjs` (`.github/workflows/pr-check.yml`), and per-role notes (`claude.md`, `chatgpt.md` w/ locked Style Guide, `integrator.md`).
 
 ## Next Up
 - **ChatGPT (`index.html`, `src/ui/`):** Surface Environmental Forensics v9 additions (`crew[i].physicalClues`, `PHYSICAL` contradictions, `PHYSICAL` / `TRACKS` receipts, and `PlayerView.tracks` `mine` boot distinction) in Crew Files, Field Report, and overlays strictly from `PlayerView`.
