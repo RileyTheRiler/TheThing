@@ -8,6 +8,7 @@ import {
 import type { Action, Coord, CrewId, EndReason } from '../sim/types';
 
 import type { PlayerAction } from '../sim/environment';
+import { createSources, sourceOf } from './dossier';
 import { createDeck, coats } from './deck';
 import { station } from './station';
 import { projectField } from './traces';
@@ -45,7 +46,19 @@ const filter = byId('filter') as HTMLSelectElement;
 const logChannels = createChannels(byId('log-channels'), log, () => drawLog());
 const records = byId('records');
 const reports = byId('reports');
-const fileChannels = createChannels(byId('file-channels'), byId('file-content'), drawFileLog);
+const fileChannels = createChannels(byId('file-channels'), byId('file-content'), () => {
+  sources.select();
+  drawFileLog();
+});
+const sources = createSources(byId('file-sources'), records, () => {
+  fileChannels.select('ALL');
+  drawFileLog();
+  const heading = byId('receipt-heading');
+  const paper = heading.closest('.paper')!;
+  if (paper.getBoundingClientRect().bottom - heading.getBoundingClientRect().top < 120) {
+    byId('history').scrollIntoView({ block: 'start' });
+  }
+});
 let fileEntries: Entry[] = [];
 const menu = byId('station-menu') as HTMLDialogElement;
 const file = byId('file') as HTMLDialogElement;
@@ -171,7 +184,11 @@ for (const room of ROOMS) {
 }
 
 const drawSills = createSchematic(grid);
-const drawFieldControls = createFieldControls(controls, dispatch);
+const drawFieldControls = createFieldControls(controls, dispatch, id => {
+  timeline.show(undefined, 'ALL', id);
+  reviewed = true;
+  coach();
+});
 sector.add(new Option('Follow player', ''), 0);
 sector.selectedIndex = 0;
 sector.onchange = inspect;
@@ -203,7 +220,7 @@ function drawMap() {
   const field = projectField(watch.environment, view);
   deck.update(visible, view.player.pos, field, recent);
   drawSills(field);
-  drawFieldControls(view);
+  drawFieldControls(view, watch.lines);
   for (const { cell, pos, vent, furniture, doors } of cells) {
     const index = tileIndex(pos);
     const clues = field.clues.get(index);
@@ -593,6 +610,12 @@ for (const tab of views) {
 // Keep public context that isn't part of the ranked receipt.
 function concerns(entry: Entry, member: CrewDossier) {
   if (entry.type === 'CONTRADICTION') return false;
+  if (entry.subjectId === member.id) {
+    if (entry.type === 'INTERROGATE' && member.statements.some(s =>
+      s.turn === entry.turn && entry.message === member.name + ': ' + s.text)) return false;
+    if (entry.type === 'TELL' && member.tells.some(t =>
+      t.turn === entry.turn && entry.message.endsWith(t.detail))) return false;
+  }
   if (entry.type === 'OBSERVE' && entry.channel === 'PHYSICAL' && member.physicalClues.some(
     c => c.turn === entry.turn && c.detail === entry.message,
   )) return false;
@@ -640,14 +663,16 @@ function drawDeathReport(id: CrewId) {
 
 function drawFileLog() {
   const category = fileChannels.value;
+  show('receipt-heading', sources.title);
   for (const item of records.querySelectorAll('li')) {
-    item.hidden = category !== 'ALL' && item.dataset.channel !== category;
+    item.hidden = sources.value ? item.dataset.source !== sources.value
+      : category !== 'ALL' && item.dataset.channel !== category;
   }
   records.scrollTop = 0;
   const receipt = records.querySelector('li:not([hidden])');
   byId('forensics').hidden = !receipt;
   reports.replaceChildren();
-  const entries = fileEntries.filter(fileChannels.matches);
+  const entries = sources.value ? [] : fileEntries.filter(fileChannels.matches);
   reports.hidden = !entries.length && !!receipt;
   if (entries.length) print(reports, entries);
   else if (!receipt) reports.textContent = category === 'ALL' ? 'No reports on file.' : 'No matching transmissions.';
@@ -676,19 +701,27 @@ function openFile(id: CrewId, category: Selection = 'ALL') {
     const item = document.createElement('li');
     const stamp = document.createElement('b');
     item.dataset.kind = evidence.kind;
+    item.dataset.source = sourceOf[evidence.kind];
     const weight = evidence.weight > 0 ? `+${evidence.weight}` : String(evidence.weight);
     stamp.textContent = `T${pad(evidence.turn)} · ${weight} · ${evidenceLabel(member, evidence)}`;
     const conflict = evidence.kind === 'CONTRADICTION' && member.contradictions.find(
-      c => c.kind === 'PHYSICAL' && c.turn === evidence.turn && evidence.text === `${c.kind}: ${c.message}`,
+      c => c.turn === evidence.turn && evidence.text === `${c.kind}: ${c.message}`,
     );
-    if (conflict) {
-      stamp.textContent = `T${pad(evidence.turn)} · ${weight} · PHYSICAL CONTRADICTION`;
-    }
-    item.dataset.channel = conflict || evidence.kind === 'PHYSICAL' || evidence.kind === 'TRACKS'
+    const physical = conflict && conflict.kind === 'PHYSICAL';
+    if (physical) stamp.textContent = `T${pad(evidence.turn)} · ${weight} · PHYSICAL CONTRADICTION`;
+    item.dataset.channel = physical || evidence.kind === 'PHYSICAL' || evidence.kind === 'TRACKS'
       || evidence.kind === 'BLOOD_TEST_RESULT' ? 'PHYSICAL' : 'SOCIAL';
-    item.append(stamp, document.createElement('br'), conflict ? conflict.message : evidence.text);
+    item.append(stamp);
+    if (conflict) {
+      const badge = document.createElement('span');
+      badge.dataset.conflict = conflict.kind;
+      badge.textContent = conflict.kind + ' / T' + pad(conflict.aboutTurn);
+      item.append(badge);
+    }
+    item.append(document.createElement('br'), conflict ? conflict.message : evidence.text);
     records.append(item);
   }
+  sources.populate(member);
   byId('file-channels').hidden = !fileEntries.length && !records.childElementCount;
   notes.value = watch.notes.get(id)?.text ?? '';
   flag.checked = watch.notes.get(id)?.flagged ?? false;
@@ -715,7 +748,7 @@ function openFile(id: CrewId, category: Selection = 'ALL') {
     target.focus();
   };
   file.showModal();
-  file.scrollTop = 0;
+  file.scrollTop = file.querySelector('.paper')!.scrollTop = 0;
   drawFileLog();
 }
 

@@ -193,6 +193,9 @@
       <select id="timeline-kind">
         <option value="">All records</option>
         <option>Evidence</option>
+        <option value="social-alerts">Social / Alerts</option>
+        <option value="physical-doors">Physical / Doors</option>
+        <option value="EVIDENCE_FOUND">Discoveries</option>
         <option value="INTERROGATE">Questioning</option>
         <option value="CONTRADICTION">Contradictions</option>
         <option value="blood">Blood tests</option>
@@ -202,6 +205,7 @@
       </select>
     </label>
     <button id="timeline-reset">Reset filters</button>
+    <div class="channels" id="timeline-kinds" role="group" aria-label="Quick record types"></div>
   </div>
   <div class="timeline-summary">
     <div class="channels" id="timeline-channels" role="group" aria-label="Timeline categories"></div>
@@ -216,16 +220,17 @@
     <div class="personnel"><div id="portrait" aria-hidden="true"></div>
       <div><h3 id="bio"></h3><p id="last"></p></div>
     </div>
+    <div id="file-sources" role="group" aria-label="Filter receipt by source"></div>
     <section id="death-report" hidden aria-labelledby="death-title"></section>
     <div id="history">
-      <div class="file-log-heading"><h3>Watch log</h3><button id="trace" aria-haspopup="dialog" aria-controls="timeline">View timeline</button></div>
+      <div class="file-log-heading"><h3>Watch log</h3><button id="trace" aria-haspopup="dialog" aria-controls="timeline">View in timeline</button></div>
       <div class="channels" id="file-channels" role="group" aria-label="Watch log categories"></div>
       <div id="file-content">
-        <div id="forensics" hidden><h3>Evidence receipt</h3><ol id="records" tabindex="0"></ol></div>
+        <div id="forensics" hidden><h3 id="receipt-heading">Evidence receipt</h3><ol id="records" tabindex="0"></ol></div>
         <div id="reports" tabindex="0"></div>
       </div>
     </div>
-    <label for="notes">Private notes · this watch</label>
+    <h3><label for="notes">Watch notes</label></h3>
     <textarea id="notes" rows="3" maxlength="800"></textarea>
     <label><input type="checkbox" id="flag"> Mark for follow-up (*)</label>
   </div>
@@ -246,7 +251,8 @@
 </dialog>
 <dialog id="field-report" aria-labelledby="field-heading">
   <h2 id="field-heading">Field report <span id="field-turn"></span></h2>
-  <div class="paper" tabindex="0"></div>
+  <div class="channels" id="trace-filters" role="group" aria-label="Field report filters"></div>
+  <div class="paper" id="trace-records" tabindex="0"></div>
   <footer><button autofocus>Back to map</button></footer>
 </dialog>
 <dialog id="guide" aria-labelledby="guide-title">

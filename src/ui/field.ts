@@ -3,7 +3,8 @@ import { directionToward, getRoomNameAt, tileIndex } from '../sim/map';
 import type { PlayerView } from '../sim/perception';
 import type { Coord, Direction } from '../sim/types';
 import { station } from './station';
-import { pad, position } from './watch';
+import { quickFilters } from './channels';
+import { pad, position, type Entry } from './watch';
 import type { Field } from './traces';
 
 export const arrows: Record<Direction, string> = { N: '↑', S: '↓', W: '←', E: '→' };
@@ -42,27 +43,55 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = '') {
   return item;
 }
 
-function fieldReport() {
+type Discover = (id: number) => void;
+function fieldReport(discover: Discover) {
   const button = document.querySelector<HTMLButtonElement>('#traces')!;
   const panel = document.querySelector<HTMLDialogElement>('#field-report')!;
   const body = panel.querySelector<HTMLElement>('.paper')!;
   const turn = panel.querySelector('#field-turn')!;
-  panel.querySelector('button')!.onclick = () => panel.close();
+  panel.querySelector<HTMLButtonElement>('footer button')!.onclick = () => panel.close();
 
-  function show(env: PlayerView) {
-    turn.textContent = 'Turn ' + pad(env.turn);
-    body.replaceChildren(node('h3', 'Physical evidence'));
+  let env: PlayerView;
+  let lines: readonly Entry[];
+  const sync = quickFilters(panel.querySelector('#trace-filters')!, body, {
+    all: 'All', evidence: 'Evidence', unknown: 'Unknown tracks', mine: 'Your tracks',
+  }, draw);
+  function draw(filter: string) {
+    sync(filter);
+    body.replaceChildren();
+    body.scrollTop = 0;
+    if (filter === 'all' || filter === 'evidence') drawEvidence();
+    if (filter !== 'evidence') drawTracks(filter);
+    if (filter === 'all') drawKey();
+  }
+  function drawEvidence() {
+    body.append(node('h3', 'Physical evidence'));
     if (!env.evidence.length) body.append(node('p', 'No physical evidence found.'));
     for (const item of env.evidence) {
       const row = node('p');
       const state = item.visibleNow ? 'In sight' : 'Remembered';
       const kind = item.kind.replaceAll('_', ' ').toLowerCase();
       row.append(node('b', kind + ' · ' + position(item)), node('span', state), node('br'), item.detail);
+      const found = lines.find(line => line.event?.evidenceId === item.id);
+      if (found) {
+        const link = node('button', 'Timeline · T' + pad(found.turn));
+        link.dataset.discovery = String(item.id);
+        link.setAttribute('aria-haspopup', 'dialog');
+        link.setAttribute('aria-controls', 'timeline');
+        link.onclick = () => {
+          panel.close();
+          discover(item.id);
+        };
+        row.append(link);
+      }
       body.append(row);
     }
-    body.append(node('h3', 'Visible tracks'));
-    if (!env.tracks.length) body.append(node('p', 'No prints in sight.'));
-    for (const print of [...env.tracks].reverse()) {
+  }
+  function drawTracks(filter: string) {
+    body.append(node('h3', filter === 'all' ? 'Visible tracks' : filter === 'mine' ? 'Your tracks' : 'Unknown tracks'));
+    const tracks = env.tracks.filter(print => filter === 'all' || print.mine === (filter === 'mine'));
+    if (!tracks.length) body.append(node('p', 'No prints in sight.'));
+    for (const print of tracks.reverse()) {
       const age = print.age ? print.age + (print.age === 1 ? ' turn ago' : ' turns ago') : 'Just now';
       const row = node('div');
       row.className = 'tread';
@@ -70,30 +99,37 @@ function fieldReport() {
         node('span', print.mine ? 'Yours' : 'Unknown'), node('span', getRoomNameAt(print)), node('span', age));
       body.append(row);
     }
+  }
+  function drawKey() {
     body.append(node('h3', 'Reading the floor'),
       node('p', 'A ring on the deck or an underlined arrow on the CRT marks your own prints. Prints point in the direction of travel and fade with age. A bright diamond marks evidence you can see. An empty diamond marks a location you remember.'),
       node('p', 'Amber stripes mark closed doors. Walk through one or open it to see beyond. Green lights mark an open door. Unlock a red padlock before crossing. A broken door stays open.'));
-    panel.showModal();
-    panel.scrollTop = body.scrollTop = 0;
   }
 
-  return (env: PlayerView) => {
+  return (view: PlayerView, entries: readonly Entry[]) => {
+    env = view;
+    lines = entries;
     const count = env.tracks.length + env.evidence.length;
     button.textContent = count ? 'Traces · ' + count : 'Traces';
-    button.onclick = () => show(env);
+    button.onclick = () => {
+      turn.textContent = 'Turn ' + pad(env.turn);
+      draw('all');
+      panel.showModal();
+      panel.scrollTop = body.scrollTop = 0;
+    };
     button.title = env.evidence.length + ' evidence markers / ' + env.tracks.length + ' visible prints';
   };
 }
 
 // This panel never synthesizes a command from a door's state. Each button
 // dispatches the exact option the simulation supplied for this turn.
-export function createFieldControls(controls: HTMLFieldSetElement, dispatch: (action: DoorAction) => void) {
-  const report = fieldReport();
+export function createFieldControls(controls: HTMLFieldSetElement, dispatch: (action: DoorAction) => void, discover: Discover) {
+  const report = fieldReport(discover);
   const doors = controls.querySelector<HTMLElement>('#door-actions')!;
   const movement = controls.querySelectorAll<HTMLButtonElement>('.directions button');
 
-  return (view: PlayerView) => {
-    report(view);
+  return (view: PlayerView, lines: readonly Entry[]) => {
+    report(view, lines);
     const active = document.activeElement;
     const focused = active instanceof HTMLButtonElement && doors.contains(active) ? active.dataset.door : undefined;
     doors.replaceChildren();
