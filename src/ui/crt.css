@@ -985,9 +985,23 @@ body:has(#tutorial[open]) #expand-readings { display: none }
 }
 
 /* Declassified watch. Keep transport fixed while either record scrolls. */
-#reconstruct { width: 100%; margin-bottom: 18px; font-weight: bold; letter-spacing: .05em }
+#report { width: min(96%, 655px) }
+#watch-course { border-left: 3px solid var(--ink); color: var(--bright); padding-left: 10px; font-size: 13px }
+.report-tools { display: flex; gap: 6px; margin-bottom: 15px; font-size: 13px }
+#reconstruct { flex: 1; font-weight: bold; letter-spacing: .04em; background: var(--ink); color: var(--bg) }
+#reconstruct:is(:hover,:focus-visible) { background: var(--bright) }
+#fates button { background: none; border: 0; border-bottom: 1px dotted var(--dim); padding: 0 4px; color: var(--bright) }
+#fates button::after { content: ' ↗' }
+#fates button:is(:hover,:focus-visible) { color: var(--bg); background: var(--bright) }
+#report footer { gap: 6px }
+@media (max-width: 570px) {
+  #report footer button { flex: 1; padding-inline: 3px; font-size: 12px }
+  #report .paper { font-size: 13px; padding: 10px }
+  #report :is(th, td) { padding-inline: 2px }
+  .report-tools { font-size: 12px }
+}
 #reconstruction[open] {
-  width: min(94%, 920px); height: min(91dvh, 680px);
+  width: min(96%, 1160px); height: min(92dvh, 790px);
   display: grid; grid-template-rows: auto auto auto auto minmax(0,1fr) auto;
   grid-template-columns: minmax(0,1fr);
 }
@@ -1000,8 +1014,22 @@ body:has(#tutorial[open]) #expand-readings { display: none }
 .recon-controls button { white-space: nowrap }
 .recon-transport { font-size: 13px; background: var(--fill) }
 .recon-track { flex: 1; min-width: 0; position: relative }
+#recon-jump { flex: 1; min-width: 0; text-overflow: ellipsis; width: 0 }
+.recon-key { display: grid; gap: 7px; line-height: 1; font-size: 11px }
+.recon-key span + span { color: #9addf5 }
+#reconstruction[data-layer=known] .recon-key :last-child,
+#reconstruction[data-layer=truth] .recon-key :first-child { visibility: hidden }
 #recon-marks { position: absolute; inset: 0 9px; pointer-events: none }
-#recon-marks i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--dim) }
+#recon-marks i { position: absolute; top: 0; bottom: 0; width: 3px; transform: translateX(-50%) }
+#recon-marks span { position: absolute; width: 100%; bottom: calc(50% + 6px); background: var(--ink) }
+#recon-marks .actual-bar { top: calc(50% + 6px); background: #9addf5 }
+#recon-marks .change .actual-bar { background: #ff977b }
+#recon-marks .change .actual-bar::after {
+  content: ''; position: absolute; bottom: -2px; left: -2px; width: 7px; height: 7px;
+  transform: rotate(45deg); background: #ff977b;
+}
+#recon-legend b, #recon-content [data-conversion] b { color: #ff977b }
+#recon-content [data-conversion] { border-left: 3px solid #ff977b; background: #2d110d; color: #ffcfb9 }
 #recon-slider {
   position: relative; margin: 0; padding: 0; border: 0; display: block;
   width: 100%; height: 44px; accent-color: var(--ink); cursor: ew-resize; background: transparent;
@@ -1030,18 +1058,33 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   grid-column: 1 / -1; display: flex; gap: 14px; align-items: center;
   margin: 0; padding: 10px 12px; border: 1px dashed var(--line); font-size: 13px;
 }
-#recon-fix svg { flex: none; width: 94px; border: 1px solid var(--line) }
+#recon-fix svg { flex: none; width: 145px; border: 1px solid var(--line) }
+#recon-fix figcaption div { margin-top: 6px; color: #ffc3ac }
 #recon-fix span { display: block; margin: 4px 0 }
 #recon-fix span::before { content: '■ '; color: #ffae42 }
 #recon-content #recon-fix b { color: var(--bright) }
 #recon-lessons { grid-column: 1 / -1; border: 1px dashed var(--line) }
 #recon-lessons summary { cursor: pointer; font-weight: bold }
 #reconstruction footer { align-items: center; font-size: 13px; gap: 6px }
+@media (min-width: 925px) and (min-height: 481px) {
+  #recon-content:has(#recon-fix:not([hidden])) { grid-template-columns: repeat(2, minmax(0, 1fr)) 220px }
+  #recon-content:has(#recon-truth[hidden]):has(#recon-fix:not([hidden])) { grid-template-columns: minmax(0,1fr) 220px }
+  #recon-fix { grid-column: -2 / -1; grid-row: 1; display: grid; padding: 10px }
+  #recon-fix svg { width: 100% }
+}
+@media (max-width: 840px) and (min-height: 481px) {
+  .recon-controls { gap: 5px; padding: 5px 7px }
+  #recon-layers { flex-basis: 100% }
+  #recon-layers button { flex: 1 }
+  #recon-scope, #recon-jump { padding-inline: 2px }
+}
 @media (max-width: 640px) {
   #recon-content { grid-template-columns: minmax(0,1fr); font-size: 14px; gap: 8px; padding: 8px }
   .recon-controls, .recon-transport, #recon-stamp, #reconstruction footer { padding: 5px 7px; gap: 5px }
-  #recon-layers, #recon-scope { flex: 1 0 100%; min-width: 0 }
-  #recon-layers button { padding: 3px; flex: auto; white-space: normal; border-radius: 6px }
+  #recon-scope, #recon-jump { font-size: 12px; min-width: 0 }
+  #recon-layers { flex: 1 0 100%; min-width: 0 }
+  .recon-key { font-size: 9px; gap: 9px }
+  #recon-layers button { padding: 3px; flex: auto; white-space: normal }
   #recon-stamp { font-size: 12px }
   #recon-content section div, #recon-content p, #recon-content h3 { padding: 6px 8px }
   #recon-fix { padding: 7px; gap: 8px; font-size: 12px }
@@ -1051,15 +1094,16 @@ body:has(#tutorial[open]) #expand-readings { display: none }
 }
 @media (max-height: 480px) and (min-width: 480px) {
   #reconstruction[open] {
+    height: 98dvh; max-height: 98dvh;
     grid-template-columns: 165px minmax(0,1fr);
     grid-template-rows: auto auto auto minmax(0,1fr) auto;
   }
   #reconstruction-title, .recon-transport, #recon-stamp { grid-column: 1 / -1 }
   .recon-controls, .recon-transport, #recon-stamp, #reconstruction footer { padding: 3px 6px; gap: 4px }
   .recon-controls { grid-area: 4 / 1; align-content: start; overflow-y: auto; border: 0 }
-  #recon-scope, #recon-layers { width: 100%; font-size: 11px; padding-inline: 0 }
+  #recon-scope, #recon-layers, #recon-jump { flex: 1 0 100%; max-width: 100%; width: 100%; font-size: 11px; padding-inline: 0 }
   #recon-layers { display: grid; grid-template-columns: 44px 1fr; gap: 4px }
-  #recon-layers button { padding: 2px; white-space: normal; border-radius: 6px }
+  #recon-layers button { padding: 2px; white-space: normal }
   #recon-layers [data-filter=truth] { grid-column: 1 / -1 }
   #recon-fix svg { width: 64px }
   #recon-content { grid-area: 4 / 2 / 6 / 3; padding: 4px; font-size: 13px; gap: 6px }
@@ -1068,8 +1112,35 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   #reconstruction footer span { display: none }
   #reconstruction footer button { flex: 1 }
 }
-@media (max-height: 360px) and (min-width: 480px) {
+@media (max-height: 380px) and (min-width: 480px) {
   #recon-layers { grid-template-columns: 44px 1fr 1fr; gap: 3px }
   #recon-layers button { line-height: 1.1 }
   #recon-layers [data-filter=truth] { grid-column: auto }
 }
+
+#recon-content button[data-near] {
+  width: 100%; display: block; border: 0; border-top: 1px dashed var(--line); text-align: left;
+  font-size: 12px; padding: 9px 12px; text-transform: uppercase;
+}
+#recon-content section .archive-summary {
+  padding: 6px 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 2px 10px; font-size: 13px;
+}
+#recon-fix .reported-room {
+  stroke: #ff987f; stroke-width: .18; fill: #632519; opacity: 1; stroke-dasharray: .55 .23;
+}
+#recon-fix .room-note { color: #ff987f; font-weight: bold }
+#recon-fix figcaption { font-size: 12px }
+#recon-layers button { border-radius: 0 }
+@media (max-width: 450px) {
+  #reconstruction[open] { width: 98vw; height: 97dvh; max-height: 97dvh; max-width: 98vw }
+  #recon-prev span, #recon-next span { display: none }
+  #recon-layers button { font-size: 11px }
+}
+#recon-truth .earlier {
+  display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; margin: 12px 0 0;
+  padding-top: 9px; border-top: 1px dashed #ac7565; text-transform: uppercase;
+}
+.earlier strong { flex-basis: 100%; color: #ffbfaa }
+.earlier button { padding-inline: 6px; font-size: 12px; background: var(--case, #201111); color: #ffcfba; border-color: #eb9f85 }
+.earlier button:is(:focus-visible, :hover) { background: #ffcfba; color: #210e08 }

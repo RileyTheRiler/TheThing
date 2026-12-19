@@ -20,6 +20,7 @@ import { sampleChange, type SampleChange } from './sample';
 import { createInstrument } from './instrument';
 import { createScore } from './music';
 import { createReplay } from './replay';
+import { course, saveTranscript } from './archive';
 import { createTimeline } from './timeline';
 import { createChannels, type Selection } from './channels';
 import { createTutorial } from './tutorial';
@@ -89,9 +90,14 @@ const locate = byId('locate') as HTMLButtonElement;
 const follow = byId('return-player');
 let reference: MapReference | undefined;
 const replay = createReplay();
-byId('reconstruct').onclick = () => {
+function reconstruct(turn = 0) {
   const data = watch.reconstruction;
-  if (data) replay.show(data);
+  if (data) replay.show(data, turn);
+}
+byId('reconstruct').onclick = () => reconstruct();
+byId('export-watch').onclick = () => {
+  const data = watch.reconstruction;
+  if (data) saveTranscript(data);
 };
 const timeline = createTimeline(() => watch, openFile);
 const notebook = createNotebook(
@@ -912,8 +918,10 @@ const endings: Record<EndReason, [string, string]> = {
   TURN_LIMIT: ['Watch expired', 'Time ran out before you could clear the outpost. Containment remains unconfirmed.'],
 };
 function incident() {
-  const result = watch.report;
-  if (!result) return;
+  const data = watch.reconstruction;
+  if (!data) return;
+  const result = data.report;
+  show('watch-course', course(data));
   const { endReason, endDetail, stats, crew } = result;
   const [title, message] = endings[endReason];
   show('verdict', title);
@@ -932,7 +940,18 @@ function incident() {
     const row = fates.insertRow();
     row.insertCell().textContent = member.name;
     row.insertCell().textContent = member.wasThing ? 'Thing' : 'Human';
-    row.insertCell().textContent = member.infectedOnTurn === null ? '—' : `T${pad(member.infectedOnTurn)}`;
+    const at = member.infectedOnTurn;
+    const cell = row.insertCell();
+    if (at === null) cell.textContent = '—';
+    else {
+      const link = document.createElement('button');
+      link.textContent = 'T' + pad(at);
+      link.dataset.identity = member.id;
+      link.setAttribute('aria-label', 'Review ' + member.name + ' at T' + pad(at));
+      link.title = at ? 'Review identity change' : 'Review opening identity';
+      link.onclick = () => reconstruct(at);
+      cell.append(link);
+    }
     row.insertCell().textContent = !member.alive ? 'Dead' : member.restrained ? 'Bound' : 'Alive';
   }
   byId('highlights').replaceChildren();
@@ -945,8 +964,17 @@ function incident() {
 }
 byId('review').onclick = incident;
 byId('replay').onclick = () => {
+  if (!view.ended) return;
   report.close();
   initialize(start(watch.seed, watch.preset, watch.mode));
+};
+byId('new-watch').onclick = () => {
+  if (!view.ended) return;
+  report.close();
+  seed.value = '';
+  difficulty.value = watch.preset;
+  adaptive.checked = watch.mode === 'adaptive';
+  form.requestSubmit();
 };
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-close]')) {
   button.onclick = () => button.closest('dialog')!.close();
@@ -1102,7 +1130,7 @@ function initialize(nextWatch: typeof watch) {
   reviewed = false;
   difficulty.value = watch.preset;
   show('preset', watch.preset);
-  for (const id of ['verdict', 'rescue-verdict', 'dispatch', 'summary', 'score', 'results', 'fates', 'highlights']) {
+  for (const id of ['verdict', 'rescue-verdict', 'dispatch', 'summary', 'score', 'results', 'watch-course', 'fates', 'highlights']) {
     byId(id).replaceChildren();
   }
   adaptive.checked = watch.mode === 'adaptive';

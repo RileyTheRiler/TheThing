@@ -37,7 +37,7 @@ export function plot(svg: SVGSVGElement, data: Diagram) {
   for (const room of rooms) {
     const visited = data.visits?.[room.id] !== undefined;
     out.append(shape('rect', 'room-shell' + (visited ? ' visited' : ''), {
-      x: room.x1, y: room.y1, width: room.x2-room.x1+1, height: room.y2-room.y1+1,
+      'data-zone': room.id, x: room.x1, y: room.y1, width: room.x2-room.x1+1, height: room.y2-room.y1+1,
     }));
   }
   if (data.visible?.length) {
