@@ -2,12 +2,16 @@ import { buildEvidenceReceipt, type CrewDossier, type EvidenceReceiptItem, type 
 import { DIFFICULTY_PRESETS, getAvailableActions, type DifficultyName } from '../sim/gameloop';
 import { WIRE_READY_TEMP } from '../sim/bloodTest';
 import {
-  MAP_HEIGHT, MAP_WIDTH, ROOMS, VENTS, VENT_BY_ID,
+  tileIndex, VENT_BY_ID,
   getRoomIdAt, getRoomNameAt, getVentAt,
 } from '../sim/map';
 import type { Action, Coord, CrewId, EndReason } from '../sim/types';
 
+import type { PlayerAction } from '../sim/environment';
 import { createDeck, coats } from './deck';
+import { station } from './station';
+import { projectField } from './traces';
+import { arrows as trackArrows, createFieldControls, createSchematic } from './field';
 import { createScore } from './music';
 import { createTimeline } from './timeline';
 import { createTutorial } from './tutorial';
@@ -141,11 +145,14 @@ function symbol(member: CrewDossier) {
   return member.id === 'copper' ? 'Co' : member.id === 'childs' ? 'Ch' : member.name[0]!;
 }
 
+const { width: MAP_WIDTH, height: MAP_HEIGHT, rooms: ROOMS, vents: VENTS } = station;
 const cells = Array.from({ length: MAP_WIDTH * MAP_HEIGHT }, (_, i) => {
   const pos = { x: i % MAP_WIDTH, y: Math.floor(i / MAP_WIDTH) };
   const cell = document.createElement('span');
   grid.append(cell);
-  return { cell, pos, vent: getVentAt(pos) };
+  const furniture = station.furniture.find(f => tileIndex(f) === i);
+  const doors = station.doors.filter(d => tileIndex(d.a) === i || tileIndex(d.b) === i);
+  return { cell, pos, vent: getVentAt(pos), furniture, doors };
 });
 for (const room of ROOMS) {
   const outline = document.createElement('div');
@@ -156,6 +163,8 @@ for (const room of ROOMS) {
   sector.add(new Option(room.name, room.id));
 }
 
+const drawSills = createSchematic(grid);
+const drawFieldControls = createFieldControls(controls, dispatch);
 sector.add(new Option('Follow player', ''), 0);
 sector.selectedIndex = 0;
 sector.onchange = inspect;
@@ -172,7 +181,7 @@ function inspect() {
   const local = !room || room.id === view.player.room;
   const visit = room && view.roomVisits[room.id];
   const inside = (p: Coord) => room ? getRoomIdAt(p) === room.id : position(p) === position(pos);
-  const names = view.crew.filter(m => m.alive && m.pos && inside(m.pos)).map(m => m.name);
+  const names = view.crew.filter(m => m.alive && m.inSight && m.pos && inside(m.pos)).map(m => m.name);
   const vents = VENTS.filter(v => inside(v.coord)).map(v => position(v.coord));
   for (const outline of grid.querySelectorAll<HTMLElement>('[data-room]')) {
     outline.classList.toggle('scanned', outline.dataset.room === room?.id);
@@ -184,18 +193,34 @@ function inspect() {
 
 function drawMap() {
   const visible = view.crew.filter(m => m.alive && m.inSight);
-  deck.update(visible, view.player.pos, view.powerOn);
-  for (const { cell, pos, vent } of cells) {
+  const field = projectField(watch.environment);
+  deck.update(visible, view.player.pos, field);
+  drawSills(field);
+  drawFieldControls(view, field.view);
+  for (const { cell, pos, vent, furniture, doors } of cells) {
+    const index = tileIndex(pos);
+    const clues = field.clues.get(index);
+    const tracks = field.tracks.get(index);
+    const track = tracks?.at(-1);
     const here = visible.filter(m => m.pos?.x === pos.x && m.pos.y === pos.y);
     const names = here.map(m => m.name);
+    if (furniture) names.push(furniture.label);
+    for (const door of doors) names.push(door.name + ' ' + view.doors[door.id]);
+    for (const print of tracks ?? []) names.push(print.tread + ' ' + print.dir);
+    for (const clue of clues ?? []) names.push((clue.visibleNow ? '' : 'Remembered · ') + clue.detail);
     cell.title = [position(pos), getRoomNameAt(pos), ...(vent ? ['Vent'] : []), ...names].join(' / ');
     cell.className = vent ? 'vent' : '';
+    if (!field.lit.has(index)) cell.classList.add('fog');
+    if (clues) cell.classList.add('clue');
     if (here.length) cell.classList.add('occupied');
     if (here.some(m => m.isPlayer)) cell.classList.add('player');
     const markers = here.map(symbol).join('');
     if (markers.length > 1) cell.classList.add('compact');
     if (markers.length > 2) cell.classList.add('stack');
-    cell.textContent = markers || (vent ? '+' : '.');
+    const evidence = clues?.[0];
+    cell.style.opacity = track && !markers && !vent && !evidence ? String(track.freshness) : '';
+    cell.textContent = markers || (evidence ? (evidence.visibleNow ? '◆' : '◇')
+      : vent ? '+' : furniture ? '#' : track ? trackArrows[track.dir] : '.');
   }
 }
 
@@ -426,11 +451,11 @@ function drawLog(offset = 0) {
 }
 filter.onchange = () => drawLog();
 
-function dispatch(action: Action) {
+function dispatch(action: PlayerAction) {
   if (view.ended) return;
   const offset = watch.lines.length;
   view = watch.advance(action);
-  if (action.type === 'MOVE' || action.type === 'VENT_MOVE') sector.value = '';
+  if (action.type === 'MOVE' || action.type === 'VENT_MOVE' || action.type === 'DOOR') sector.value = '';
   recent = watch.lines.slice(offset);
   observed ||= action.type === 'OBSERVE';
   questioned ||= action.type === 'INTERROGATE';
@@ -440,6 +465,7 @@ function dispatch(action: Action) {
     ?? recent.find(e => e.type === 'TELL')
     ?? recent.find(e => e.type === 'BLOOD_TEST_RESULT')
     ?? recent.find(e => e.category === 'Alerts')
+    ?? recent.find(e => action.type === 'DOOR' && e.type === 'DOOR')
     ?? recent.find(e => e.category === 'Evidence');
   const result = (priority ?? recent[0])?.message
     ?? (action.type === 'OBSERVE' ? 'Observation complete. Check the crew file for evidence.' : 'Turn complete.');
@@ -449,7 +475,7 @@ function dispatch(action: Action) {
   if (view.ended) incident();
 }
 
-for (const button of controls.querySelectorAll('button')) {
+for (const button of controls.querySelectorAll<HTMLButtonElement>('button[data-key]')) {
   const key = button.dataset.key!;
   buttons.set(key, button);
   if (!button.closest('.directions')) {
@@ -465,6 +491,8 @@ for (const button of controls.querySelectorAll('button')) {
 
 const guide = byId('guide') as HTMLDialogElement;
 const pages = [...guide.querySelectorAll('article')];
+pages[0]!.querySelector('p')!.textContent =
+  'You wear the orange parka. Move with the arrow keys. Walls and furniture (#) block your path. Walk through a striped door or open it to see beyond. Tap crew for files. Select Traces to review footprints and physical evidence.';
 const back = byId('back') as HTMLButtonElement;
 const next = byId('next');
 let page = 0;
@@ -526,7 +554,9 @@ document.addEventListener('keydown', event => {
   if (key === 'g') form.requestSubmit();
   else if (buttons.has(key)) {
     event.preventDefault();
-    buttons.get(key)!.click();
+    const button = buttons.get(key)!;
+    if (!view.ended && button.disabled && button.title) show('receipt', 'Blocked / ' + button.title);
+    else button.click();
   }
 });
 
@@ -629,7 +659,8 @@ function openFile(id: CrewId) {
     coach();
   };
   pick.disabled = view.ended || ![...target.options].some(option => option.value === id);
-  pick.textContent = pick.disabled ? 'Unavailable' : 'Select ' + member.name;
+  const distant = member.alive && !member.isPlayer && member.inSight && !member.inReach;
+  pick.textContent = !pick.disabled ? 'Select ' + member.name : distant ? 'Out of reach' : 'Unavailable';
   pick.onclick = () => {
     target.value = id;
     guideAction();
