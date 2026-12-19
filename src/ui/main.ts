@@ -1,4 +1,4 @@
-import { buildEvidenceReceipt, type CrewDossier, type EvidenceReceiptItem, type Reading } from '../sim/perception';
+import { buildEvidenceReceipt, type CrewDossier, type Reading } from '../sim/perception';
 import { DIFFICULTY_PRESETS, getAvailableActions, type DifficultyName } from '../sim/gameloop';
 import { WIRE_READY_TEMP } from '../sim/bloodTest';
 import {
@@ -8,7 +8,8 @@ import {
 import type { Action, Coord, CrewId, EndReason } from '../sim/types';
 
 import type { PlayerAction } from '../sim/environment';
-import { createSources, sourceOf } from './dossier';
+import { createSources, evidenceLabel, locationRecord, sourceOf } from './dossier';
+import { createNotebook } from './notebook';
 import { createDeck } from './deck';
 import { portrait } from './cast';
 import { station } from './station';
@@ -91,6 +92,19 @@ byId('reconstruct').onclick = () => {
   if (data) replay.show(data);
 };
 const timeline = createTimeline(() => watch, openFile);
+const notebook = createNotebook(
+  () => ({ view, seed: watch.seed, lines: watch.lines, notes: watch.notes, target: target.value }),
+  {
+    file(id, edit) {
+      openFile(id);
+      if (edit) notes.focus();
+    },
+    map: locateRecord,
+    turn: turn => reviewTimeline({ turn }),
+    flag: (id, value) => updateNote(id, watch.notes.get(id)?.text ?? '', value),
+  },
+);
+byId('journal').onclick = notebook.show;
 const guidance = byId('guidance');
 const mode = byId('guidance-mode') as HTMLSelectElement;
 const tryAction = byId('try-action');
@@ -115,7 +129,7 @@ function setGuidance(value: string) {
   coach();
 }
 
-function reviewTimeline(link?: number | 'latest') {
+function reviewTimeline(link?: number | 'latest' | { turn: number }) {
   // A direct link must work even when the radio is on another channel.
   timeline.show(undefined, link === undefined ? logChannels.value : 'ALL', link);
   reviewed = true;
@@ -204,6 +218,7 @@ const drawSills = createSchematic(grid);
 const drawFieldControls = createFieldControls(controls, dispatch, reviewTimeline, locateRecord);
 
 function locateRecord(record: MapReference) {
+  notebook.close();
   if (document.body.dataset.view) views[0]!.click();
   sector.value = '';
   reference = record;
@@ -666,6 +681,10 @@ document.addEventListener('keydown', event => {
     byId('menu').click();
     return;
   }
+  if (event.key.toLowerCase() === 'j') {
+    notebook.show();
+    return;
+  }
   if (event.key.toLowerCase() === 't') {
     reviewTimeline();
     return;
@@ -688,6 +707,7 @@ document.addEventListener('keydown', event => {
 byId('theme').onclick = () => {
   const amber = document.body.classList.toggle('amber');
   byId('theme').setAttribute('aria-pressed', String(amber));
+  show('theme', amber ? 'Green' : 'Amber');
   deck.select(target.value);
 };
 
@@ -714,26 +734,6 @@ function concerns(entry: Entry, member: CrewDossier) {
   )) return false;
   return entry.subjectId === member.id || entry.partnerId === member.id ||
     (entry.type === 'ATTACK' && entry.message.startsWith(member.name + ' '));
-}
-
-function evidenceLabel(member: CrewDossier, item: EvidenceReceiptItem) {
-  if (item.kind === 'PHYSICAL' || item.kind === 'TRACKS') {
-    const clue = member.physicalClues.find(c => c.turn === item.turn && c.detail === item.text);
-    if (clue) {
-      const place = ROOMS.find(room => room.id === clue.placedRoom)?.name ?? 'Corridor';
-      return `${item.kind} / ${clue.kind.replaceAll('_', ' ')} · ${place} T${pad(clue.placedTurn)}`;
-    }
-  }
-  // The receipt omits the tell subtype and the turn a statement describes.
-  if (item.kind === 'TELL') {
-    const tell = member.tells.find(t => t.turn === item.turn && t.detail === item.text);
-    if (tell) return tell.kind.replaceAll('_', ' ');
-  }
-  if (item.kind === 'STATEMENT') {
-    const statement = member.statements.find(s => s.turn === item.turn && s.text === item.text);
-    if (statement) return `Statement about T${pad(statement.aboutTurn)}`;
-  }
-  return item.kind.replaceAll('_', ' ');
 }
 
 function drawDeathReport(id: CrewId) {
@@ -788,10 +788,22 @@ function clearFile() {
   locate.hidden = true;
   locate.textContent = 'Show on map';
 }
-file.onclose = clearFile;
+file.onclose = () => {
+  clearFile();
+  if (!file.open && !timeline.panel.open) notebook.resume();
+};
+timeline.panel.addEventListener('close', () => {
+  if (!timeline.panel.open && !file.open) notebook.resume();
+});
+
+function updateNote(id: CrewId, text: string, flagged: boolean) {
+  if (text || flagged) watch.notes.set(id, { text, flagged });
+  else watch.notes.delete(id);
+  show('crew-' + id, crewLabel(dossier(id)));
+}
 
 function openFile(id: CrewId, category: Selection = 'ALL') {
-  const death = drawDeathReport(id);
+  drawDeathReport(id);
   const member = dossier(id);
   portrait(byId('portrait'), id);
   show('identity', member.name);
@@ -805,11 +817,7 @@ function openFile(id: CrewId, category: Selection = 'ALL') {
     if (test && (member.restrained || member.exposed || !member.alive)) details.push(`Blood T${pad(test.turn)} / ${test.verdict}`);
   }
   show('last', details.join(' · '));
-  const seen = member.lastSeen;
-  const record = death ? { pos: death.location.pos, label: 'Death report T' + pad(death.turn) }
-    : member.inSight && member.pos ? { pos: member.pos, label: 'In sight T' + pad(view.turn) }
-    : seen ? { pos: seen.pos, label: 'Last seen T' + pad(seen.turn) + (seen.searched ? ' · Trail cold' : '') }
-    : undefined;
+  const record = locationRecord(view, member);
   locate.hidden = member.isPlayer || !record;
   locate.onclick = null;
   if (record && !member.isPlayer) {
@@ -851,10 +859,9 @@ function openFile(id: CrewId, category: Selection = 'ALL') {
   byId('file-channels').hidden = !fileEntries.length && !records.childElementCount;
   notes.value = watch.notes.get(id)?.text ?? '';
   flag.checked = watch.notes.get(id)?.flagged ?? false;
-  notes.oninput = flag.onchange = event => {
-    if (notes.value || flag.checked) watch.notes.set(id, { text: notes.value, flagged: flag.checked });
-    else watch.notes.delete(id);
-    if (event.target === flag) show('crew-' + id, crewLabel(member));
+  notes.oninput = flag.onchange = () => {
+    updateNote(id, notes.value, flag.checked);
+    notebook.noteChanged();
   };
   trace.hidden = timeline.panel.open;
   trace.onclick = () => {
@@ -871,6 +878,7 @@ function openFile(id: CrewId, category: Selection = 'ALL') {
     guideAction();
     file.close();
     timeline.panel.close();
+    notebook.close();
     if (document.body.dataset.view) views[0]!.click();
     target.focus();
   };
@@ -1056,6 +1064,7 @@ function initialize(nextWatch: typeof watch) {
   }
   watch = nextWatch;
   clearFile();
+  notebook.clear();
   replay.clear();
   deck.reset();
   view = watch.view;

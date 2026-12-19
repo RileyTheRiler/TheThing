@@ -21,7 +21,7 @@ export const labels: Record<NonNullable<Entry['type']>, string> = {
 
 // A testimony dispute may be filed under two names, even though the public
 // transmission has just one subject. Never guess a speaker from anonymous text.
-function subjects(line: Entry, crew: CrewDossier[]) {
+export function subjects(line: Entry, crew: CrewDossier[]) {
   return crew.filter(member => member.id === line.subjectId || member.id === line.partnerId ||
     (line.type === 'CONTRADICTION' && member.contradictions.some(
       c => c.turn === line.turn && c.message === line.message,
@@ -99,6 +99,7 @@ export function createTimeline(current: () => TimelineSource, openFile: (id: Cre
       if (!rows.some(row => row.hit)) continue;
       const group = document.createElement('div');
       group.className = 'timeline-turn';
+      group.dataset.turn = String(turn);
       const title = document.createElement('h3');
       title.textContent = 'T' + String(turn).padStart(2, '0');
       const events = document.createElement('div');
@@ -132,7 +133,7 @@ export function createTimeline(current: () => TimelineSource, openFile: (id: Cre
     records.scrollTop = 0;
   }
 
-  function show(id?: CrewId, category: Selection = 'ALL', link?: number | 'latest') {
+  function show(id?: CrewId, category: Selection = 'ALL', link?: number | 'latest' | { turn: number }) {
     channels.select(category);
     const { view } = current();
     crew.replaceChildren(new Option('All crew', ''), ...view.crew.map(m => new Option(m.name, m.id)));
@@ -144,7 +145,8 @@ export function createTimeline(current: () => TimelineSource, openFile: (id: Cre
     panel.scrollTop = 0;
     if (link !== undefined) {
       const row = records.querySelector<HTMLElement>(link === 'latest'
-        ? '.timeline-turn h3' : `[data-discovery="${link}"]`);
+        ? '.timeline-turn h3' : typeof link === 'number'
+          ? `[data-discovery="${link}"]` : `.timeline-turn[data-turn="${link.turn}"] h3`);
       if (row) {
         row.tabIndex = -1;
         row.focus();

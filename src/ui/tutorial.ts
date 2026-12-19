@@ -95,7 +95,7 @@ export const STEPS: Step[] = [
   {
     title: 'Terminal menu',
     target: 'header nav',
-    text: 'Station [M] holds the briefing, save and load, display and audio, and the tutorial switch. Walkthrough [?] opens the field manual. Green / Amber changes the phosphor. Tutorial replays this tour.',
+    text: 'Station [M] holds the briefing, save and load, display and audio, and the tutorial switch. Manual [?] opens the field manual. Notebook [J] compares records and notes. Amber changes the phosphor. Tutorial replays this tour.',
   },
   {
     title: 'How to play',

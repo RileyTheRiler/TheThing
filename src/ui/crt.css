@@ -773,6 +773,7 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   .explore #deck { height: clamp(210px, 100dvh - 595px, min(88vw, 440px)); aspect-ratio: auto }
   nav { gap:4px }
   nav button { font-size:11px; padding:2px; white-space:normal }
+  nav kbd { display: none }
 }
 
 @media (max-width: 359px) {

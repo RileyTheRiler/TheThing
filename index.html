@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The Sick Rose • U.S. Outpost 31</title>
   <link rel="stylesheet" href="/src/ui/crt.css">
+  <link rel="stylesheet" href="/src/ui/notebook.css">
   <script type="module" src="/src/ui/main.ts"></script>
 </head>
 <body>
@@ -20,9 +21,10 @@
     </div>
     <nav aria-label="Terminal">
       <button id="menu" aria-haspopup="dialog"><kbd>M</kbd> Station</button>
-      <button id="help" aria-haspopup="dialog" aria-controls="guide"><kbd>?</kbd> Walkthrough</button>
+      <button id="journal" aria-haspopup="dialog" aria-controls="notebook" aria-keyshortcuts="J"><kbd>J</kbd> Notebook</button>
+      <button id="help" aria-haspopup="dialog" aria-controls="guide"><kbd>?</kbd> Manual</button>
       <button id="tutorial-open" aria-haspopup="dialog" aria-controls="tutorial">Tutorial</button>
-      <button id="theme" aria-label="Toggle amber phosphor" aria-pressed="false">Green / Amber</button>
+      <button id="theme" aria-label="Toggle amber phosphor" aria-pressed="false">Amber</button>
     </nav>
   </header>
   <div class="receiver">
@@ -251,6 +253,30 @@
   </div>
   <footer><button id="pick">Select target</button><button data-close autofocus>Close file</button></footer>
 </dialog>
+<dialog id="notebook" aria-labelledby="notebook-title">
+  <h2 id="notebook-title">Field notebook <span id="book-stamp"></span></h2>
+  <div id="book-tools">
+    <div id="book-modes" role="group" aria-label="Notebook pages"></div>
+    <input type="search" id="book-search" aria-label="Search notebook" placeholder="Find a name, note or phrase" autocomplete="off" maxlength="100">
+    <div id="book-pair" hidden>
+      <select id="compare-left" aria-label="Left crew file"></select>
+      <select id="compare-right" aria-label="Right crew file"></select>
+    </div>
+    <div id="book-filters">
+      <select id="book-crew" aria-label="Filter by crew"></select>
+      <select id="book-source" aria-label="Evidence source"></select>
+      <select id="book-turn" aria-label="Recorded turn"></select>
+      <button id="book-order" aria-label="Oldest first" aria-pressed="false">Newest first</button>
+      <button id="book-flagged" aria-pressed="false" hidden>Flagged only</button>
+    </div>
+  </div>
+  <div id="book-rows" role="region" tabindex="0" aria-label="Notebook entries"></div>
+  <footer>
+    <button id="book-reset">Reset</button>
+    <span id="book-count" role="status" aria-atomic="true"></span>
+    <button data-close>Close</button>
+  </footer>
+</dialog>
 <dialog id="report" aria-labelledby="outcome">
   <h2 id="outcome">Incident report</h2>
   <div class="paper">
@@ -348,6 +374,7 @@
     <article hidden>
       <h3>Keyboard shortcuts</h3>
       <dl>
+        <dt>J</dt><dd>Notebook, watch list and comparison</dd>
         <dt>Arrows / N S E W</dt><dd>Move</dd>
         <dt>V</dt><dd>Jump to selected vent</dd>
         <dt>O / X</dt><dd>Observe / attack</dd>
