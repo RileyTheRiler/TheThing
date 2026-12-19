@@ -1,16 +1,26 @@
 import type { EnvironmentView, EvidenceKind, EvidenceView, FootprintView } from '../sim/environment';
 import { tileIndex } from '../sim/map';
+import type { PlayerView } from '../sim/perception';
 import type { Direction } from '../sim/types';
 import { center, paintDoor, station, tile } from './station';
 
 const heading: Record<Direction, number> = { N: 0, E: Math.PI/2, S: Math.PI, W: -Math.PI/2 };
 const ink = { BOOT: '#c6a378', SNOW: '#e0fbff', BLOOD: '#ff5e55' };
 
-function print(ctx: CanvasRenderingContext2D, mark: FootprintView) {
+type Print = FootprintView & { mine: boolean };
+
+function print(ctx: CanvasRenderingContext2D, mark: Print) {
   ctx.save();
   ctx.translate(center(mark.x), center(mark.y));
   ctx.rotate(heading[mark.dir]);
   ctx.globalAlpha = mark.freshness;
+  if (mark.mine) {
+    ctx.strokeStyle = '#94ffb5';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 29, 0, 2*Math.PI);
+    ctx.stroke();
+  }
   for (const side of [-1, 1]) {
     // Staggered soles with toes pointing in the travel direction.
     const x = side*10, y = side*9;
@@ -61,7 +71,12 @@ function tag(ctx: CanvasRenderingContext2D, item: EvidenceView, slot: number) {
 }
 
 // Project just the public snapshot. Build masks on turn changes, not per animation frame.
-export function projectField(view: EnvironmentView) {
+export function projectField(env: EnvironmentView, player: PlayerView) {
+  const view = {
+    ...env,
+    doors: env.doors.map(door => ({ ...door, state: player.doors[door.id]! })),
+    evidence: player.evidence,
+  };
   const lit = new Set(view.visibleTiles.map(tileIndex));
   const vision = new Path2D();
   for (const { x, y } of view.visibleTiles) vision.rect(x * tile, y * tile, tile, tile);
@@ -73,8 +88,12 @@ export function projectField(view: EnvironmentView) {
     if (!clues.has(key)) clues.set(key, []);
     clues.get(key)!.push(item);
   }
-  const tracks = new Map<number, FootprintView>();
-  for (const mark of view.footprints) tracks.set(tileIndex(mark), mark);
+  // Match opacity by age so overlapping prints never inherit another boot's ownership.
+  const opacity = new Map(env.footprints.map(f => [f.age, f.freshness]));
+  const tracks = new Map<number, Print>();
+  for (const mark of player.tracks) {
+    tracks.set(tileIndex(mark), { ...mark, freshness: opacity.get(mark.age) ?? 1 });
+  }
 
   // Show one tag per kind on a tile. The report keeps every discovery.
   const tags = [...clues.values()].map(items =>

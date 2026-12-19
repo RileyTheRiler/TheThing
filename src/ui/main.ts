@@ -193,10 +193,10 @@ function inspect() {
 
 function drawMap() {
   const visible = view.crew.filter(m => m.alive && m.inSight);
-  const field = projectField(watch.environment);
+  const field = projectField(watch.environment, view);
   deck.update(visible, view.player.pos, field);
   drawSills(field);
-  drawFieldControls(view, field.view);
+  drawFieldControls(view);
   for (const { cell, pos, vent, furniture, doors } of cells) {
     const index = tileIndex(pos);
     const clues = field.clues.get(index);
@@ -205,7 +205,7 @@ function drawMap() {
     const names = here.map(m => m.name);
     if (furniture) names.push(furniture.label);
     for (const door of doors) names.push(door.name + ' ' + view.doors[door.id]);
-    if (track) names.push(track.tread + ' ' + track.dir);
+    if (track) names.push((track.mine ? 'Yours · ' : 'Unknown · ') + track.tread + ' ' + track.dir);
     for (const clue of clues ?? []) names.push((clue.visibleNow ? '' : 'Remembered · ') + clue.detail);
     cell.title = [position(pos), getRoomNameAt(pos), ...(vent ? ['Vent'] : []), ...names].join(' / ');
     cell.className = vent ? 'vent' : '';
@@ -213,6 +213,7 @@ function drawMap() {
     if (clues) cell.classList.add('clue');
     if (track && !clues && !here.length && !vent) {
       cell.classList.add('track');
+      if (track.mine) cell.classList.add('mine');
       cell.style.opacity = String(track.freshness);
     } else cell.style.removeProperty('opacity');
     if (here.length) cell.classList.add('occupied');
@@ -582,6 +583,13 @@ function concerns(entry: Entry, member: CrewDossier) {
 }
 
 function evidenceLabel(member: CrewDossier, item: EvidenceReceiptItem) {
+  if (item.kind === 'PHYSICAL' || item.kind === 'TRACKS') {
+    const clue = member.physicalClues.find(c => c.turn === item.turn && c.detail === item.text);
+    if (clue) {
+      const place = ROOMS.find(room => room.id === clue.placedRoom)?.name ?? 'Corridor';
+      return `${item.kind} / ${clue.kind.replaceAll('_', ' ')} · ${place} T${pad(clue.placedTurn)}`;
+    }
+  }
   // The receipt omits the tell subtype and the turn a statement describes.
   if (item.kind === 'TELL') {
     const tell = member.tells.find(t => t.turn === item.turn && t.detail === item.text);
@@ -634,9 +642,16 @@ function openFile(id: CrewId) {
   for (const evidence of buildEvidenceReceipt(member)) {
     const item = document.createElement('li');
     const stamp = document.createElement('b');
+    item.dataset.kind = evidence.kind;
     const weight = evidence.weight > 0 ? `+${evidence.weight}` : String(evidence.weight);
     stamp.textContent = `T${pad(evidence.turn)} · ${weight} · ${evidenceLabel(member, evidence)}`;
-    item.append(stamp, document.createElement('br'), evidence.text);
+    const conflict = evidence.kind === 'CONTRADICTION' && member.contradictions.find(
+      c => c.kind === 'PHYSICAL' && c.turn === evidence.turn && evidence.text === `${c.kind}: ${c.message}`,
+    );
+    if (conflict) {
+      stamp.textContent = `T${pad(evidence.turn)} · ${weight} · PHYSICAL CONTRADICTION`;
+    }
+    item.append(stamp, document.createElement('br'), conflict ? conflict.message : evidence.text);
     records.append(item);
   }
   records.scrollTop = 0;

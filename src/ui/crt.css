@@ -639,6 +639,12 @@ body:has(#tutorial[open]) #expand-readings { display: none }
 #grid [data-room=rec_room]::before { left: 69% }
 #grid [data-room=sleeping_quarters]::before { left: 20%; content: 'Bunks' }
 #grid .track { color: var(--ink) }
+#grid .track.mine { color: var(--bright); text-decoration: underline }
+#records [data-kind="TRACKS"] b { color: var(--dim) }
+#records [data-kind="PHYSICAL"], #records [data-kind="CONTRADICTION"] {
+  border-left: 2px solid var(--bright);
+  padding-left: 8px;
+}
 #grid .fog { opacity: .42 }
 #grid .clue:not(.occupied) { color: var(--bright); font-size: 3.6cqw }
 #grid .sill {
