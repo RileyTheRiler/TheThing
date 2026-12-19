@@ -51,6 +51,32 @@ const glyphs: Record<EvidenceKind, string> = {
 };
 const symbols = new Map(Object.entries(glyphs).map(([kind, path]) => [kind, new Path2D(path)]));
 
+// The discovery itself is public. A field cover has no face, uniform,
+// cause or association with anyone passing through the same square.
+function cover(ctx: CanvasRenderingContext2D, item: EvidenceView) {
+  ctx.save();
+  ctx.translate(center(item.x), center(item.y)+9);
+  ctx.rotate(-.32);
+  ctx.fillStyle = '#000b';
+  ctx.fillRect(-36, -15, 72, 30);
+  ctx.fillStyle = '#919994';
+  ctx.fillRect(-33,-11,66,22);
+  ctx.fillRect(-26,-13,42,26);
+  ctx.fillStyle = '#566169';
+  ctx.fillRect(-32,5,63,6);
+  ctx.fillRect(-28,-4,57,3);
+  ctx.fillStyle = '#c3cbc3';
+  ctx.fillRect(-24,-11,39,3);
+  ctx.fillRect(-28,-1,38,3);
+  for (const x of [-17, 13]) {
+    ctx.fillStyle = '#2c3135';
+    ctx.fillRect(x,-14,6,28);
+    ctx.fillStyle = '#d9b06b';
+    ctx.fillRect(x,-6,6,4);
+  }
+  ctx.restore();
+}
+
 // Small tags sit near the corners so a print, a vent and a person can coexist.
 // An outline is a remembered location, never a report of current activity.
 function tag(ctx: CanvasRenderingContext2D, item: EvidenceView, x: number, y: number) {
@@ -110,6 +136,7 @@ export function projectField(env: EnvironmentView, player: PlayerView) {
     // The view is oldest first. Show the most recent tread on an overlapping tile;
     // the field report retains all visible impressions and their directions.
     for (const mark of tracks.values()) print(ctx, mark);
+    for (const { item } of tags) if (item.kind === 'BODY' && item.visibleNow) cover(ctx, item);
     for (const { item, x, y } of tags) tag(ctx, item, x, y);
     ctx.restore();
   }

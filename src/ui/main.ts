@@ -9,7 +9,8 @@ import type { Action, Coord, CrewId, EndReason } from '../sim/types';
 
 import type { PlayerAction } from '../sim/environment';
 import { createSources, sourceOf } from './dossier';
-import { createDeck, coats } from './deck';
+import { createDeck } from './deck';
+import { portrait } from './cast';
 import { station } from './station';
 import { projectField } from './traces';
 import { arrows as trackArrows, createFieldControls, createSchematic, type MapReference } from './field';
@@ -457,6 +458,12 @@ function dossier(id: CrewId) {
   return view.crew.find(m => m.id === id)!;
 }
 
+const contactFile = byId('contact-file');
+contactFile.onclick = () => {
+  const selected = view.crew.find(m => m.id === target.value);
+  if (selected) openFile(selected.id);
+};
+
 function guideAction() {
   const selected = view.crew.find(m => m.id === target.value);
   deck.select(target.value);
@@ -464,6 +471,11 @@ function guideAction() {
   coach();
   const test = view.bloodTest;
   const person = selected?.name;
+  contactFile.hidden = !selected;
+  contactFile.title = selected ? 'Open ' + selected.name + ' file · no turn' : '';
+  contactFile.setAttribute('aria-label', contactFile.title || 'Selected file');
+  contactFile.style.backgroundPosition = '';
+  if (selected) portrait(contactFile, selected.id);
   const restraint = selected?.restrained ? ' / Restrained' : '';
   show('prompt', view.endReason?.replaceAll('_', ' ') ?? (target.value ? 'In range / ' + person + restraint : 'No crew in range'));
   show('signal', view.ended ? 'Watch closed' : !view.powerOn ? 'Power failure' :
@@ -780,8 +792,7 @@ file.onclose = clearFile;
 function openFile(id: CrewId, category: Selection = 'ALL') {
   const death = drawDeathReport(id);
   const member = dossier(id);
-  const image = coats[id];
-  byId('portrait').style.backgroundPosition = `${image%4 * 100/3}% ${Math.floor(image/4)*100}%`;
+  portrait(byId('portrait'), id);
   show('identity', member.name);
   show('bio', member.role);
   const details = [status(member), whereabouts(member)];

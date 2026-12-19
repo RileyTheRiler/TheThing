@@ -8,12 +8,9 @@ import { paintSignals, signalsFor } from './activity';
 import { nameplates, paintNames, type Plate } from './nameplates';
 import { routeTo, arrows } from './field';
 import { position, type Entry } from './watch';
+import { paintCoat, positionCast, type Actor, type Sprite } from './cast';
 
-export const coats: Record<CrewId, number> = {
-  macready: 0, childs: 1, blair: 2, copper: 3, palmer: 4, fuchs: 5, garry: 6, norris: 7,
-};
 const clamp = (v: number, max: number) => Math.max(0, Math.min(v, max));
-type Actor = Coord & Pick<CrewDossier, 'name' | 'id' | 'exposed' | 'isPlayer'>;
 
 function load(url: URL) {
   const image = new Image();
@@ -29,6 +26,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   let sprites: HTMLCanvasElement;
   let poses: HTMLImageElement[] = [];
   const facing = new Map<CrewId, number>();
+  const previousHeading = new Map<CrewId, number>();
   let crew: Actor[] = [], before: Actor[] = [];
   let player: Coord = {x:0,y:0};
   let field: Field;
@@ -37,6 +35,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   const phosphor = () => getComputedStyle(canvas).getPropertyValue('--ink').trim();
   let ink = phosphor(), target = '';
   let plates: Plate[] = [];
+  let hover: CrewId | undefined;
   let frame = 0, scale = 1, progress = 1;
   let signals: ReturnType<typeof signalsFor> = [];
   const readout = document.getElementById('route-readout')!;
@@ -47,6 +46,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   let settling = 1, switched = false;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   function clearHover() {
+    hover = undefined;
     route = undefined;
     readout.textContent = canvas.title = '';
     canvas.style.cursor = 'default';
@@ -79,7 +79,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     if (document.hidden) stop();
     else draw(1);
   });
-  let hits: (Coord & { actor: Actor; step: boolean })[] = [];
+  let hits: Sprite[] = [];
   toggle.hidden = true;
   function display(active: boolean) {
     panel.classList.toggle('explore', active);
@@ -148,22 +148,17 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     progress = t;
     const {width:w,height:h} = canvas;
     const room = station.rooms.find(r => r.id === sector);
-    const moving = crew.map(actor => {
-      const prior = before.find(a => a.id === actor.id);
-      const dx = actor.x - (prior?.x ?? actor.x), dy = actor.y - (prior?.y ?? actor.y);
-      const step = Math.abs(dx)+Math.abs(dy) === 1;
-      const shift = step ? 1-t : 0;
-      return {actor,x:center(actor.x-dx*shift),y:center(actor.y-dy*shift),step};
-    });
+    const moving = positionCast(crew, before, t);
     const me = moving.find(m => m.actor.isPlayer);
-    const cx = reference ? center(reference.x) : room ? center((room.x1+room.x2)/2) : me?.x ?? center(player.x);
-    const cy = reference ? center(reference.y) : room ? center((room.y1+room.y2)/2) : me?.y ?? center(player.y);
+    const cx = reference ? center(reference.x) : room ? center((room.x1+room.x2)/2) : me?.cx ?? center(player.x);
+    const cy = reference ? center(reference.y) : room ? center((room.y1+room.y2)/2) : me?.cy ?? center(player.y);
     ox = Math.round(clamp(cx-w/2, floor.width-w));
     oy = Math.round(clamp(cy-h/2, floor.height-h));
     ctx.save();
     ctx.translate(-ox,-oy);
     ctx.drawImage(floor,0,0);
-    paintLight(ctx, field, ox, oy, floor, me, angle, settling, switched);
+    const beamHeading = (t < .12 ? previousHeading.get('macready') : undefined) ?? angle;
+    paintLight(ctx, field, ox, oy, floor, me, beamHeading, settling, switched);
     ctx.fillStyle = '#010916c7';
     ctx.fill(field.fog, 'evenodd');
     ctx.save();
@@ -209,52 +204,31 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       ctx.restore();
     }
     ctx.restore();
-    hits = moving.sort((a,b)=>a.y-b.y).map(m => {
-      const a = m.actor;
-      const group = crew.filter(b => b.x === a.x && b.y === a.y);
-      const offset = (group.indexOf(a)-(group.length-1)/2)*Math.min(46,100/group.length);
-      return { x: m.x+offset-ox, y: m.y-oy, actor: a, step: m.step };
-    });
+    hits = moving.sort((a,b) => a.y-b.y).map(m => ({ ...m, x: m.x-ox, y: m.y-oy }));
     const markers = field.tags.map(({ x, y }) => ({
       left: x-ox-17, top: y-oy-17, right: x-ox+17, bottom: y-oy+17,
     }));
+    for (const { coord } of station.vents) {
+      const x = center(coord.x)-ox, y = center(coord.y)-oy;
+      markers.push({ left: x-30, right: x+30, top: y-18, bottom: y+18 });
+    }
     plates = nameplates(ctx, hits, scale, target, markers);
     if (signals.length && t > .55) {
       const age = still ? 0 : clamp((performance.now()-signalStart)/1350, 1);
       const fade = Math.min(1, (1-age)*3);
       paintSignals(ctx, signals, hits, [...plates, ...markers], ox, oy, scale, fade*(t-.55)/.45, age);
     }
-    paintNames(ctx, plates, ink);
-    for (const { x, y, actor: a, step } of hits) {
-      ctx.save();
-      ctx.translate(x,y);
-      ctx.fillStyle = '#000a';
-      ctx.beginPath(); ctx.ellipse(0,33,36,10,0,0,Math.PI*2); ctx.fill();
-      if (a.isPlayer) {
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = '#ffcb65'; ctx.stroke();
+    paintNames(ctx, plates, ink, hover);
+    for (const sprite of hits) {
+      const id = sprite.actor.id;
+      const direction = (t < .12 ? previousHeading.get(id) : undefined) ?? facing.get(id) ?? 0;
+      paintCoat(ctx, sprite, sprites, poses, direction, t, id === target, ink);
+      if (hover === id) {
+        ctx.strokeStyle = '#ecffff';
+        ctx.lineWidth = Math.max(scale, 2);
+        const w = sprite.size*36;
+        ctx.strokeRect(sprite.x-w, sprite.y-2*w, w*2, w*3);
       }
-      const n = coats[a.id], size = sprites.width/4;
-      const heading = facing.get(a.id) ?? 0;
-      const vertical = Math.abs(heading) === Math.PI/2;
-      const walking = step && t < 1;
-      // Reflect the return step. Side profiles alternate standing and extended poses.
-      const phase = walking ? Math.floor(t * 5) : 0;
-      const lift = walking ? 5 * Math.abs(Math.sin(t * Math.PI * 2)) : 0;
-      if (vertical ? phase === 3 : Math.cos(heading) < 0) ctx.scale(-1,1);
-      const resting = vertical && phase % 2 === 0;
-      const pose = resting ? poses[3] : phase % 2 ? poses[vertical ? (heading < 0 ? 1 : 2) : 0] : undefined;
-      if (pose) {
-        const unit = pose.width / 4;
-        const row = Math.floor(n/4) + (resting && heading < 0 ? 2 : 0);
-        const span = resting ? 118 : heading === Math.PI/2 ? 124 : 134;
-        ctx.drawImage(pose, n%4*unit, row*unit, unit, unit,
-          -span/2, -span*.62-lift, span, span);
-      } else {
-        ctx.drawImage(sprites,n%4*size+90,Math.floor(n/4)*size+60,size-180,size-92,
-          -42,-76-lift,84,112);
-      }
-      ctx.restore();
     }
   }
   function hit(event: MouseEvent) {
@@ -271,7 +245,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     for (let i = hits.length - 1; i >= 0; i--) {
       const h = hits[i]!;
       const dx = Math.abs(h.x - x), dy = y - h.y;
-      if (dx < 36 && dy > -72 && dy < 38) return h.actor;
+      if (dx < 33*h.size && dy > -72*h.size && dy < 38*h.size) return h.actor;
       if (dx < pad && Math.abs(dy) < Math.max(pad, 38) && dx*dx + dy*dy < distance) {
         closest = h.actor;
         distance = dx*dx + dy*dy;
@@ -299,6 +273,10 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   canvas.onmousemove = event => {
     const actor = hit(event);
     canvas.title = actor?.name ?? '';
+    if (hover !== actor?.id) {
+      hover = actor?.id;
+      repaint();
+    }
     canvas.style.cursor = actor ? 'pointer' : 'default';
     const to = locate(event);
     if (!actor && route && route.to.x === to.x && route.to.y === to.y) {
@@ -355,13 +333,16 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       hits = [];
       plates = [];
       before = crew;
-      crew = living.flatMap(({id,name,pos,exposed,isPlayer}) => pos ? [{id,name,...pos,exposed,isPlayer}] : []);
+      previousHeading.clear();
+      crew = living.flatMap(({id, name, pos, exposed, isPlayer, hp, maxHp, restrained}) =>
+        pos ? [{id, name, ...pos, exposed, isPlayer, hp, maxHp, restrained}] : []);
       for (const actor of crew) {
         const last = before.find(other => other.id === actor.id);
         if (!last) {
           facing.delete(actor.id);
           continue;
         }
+        previousHeading.set(actor.id, facing.get(actor.id) ?? 0);
         const dx = actor.x-last.x, dy = actor.y-last.y;
         if (Math.abs(dx)+Math.abs(dy) === 1) facing.set(actor.id, Math.atan2(dy,dx));
       }
