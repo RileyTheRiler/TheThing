@@ -521,3 +521,7 @@ body:not(.split,.plain) .explore {
     & #controls .row:nth-of-type(2) [data-key=i]:enabled { grid-area: 1 / 3 }
   }
 }
+
+/* A change on the rescue gauge can be the only new reading this turn. */
+#rescue[data-revised] { color: var(--bg); background: var(--bright); text-shadow: none }
+#bulletin[data-revised] { border-left: 3px solid var(--bright) }

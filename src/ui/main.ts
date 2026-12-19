@@ -443,6 +443,10 @@ function drawStation() {
   byId('weather').classList.toggle('highlight', stormActive);
   show('cargo', carryingFuel ? 'Fuel drum' : 'Nothing');
   show('rescue', rescueEta === null ? 'No call' : `ETA T${pad(rescueEta)}`);
+  const update = watch.revisedEta;
+  byId('rescue').title = update ?? '';
+  byId('rescue').toggleAttribute('data-revised', !!update);
+  byId('bulletin').toggleAttribute('data-revised', !!update);
 }
 
 const shortcuts: Record<Exclude<Action['type'], 'MOVE'>, string> = {
@@ -589,7 +593,7 @@ function guideAction() {
   if (target.options.length > 1 && selected?.inSight && selected.pos) {
     cells[tileIndex(selected.pos)]?.cell.classList.add('current-target');
   }
-  const { signal, orders } = bulletin({ view, selected, other, commands });
+  const { signal, orders } = bulletin({ view, selected, other, commands }, watch.revisedEta);
   show('signal', signal);
   show('orders', orders);
   byId('bulletin').classList.toggle('exposure', !!selected?.exposed && !view.ended);
@@ -697,7 +701,8 @@ function dispatch(action: PlayerAction, label?: string) {
     ?? recent.find(e => action.type === 'DOOR' && e.type === 'DOOR')
     ?? recent.find(e => e.category === 'Evidence');
   const primary = priority ?? recent[0];
-  const result = primary?.message ?? ((command ?? 'Turn complete') + ' / No new transmissions.');
+  const fallback = watch.revisedEta ? 'Rescue ' + watch.revisedEta : 'No new transmissions.';
+  const result = primary?.message ?? ((command ?? 'Turn complete') + ' / ' + fallback);
   transmission(result);
   show('last-action', result);
   turnLog.hidden = view.ended || recent.length < 2;

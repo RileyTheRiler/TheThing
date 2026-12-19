@@ -93,7 +93,7 @@ export function start(seed: number, preset: DifficultyName = 'normal', adversary
 
 // Compare public readings before and after an issued order. These are
 // simultaneous changes, not a claim that the order caused them.
-function changes(before: PlayerView, after: PlayerView) {
+function changes(before: PlayerView, after: PlayerView, rescue?: string) {
   const list: string[] = [];
   const change = (label: string, a: number | string, b: number | string, unit = '') => {
     if (a !== b) list.push(label + ' ' + a + unit + ' → ' + b + unit);
@@ -106,7 +106,7 @@ function changes(before: PlayerView, after: PlayerView) {
   const a = before.station, b = after.station;
   if (a.stormActive !== b.stormActive) list.push(b.stormActive ? 'Blizzard' : 'Storm cleared');
   if (a.carryingFuel !== b.carryingFuel) list.push(b.carryingFuel ? 'Carrying fuel' : 'No fuel carried');
-  if (a.rescueEta !== b.rescueEta && b.rescueEta !== null) list.push('Rescue ETA T' + pad(b.rescueEta));
+  if (rescue) list.push('Rescue ' + rescue);
   if (before.hypothermia.active !== after.hypothermia.active)
     list.push(after.hypothermia.active ? 'Hypothermia warning' : 'Cold warning cleared');
   return list;
@@ -114,9 +114,16 @@ function changes(before: PlayerView, after: PlayerView) {
 
 function reading(view: PlayerView, command?: string, previous?: PlayerView, kind?: PlayerAction['type']) {
   const { pos, hp, maxHp } = view.player;
+  // An ETA can move without a new transmission. Keep the first reading
+  // after a load separate from a change witnessed during this session.
+  const eta = view.station.rescueEta, prior = previous?.station.rescueEta;
+  const rescue = eta !== null && eta !== prior ? {
+    revised: prior != null,
+    text: 'ETA ' + (prior != null ? 'T' + pad(prior) + ' → ' : '') + 'T' + pad(eta),
+  } : undefined;
   return {
-    command, kind, pos, hp, maxHp, doors: view.doors, visits: view.roomVisits,
-    changes: previous ? changes(previous, view) : [],
+    command, kind, pos, hp, maxHp, doors: view.doors, visits: view.roomVisits, rescue,
+    changes: previous ? changes(previous, view, rescue?.text) : [],
     contacts: view.crew.flatMap(m => !m.isPlayer && m.inSight && m.pos ? [{ id: m.id, name: m.name, pos: m.pos }] : []),
     stamp: [
       sectorName(pos), position(pos), view.localTemp + '°C',
@@ -191,6 +198,10 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
     seed: state.seed, mode, preset,
     get view() { return view; },
     get environment() { return environment; },
+    get revisedEta() {
+      const rescue = readings.get(view.turn)?.rescue;
+      return rescue?.revised ? rescue.text : undefined;
+    },
     // Same-session positions from the public view. No event history,
     // endgame data, inferred positions or records from before a load.
     sightings(): Sighting[] {

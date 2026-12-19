@@ -911,7 +911,9 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   #controls [data-key="."] { flex: 1 1 0 }
   #controls #destination { flex: 1 1 54% }
   #controls [data-key=v] { flex: 1 1 35% }
-  #controls :is(#destination, [data-key=v]):disabled { order: 1 }
+  /* Station duty can put active crew actions in slot 1. Keep the
+     off-vent row below them, including at a radio room door. */
+  #controls :is(#destination, [data-key=v]):disabled { order: 2 }
   #controls .row:not(:first-child), #controls #door-actions { flex-basis: 100%; margin: 0 }
   #controls .row:nth-of-type(2) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) }
   /* Keep combat and the accusation slot within reach on a busy turn.
