@@ -1,4 +1,4 @@
-import { getLocalTemperature, getRoomCenter, getRoomIdAt, inSameRoomOrAdjacent, manhattan, ROOM_BY_ID } from './map';
+import { getLocalTemperature, openlyAdjacent, getRoomCenter, getRoomIdAt, inSameRoomOrAdjacent, manhattan, ROOM_BY_ID } from './map';
 import type { CrewId, CrewMember, RoomId, SimState } from './types';
 
 /**
@@ -90,7 +90,7 @@ function roomMatesOf(state: SimState, m: CrewMember): CrewMember[] {
       (o) =>
         o.id !== m.id &&
         o.alive &&
-        (room !== null ? getRoomIdAt(o.pos) === room : manhattan(o.pos, m.pos) <= 1),
+        (room !== null ? getRoomIdAt(o.pos) === room : openlyAdjacent(o.pos, m.pos)),
     );
 }
 
@@ -121,6 +121,12 @@ export function chooseAdaptiveIntent(state: SimState, npc: CrewMember): Adaptive
   const hive = state.adversary;
   const player = state.crew.macready;
   if (!player.alive || npc.exposed || !npc.infected) return null;
+
+  // Endgame: MacReady is the last human. Nothing is left to hide from or protect,
+  // so the hive stops fleeing and hunts him the classic way (with walls, a Thing
+  // that kept fleeing could otherwise dodge him through the vents until the clock ran out).
+  const otherHumans = state.crewOrder.some((id) => id !== 'macready' && state.crew[id].alive && !state.crew[id].infected);
+  if (!otherHumans) return null;
 
   const nearPlayer = inSameRoomOrAdjacent(npc.pos, player.pos);
 

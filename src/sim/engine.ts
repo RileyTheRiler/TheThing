@@ -28,8 +28,25 @@ import {
 } from './station';
 import { callRescue, delayRescueForStorm, END_REASON_FOR_DETAIL, rescueArrivalDetail, type EndDetail } from './gameloop';
 import {
+  applyDoorAction,
+  canStep,
+  createEnvironment,
+  forceLockedDoor,
+  markBlood,
+  markBody,
+  markVentDisturbed,
+  nextStep,
+  noteBlockedByLock,
+  pathDistance,
+  recordFootstep,
+  stepBlocker,
+  updateEnvironment,
+  type PlayerAction,
+} from './environment';
+import {
   computeThermalDecay,
   directionToward,
+  doorBetween,
   getNearestVent,
   getRoomCenter,
   getRoomIdAt,
@@ -38,16 +55,16 @@ import {
   HYPOTHERMIA_DAMAGE,
   HYPOTHERMIA_INTERVAL,
   HYPOTHERMIA_TEMP,
-  inBounds,
   inSameRoomOrAdjacent,
   manhattan,
   nextHypothermiaTurn,
+  openlyAdjacent,
   ROOMS,
   stepCoord,
   VENT_BY_ID,
 } from './map';
 import { resolve2d6, SeededRng } from './rng';
-import type { Action, CrewId, CrewMember, EndReason, SimConfig, SimState } from './types';
+import type { CrewId, CrewMember, EndReason, SimConfig, SimState } from './types';
 
 const DEFAULT_CONFIG: Required<SimConfig> = {
   initialInfectedCount: 2,
@@ -81,6 +98,7 @@ export function createGame(seed: number, config: SimConfig = {}): SimState {
     social: createInitialSocial(CREW_IDS),
     adversary: createHiveMemory(cfg.adversary),
     station: createStation(seed),
+    environment: createEnvironment(),
     ended: false,
     endReason: null,
     endDetail: null,
@@ -102,7 +120,7 @@ export function getCrewInSameRoom(state: SimState, actor: CrewMember): CrewMembe
     if (room !== null) {
       return getRoomIdAt(other.pos) === room;
     }
-    return manhattan(actor.pos, other.pos) <= 1;
+    return openlyAdjacent(actor.pos, other.pos);
   });
 }
 
@@ -176,8 +194,11 @@ function applyDamage(
 ): void {
   if (!target.alive || amount <= 0) return;
   target.hp = Math.max(0, target.hp - amount);
+  // Wounds bleed; the cold does not.
+  if (sourceLabel !== 'hypothermia') markBlood(state, target.pos);
   if (target.hp <= 0) {
     target.alive = false;
+    markBody(state, target);
     state.events.push({
       turn: state.turn,
       type: 'DEATH',
@@ -231,22 +252,27 @@ function resolveCombatAttack(
   }
 }
 
-function handlePlayerAction(state: SimState, rng: SeededRng, action: Action): void {
+function handlePlayerAction(state: SimState, rng: SeededRng, action: PlayerAction): void {
   const player = state.crew.macready;
   let heatedThisTurn = false;
 
   switch (action.type) {
     case 'MOVE': {
       const next = stepCoord(player.pos, action.dir);
-      if (inBounds(next)) {
+      const blocker = stepBlocker(state.environment.doors, player.pos, action.dir);
+      if (blocker === null) {
         player.pos = next;
         player.inVent = false;
+        recordFootstep(state, player, action.dir);
         state.events.push({
           turn: state.turn,
           type: 'MOVE',
           actorId: 'macready',
           message: `MacReady moves ${action.dir} to ${getRoomNameAt(next)}.`,
         });
+      } else if (blocker === 'LOCKED') {
+        const door = doorBetween(player.pos, next);
+        if (door) noteBlockedByLock(state, door);
       }
       break;
     }
@@ -259,6 +285,7 @@ function handlePlayerAction(state: SimState, rng: SeededRng, action: Action): vo
         if (roll.total >= 7) {
           player.pos = { ...destVent.coord };
           player.inVent = true;
+          markVentDisturbed(state, destVent.coord);
           state.events.push({
             turn: state.turn,
             type: 'VENT',
@@ -392,6 +419,11 @@ function handlePlayerAction(state: SimState, rng: SeededRng, action: Action): vo
       break;
     }
 
+    case 'DOOR': {
+      applyDoorAction(state, action);
+      break;
+    }
+
     case 'WAIT': {
       break;
     }
@@ -407,16 +439,28 @@ function handlePlayerAction(state: SimState, rng: SeededRng, action: Action): vo
   }
 }
 
-function moveCrewToward(member: CrewMember, target: { x: number; y: number }, canUseVents: boolean): void {
+/**
+ * One move toward `target`. Vent users hop to a neighbouring vent when that saves
+ * more than two steps of walking; otherwise everyone walks the next step of the
+ * shortest path around walls and furniture. A locked door on the path costs the
+ * move: exposed Things smash it, everyone else unlocks it (nobody is ever stuck).
+ */
+function moveCrewToward(
+  state: SimState,
+  member: CrewMember,
+  target: { x: number; y: number },
+  canUseVents: boolean,
+): void {
+  const doors = state.environment.doors;
   if (canUseVents) {
     const vent = getVentAt(member.pos);
     if (vent) {
       let bestNeighbor = null;
-      let bestDist = manhattan(member.pos, target);
+      let bestDist = pathDistance(doors, member.pos, target);
       for (const nId of vent.neighbors) {
         const n = VENT_BY_ID[nId];
         if (!n) continue;
-        const d = manhattan(n.coord, target);
+        const d = pathDistance(doors, n.coord, target);
         if (d + 2 < bestDist) {
           bestDist = d;
           bestNeighbor = n;
@@ -425,17 +469,29 @@ function moveCrewToward(member: CrewMember, target: { x: number; y: number }, ca
       if (bestNeighbor) {
         member.pos = { ...bestNeighbor.coord };
         member.inVent = true;
+        markVentDisturbed(state, bestNeighbor.coord);
         return;
       }
     }
   }
 
-  const dir = directionToward(member.pos, target);
-  if (!dir) return;
-  const next = stepCoord(member.pos, dir);
-  if (inBounds(next)) {
-    member.pos = next;
+  const next = nextStep(doors, member.pos, target);
+  if (next) {
+    if (next.locked && next.door) {
+      forceLockedDoor(state, member, next.door);
+      return;
+    }
+    member.pos = next.to;
     member.inVent = false;
+    recordFootstep(state, member, next.dir);
+    return;
+  }
+  // No path (target stands on furniture in an old save): a plain step if one is open.
+  const dir = directionToward(member.pos, target);
+  if (dir && canStep(doors, member.pos, dir)) {
+    member.pos = stepCoord(member.pos, dir);
+    member.inVent = false;
+    recordFootstep(state, member, dir);
   }
 }
 
@@ -492,7 +548,7 @@ function attemptAssimilation(
       thing.exposed = true;
     } else if (thing.alive) {
       const escapeVent = getNearestVent(thing.pos);
-      moveCrewToward(thing, escapeVent.coord, true);
+      moveCrewToward(state, thing, escapeVent.coord, true);
     }
   }
 }
@@ -511,7 +567,7 @@ function stepInfectedNpc(state: SimState, rng: SeededRng, npc: CrewMember): void
     const humans = getLivingCrew(state).filter((c) => !c.infected);
     if (humans.length > 0) {
       humans.sort((a, b) => manhattan(npc.pos, a.pos) - manhattan(npc.pos, b.pos));
-      moveCrewToward(npc, humans[0]!.pos, true);
+      moveCrewToward(state, npc, humans[0]!.pos, true);
     }
     return;
   }
@@ -528,7 +584,7 @@ function stepInfectedNpc(state: SimState, rng: SeededRng, npc: CrewMember): void
       if (intent.kind === 'AMBUSH') {
         attemptAssimilation(state, rng, npc, state.crew[intent.victimId], intent.bonus);
       } else {
-        moveCrewToward(npc, intent.to, true);
+        moveCrewToward(state, npc, intent.to, true);
       }
       return;
     }
@@ -569,12 +625,12 @@ function stepInfectedNpc(state: SimState, rng: SeededRng, npc: CrewMember): void
 
   if (isolatedHumans.length > 0) {
     isolatedHumans.sort((a, b) => manhattan(npc.pos, a.pos) - manhattan(npc.pos, b.pos));
-    moveCrewToward(npc, isolatedHumans[0]!.pos, true);
+    moveCrewToward(state, npc, isolatedHumans[0]!.pos, true);
     return;
   }
 
   if (state.powerOn) {
-    moveCrewToward(npc, getRoomCenter('generator'), true);
+    moveCrewToward(state, npc, getRoomCenter('generator'), true);
     return;
   }
 
@@ -582,7 +638,7 @@ function stepInfectedNpc(state: SimState, rng: SeededRng, npc: CrewMember): void
   const allHumans = living.filter((c) => !c.infected);
   if (allHumans.length > 0) {
     allHumans.sort((a, b) => manhattan(npc.pos, a.pos) - manhattan(npc.pos, b.pos));
-    moveCrewToward(npc, allHumans[0]!.pos, true);
+    moveCrewToward(state, npc, allHumans[0]!.pos, true);
   }
 }
 
@@ -620,7 +676,7 @@ function stepHumanNpc(state: SimState, rng: SeededRng, npc: CrewMember): void {
       }
       return;
     }
-    moveCrewToward(npc, getRoomCenter('generator'), false);
+    moveCrewToward(state, npc, getRoomCenter('generator'), false);
     return;
   }
 
@@ -632,20 +688,20 @@ function stepHumanNpc(state: SimState, rng: SeededRng, npc: CrewMember): void {
   // Move toward exposed Things if brave enough (prowess >= 3).
   const exposedElsewhere = getLivingCrew(state).find((c) => c.exposed);
   if (exposedElsewhere && npc.stats.prowess >= 3) {
-    moveCrewToward(npc, exposedElsewhere.pos, false);
+    moveCrewToward(state, npc, exposedElsewhere.pos, false);
     return;
   }
 
   // High paranoia draws humans toward Rec Room for safety in numbers.
   if (state.paranoia >= 35 && rng.nextFloat() < 0.65) {
-    moveCrewToward(npc, getRoomCenter('rec_room'), false);
+    moveCrewToward(state, npc, getRoomCenter('rec_room'), false);
     return;
   }
 
   // Deterministic patrol among Outpost 31 rooms.
   if (rng.nextFloat() < 0.5) {
     const destRoom = rng.pick(ROOMS);
-    moveCrewToward(npc, getRoomCenter(destRoom.id), false);
+    moveCrewToward(state, npc, getRoomCenter(destRoom.id), false);
   }
 }
 
@@ -728,7 +784,7 @@ function applyHypothermia(state: SimState, prevTemp: number): void {
   }
 }
 
-export function step(state: SimState, action: Action): SimState {
+export function step(state: SimState, action: PlayerAction): SimState {
   if (state.ended) {
     return state;
   }
@@ -741,12 +797,14 @@ export function step(state: SimState, action: Action): SimState {
     updateSocial(state, firstNewEvent);
     finalizeIfEnded(state);
   }
+  // Environment: tampering marks, expiry, evidence MacReady can now see (RNG-free).
+  updateEnvironment(state, firstNewEvent);
   // 6. Project the turn into what MacReady could perceive (RNG-free).
   perceiveTurn(state, firstNewEvent);
   return state;
 }
 
-function runTurn(state: SimState, action: Action): SimState {
+function runTurn(state: SimState, action: PlayerAction): SimState {
 
   const rng = new SeededRng(state.rngState);
   state.turn += 1;

@@ -190,7 +190,7 @@ describe('Save migration', () => {
     const env = JSON.parse(serializeState(original));
     env.version = 1;
     // Everything added after v1 is rebuilt or defaulted on load.
-    const POST_V1 = ['perception', 'social', 'adversary', 'station'] as const;
+    const POST_V1 = ['perception', 'social', 'adversary', 'station', 'environment'] as const;
     for (const k of POST_V1) delete env.state[k];
     const migrated = deserializeState(JSON.stringify(env));
 

@@ -2,6 +2,7 @@ import { createGame, getCrewInSameRoom, getLivingCrew, step } from './engine';
 import { checkBreathVapor } from './forensics';
 import { getAvailableActions, rescueCallDeadline, type EndDetail } from './gameloop';
 import { SeededRng } from './rng';
+import { canStep, nextStep, pathDistance, type DoorState } from './environment';
 import { SOLO_RESTRAIN_EVIDENCE } from './social';
 import { getPlayerView, type CrewDossier, type PlayerView } from './perception';
 import {
@@ -11,20 +12,30 @@ import {
   getRoomIdAt,
   getVentAt,
   inSameRoomOrAdjacent,
-  manhattan,
   VENT_BY_ID,
 } from './map';
 import type { Action, Coord, CrewMember, EndReason, RoomId, SimConfig, SimState } from './types';
 
-function moveActionToward(player: { pos: Coord }, target: Coord): Action {
+/** Walking distance around walls (capped so unreachable spots still sort). */
+function walkDistance(doors: Readonly<Record<string, DoorState>>, from: Coord, to: Coord): number {
+  return Math.min(999, pathDistance(doors, from, to));
+}
+
+/**
+ * One move toward `target` from public information only (walls, furniture and the
+ * door board). Crawls to a neighbouring vent when that saves more than three steps
+ * of walking. A locked door on the only way is a WAIT (bots never lock doors, and
+ * NPCs unlock any they need, so it clears).
+ */
+function moveActionToward(doors: Readonly<Record<string, DoorState>>, player: { pos: Coord }, target: Coord): Action {
   const vent = getVentAt(player.pos);
   if (vent) {
     let bestId: string | null = null;
-    let bestDist = manhattan(player.pos, target);
+    let bestDist = pathDistance(doors, player.pos, target);
     for (const nId of vent.neighbors) {
       const n = VENT_BY_ID[nId];
       if (!n) continue;
-      const d = manhattan(n.coord, target);
+      const d = pathDistance(doors, n.coord, target);
       if (d + 3 < bestDist) {
         bestDist = d;
         bestId = n.id;
@@ -35,9 +46,11 @@ function moveActionToward(player: { pos: Coord }, target: Coord): Action {
     }
   }
 
+  const next = nextStep(doors, player.pos, target);
+  if (next) return next.locked ? { type: 'WAIT' } : { type: 'MOVE', dir: next.dir };
   const dir = directionToward(player.pos, target);
-  if (!dir) return { type: 'WAIT' };
-  return { type: 'MOVE', dir };
+  if (dir && canStep(doors, player.pos, dir)) return { type: 'MOVE', dir };
+  return { type: 'WAIT' };
 }
 
 export interface BotOptions {
@@ -111,9 +124,9 @@ export function chooseBotAction(state: SimState, options: BotOptions = {}): Acti
   // 3. Hunt exposed Things elsewhere before they assimilate others.
   const exposedElsewhere = getLivingCrew(state)
     .filter((c) => !c.isPlayer && c.exposed)
-    .sort((a, b) => manhattan(player.pos, a.pos) - manhattan(player.pos, b.pos))[0];
+    .sort((a, b) => walkDistance(state.environment.doors, player.pos, a.pos) - walkDistance(state.environment.doors, player.pos, b.pos))[0];
   if (exposedElsewhere) {
-    return moveActionToward(player, exposedElsewhere.pos);
+    return moveActionToward(state.environment.doors, player, exposedElsewhere.pos);
   }
 
   // 4. Emergency generator repair if Outpost 31 is getting dangerously cold.
@@ -123,14 +136,14 @@ export function chooseBotAction(state: SimState, options: BotOptions = {}): Acti
     if (station.fuel === 0 && !station.carryingFuel) {
       if (station.fuelDrums > 0) {
         if (room === 'storage') return { type: 'FETCH_FUEL' };
-        return moveActionToward(player, getRoomCenter('storage'));
+        return moveActionToward(state.environment.doors, player, getRoomCenter('storage'));
       }
       // No fuel anywhere: nothing to repair. Fall through to the hunt.
     } else {
       if (room === 'generator') {
         return station.carryingFuel && station.fuel < 60 ? { type: 'REFUEL' } : { type: 'REPAIR_GENERATOR' };
       }
-      return moveActionToward(player, getRoomCenter('generator'));
+      return moveActionToward(state.environment.doors, player, getRoomCenter('generator'));
     }
   }
 
@@ -177,11 +190,11 @@ export function chooseBotAction(state: SimState, options: BotOptions = {}): Acti
 
   if (pool.length > 0) {
     pool.sort((a, b) => {
-      const scoreA = manhattan(player.pos, a.pos) - a.suspicion * 0.15;
-      const scoreB = manhattan(player.pos, b.pos) - b.suspicion * 0.15;
+      const scoreA = walkDistance(state.environment.doors, player.pos, a.pos) - a.suspicion * 0.15;
+      const scoreB = walkDistance(state.environment.doors, player.pos, b.pos) - b.suspicion * 0.15;
       return scoreA - scoreB;
     });
-    return moveActionToward(player, pool[0]!.pos);
+    return moveActionToward(state.environment.doors, player, pool[0]!.pos);
   }
 
   return { type: 'WAIT' };
@@ -198,7 +211,7 @@ const FAIR_PRIORITY_SCORE = 45;
 export function chooseFairBotAction(view: PlayerView, options: BotOptions = {}): Action {
   const me = view.player;
   const others = view.crew.filter((c) => !c.isPlayer && c.alive);
-  const here = others.filter((c) => c.inSight);
+  const here = others.filter((c) => c.inReach);
 
   const exposedHere = here.find((c) => c.exposed);
   if (exposedHere) return { type: 'ATTACK', targetId: exposedHere.id };
@@ -210,8 +223,8 @@ export function chooseFairBotAction(view: PlayerView, options: BotOptions = {}):
 
   const exposedKnown = others
     .filter((c) => c.exposed && c.lastSeen)
-    .sort((a, b) => manhattan(me.pos, a.lastSeen!.pos) - manhattan(me.pos, b.lastSeen!.pos))[0];
-  if (exposedKnown) return moveActionToward(me, exposedKnown.lastSeen!.pos);
+    .sort((a, b) => walkDistance(view.doors, me.pos, a.lastSeen!.pos) - walkDistance(view.doors, me.pos, b.lastSeen!.pos))[0];
+  if (exposedKnown) return moveActionToward(view.doors, me, exposedKnown.lastSeen!.pos);
 
   if (options.rescue) {
     const rescueAction = chooseRescueStep(view);
@@ -225,7 +238,7 @@ export function chooseFairBotAction(view: PlayerView, options: BotOptions = {}):
     if (knownDry && !st.carryingFuel) {
       if (!drumsGone) {
         if (me.room === 'storage') return { type: 'FETCH_FUEL' };
-        return moveActionToward(me, getRoomCenter('storage'));
+        return moveActionToward(view.doors, me, getRoomCenter('storage'));
       }
       // Dry tank and no drums: nothing to fix.
     } else {
@@ -234,7 +247,7 @@ export function chooseFairBotAction(view: PlayerView, options: BotOptions = {}):
           ? { type: 'REFUEL' }
           : { type: 'REPAIR_GENERATOR' };
       }
-      return moveActionToward(me, getRoomCenter('generator'));
+      return moveActionToward(view.doors, me, getRoomCenter('generator'));
     }
   }
 
@@ -312,25 +325,30 @@ export function chooseFairBotAction(view: PlayerView, options: BotOptions = {}):
   if (testable) return { type: 'BLOOD_TEST_START', targetId: testable.id };
 
   // Walk toward the most worrying crew member whose last-known spot is somewhere else.
-  // A sighting in MacReady's own room is stale: they are not here any more.
-  // Old sightings and ones right next to us are dead ends; the patrol handles those.
+  // A sighting in MacReady's own room, or in one he has checked since, is stale.
+  // Old sightings and spots MacReady has since looked at are dead ends; the patrol handles those.
   const fresh = (c: CrewDossier): boolean =>
     c.lastSeen !== null &&
     view.turn - c.lastSeen.turn <= LEAD_MAX_AGE &&
-    manhattan(me.pos, c.lastSeen.pos) > 3 &&
-    (c.lastSeen.room === null || c.lastSeen.room !== me.room);
+    !c.lastSeen.searched &&
+    // Someone at a vent grate will crawl off before MacReady gets there: not worth chasing.
+    getVentAt(c.lastSeen.pos) === null &&
+    (c.lastSeen.room === null || c.lastSeen.room !== me.room) &&
+    // Already searched that room since the sighting (walls mean the patrol can lead
+    // back out past it; without this the bot would bounce in and out of a doorway).
+    (c.lastSeen.room === null || (view.roomVisits[c.lastSeen.room] ?? -1) < c.lastSeen.turn);
   const leads = others.filter((c) => isStale(c) && fresh(c));
   if (leads.length > 0) {
     leads.sort((a, b) => {
-      const sa = manhattan(me.pos, a.lastSeen!.pos) - a.evidenceScore * 0.15;
-      const sb = manhattan(me.pos, b.lastSeen!.pos) - b.evidenceScore * 0.15;
+      const sa = walkDistance(view.doors, me.pos, a.lastSeen!.pos) - a.evidenceScore * 0.15;
+      const sb = walkDistance(view.doors, me.pos, b.lastSeen!.pos) - b.evidenceScore * 0.15;
       return sa - sb;
     });
-    return moveActionToward(me, leads[0]!.lastSeen!.pos);
+    return moveActionToward(view.doors, me, leads[0]!.lastSeen!.pos);
   }
 
   // No leads: patrol to the room MacReady has gone longest without checking.
-  return moveActionToward(me, getRoomCenter(patrolRoom(view)));
+  return moveActionToward(view.doors, me, getRoomCenter(patrolRoom(view)));
 }
 
 /** A HUMAN verdict this recent makes someone a trusted buddy. */
@@ -349,7 +367,7 @@ export function chooseCautiousStep(view: PlayerView): Action | null {
   const me = view.player;
   // Things are deadliest in the dark; with the lights on the bot keeps working.
   if (view.bloodTest.phase !== 'IDLE' || view.powerOn) return null;
-  const here = view.crew.filter((c) => !c.isPlayer && c.alive && c.inSight && !c.restrained && !c.exposed);
+  const here = view.crew.filter((c) => !c.isPlayer && c.alive && c.inReach && !c.restrained && !c.exposed);
   const cleared = (c: CrewDossier): boolean =>
     c.bloodTest !== null && c.bloodTest.verdict === 'HUMAN' && view.turn - c.bloodTest.turn <= BUDDY_CLEAR_AGE;
   const strangers = here.filter((c) => !cleared(c));
@@ -370,7 +388,7 @@ export function chooseCautiousStep(view: PlayerView): Action | null {
     }
   }
   if (best === me.room) return null;
-  return moveActionToward(me, getRoomCenter(best));
+  return moveActionToward(view.doors, me, getRoomCenter(best));
 }
 
 /** A HUMAN verdict this recent still counts as cleared for the rescue call. */
@@ -405,7 +423,7 @@ function chooseRescueStep(view: PlayerView): Action | null {
     unaccounted === 0 ||
     view.turn >= RESCUE_DESPERATE_TURN;
   if (!ready) return null;
-  if (me.room !== 'radio_room') return moveActionToward(me, getRoomCenter('radio_room'));
+  if (me.room !== 'radio_room') return moveActionToward(view.doors, me, getRoomCenter('radio_room'));
   return view.station.readings.radio?.value === 'SABOTAGED' ? { type: 'REPAIR_RADIO' } : { type: 'CALL_RESCUE' };
 }
 

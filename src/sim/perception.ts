@@ -7,7 +7,9 @@ import {
   manhattan,
   nextHypothermiaTurn,
   ROOM_BY_ID,
+  tileIndex,
 } from './map';
+import { playerVisibleTiles, type DoorState } from './environment';
 import { averageTrustInPlayer, isRestrained, moodFromTrust, type CrewMood, type MutinyPhase } from './social';
 import type { RadioStatus } from './station';
 import type { EndDetail } from './gameloop';
@@ -40,6 +42,11 @@ export interface CrewSighting {
   turn: number;
   room: RoomId | null;
   pos: Coord;
+  /**
+   * MacReady has since had that spot in sight without them in it: the trail is
+   * cold. (Saves before v8 load this as false.)
+   */
+  searched: boolean;
 }
 
 export interface PlayerLogEntry {
@@ -131,7 +138,10 @@ export function createEmptyPerception(): PerceptionState {
 function inSight(state: SimState, member: CrewMember): boolean {
   const player = state.crew.macready;
   if (member.isPlayer) return true;
-  return player.alive && member.alive && inSameRoomOrAdjacent(player.pos, member.pos);
+  if (!player.alive || !member.alive) return false;
+  // Same room or within reach as before, plus anything in line of sight
+  // (through open doors and down corridors; closed doors and walls block it).
+  return inSameRoomOrAdjacent(player.pos, member.pos) || playerVisibleTiles(state).has(tileIndex(member.pos));
 }
 
 function seen(state: SimState, id: CrewId | undefined, blind: boolean): boolean {
@@ -325,7 +335,15 @@ export function perceiveTurn(state: SimState, fromIndex: number, blind = false):
   for (const id of state.crewOrder) {
     const m = state.crew[id];
     if (!blind && !m.isPlayer && m.alive && inSight(state, m)) {
-      p.lastSeen[id] = { turn: state.turn, room: getRoomIdAt(m.pos), pos: { ...m.pos } };
+      p.lastSeen[id] = { turn: state.turn, room: getRoomIdAt(m.pos), pos: { ...m.pos }, searched: false };
+    }
+  }
+  // Last-known spots MacReady can see now, with nobody there, are searched.
+  if (!blind && state.crew.macready.alive) {
+    const visible = playerVisibleTiles(state);
+    for (const id of state.crewOrder) {
+      const s = p.lastSeen[id];
+      if (s && s.turn < state.turn && !s.searched && visible.has(tileIndex(s.pos))) s.searched = true;
     }
   }
 }
@@ -386,6 +404,12 @@ export interface CrewDossier {
   /** False only once MacReady knows of the death. */
   alive: boolean;
   inSight: boolean;
+  /**
+   * Within reach: same room, or the next tile with no wall between. Observe,
+   * question, test, accuse and attack need reach; sight alone (down a corridor,
+   * through an open door) only shows where someone is.
+   */
+  inReach: boolean;
   /** Current tile, only while in sight. */
   pos: Coord | null;
   /** HP is only readable up close. */
@@ -450,6 +474,8 @@ export interface PlayerView {
   deathReports: DeathReport[];
   /** Milestone 10: public cold-exposure outlook, read off the station thermometer. */
   hypothermia: HypothermiaOutlook;
+  /** Environmental Simulation: every door's state (public: the station door board). */
+  doors: Record<string, DoorState>;
   ended: boolean;
   endReason: EndReason | null;
   /** Milestone 7: helicopter variant of endReason (RESCUED / RESCUE_CONTAMINATED); null until the game ends. */
@@ -477,10 +503,11 @@ export function getPlayerView(state: SimState): PlayerView {
       isPlayer: m.isPlayer,
       alive: m.isPlayer ? m.alive : p.knownDead[id] === undefined,
       inSight: visible,
+      inReach: !m.isPlayer && visible && inSameRoomOrAdjacent(player.pos, m.pos),
       pos: visible ? { ...m.pos } : null,
       hp: visible ? m.hp : null,
       maxHp: m.maxHp,
-      lastSeen: known ? { turn: known.turn, room: known.room, pos: { ...known.pos } } : null,
+      lastSeen: known ? { turn: known.turn, room: known.room, pos: { ...known.pos }, searched: known.searched } : null,
       exposed: m.exposed,
       bloodTest: test ? { ...test } : null,
       tells: state.forensics.tells.filter((t) => t.targetId === id).map((t) => ({ ...t })),
@@ -535,6 +562,7 @@ export function getPlayerView(state: SimState): PlayerView {
       nextStrikeTurn: state.stationTemp <= HYPOTHERMIA_TEMP ? nextHypothermiaTurn(state.turn) : null,
       lethalForPlayer: state.stationTemp <= HYPOTHERMIA_TEMP && player.alive && player.hp <= HYPOTHERMIA_DAMAGE,
     },
+    doors: { ...state.environment.doors },
     ended: state.ended,
     endReason: state.endReason,
     endDetail: state.ended ? state.endDetail : null,

@@ -103,7 +103,8 @@ describe('getAvailableActions', () => {
     expect(opts.some((o) => o.action.type === 'RELEASE' && o.action.targetId === 'garry')).toBe(true);
     expect(opts.some((o) => o.action.type === 'ACCUSE' && o.action.targetId === 'garry')).toBe(false);
 
-    state.crew.macready.pos = { x: 0, y: 0 };
+    // Infirmary's west wall, just below the beds along its north wall (row 0 is furniture).
+    state.crew.macready.pos = { x: 0, y: 1 };
     expect(types(getAvailableActions(getPlayerView(state)))).not.toContain('CALL_RESCUE');
     const corner = getAvailableActions(getPlayerView(state)).filter((o) => o.action.type === 'MOVE');
     expect(corner.map((o) => (o.action as { dir: string }).dir).sort()).toEqual(['E', 'S']);

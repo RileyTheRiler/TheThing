@@ -3,6 +3,7 @@ import type { SocialState } from './social';
 import type { AdversaryMode, HiveMemory } from './adversary';
 import type { StationState } from './station';
 import type { EndDetail } from './gameloop';
+import type { EnvironmentState } from './environment';
 
 export type Direction = 'N' | 'S' | 'E' | 'W';
 
@@ -178,6 +179,8 @@ export interface SimState {
   social: SocialState;
   adversary: HiveMemory;
   station: StationState;
+  /** Environmental Simulation: doors, footprints, evidence (save v8). */
+  environment: EnvironmentState;
   ended: boolean;
   endReason: EndReason | null;
   /** Milestone 7: which variant of endReason happened (rescue endings), else null. */

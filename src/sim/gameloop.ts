@@ -1,4 +1,5 @@
-import { getRoomIdAt, getVentAt, inBounds, stepCoord, VENT_BY_ID } from './map';
+import { getRoomIdAt, getVentAt, VENT_BY_ID } from './map';
+import { canStep } from './environment';
 import type { PlayerView } from './perception';
 import { STORM_LENGTH } from './station';
 import type { Action, CrewId, Direction, EndReason, SimConfig, SimState } from './types';
@@ -150,7 +151,7 @@ export function getAvailableActions(view: PlayerView): ActionOption[] {
   };
 
   for (const dir of DIRECTIONS) {
-    if (inBounds(stepCoord(me.pos, dir))) add({ type: 'MOVE', dir }, `Move ${dir}`);
+    if (canStep(view.doors, me.pos, dir)) add({ type: 'MOVE', dir }, `Move ${dir}`);
   }
   const vent = getVentAt(me.pos);
   if (vent) {
@@ -160,7 +161,7 @@ export function getAvailableActions(view: PlayerView): ActionOption[] {
     }
   }
 
-  const here = view.crew.filter((c) => !c.isPlayer && c.alive && c.inSight);
+  const here = view.crew.filter((c) => !c.isPlayer && c.alive && c.inReach);
   const bt = view.bloodTest;
   for (const c of here) {
     if (c.exposed) {
