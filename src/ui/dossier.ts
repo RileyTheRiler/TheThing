@@ -1,7 +1,6 @@
-import { getRoomNameAt } from '../sim/map';
 import { station } from './station';
 import type { CrewDossier, EvidenceReceiptKind, EvidenceReceiptItem, PlayerView } from '../sim/perception';
-import { pad, position } from './watch';
+import { pad, position, sectorName } from './watch';
 
 // The dossier, notebook and map must agree on the age and source of a fix.
 export function locationRecord(view: PlayerView, member: CrewDossier) {
@@ -58,7 +57,7 @@ function summarize(member: CrewDossier): Record<Source, string[]> {
     ? inReach ? 'In sight · In reach' : 'In sight · Out of reach'
     : lastSeen ? 'Out of sight' : 'Unseen'];
   if (lastSeen && !inSight) {
-    sight.push(`T${pad(lastSeen.turn)} · ${getRoomNameAt(lastSeen.pos)} · ${position(lastSeen.pos)}`);
+    sight.push(`T${pad(lastSeen.turn)} · ${sectorName(lastSeen.pos)} · ${position(lastSeen.pos)}`);
     if (lastSeen.searched) sight.push('Searched · Trail cold');
   }
   if (vaporClears.length) sight.push('Vapor seen · T' + pad(vaporClears.at(-1)!));

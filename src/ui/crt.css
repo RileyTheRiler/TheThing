@@ -235,6 +235,9 @@ body { min-height: 100vh }
 #receipt { padding: 5px 12px; font-size: 14px; text-transform: none; color: var(--bright); flex:1; overflow-wrap:anywhere }
 #ack, #turn-log { margin: 3px 6px; font-size: 12px; font-weight: bold; white-space: nowrap }
 #turn-log { padding-inline: 5px }
+#turn-log[data-extra=alert] { color: #ffb39d; border-color: #ff9679; background: #481e16 }
+#turn-log[data-extra=reply] { color: #b5f8ee; border-color: #81c3ce; background: #073032 }
+#turn-log[data-extra]:is(:hover,:focus-visible) { color: var(--bg); background: var(--bright) }
 #turn-log:not([hidden]) + #ack { margin-left: 0 }
 #ack:disabled { opacity: 1; border-color: transparent }
 #filter { margin-right: auto }
@@ -527,6 +530,14 @@ body.plain::after { display: none }
 .timeline-turn h3 { font-size: 14px; padding-top: 4px }
 .timeline-turn > div { border-left: 2px solid var(--line); padding-left: 14px }
 .timeline-turn:first-child > div { border-color: var(--ink) }
+.turn-order {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  background: var(--fill); color: var(--dim); padding: 6px 9px; gap: 3px 9px; font-size: 13px;
+}
+.turn-order:not(:last-child) { margin-bottom: 8px }
+.turn-order strong { color: var(--bright) }
+.turn-changes, .turn-quiet { flex-basis: 100% }
+.turn-changes { color: var(--ink); border-top: 1px solid var(--line); padding-top: 3px }
 .timeline-turn summary { cursor: pointer; color: var(--dim); padding: 7px 0 }
 .timeline-turn summary:hover { color: var(--bright) }
 .timeline-turn details, .transmission + .transmission { margin-top: 10px }

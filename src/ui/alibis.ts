@@ -1,11 +1,10 @@
-import { getRoomNameAt } from '../sim/map';
 import type { CrewDossier, PlayerView } from '../sim/perception';
 import type { Contradiction, CrewStatement, PhysicalClue, RoomId } from '../sim/types';
 import { markClaims, plot } from './diagram';
 import type { MapReference } from './field';
 import { action, el } from './paper';
 import { station } from './station';
-import { pad, position, type Entry, type Sighting } from './watch';
+import { pad, position, sectorName, type Entry, type Sighting } from './watch';
 
 interface RecordSet {
   turn: number;
@@ -89,7 +88,7 @@ function render(frame: RecordSet, { view, lines }: Pages, links: Links) {
     item.append(byline, el('strong', claim), el('p', s.text));
     const witness = sight?.contacts.find(p => p.id === s.speakerId);
     if (witness) {
-      const where = getRoomNameAt(witness.pos) + ' / ' + position(witness.pos);
+      const where = sectorName(witness.pos) + ' / ' + position(witness.pos);
       item.append(el('p', 'Seen ' + stamp(turn) + ' · ' + where, 'alibi-glance'));
     }
     papers.append(item);
@@ -116,7 +115,7 @@ function render(frame: RecordSet, { view, lines }: Pages, links: Links) {
       const point = el('div', '', 'alibi-point');
       point.dataset.seen = m.id;
       const line = el('div');
-      line.append(el('strong', (m.id === own.id ? '■ You' : '● ' + m.name) + ' / ' + position(m.pos)), el('p', getRoomNameAt(m.pos)));
+      line.append(el('strong', (m.id === own.id ? '■ You' : '● ' + m.name) + ' / ' + position(m.pos)), el('p', sectorName(m.pos)));
       point.append(line, links.map({ pos: m.pos, label: m.name + ' · In sight ' + stamp(turn) }));
       field.append(point);
     }

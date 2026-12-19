@@ -1,11 +1,13 @@
 import type { CrewDossier, PlayerView } from '../sim/perception';
 import type { CrewId } from '../sim/types';
-import type { Entry } from './watch';
+import { position, sectorName, type Entry, type start } from './watch';
+import { el } from './paper';
 import { createChannels, quickFilters, type Selection } from './channels';
 
 interface TimelineSource {
   view: Pick<PlayerView, 'crew' | 'turn'>;
   lines: readonly Entry[];
+  commandLog: ReturnType<typeof start>['commandLog'];
 }
 
 // Event codes also cover failed attempts. A survivor who fights off an
@@ -81,12 +83,16 @@ export function createTimeline(current: () => TimelineSource, openFile: (id: Cre
 
   function draw() {
     syncKind(kind.value);
-    const { view, lines } = current();
+    const { view, lines, commandLog } = current();
+    // Include quiet orders only on the unfiltered sheet. Never turn a
+    // command into a transmission or a match for a crew or source query.
+    const orders = !kind.value && !crew.value && channels.value === 'ALL' ? commandLog() : undefined;
     const turns = new Map<number, Entry[]>();
     for (const line of lines) {
       if (!turns.has(line.turn)) turns.set(line.turn, []);
       turns.get(line.turn)!.push(line);
     }
+    for (const turn of orders?.keys() ?? []) if (!turns.has(turn)) turns.set(turn, []);
     const fragment = document.createDocumentFragment();
     let matches = 0;
     for (const [turn, entries] of [...turns].sort(([a], [b]) => b - a)) {
@@ -96,13 +102,22 @@ export function createTimeline(current: () => TimelineSource, openFile: (id: Cre
           && (!crew.value || people.some(p => p.id === crew.value));
         return { line, people, hit };
       });
-      if (!rows.some(row => row.hit)) continue;
+      const order = orders?.get(turn);
+      if (!order && !rows.some(row => row.hit)) continue;
       const group = document.createElement('div');
       group.className = 'timeline-turn';
       group.dataset.turn = String(turn);
       const title = document.createElement('h3');
       title.textContent = 'T' + String(turn).padStart(2, '0');
       const events = document.createElement('div');
+      if (order) {
+        const strip = el('div', '', 'turn-order');
+        strip.append(el('strong', 'Command / ' + order.command),
+          el('span', 'End / ' + sectorName(order.pos) + ' · ' + position(order.pos)));
+        if (order.changes.length) strip.append(el('span', order.changes.join(' · '), 'turn-changes'));
+        if (!rows.length) strip.append(el('span', 'No transmissions.', 'turn-quiet'));
+        events.append(strip);
+      }
       const context = document.createElement('details');
       const summary = document.createElement('summary');
       context.append(summary);
@@ -124,7 +139,7 @@ export function createTimeline(current: () => TimelineSource, openFile: (id: Cre
       fragment.append(group);
     }
     count.textContent = `${matches} record${matches === 1 ? '' : 's'}`;
-    if (!matches) {
+    if (!fragment.childElementCount) {
       const empty = document.createElement('p');
       empty.textContent = 'No matching transmissions. Try another crew file or reset the filters.';
       fragment.append(empty);

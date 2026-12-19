@@ -1,4 +1,3 @@
-import { getRoomNameAt } from '../sim/map';
 import type { CrewDossier, PlayerView } from '../sim/perception';
 import type { CrewId } from '../sim/types';
 import { createAlibis } from './alibis';
@@ -8,7 +7,7 @@ import { quickFilters } from './channels';
 import { locationRecord } from './dossier';
 import type { MapReference } from './field';
 import { findings, sources, type Finding } from './findings';
-import { pad, position, type Entry, type Note, type Sighting } from './watch';
+import { pad, position, sectorName, type Entry, type Note, type Sighting } from './watch';
 
 interface Pages {
   view: PlayerView;
@@ -96,7 +95,7 @@ export function createNotebook(current: () => Pages, links: Links) {
     item.append(info);
     const data = el('div', '', 'book-data');
     data.append(el('b', point ? point.label : 'No position recorded'));
-    if (point) data.append(el('span', getRoomNameAt(point.pos) + ' · ' + position(point.pos)));
+    if (point) data.append(el('span', sectorName(point.pos) + ' · ' + position(point.pos)));
     const test = m.bloodTest;
     if (compare) {
       data.append(el('span', test ? 'Blood ' + stamp(test.turn) + ' / ' + test.verdict : 'No blood result'));

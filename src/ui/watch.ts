@@ -5,9 +5,12 @@ import { getEnvironmentView, type EnvironmentEvent, type PlayerAction } from '..
 import type { Coord, CrewId, SimState } from '../sim/types';
 import { getPlayerView, type DeathReport, type PlayerView, type PlayerLogEntry } from '../sim/perception';
 import { deserializeState, serializeState } from '../sim/save';
-import { getRoomNameAt, ROOMS, VENTS } from '../sim/map';
+import { getRoomIdAt, getRoomNameAt, ROOMS, VENTS } from '../sim/map';
 
 export const pad = (n: number) => String(n).padStart(2, '0');
+// Use next to a separate coordinate stamp. getRoomNameAt already includes
+// the unpadded coordinates for a corridor on its own.
+export const sectorName = (pos: Coord) => getRoomIdAt(pos) ? getRoomNameAt(pos) : 'Corridor';
 export const position = ({ x, y }: Coord) => `${pad(x)},${pad(y)}`;
 
 export function deathDetails(view: PlayerView, report: DeathReport) {
@@ -87,13 +90,35 @@ export function start(seed: number, preset: DifficultyName = 'normal', adversary
   return createWatch(createGame(seed, { ...config, adversary: mode }), preset, mode);
 }
 
-function reading(view: PlayerView, command?: string) {
+// Compare public readings before and after an issued order. These are
+// simultaneous changes, not a claim that the order caused them.
+function changes(before: PlayerView, after: PlayerView) {
+  const list: string[] = [];
+  const change = (label: string, a: number | string, b: number | string, unit = '') => {
+    if (a !== b) list.push(label + ' ' + a + unit + ' → ' + b + unit);
+  };
+  change('HP', before.player.hp, after.player.hp);
+  change('Paranoia', before.paranoia, after.paranoia, '%');
+  change('Crew', before.crewMood, after.crewMood);
+  change('Mutiny', before.mutiny, after.mutiny);
+  if (before.powerOn !== after.powerOn) list.push(after.powerOn ? 'Power restored' : 'Power lost');
+  const a = before.station, b = after.station;
+  if (a.stormActive !== b.stormActive) list.push(b.stormActive ? 'Blizzard' : 'Storm cleared');
+  if (a.carryingFuel !== b.carryingFuel) list.push(b.carryingFuel ? 'Carrying fuel' : 'No fuel carried');
+  if (a.rescueEta !== b.rescueEta && b.rescueEta !== null) list.push('Rescue ETA T' + pad(b.rescueEta));
+  if (before.hypothermia.active !== after.hypothermia.active)
+    list.push(after.hypothermia.active ? 'Hypothermia warning' : 'Cold warning cleared');
+  return list;
+}
+
+function reading(view: PlayerView, command?: string, previous?: PlayerView) {
   const { pos, hp, maxHp } = view.player;
   return {
     command, pos, hp, maxHp, doors: view.doors, visits: view.roomVisits,
+    changes: previous ? changes(previous, view) : [],
     contacts: view.crew.flatMap(m => !m.isPlayer && m.inSight && m.pos ? [{ id: m.id, name: m.name, pos: m.pos }] : []),
     stamp: [
-      getRoomNameAt(pos), position(pos), view.localTemp + '°C',
+      sectorName(pos), position(pos), view.localTemp + '°C',
       view.powerOn ? 'Power on' : 'Power off', view.station.stormActive ? 'Blizzard' : 'Clear',
       'Crew ' + view.crewMood,
     ].join(' · '),
@@ -146,13 +171,13 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
   appendLog(0, -1);
 
   function advance(action: PlayerAction, label?: string) {
-    const turn = view.turn;
+    const previous = view;
     const offset = view.log.length;
     step(state, action);
     view = getPlayerView(state);
     environment = getEnvironmentView(state);
-    readings.set(view.turn, reading(view, label));
-    appendLog(offset, turn);
+    readings.set(view.turn, reading(view, label, previous));
+    appendLog(offset, previous.turn);
     return view;
   }
 
@@ -169,6 +194,13 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
     // endgame data, inferred positions or records from before a load.
     sightings(): Sighting[] {
       return Array.from(readings, ([turn, { pos, contacts, doors }]) => ({ turn, pos, contacts, doors }));
+    },
+    commandLog() {
+      const orders = new Map<number, { command: string; pos: Coord; changes: string[] }>();
+      for (const [turn, { command, pos, changes }] of readings) {
+        if (command) orders.set(turn, { command, pos, changes });
+      }
+      return orders;
     },
     get report() { return state.ended === true ? getEndgameReport(state) : null; },
     // Keep the ended-watch boundary here. Neither the renderer nor its

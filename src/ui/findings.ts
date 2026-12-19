@@ -1,9 +1,8 @@
-import { getRoomNameAt } from '../sim/map';
 import { buildEvidenceReceipt, type CrewDossier, type EvidenceReceiptItem, type PlayerView } from '../sim/perception';
 import { locationRecord, receiptDetail } from './dossier';
 import type { MapReference } from './field';
 import { labels, subjects } from './timeline';
-import { pad, position, type Entry } from './watch';
+import { pad, position, sectorName, type Entry } from './watch';
 
 export const sources = {
   talk: 'Conversations', conflict: 'Contradictions', field: 'Physical traces', lab: 'Blood results',
@@ -101,7 +100,7 @@ export function findings(view: PlayerView, lines: readonly Entry[]) {
     if (m.isPlayer || !point || !m.alive) continue;
     add({
       turn: point.turn, source: 'fix', tag: point.label, people: [m],
-      text: getRoomNameAt(point.pos) + ' · ' + position(point.pos),
+      text: sectorName(point.pos) + ' · ' + position(point.pos),
       map: { pos: point.pos, label: m.name + ' · ' + point.label },
     });
   }

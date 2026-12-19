@@ -25,7 +25,7 @@ import { stillFrames, onMotionChange } from './motion';
 import { createScore } from './music';
 import { createReplay } from './replay';
 import { course, saveTranscript } from './archive';
-import { createTimeline } from './timeline';
+import { createTimeline, labels } from './timeline';
 import { createChannels, type Selection } from './channels';
 import { createTutorial } from './tutorial';
 import { bulletin, lesson } from './orders';
@@ -688,7 +688,9 @@ function dispatch(action: PlayerAction, label?: string) {
   if (view.ended) return;
   const before = view;
   const offset = watch.lines.length;
-  view = watch.advance(action, label);
+  const command = action.type === 'VENT_MOVE'
+    ? 'Vent to ' + getRoomNameAt(VENT_BY_ID[action.destVentId]!.coord) : label;
+  view = watch.advance(action, command);
   reference = undefined;
   if (action.type === 'MOVE' || action.type === 'VENT_MOVE' || action.type === 'DOOR') sector.value = '';
   recent = watch.lines.slice(offset);
@@ -703,14 +705,23 @@ function dispatch(action: PlayerAction, label?: string) {
     ?? recent.find(e => e.category === 'Alerts')
     ?? recent.find(e => action.type === 'DOOR' && e.type === 'DOOR')
     ?? recent.find(e => e.category === 'Evidence');
-  const result = (priority ?? recent[0])?.message
-    ?? (action.type === 'OBSERVE' ? 'Observation complete. Check the crew file for evidence.' : 'Turn complete.');
+  const primary = priority ?? recent[0];
+  const result = primary?.message ?? ((command ?? 'Turn complete') + ' / No new transmissions.');
   transmission(result);
   show('last-action', result);
   turnLog.hidden = view.ended || recent.length < 2;
+  delete turnLog.dataset.extra;
   if (!turnLog.hidden) {
-    turnLog.textContent = '+' + (recent.length - 1) + ' more';
-    turnLog.title = 'Review all ' + recent.length + ' transmissions from T' + pad(view.turn);
+    const others = recent.filter(e => e !== primary);
+    const alert = others.find(e => e.category === 'Alerts');
+    const reply = others.find(e => e.type === 'INTERROGATE');
+    if (alert) turnLog.dataset.extra = 'alert';
+    else if (reply) turnLog.dataset.extra = 'reply';
+    const extra = alert ? 'alert' : reply ? 'reply' : 'more';
+    turnLog.textContent = '+' + others.length + ' ' + (others.length === 1 ? extra : 'more');
+    const types = new Set(others.map(e => e.type ? labels[e.type] : e.category));
+    turnLog.title = 'Review all ' + recent.length + ' transmissions from T' + pad(view.turn)
+      + ' · Also received / ' + [...types].join(', ');
     turnLog.setAttribute('aria-label', turnLog.textContent + ' · ' + turnLog.title);
   }
   ack.hidden = view.ended || !priority || priority.category === 'Station';
@@ -1254,6 +1265,7 @@ function initialize(nextWatch: typeof watch) {
   turnLog.hidden = ack.hidden = true;
   turnLog.title = turnLog.textContent = '';
   turnLog.removeAttribute('aria-label');
+  delete turnLog.dataset.extra;
   for (const id of ['last-action', 'lesson', 'lesson-cost', 'advice', 'try-action']) show(id, '');
   tryAction.onclick = null;
   observed = view.turn > 0;
