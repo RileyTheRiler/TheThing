@@ -127,7 +127,7 @@ test('a blood verdict takes priority over a simultaneous attack', async ({ page 
   await expect(page.locator('#receipt')).toContainText('POSITIVE');
 });
 
-test('migrates v1-v5 simulation saves into v6 and rejects malformed or legacy action tapes', async ({ page }) => {
+test('migrates v1-v6 simulation saves into v7 and rejects malformed or legacy action tapes', async ({ page }) => {
   await start(page, 1982);
   await page.keyboard.press('s');
   await expect(page.locator('#turn')).toHaveText('Turn 01 / 120');
@@ -135,14 +135,17 @@ test('migrates v1-v5 simulation saves into v6 and rejects malformed or legacy ac
   const baseState = createGame(42);
   step(baseState, { type: 'MOVE', dir: 'S' });
   step(baseState, { type: 'WAIT' });
-  const v6Env = JSON.parse(serializeState(baseState));
-  expect(v6Env.version).toBe(6);
+  const v7Env = JSON.parse(serializeState(baseState));
+  expect(v7Env.version).toBe(SAVE_SCHEMA_VERSION);
 
-  for (const version of [1, 2, 3, 4, 5] as const) {
-    const legacy = structuredClone(v6Env);
+  for (const version of [1, 2, 3, 4, 5, 6] as const) {
+    const legacy = structuredClone(v7Env);
     legacy.version = version;
-    delete legacy.state.endDetail;
-    if (legacy.state.station) delete legacy.state.station.rescueEta;
+    if (legacy.state.perception) delete legacy.state.perception.deathReports;
+    if (version < 6) {
+      delete legacy.state.endDetail;
+      if (legacy.state.station) delete legacy.state.station.rescueEta;
+    }
     if (version < 5) {
       delete legacy.state.station;
       if (legacy.state.perception) delete legacy.state.perception.readings;
@@ -175,7 +178,7 @@ test('migrates v1-v5 simulation saves into v6 and rejects malformed or legacy ac
   await expect(page.locator('#slot')).toContainText('incompatible');
 
   // Corrupting storage after the menu opens preserves the active watch on load attempt.
-  await page.evaluate((payload) => localStorage.setItem('rose.watch.v3', payload), JSON.stringify(v6Env));
+  await page.evaluate((payload) => localStorage.setItem('rose.watch.v3', payload), JSON.stringify(v7Env));
   await page.keyboard.press('Escape');
   await page.locator('#menu').click();
   await expect(page.locator('#load')).toBeEnabled();
@@ -437,7 +440,7 @@ test('Adaptive Things toggle persists via v4 saves, preserves mode on replay, an
   await expect(page.locator('#session')).toHaveText('Incident ID 77');
 });
 
-test('v6 saves round-trip M6-M7 station state without leaking unread gauges or hidden fields', async ({ page }) => {
+test('v7 saves round-trip M6-M7 station state without leaking unread gauges or hidden fields', async ({ page }) => {
   await start(page, 1982);
   const state = createGame(88, { adversary: 'adaptive' });
   state.turn = 9;
@@ -465,12 +468,12 @@ test('v6 saves round-trip M6-M7 station state without leaking unread gauges or h
     expect(domText).not.toContain(secret);
   }
 
-  // Re-saving through the UI preserves all v6 station/rescue fields identically.
+  // Re-saving through the UI preserves all v7 station/rescue fields identically.
   await page.locator('#menu').click();
   await page.locator('#save').click();
   await expect(page.locator('#slot')).toContainText('Incident ID 88 / Turn 9');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('rose.watch.v3')!));
-  expect(saved.version).toBe(6);
+  expect(saved.version).toBe(SAVE_SCHEMA_VERSION);
   expect(saved.state.station).toMatchObject({
     fuel: 42,
     fuelDrums: 2,
@@ -682,7 +685,7 @@ test('preset selector, Adaptive Things override, save/load, and previous-watch r
   await page.keyboard.press('s');
   await expect(page.locator('#turn')).toHaveText('Turn 01 / 120');
 
-  // Save/load preserves preset + overridden mode in v6 tape.
+  // Save/load preserves preset + overridden mode in v7 tape.
   await page.locator('#menu').click();
   await page.locator('#save').click();
   await expect(page.locator('#slot')).toContainText('hard / Classic');
