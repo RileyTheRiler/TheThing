@@ -37,7 +37,7 @@ export function createFoley(ctx: BaseAudioContext, output: AudioNode) {
   const playing = new Map<AudioScheduledSourceNode, GainNode>();
   let active = false;
   let room: ReturnType<typeof roomTone> | undefined;
-  let wind: { air: AudioBufferSourceNode; swell: OscillatorNode; level: GainNode } | undefined;
+  const receiver = createReceiver(ctx, noise, bus, hit, tone);
 
   function cut(source: AudioScheduledSourceNode, level: GainNode) {
     const now = ctx.currentTime;
@@ -48,21 +48,11 @@ export function createFoley(ctx: BaseAudioContext, output: AudioNode) {
     playing.delete(source);
   }
 
-  function fadeWind() {
-    if (wind) {
-      const now = ctx.currentTime;
-      wind.level.gain.setTargetAtTime(0, now, .07);
-      wind.air.stop(now + .38);
-      wind.swell.stop(now + .38);
-      wind = undefined;
-    }
-  }
-
   function clear() {
     playing.forEach((level, source) => cut(source, level));
     room?.stop();
     room = undefined;
-    fadeWind();
+    receiver.update(active, false);
   }
 
   function update(enabled: boolean, volume: number, view: PlayerView) {
@@ -70,6 +60,7 @@ export function createFoley(ctx: BaseAudioContext, output: AudioNode) {
     active = enabled && volume > 0;
     bus.gain.setTargetAtTime(active ? volume : 0, now, .012);
     if (!active || view.ended) return clear();
+    receiver.update(true, view.station.stormActive);
     if (view.powerOn) {
       room ??= roomTone(ctx, noise, bus);
       room.tune(view);
@@ -77,27 +68,6 @@ export function createFoley(ctx: BaseAudioContext, output: AudioNode) {
       room.stop();
       room = undefined;
     }
-    if (view.station.stormActive && !wind) {
-      const air = ctx.createBufferSource();
-      air.buffer = noise;
-      air.loop = true;
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.value = 470;
-      filter.Q.value = 1.6;
-      const swell = ctx.createOscillator();
-      const depth = ctx.createGain();
-      swell.frequency.value = .14;
-      depth.gain.value = 220;
-      swell.connect(depth).connect(filter.frequency);
-      const level = ctx.createGain();
-      level.gain.value = 0;
-      level.gain.setTargetAtTime(.09, now, .7);
-      air.connect(filter).connect(level).connect(bus);
-      air.start();
-      swell.start();
-      wind = { air, swell, level };
-    } else if (!view.station.stormActive) fadeWind();
   }
 
   function strike(source: AudioScheduledSourceNode, output: AudioNode, at: number, duration: number, peak: number) {
@@ -136,39 +106,6 @@ export function createFoley(ctx: BaseAudioContext, output: AudioNode) {
     filter.frequency.value = frequency;
     source.connect(filter);
     strike(source, filter, at, duration, peak);
-  }
-
-  function relay() {
-    if (!active) return;
-    hit(ctx.currentTime, 2600, .045, .11);
-    tone(ctx.currentTime + .018, 680, 235, .045, .044);
-  }
-
-  function door(at: number, kind: DoorSound) {
-    switch (kind) {
-      case 'DOOR_OPENED': case 'DOOR_CLOSED':
-        hit(at, 3200, .056, .16);
-        tone(at + .015, 1460, 1180, .11, .043);
-        tone(at + .05, kind === 'DOOR_OPENED' ? 420 : 280, 115, .14, .085);
-        break;
-      case 'DOOR_LOCKED': case 'DOOR_UNLOCKED':
-        hit(at, 1600, .16, .18);
-        tone(at + .078, 220, 60, .23, .18);
-        hit(at + .08, 850, .11, .21);
-        break;
-      case 'DOOR_BROKEN':
-        hit(at, 2300, .28, .26);
-        hit(at + .063, 820, .32, .21);
-        tone(at, 170, 38, .52, .23);
-        break;
-      case 'DOOR_BLOCKED':
-        tone(at, 132, 52, .24, .16);
-        hit(at, 270, .16, .17);
-    }
-  }
-
-  function bump() {
-    if (active) door(ctx.currentTime, 'DOOR_BLOCKED');
   }
 
   function footfall(now: number, { room, inVent }: PlayerView['player']) {
@@ -217,17 +154,8 @@ export function createFoley(ctx: BaseAudioContext, output: AudioNode) {
     view: PlayerView, sample?: SampleChange) {
     if (!active) return;
     const now = ctx.currentTime;
-    const { powerOn } = view;
-    const moved = action === 'MOVE';
-    // Keep simultaneous contacts intelligible. One mechanical impact and
-    // one radio chirp per turn, even for a multi-clue discovery.
-    const kinds = lines.map(line => line.event?.kind);
-    const impact = (['DOOR_BROKEN', 'DOOR_BLOCKED', 'DOOR_LOCKED', 'DOOR_UNLOCKED',
-      'DOOR_OPENED', 'DOOR_CLOSED'] as const).find(kind => kinds.includes(kind));
-    const radio = lines.some(line => line.type === 'EVIDENCE_FOUND' ||
-      line.type === 'CONTRADICTION' || line.partnerId);
-    if (impact) door(now, impact);
-    if (moved) footfall(now, view.player);
+    receiver.turn(lines, action === 'MOVE', wasOn, view.powerOn);
+    if (action === 'MOVE') footfall(now, view.player);
     if (action === 'VENT_MOVE') {
       hit(now, 380, .46, .205);
       tone(now + .081, 387, 143, .33, .082);
@@ -238,6 +166,98 @@ export function createFoley(ctx: BaseAudioContext, output: AudioNode) {
       hit(now + .131, 3500, .09, .102);
     }
     if (sample) lab(now, sample);
+  }
+  return { update, relay: receiver.relay, bump: receiver.bump, turn, clear };
+}
+
+// The receiver handles only the station log and public power and weather.
+// A silent turn has no acknowledgement tone. Keep local actions in the
+// room mix above so remote movement can never become a second set of boots.
+function createReceiver(ctx: BaseAudioContext, noise: AudioBuffer, bus: AudioNode,
+  hit: (time: number, frequency: number, duration: number, peak: number) => void,
+  tone: (time: number, start: number, end: number, duration: number, peak: number) => void) {
+  let active = false;
+  let wind: { air: AudioBufferSourceNode; swell: OscillatorNode; level: GainNode } | undefined;
+
+  function update(enabled: boolean, storm: boolean) {
+    const now = ctx.currentTime;
+    active = enabled;
+    if (active && storm && !wind) {
+      const air = ctx.createBufferSource();
+      air.buffer = noise;
+      air.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 470;
+      filter.Q.value = 1.6;
+      const swell = ctx.createOscillator();
+      const depth = ctx.createGain();
+      swell.frequency.value = .14;
+      depth.gain.value = 220;
+      swell.connect(depth).connect(filter.frequency);
+      const level = ctx.createGain();
+      level.gain.value = 0;
+      level.gain.setTargetAtTime(.09, now, .7);
+      air.connect(filter).connect(level).connect(bus);
+      air.start();
+      swell.start();
+      wind = { air, swell, level };
+    } else if ((!active || !storm) && wind) {
+      wind.level.gain.setTargetAtTime(0, now, .09);
+      wind.air.stop(now + .48);
+      wind.swell.stop(now + .48);
+      wind = undefined;
+    }
+  }
+
+  function relay() {
+    if (!active) return;
+    hit(ctx.currentTime, 2600, .045, .11);
+    tone(ctx.currentTime + .018, 680, 235, .045, .044);
+  }
+
+  function door(at: number, kind: DoorSound) {
+    switch (kind) {
+      case 'DOOR_OPENED': case 'DOOR_CLOSED':
+        hit(at, 3200, .056, .16);
+        tone(at + .015, 1460, 1180, .11, .043);
+        tone(at + .05, kind === 'DOOR_OPENED' ? 420 : 280, 115, .14, .085);
+        break;
+      case 'DOOR_LOCKED': case 'DOOR_UNLOCKED':
+        hit(at, 1600, .16, .18);
+        tone(at + .078, 220, 60, .23, .18);
+        hit(at + .08, 850, .11, .21);
+        break;
+      case 'DOOR_BROKEN':
+        hit(at, 2300, .28, .26);
+        hit(at + .063, 820, .32, .21);
+        tone(at, 170, 38, .52, .23);
+        break;
+      case 'DOOR_BLOCKED':
+        tone(at, 132, 52, .24, .16);
+        hit(at, 270, .16, .17);
+    }
+  }
+
+  function bump() {
+    if (active) door(ctx.currentTime, 'DOOR_BLOCKED');
+  }
+
+  function turn(lines: readonly Entry[], moved: boolean, wasOn: boolean, powerOn: boolean) {
+    if (!active) return;
+    const now = ctx.currentTime;
+    // Keep simultaneous contacts intelligible. One mechanical impact and
+    // one radio chirp per turn, even for a multi-clue discovery.
+    const kinds = lines.map(line => line.event?.kind);
+    const impact = (['DOOR_BROKEN', 'DOOR_BLOCKED', 'DOOR_LOCKED', 'DOOR_UNLOCKED',
+      'DOOR_OPENED', 'DOOR_CLOSED'] as const).find(kind => kinds.includes(kind));
+    const radio = lines.some(line => line.type === 'EVIDENCE_FOUND' ||
+      line.type === 'CONTRADICTION' || line.partnerId);
+    if (impact) door(now, impact);
+    // A short carrier tone only for a live exchange. Other quiet actions
+    // (including a test or Wait) need space for the sound of the room.
+    if (!impact && !radio && wasOn === powerOn && !lines.some(line =>
+      line.category === 'Alerts' || line.type === 'INTERROGATE' || line.type === 'OBSERVE')) return;
     if (radio) {
       const at = now + (impact || moved ? .18 : 0);
       tone(at, 965, 980, .095, .061);
@@ -255,7 +275,9 @@ export function createFoley(ctx: BaseAudioContext, output: AudioNode) {
     }
     if (lines.some(e => e.category === 'Alerts' && e.type !== 'DOOR')) {
       tone(now + (impact || radio ? .13 : 0), 158, 134, .48, .085);
+    } else if (wasOn === powerOn && !impact && !radio && !moved) {
+      tone(now, 740, 740, .09, .045);
     }
   }
-  return { update, relay, bump, turn, clear };
+  return { update, relay, bump, turn };
 }
