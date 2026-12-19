@@ -3,6 +3,8 @@ import { getRoomNameAt } from '../sim/map';
 import type { Coord, CrewId } from '../sim/types';
 import { buildFloor, center, station, tile } from './station';
 import type { Field } from './traces';
+import { paintSignals, signalsFor } from './activity';
+import type { Entry } from './watch';
 
 export const coats: Record<CrewId, number> = {
   macready: 0, childs: 1, blair: 2, copper: 3, palmer: 4, fuchs: 5, garry: 6, norris: 7,
@@ -27,8 +29,14 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   let player: Coord = {x:0,y:0};
   let field: Field;
   let sector = '', angle = 0;
-  let frame = 0;
-  let hits: (Coord & { actor: Actor })[] = [];
+  let frame = 0, scale = 1, progress = 1;
+  let signals: ReturnType<typeof signalsFor> = [];
+  let expiry = 0;
+  function clearSignals() {
+    window.clearTimeout(expiry);
+    signals = [];
+  }
+  let hits: (Coord & { actor: Actor; step: boolean })[] = [];
   toggle.hidden = true;
   function display(active: boolean) {
     panel.classList.toggle('explore', active);
@@ -36,16 +44,19 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     toggle.textContent = active ? 'CRT map' : 'Overhead';
     toggle.setAttribute('aria-pressed', String(active));
     if (active) resize();
+    else clearSignals();
   }
   toggle.onclick = () => display(canvas.hidden);
 
   function resize() {
-    if (!canvas.clientWidth) return;
+    if (!canvas.clientWidth || !canvas.clientHeight) return clearSignals();
     const aspect = canvas.clientWidth / canvas.clientHeight;
-    canvas.width = Math.round(tile * Math.min(station.width, station.height * aspect,
+    // Even a short viewport must leave room for the camera to pan.
+    canvas.width = Math.round(tile * Math.min(station.width-2, (station.height-2) * aspect,
       canvas.clientWidth < 540 ? 8 : Math.max(12, 6.6 * aspect)));
     canvas.height = Math.round(canvas.width / aspect);
-    draw(1);
+    scale = canvas.width / canvas.clientWidth;
+    draw(frame ? progress : 1);
   }
   new ResizeObserver(resize).observe(canvas);
   if (ctx) Promise.all([
@@ -90,6 +101,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
 
   function draw(t: number) {
     if (!ctx || !floor || canvas.hidden) return;
+    progress = t;
     const {width:w,height:h} = canvas;
     const room = station.rooms.find(r => r.id === sector);
     const moving = crew.map(actor => {
@@ -139,13 +151,15 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     shade.addColorStop(1,document.body.classList.contains('blizzard') ? '#a4e3ff9c' : '#010914aa');
     ctx.fillStyle = shade;
     ctx.fillRect(ox,oy,w,h);
-    hits = [];
-    for (const m of moving.sort((a,b)=>a.y-b.y)) {
+    ctx.restore();
+    hits = moving.sort((a,b)=>a.y-b.y).map(m => {
       const a = m.actor;
       const group = crew.filter(b => b.x === a.x && b.y === a.y);
       const offset = (group.indexOf(a)-(group.length-1)/2)*Math.min(46,100/group.length);
-      const x = m.x+offset, y = m.y;
-      hits.push({x:x-ox,y:y-oy,actor:a});
+      return { x: m.x+offset-ox, y: m.y-oy, actor: a, step: m.step };
+    });
+    if (signals.length && t > .55) paintSignals(ctx, signals, hits, ox, oy, scale, (t-.55)/.45);
+    for (const { x, y, actor: a, step } of hits) {
       ctx.save();
       ctx.translate(x,y);
       ctx.fillStyle = '#000a';
@@ -158,7 +172,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       ctx.save();
       const heading = facing.get(a.id) ?? 0;
       const vertical = Math.abs(heading) === Math.PI/2;
-      const walking = m.step && t < 1;
+      const walking = step && t < 1;
       // Reflect the return step. Side profiles alternate standing and extended poses.
       const phase = walking ? Math.floor(t * 5) : 0;
       const lift = walking ? 5 * Math.abs(Math.sin(t * Math.PI * 2)) : 0;
@@ -188,7 +202,6 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       }
       ctx.restore();
     }
-    ctx.restore();
   }
   function hit(event: MouseEvent) {
     const x = event.offsetX*canvas.width/canvas.clientWidth;
@@ -220,12 +233,13 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     if (actor) open(actor.id);
   };
   return {
-    reset() { crew = []; facing.clear(); angle = 0; },
+    reset() { clearSignals(); crew = []; facing.clear(); angle = 0; },
     focus(id: string) {
+      if (sector === id) return;
       sector = id;
       if (!frame) draw(1);
     },
-    update(living: CrewDossier[], pos: Coord, snapshot: Field) {
+    update(living: CrewDossier[], pos: Coord, snapshot: Field, fresh: readonly Entry[]) {
       field = snapshot;
       canvas.title = '';
       canvas.style.cursor = 'default';
@@ -246,7 +260,14 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       canvas.setAttribute('aria-label', 'Orange parka / '+getRoomNameAt(pos)+' / Arrow keys to move');
       cancelAnimationFrame(frame);
       frame = 0;
-      if (canvas.hidden) return;
+      clearSignals();
+      if (canvas.hidden || !canvas.clientWidth) return;
+      if (fresh.length) signals = signalsFor(fresh, field, getComputedStyle(canvas).getPropertyValue('--ink').trim());
+      // One expiry repaint, no idle frame loop. Reduced motion gets a static tag.
+      if (signals.length) expiry = window.setTimeout(() => {
+        clearSignals();
+        draw(1);
+      }, 1800);
       if (!before.length || document.body.classList.contains('plain') ||
           matchMedia('(prefers-reduced-motion: reduce)').matches) return draw(1);
       const start = performance.now();

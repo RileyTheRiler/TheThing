@@ -271,8 +271,6 @@ body.plain::after { display: none }
   #signal { white-space: normal; max-width: 11ch; padding: 6px }
   .scan { padding: 4px }
   .row { gap: 5px }
-  nav button, .views button, .row button, .row select, form button { min-height: 44px }
-  #seed, #difficulty, footer button, .paper button { min-height: 44px }
   #gauges { margin: 4px 6px 0; font-size: 11px; gap: 4px; padding-block: 4px }
   #report .paper { padding: 12px }
   #results { font-size: 13px }
@@ -283,7 +281,7 @@ body.plain::after { display: none }
   th:nth-child(2) { width: 12% }
   th:nth-child(3) { width: 24% }
   th:nth-child(4) { width: 19% }
-  .name { min-height: 28px; font-size: 12px; padding: 4px 0 }
+  .name { font-size: 12px; padding: 4px 0 }
   #location { max-width: 60% }
   h2 { padding: 5px 6px; letter-spacing: 0 }
 }
@@ -330,17 +328,94 @@ body.plain::after { display: none }
   .name { padding-block: 0 }
   .legend { margin-block: 3px }
 }
-.receiver { position: relative }
+.receiver { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto }
+#crew-trust, #social, #social > span, .pressure {
+  display: flex; align-items: center; white-space: nowrap;
+}
+#crew-trust {
+  font-size: 12px; color: var(--dim); background: var(--bg);
+  border: 1px solid var(--line); letter-spacing: .035em;
+}
+#social { align-self: stretch; gap: 10px; padding: 4px 10px; border-left: 3px solid var(--ink) }
+#social > span, .pressure { gap: 6px }
+.demeanor svg { display: block; width: 20px; height: 16px; color: var(--ink) }
+#crew-trust b { color: var(--bright); letter-spacing: .045em }
+.mutiny-phase, .pressure { border-left: 1px solid var(--line); padding-left: 10px }
+.pressure { padding-right: 10px }
+#fear { flex: none; height: 9px; width: 70px }
+#level { min-width: 4ch; text-align: right }
+#social[data-mutiny="WARNING"] { --alarm: #ffbf54; --glass: #352407 }
+#social[data-mutiny="MUTINY"] { --alarm: #ff8d78; --glass: #3a1511 }
+#social.highlight {
+  background: var(--glass); color: var(--alarm); border-color: var(--alarm);
+  box-shadow: inset 0 0 0 1px var(--alarm);
+}
+#social.highlight :is(svg, b) { color: var(--alarm) }
+#social.highlight .mutiny-phase { border-color: currentColor }
+#social.highlight .mutiny-phase::before { content: '!'; font-weight: bold }
+#social[data-mutiny="MUTINY"] .mutiny-phase span { display: none }
+@media (max-width: 1050px) {
+  .receiver { grid-template-columns: minmax(0, 1fr) }
+  #crew-trust { justify-content: space-between; border-top: 0; min-height: 30px }
+  .pressure { flex: 1; max-width: 280px }
+  #fear { flex: 1; width: auto }
+}
+@media (max-width: 520px), (max-width: 950px) and (max-height: 480px) {
+  #crew-trust { font-size: 11px; letter-spacing: 0; min-height: 28px }
+  #social, .pressure { padding-inline: 6px; gap: 5px }
+  #social > span { gap: 4px }
+  .mutiny-phase { padding-left: 5px }
+  .mood-label { display: none }
+  #level { min-width: 0 }
+  .demeanor svg { width: 16px; height: 12px }
+}
+@media (max-width: 375px), (max-width: 760px) and (max-height: 480px) {
+  #fear, .demeanor svg { display: none }
+  .pressure { flex: none }
+  #social { padding-inline: 4px }
+}
 #boot { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 10px; background: var(--fill); font-size: 13px }
 #undo { width: 100%; margin-top: 8px }
 #dispatch { color: var(--bright) }
 
-#social { justify-content: space-between; flex-wrap: wrap; border-top: 1px dashed var(--line) }
 #controls .row { flex-wrap: wrap }
 #crew td:nth-child(3) { max-width: 17ch }
 
 /* Public transmissions, grouped by watch turn. */
 .radio h2 { flex-wrap: wrap }
+.log-tools {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 6px 12px; border-bottom: 1px dashed var(--line); color: var(--dim); font-size: 12px;
+}
+.channels { display: flex; gap: 5px; font-size: 12px; letter-spacing: .04em }
+.channels button {
+  font-weight: bold; letter-spacing: inherit; font-size: inherit;
+  padding: 5px 12px; border-radius: 1em; border-color: var(--line);
+}
+.channels button[aria-pressed="true"] {
+  background: var(--ink); border-color: var(--ink); color: var(--bg); text-shadow: none;
+}
+.channels button:hover { border-color: var(--bright) }
+#file-channels { margin-block: 8px 12px }
+#forensics h3 { font-size: 13px; color: var(--dim) }
+#timeline-count, #log-count { white-space: nowrap }
+@media (max-width: 950px), (pointer: coarse) {
+  .channels button { padding: 4px 9px }
+}
+@media (max-width: 640px) {
+  .timeline-order { display: none }
+  .channels { font-size: 11px; gap: 4px; letter-spacing: 0 }
+  .channels button { padding-inline: 6px }
+  .log-tools, .timeline-summary { flex-wrap: wrap }
+}
+@media (max-width: 460px) {
+  .channels { width: 100% }
+  .channels button { flex: 1 1 auto; padding-inline: 3px; min-width: 44px }
+  .log-tools { padding-inline: 6px }
+  #log-count { display: none }
+  .timeline-summary { row-gap: 3px }
+  .timeline-order { display: inline }
+}
 #ledger, #trace { padding: 4px 9px; font-size: 13px; text-transform: uppercase }
 .file-log-heading, .timeline-summary, .transmission > div {
   display: flex;
@@ -397,9 +472,8 @@ body.plain::after { display: none }
 .transmission button { padding: 3px 8px; font-size: 13px; min-height: 28px }
 #timeline footer { align-items: center; gap: 12px }
 #timeline footer span { text-transform: none; font-size: 13px }
-#timeline footer button { white-space: nowrap }
+#timeline footer button { flex-shrink: 0; white-space: nowrap }
 @media (max-width: 760px) {
-  #ledger, #trace, #filter, #timeline button, #timeline select, .timeline-turn summary { min-height: 44px }
   #timeline-records { font-size: 14px; padding-inline: 10px }
   .timeline-turn { grid-template-columns: 5ch minmax(0, 1fr); padding: 10px 0 }
   .timeline-turn > div { padding-left: 10px }
@@ -423,6 +497,11 @@ body.plain::after { display: none }
     grid-template-rows: auto auto minmax(0, 1fr) auto;
   }
   #timeline-title, #timeline footer { grid-column: 1 / -1 }
+  #timeline .timeline-order { display: none }
+  #timeline .timeline-summary { gap: 5px; flex-wrap: wrap }
+  #timeline .channels { font-size: 11px; gap: 4px }
+  #timeline .channels button { padding-inline: 5px }
+  #timeline-count { font-size: 11px }
   .timeline-filters {
     grid-area: 2 / 1 / 4;
     grid-template-columns: 1fr;
@@ -519,7 +598,6 @@ body:has(#tutorial[open]) #expand-readings { display: none }
 @media (max-width: 760px) {
   #guidance { order: -5; flex-wrap: wrap; gap: 6px }
   #guidance > div { flex-basis: 100% }
-  #guidance button, #incident-options summary, #guidance-mode { min-height: 44px }
   #try-action { flex: 1 }
   nav { display: grid; grid-template-columns: 1fr 1fr }
   #session { overflow-wrap: anywhere; max-width: 16ch }
@@ -543,7 +621,6 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   body[data-view=map] main:has(.explore) > section:has(#controls),
   body:not([data-view]) main:has(.explore) > section:has(#controls) { order: -1 }
   #deck { aspect-ratio: 1.25 }
-  #display { min-height: 44px; min-width: 44px }
 }
 .explore + .readouts table { height: calc(100% - 36px) }
 
@@ -578,7 +655,8 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   }
   body:not(.split) .explore #deck {
     flex:none; min-height:0; max-height:none; aspect-ratio:auto;
-    height:clamp(330px, calc(100dvh - 276px), 78dvh);
+    /* Reserve the same space at a doorway so the camera doesn't jump. */
+    height:clamp(330px, 100dvh - var(--deck-clearance, 284px), 78dvh);
   }
   body:not(.split) .explore .scan { padding:3px 10px; min-height:34px }
   body:not(.split) main:has(.explore) header { font-size:11px; line-height:1.1 }
@@ -597,15 +675,59 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   .explore #field-status { display:block; flex-basis:100%; text-align:left; font-size:11px }
   .explore .deck-head { row-gap:2px }
   body:not(:has(#tutorial[open])):not(.guided) main:has(.explore) .readouts > :first-child { order:0 }
-  .explore #deck { height: clamp(210px, 100dvh - 615px, min(88vw, 440px)); aspect-ratio: auto }
-}
-@media (min-width: 360px) and (max-width: 760px) {
+  .explore #deck { height: clamp(210px, 100dvh - 595px, min(88vw, 440px)); aspect-ratio: auto }
   main:has(.explore) nav { display:flex; gap:4px }
   main:has(.explore) nav button { font-size:11px; padding:2px; white-space:normal }
 }
 
+@media (max-width: 359px) {
+  main:has(.explore) nav button { font-size: 10px }
+  .explore #deck { height: clamp(164px, 100dvh - 476px, 225px) }
+  .explore .scan, .explore #sector { font-size: 11px }
+  .explore #sector { max-width: 42% }
+}
+@media (max-width: 950px), (pointer: coarse) {
+  button, select, summary, #seed, .transmission button { min-width: 44px; min-height: 44px }
+  label:has(input[type=checkbox]), label:has(#volume) {
+    display: inline-flex; align-items: center; gap: 4px; min-height: 44px; cursor: pointer;
+  }
+  #volume { min-height: 44px }
+  .name { text-align: left }
+  .explore { --deck-clearance: 332px }
+}
+@media (min-width: 951px) and (max-width: 1050px) {
+  .explore { --deck-clearance: 350px }
+}
+@media (min-width: 761px) and (max-width: 950px) {
+  .explore { --deck-clearance: 396px }
+}
+
+/* Keep movement beside the overhead map on landscape phones. */
+@media (min-width: 568px) and (max-width: 950px) and (max-height: 480px) {
+  body:not(.split) main:has(.explore) { grid-template-columns: minmax(0, 1fr) 40% }
+  main:has(.explore) > :not(.panels, #console), .explore + .readouts { grid-column: 1 / -1 }
+  main:has(.explore) header { flex-wrap: nowrap; font-size: 10px }
+  main:has(.explore) nav { width: auto; flex: 1 }
+  main:has(.explore) nav button { font-size: 11px; padding: 2px; white-space: normal }
+  main:has(.explore) .receiver { grid-template-columns: 1fr max(48%, 295px) }
+  #crew-trust { border-top: 1px solid var(--line) }
+  body:not(.split) .explore { align-self: start }
+  body:not(.split) .explore #deck { height: clamp(154px, 100dvh - 216px, 275px) }
+  body:not(.split) .explore #field-status { flex-basis: 100%; font-size: 11px; text-align: left; order: 1 }
+  body:not(.split) .explore .deck-head { padding: 3px 7px; row-gap: 2px }
+  .explore #layout { margin-left: auto }
+  .explore #scan { flex: 1 }
+  body:not(.split) main:has(.explore) #console { align-self: start }
+  main:has(.explore) #console h2 { flex-wrap: wrap; gap: 4px }
+}
+@media (min-width: 568px) and (max-width: 760px) and (max-height: 480px) {
+  main:has(.explore) > #console, .explore + .readouts > section { grid-column: 1 / -1 }
+  body:not(.split):not(:is([data-view=crew], [data-view=radio])) main:has(.explore) #console { grid-column: 2 }
+  body:not(:has(#tutorial[open])) main:has(.explore) #controls .row > :disabled { display: none }
+}
+
 /* Door controls and field observations */
-#traces { margin-left: auto; white-space: nowrap; font-size: 12px; padding: 4px 8px }
+#traces { margin-left: auto; flex-shrink: 0; white-space: nowrap; font-size: 12px; padding: 4px 8px }
 #door-actions { display: flex; flex: 1 1 auto; gap: 6px; flex-wrap: wrap; margin-block: 6px }
 #door-actions > div {
   display: flex; flex: 1 1 370px; gap: 8px; align-items: center;
@@ -618,12 +740,9 @@ body:has(#tutorial[open]) #expand-readings { display: none }
 #door-actions button { min-width: 6em }
 @media (min-width: 761px) {
   body:not(.split) main:has(.explore) #door-actions { margin: 0 }
-  body:not(.split) main:has(#door-actions > div) .explore #deck {
-    height: clamp(330px, calc(100dvh - 328px), 78dvh);
-  }
 }
 @media (max-width: 760px) {
-  #controls :is(button, select) { padding-inline: 4px; min-width: 44px }
+  #controls :is(button, select) { padding-inline: 4px }
 }
 #field-report[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto }
 #field-report .paper {
@@ -660,15 +779,9 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   #door-actions > div { font-size: 12px; gap: 4px; display: grid; grid-template-columns: 1fr auto auto }
   #door-actions b { grid-area: 1 / 1 }
   #door-actions span { grid-area: 2 / 1; margin: 0 }
-  #door-actions button { grid-row: 1 / 3; grid-column: 2; min-height: 44px; min-width: 5em; padding-inline: 5px }
+  #door-actions button { grid-row: 1 / 3; grid-column: 2; min-width: 5em; padding-inline: 5px }
   #door-actions button + button { grid-column: 3 }
-  #traces, #sector, #display, #layout, #field-report button { min-height: 44px; padding-inline: 4px }
-}
-@media (min-width: 761px) and (max-width: 950px) {
-  body:not(.split) main:has(#door-actions > div) .explore #deck {
-    height: clamp(330px, calc(100dvh - 430px), 78dvh);
-  }
-  #controls :is(button, select) { min-height: 44px; min-width: 44px }
+  #traces, #sector, #display, #layout, #field-report button { padding-inline: 4px }
 }
 @media (max-width: 480px), (min-width: 761px) and (max-width: 1050px) {
   .scan { flex-wrap: wrap }

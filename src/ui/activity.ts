@@ -1,0 +1,111 @@
+import type { EnvironmentEventKind } from '../sim/environment';
+import { tileIndex } from '../sim/map';
+import type { Coord, CrewId } from '../sim/types';
+import { center, tile } from './station';
+import type { Field } from './traces';
+import type { Entry } from './watch';
+
+interface Signal {
+  label: string;
+  color: string;
+  anchor: Coord | CrewId;
+}
+
+const amber = '#ffbf54', red = '#ff887b', ice = '#a1ffef';
+const doors: Record<Exclude<EnvironmentEventKind, 'EVIDENCE_FOUND'>, string> = {
+  DOOR_OPENED: 'OPEN', DOOR_CLOSED: 'CLOSED', DOOR_LOCKED: 'LOCKED',
+  DOOR_UNLOCKED: 'UNLOCKED', DOOR_BROKEN: 'BROKEN', DOOR_BLOCKED: 'BLOCKED',
+};
+
+// The watch supplies only this step's additions. A restored watch never replays
+// its history. Anonymous broadcasts stay on the radio, without a map position.
+export function signalsFor(entries: readonly Entry[], field: Field, ink = '#88faaa'): Signal[] {
+  const signals = new Map<string, Signal>();
+  for (const line of entries) {
+    if (line.turn !== field.view.turn) continue;
+    const { event, subjectId, type } = line;
+    if (event) {
+      if (event.kind === 'EVIDENCE_FOUND') {
+        const clue = field.view.evidence.find(c => c.id === event.evidenceId && c.visibleNow);
+        if (clue) signals.set('tile-' + tileIndex(clue), { anchor: clue, label: 'EVIDENCE', color: ice });
+        continue;
+      }
+      const door = field.view.doors.find(d => d.id === event.doorId);
+      if (!door || !(field.lit.has(tileIndex(door.a)) || field.lit.has(tileIndex(door.b)))) continue;
+      const { a, b } = door;
+      const color = event.kind === 'DOOR_BROKEN' || event.kind === 'DOOR_BLOCKED' ? red
+        : event.kind === 'DOOR_CLOSED' || event.kind === 'DOOR_LOCKED' ? amber : ink;
+      // A second operation on the same doorway replaces the first tag.
+      signals.set(door.id, {
+        anchor: { x: (a.x+b.x)/2, y: (a.y+b.y)/2 }, label: doors[event.kind], color,
+      });
+    } else if (subjectId) {
+      if (type === 'OBSERVE' && line.channel === 'SOCIAL' && !signals.has(subjectId)) {
+        signals.set(subjectId, { anchor: subjectId, label: line.partnerId ? 'CHECK-IN' : 'OBSERVED', color: ink });
+      } else if (type === 'ACCUSE' || type === 'REPAIR' || type === 'SABOTAGE') {
+        signals.set(subjectId, {
+          anchor: subjectId, label: type === 'ACCUSE' ? 'ACCUSED' : type,
+          color: type === 'SABOTAGE' ? red : type === 'ACCUSE' ? amber : ice,
+        });
+      }
+    }
+  }
+  // Prioritize the physical scene over background conversation on busy turns.
+  return [...signals.values()].sort((a, b) => Number(typeof a.anchor === 'string') - Number(typeof b.anchor === 'string'));
+}
+
+type Sprite = Coord & { actor: { id: CrewId } };
+type Box = { left: number; top: number; right: number; bottom: number };
+
+// Use the renderer's actual sprite offsets and the camera's pixel coordinates.
+// Reserve both the parka and its nameplate before trying a space above or below.
+export function paintSignals(ctx: CanvasRenderingContext2D, signals: Signal[], sprites: Sprite[],
+  ox: number, oy: number, scale: number, progress: number) {
+  const { width, height } = ctx.canvas;
+  // Include the longest exposed nameplate and the lift of a walking coat.
+  const busy: Box[] = sprites.map(s => ({ left: s.x-60, right: s.x+60, top: s.y-88, bottom: s.y+68 }));
+  const unit = Math.max(1, scale);
+  const h = Math.ceil(22*unit);
+  const cap = width / scale < 540 ? 2 : 3;
+  ctx.save();
+  ctx.font = 'bold ' + Math.round(12*unit) + 'px Consolas, monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.globalAlpha = progress;
+  let count = 0;
+  for (const { anchor, label, color } of signals) {
+    const point = typeof anchor === 'string' ? sprites.find(s => s.actor.id === anchor)
+      : { x: center(anchor.x)-ox, y: center(anchor.y)-oy };
+    if (!point || point.x < 0 || point.x >= width || point.y < 0 || point.y >= height) continue;
+    const w = Math.ceil(ctx.measureText(label).width + 19*unit);
+    // A new clue can be directly under one or more crew. Clear their coats
+    // just as for a conversation, without attributing the clue to anyone.
+    const occupied = sprites.some(s => Math.abs(s.x-point.x) < tile/2 && Math.abs(s.y-point.y) < tile/2);
+    const lead = Math.round(8*unit);
+    // Try the sides as well, e.g. a clue at the top of a narrow phone screen.
+    for (const [dx, dy] of [[0,-1], [0,1], [1,0], [-1,0]] as const) {
+      const x = Math.round(point.x + dx*(occupied ? 62 : 40));
+      const y = Math.round(point.y + dy*(occupied ? (dy < 0 ? 90 : 70) : 35));
+      const left = dx ? x+dx*lead-(dx < 0 ? w : 0) : Math.round(Math.max(4, Math.min(x-w/2, width-w-4)));
+      const top = dy ? y+dy*lead-(dy < 0 ? h : 0) : Math.round(Math.max(4, Math.min(y-h/2, height-h-4)));
+      const right = left+w, bottom = top+h;
+      if (left < 4 || top < 4 || right > width-4 || bottom > height-4 || busy.some(b =>
+        left < b.right && right > b.left && top < b.bottom && bottom > b.top)) continue;
+      busy.push({ left: left-4, top: top-5, right: right+4, bottom: bottom+5 });
+      ctx.fillStyle = '#020e0df5';
+      ctx.fillRect(left, top, w, h);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = unit;
+      ctx.strokeRect(left+.5, top+.5, w-1, h-1);
+      ctx.fillStyle = color;
+      ctx.fillRect(left, top, Math.ceil(3*unit), h);
+      ctx.fillRect(x, y, dx*lead || Math.ceil(unit), dy*lead || Math.ceil(unit));
+      ctx.fillRect(x-2*unit, y-2*unit, 4*unit, 4*unit);
+      ctx.fillText(label, left+w/2+unit, top+h/2+unit);
+      count++;
+      break;
+    }
+    if (count >= cap) break;
+  }
+  ctx.restore();
+}

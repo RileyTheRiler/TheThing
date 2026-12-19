@@ -25,6 +25,18 @@
   <div class="receiver">
     <div id="boot" hidden><span id="carrier"></span><button id="skip">Skip</button></div>
     <div id="bulletin" role="status"><b id="signal"></b><span id="orders"></span></div>
+    <div id="crew-trust" role="group" aria-label="Station climate">
+      <div id="social" role="status" aria-atomic="true">
+        <span class="demeanor">
+          <svg viewBox="0 0 22 16" aria-hidden="true" fill="currentColor">
+            <path d="M8 1h6v6H8zM5 10h2V9h8v1h2v5H5zM1 3h5v5H1zM0 10h4v5H0zM16 3h5v5h-5zM18 10h4v5h-4z"/>
+          </svg>
+          <span>Crew<span class="mood-label"> mood</span></span> <b id="mood"></b>
+        </span>
+        <span class="mutiny-phase"><span>Mutiny</span> <b id="mutiny"></b></span>
+      </div>
+      <div class="pressure">Paranoia <meter id="fear" aria-label="Paranoia" max="100"></meter><b id="level"></b></div>
+    </div>
   </div>
   <div id="hypothermia" role="alert" aria-atomic="true"></div>
   <section id="guidance" hidden aria-label="Field guidance">
@@ -70,12 +82,6 @@
           <div>Weather <b id="weather"></b></div>
           <div>Carrying <b id="cargo"></b></div>
           <div>Rescue <b id="rescue"></b></div>
-        </div>
-        <div id="crew-trust">
-          <div class="meter">Paranoia <meter id="fear" aria-label="Paranoia" max="100"></meter><b id="level"></b></div>
-          <div class="meter" id="social" role="status">
-            <span>Crew mood <b id="mood"></b></span><span>Mutiny <b id="mutiny"></b></span>
-          </div>
         </div>
       </section>
       <section class="roster">
@@ -131,6 +137,10 @@
       <button id="ledger" aria-haspopup="dialog" aria-controls="timeline" aria-keyshortcuts="T"><kbd>T</kbd> Timeline</button>
       <span id="session"></span>
     </h2>
+    <div class="log-tools">
+      <div class="channels" id="log-channels" role="group" aria-label="Event log categories"></div>
+      <span id="log-count"></span>
+    </div>
     <div id="log" role="log" tabindex="0"></div>
   </section>
   <form><button type="button" id="review" hidden>Incident report</button>
@@ -193,7 +203,10 @@
     </label>
     <button id="timeline-reset">Reset filters</button>
   </div>
-  <div class="timeline-summary"><span id="timeline-count" role="status"></span><span>Newest turn first</span></div>
+  <div class="timeline-summary">
+    <div class="channels" id="timeline-channels" role="group" aria-label="Timeline categories"></div>
+    <span id="timeline-count" role="status"></span><span class="timeline-order">Newest turn first</span>
+  </div>
   <div id="timeline-records" role="region" aria-label="Matching transmissions" tabindex="0"></div>
   <footer><span>Select a name to open a crew file.</span><button data-close><kbd>Esc</kbd> Close</button></footer>
 </dialog>
@@ -205,9 +218,12 @@
     </div>
     <section id="death-report" hidden aria-labelledby="death-title"></section>
     <div id="history">
-      <div id="forensics" hidden><h3>Evidence receipt</h3><ol id="records" tabindex="0"></ol></div>
       <div class="file-log-heading"><h3>Watch log</h3><button id="trace" aria-haspopup="dialog" aria-controls="timeline">View timeline</button></div>
-      <div id="reports" tabindex="0"></div>
+      <div class="channels" id="file-channels" role="group" aria-label="Watch log categories"></div>
+      <div id="file-content">
+        <div id="forensics" hidden><h3>Evidence receipt</h3><ol id="records" tabindex="0"></ol></div>
+        <div id="reports" tabindex="0"></div>
+      </div>
     </div>
     <label for="notes">Private notes · this watch</label>
     <textarea id="notes" rows="3" maxlength="800"></textarea>
@@ -247,7 +263,7 @@
       <h3>Move and observe</h3>
       <p>Use the arrow keys or <kbd>N</kbd> north, <kbd>S</kbd> south, <kbd>E</kbd> east and <kbd>W</kbd> west. Each move takes you one square.</p>
       <p>You may see crew beyond your reach. Move closer until their name appears in the target menu. Select them and press <kbd>O</kbd> to observe.</p>
-      <p>Press <kbd>I</kbd> to question nearby crew. Press <kbd>T</kbd> to compare accounts by crew member and turn. Expand a filtered turn to read its other transmissions.</p>
+      <p>Press <kbd>I</kbd> to question nearby crew. Press <kbd>T</kbd> to compare accounts. Use Social for crew exchanges, Physical for clues and tests, or System for doors and station activity. Expand a turn for context.</p>
       <p>Select a name to review evidence or take notes. Scores range from 0 to 100. A higher score means more cause for concern. Check with a blood test.</p>
       <p>Press <kbd>C</kbd> to accuse someone before witnesses. They may restrain the suspect. Press <kbd>L</kbd> to release them. Failed accusations can turn the crew against you. Watch for a mutiny warning.</p>
     </article>

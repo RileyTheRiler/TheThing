@@ -44,7 +44,7 @@ export const STEPS: Step[] = [
     title: 'Paranoia and crew mood',
     target: '#crew-trust',
     view: 'map',
-    text: 'Paranoia rises when you hurt humans or things go wrong. Crew mood and Mutiny track how far the others trust you. If they lose faith they may tie you up.',
+    text: 'Check the crew strip above the map. Watch their mood and the paranoia reading. An amber mutiny warning means the crew may soon tie you up.',
   },
   {
     title: 'Crew manifest',
@@ -85,7 +85,7 @@ export const STEPS: Step[] = [
     title: 'Event log and timeline',
     target: '.radio',
     view: 'radio',
-    text: 'Every transmission of the watch, newest at the bottom. Filter it by Evidence, Alerts or Movement. Timeline [T] lines up statements and sightings by turn so you can catch contradictions.',
+    text: 'Use Social for check-ins and accusations, Physical for traces and tests, or System for station events. Timeline [T] lets you compare them by turn and crew member.',
   },
   {
     title: 'New game',
