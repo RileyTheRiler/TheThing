@@ -219,7 +219,10 @@ function inspect() {
   }
   const reading = local ? `${view.localTemp}°C` : visit === undefined ? 'Unvisited' : `Last visit T${pad(visit)}`;
   const occupants = names.length ? names.join(', ') : 'No visual';
-  show('scan', `${reading} / ${occupants} / ${vents.length ? 'Vent ' + vents.join(' · ') : 'No vent'}`);
+  const stamp = document.createElement('span');
+  if (local) stamp.className = 'local-reading';
+  stamp.textContent = reading + ' / ';
+  byId('scan').replaceChildren(stamp, occupants + ' / ' + (vents.length ? 'Vent ' + vents.join(' · ') : 'No vent'));
 }
 
 function drawMap() {
@@ -377,6 +380,8 @@ function render() {
   inspect();
   drawCrew();
   show('location', `${getRoomNameAt(pos)} / ${position(pos)}`);
+  show('vitals', `HP ${view.player.hp}/${view.player.maxHp}`);
+  byId('vitals').classList.toggle('wounded', view.player.hp < view.player.maxHp);
   const weather = view.station.stormActive ? 'Blizzard' : 'Clear';
   const supply = view.powerOn ? 'Power on' : 'Power off';
   const climate = view.mutiny === 'NONE' ? 'Crew ' + view.crewMood : '! ' + view.mutiny;
@@ -437,7 +442,11 @@ function guideAction() {
   if (commands.has('p')) tasks.push('[P] Repair the radio.');
   if (commands.has('k')) tasks.push('[K] Call rescue. Restrain all Things before landing.');
   if (!view.powerOn) tasks.push(`${view.stationTemp}°C. ${buttons.get('r')!.disabled ? 'Reach Generator (SE).' : '[R] Attempt restart.'}`);
-  if (test.targetId) tasks.push(dossier(test.targetId).name + (test.phase === 'READY' ? ' / [A] Apply wire now.' : ' / [H] Heat wire. Stay in range.'));
+  if (test.targetId) {
+    const wire = `${dossier(test.targetId).name} / ${test.wireTemp}°C`;
+    if (commands.has('a')) tasks.push(wire + ' / [A] Apply wire now.');
+    if (commands.has('h')) tasks.push(wire + ' / [H] Heat wire. Stay in range.');
+  }
 
   const question = commands.has('i') && '[I] Question';
   if (selected?.exposed && test.phase === 'IDLE') {
@@ -768,6 +777,7 @@ function openFile(id: CrewId, category: Selection = 'ALL') {
     guideAction();
     file.close();
     timeline.panel.close();
+    if (document.body.dataset.view) views[0]!.click();
     target.focus();
   };
   file.showModal();
@@ -941,6 +951,10 @@ load.onclick = () => {
 
 function initialize(nextWatch: typeof watch) {
   if (nextWatch !== watch) {
+    // A watch can start from the footer, a file tab or the tape menu.
+    // Bring the new incident back into view, even on a short phone.
+    if (document.body.dataset.view) views[0]!.click();
+    window.scrollTo(0, 0);
     rememberSelection();
     if (view.turn || watch.notes.size) previous = watch;
     else if (nextWatch === previous) previous = undefined;

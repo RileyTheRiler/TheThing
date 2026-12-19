@@ -62,7 +62,7 @@ export const STEPS: Step[] = [
     title: 'Moving',
     target: '#controls > .row:nth-of-type(1)',
     view: 'map',
-    text: 'Use arrows or N, S, E, W. Cross striped doors or use the buttons beside one to open or lock it. Red locks block passage. From a vent, pick an exit and jump [V]. Wait [.]. Each action costs one turn.',
+    text: 'Move with arrows or N, S, E, W. With a mouse, point at visible floor and click for one step. Use nearby door controls to unlock red locks. On a vent, choose an exit and jump [V]. Wait [.]. Each action costs one turn.',
   },
   {
     title: 'Investigating',
@@ -79,13 +79,13 @@ export const STEPS: Step[] = [
   {
     title: 'Last result',
     target: '#receipt',
-    text: 'After each action the most important thing that just happened is printed here.',
+    text: 'Read the last result here. Ack files the bulletin without spending a turn. You can still find the transmission in the log.',
   },
   {
     title: 'Event log and timeline',
     target: '.radio',
     view: 'radio',
-    text: 'Use Social for check-ins and accusations, Physical for traces and tests, or System for station events. Timeline [T] lets you compare them by turn and crew member.',
+    text: 'Use Social for check-ins and accusations, Physical for traces and tests, or System for station events. Open Timeline [T] or View in timeline from a crew file to compare turns.',
   },
   {
     title: 'New game',
