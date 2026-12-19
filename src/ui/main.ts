@@ -643,6 +643,7 @@ filter.onchange = () => drawLog();
 
 const ack = byId('ack') as HTMLButtonElement;
 ack.onclick = () => {
+  if (document.activeElement === ack) byId('receipt').focus({ preventScroll: true });
   ack.textContent = 'Filed';
   ack.disabled = true;
   foley?.relay();
@@ -686,6 +687,8 @@ controls.addEventListener('pointerdown', event => {
 
 function dispatch(action: PlayerAction, label?: string) {
   if (view.ended) return;
+  const focused = document.activeElement;
+  const keyboard = focused instanceof HTMLButtonElement && focused.matches(':focus-visible');
   const before = view;
   const offset = watch.lines.length;
   const command = action.type === 'VENT_MOVE'
@@ -729,6 +732,13 @@ function dispatch(action: PlayerAction, label?: string) {
   ack.textContent = 'Ack';
   foley?.turn(recent, action.type, before.powerOn, view, sample);
   if (view.ended) incident();
+  else if (keyboard && (document.activeElement === document.body ||
+    (document.activeElement === focused && (focused.disabled || !focused.getClientRects().length)))) {
+    // The command was spent or replaced. Leave the reader at its reply,
+    // never on a different turn command that Enter might then dispatch.
+    byId('receipt').focus({ preventScroll: true });
+    byId('receipt').scrollIntoView({ block: 'nearest' });
+  }
 }
 
 const arrows: Record<string, string> = { ArrowUp: 'n', ArrowDown: 's', ArrowRight: 'e', ArrowLeft: 'w' };
@@ -759,6 +769,7 @@ function showPage(index: number) {
   page = index;
   pages.forEach((article, i) => { article.hidden = i !== page; });
   show('page', `${page + 1} / ${pages.length}`);
+  if (page === 0 && document.activeElement === back) next.focus({ preventScroll: true });
   back.disabled = page === 0;
   next.textContent = page === pages.length - 1 ? 'Done' : 'Next →';
   manual.scrollTop = 0;

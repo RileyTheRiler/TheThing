@@ -17,6 +17,9 @@ export function createNotes(notes: HTMLTextAreaElement) {
     get('file-notes').scrollIntoView({ block: 'nearest' });
     notes.scrollIntoView({ block: 'nearest' });
   }
+  // Tabbing into a textarea may reveal only its caret, leaving most
+  // of the writing area behind the crew file's fixed footer.
+  notes.addEventListener('focus', () => notes.scrollIntoView({ block: 'nearest' }));
   jump.onclick = focus;
 
   function sync() {

@@ -190,6 +190,7 @@ export function createTutorial(startGuidance: () => void) {
     held = step.target ? document.querySelector<HTMLElement>(step.target) : null;
     held?.classList.add('tutorial-target');
 
+    if (index === 0 && document.activeElement === back) next.focus({ preventScroll: true });
     panel.dataset.step = String(index + 1);
     panel.style.setProperty('--progress', (index + 1) / STEPS.length * 100 + '%');
     title.textContent = step.title;

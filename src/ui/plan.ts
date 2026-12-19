@@ -233,6 +233,7 @@ export function createPlan(current: () => Snapshot, { locate, inspectRoom, setRo
     select(data.walk && !data.walk.arrived ? sectorOf(data.walk.goal) : view.player.room);
     panel.showModal();
     panel.scrollTop = 0;
+    get('plan-body').scrollTop = 0;
   }
 
   // The inset is optional and static between turns. No polling or extra

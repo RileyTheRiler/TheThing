@@ -16,7 +16,7 @@
 #file-notes :is(h3, label), #file-notes #notes { color: #c1ffce }
 #file-notes #notes {
   display: block; border-color: #65b880; background: #04110c; padding: 7px;
-  text-shadow: none; font-size: 14px; line-height: 1.4;
+  text-shadow: none; font-size: 14px; line-height: 1.4; scroll-margin-block: 4px;
 }
 #file-notes .note-title, #file-notes .note-tools {
   display: flex; align-items: center; justify-content: space-between; gap: 4px; flex-wrap: wrap;
