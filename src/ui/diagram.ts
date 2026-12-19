@@ -22,6 +22,7 @@ function shape(tag: string, cls: string, attrs: Record<string, string | number>)
   for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, String(value));
   return node;
 }
+const unique = (points: readonly Coord[]) => new Map(points.map(p => [tileIndex(p), p])).values();
 const center = (c: Coord) => (c.x + .5) + ' ' + (c.y + .5);
 const wall = (edge: typeof station.walls[number]) => {
   const { x, y } = edge.b;
@@ -30,7 +31,7 @@ const wall = (edge: typeof station.walls[number]) => {
 
 // Coordinates are station tiles. Walls and sills come from the same layout
 // as the overhead. A missing snapshot is blank, never filled from another turn.
-export function plot(svg: SVGSVGElement, data: Diagram) {
+export function floor(svg: SVGSVGElement, data: Diagram) {
   const { width, height, rooms, walls, vents } = station;
   svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
   const out = document.createDocumentFragment();
@@ -65,20 +66,28 @@ export function plot(svg: SVGSVGElement, data: Diagram) {
   for (const v of vents) {
     out.append(shape('path', 'duct', { d: 'M' + center(v.coord) + 'm-.24 0h.48m-.24 -.24v.48' }));
   }
-  const unique = (points: readonly Coord[]) => new Map(points.map(p => [tileIndex(p), p])).values();
   for (const p of unique(data.past ?? [])) {
     out.append(shape('circle', 'last-fix', { cx: p.x+.5, cy: p.y+.5, r: .35 }));
   }
   for (const p of unique(data.contacts)) {
     out.append(shape('circle', 'contact', { cx: p.x+.5, cy: p.y+.5, r: .31 }));
   }
+  svg.replaceChildren(out);
+}
+
+// Place diamonds last so the player does not cover a discovery on the same tile.
+export function markTraces(svg: SVGSVGElement, traces: readonly Coord[]) {
+  for (const p of unique(traces)) {
+    svg.append(shape('path', 'trace', { d: 'M' + center(p) + 'm.39 -.62l.23 .23-.23 .23-.23-.23z' }));
+  }
+}
+
+export function plot(svg: SVGSVGElement, data: Diagram) {
+  floor(svg, data);
   const { x, y } = data.player;
   if (data.contacts.some(p => p.x === x && p.y === y)) {
-    out.append(shape('circle', 'shared', { cx: x+.5, cy: y+.5, r: .62 }));
+    svg.append(shape('circle', 'shared', { cx: x+.5, cy: y+.5, r: .62 }));
   }
-  out.append(shape('rect', 'own-fix', { x: x+.13, y: y+.13, width: .74, height: .74 }));
-  for (const p of unique(data.traces ?? [])) {
-    out.append(shape('path', 'trace', { d: 'M' + center(p) + 'm.31 -.55l.23 .23-.23 .23-.23-.23z' }));
-  }
-  svg.replaceChildren(out);
+  svg.append(shape('rect', 'own-fix', { x: x+.13, y: y+.13, width: .74, height: .74 }));
+  markTraces(svg, data.traces ?? []);
 }

@@ -1059,6 +1059,8 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   margin: 0; padding: 10px 12px; border: 1px dashed var(--line); font-size: 13px;
 }
 #recon-fix svg { flex: none; width: 145px; border: 1px solid var(--line) }
+/* Keep the ring just inside the edge of a neighbouring contact. */
+#recon-fix .shared circle[stroke] { r: .72px; stroke-width: .18 }
 #recon-fix figcaption div { margin-top: 6px; color: #ffc3ac }
 #recon-fix span { display: block; margin: 4px 0 }
 #recon-fix span::before { content: '■ '; color: #ffae42 }

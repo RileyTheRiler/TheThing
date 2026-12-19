@@ -1,9 +1,107 @@
-import type { Coord } from '../sim/types';
-import { contactLine, hiveNote, indexArchive, type Archive, type RecordLine } from './archive';
+import type { Coord, CrewId, SimEvent } from '../sim/types';
 import { quickFilters } from './channels';
-import { plot } from './diagram';
+import { floor, markTraces } from './diagram';
 import { station } from './station';
-import { pad, position as coord } from './watch';
+import { labels } from './timeline';
+import { pad, position as coord, type Entry, type start } from './watch';
+
+export type Archive = NonNullable<ReturnType<typeof start>['reconstruction']>;
+export type RecordLine = {
+  label: string;
+  text: string;
+  key: boolean;
+  change?: string;
+  prior?: { turn: number; label: string }[];
+  summary?: boolean;
+};
+type Frame = { known: RecordLine[]; truth: RecordLine[]; markers: Coord[] };
+
+const turningPoints = new Set<Entry['type']>([
+  'VENT', 'BLOOD_TEST_START', 'BLOOD_TEST_RESULT', 'CONTRADICTION', 'TELL',
+  'ACCUSE', 'RESTRAIN', 'MUTINY', 'ASSIMILATION', 'ATTACK', 'SABOTAGE',
+  'REPAIR', 'DEATH', 'EVIDENCE_FOUND', 'GAME_END',
+]);
+
+// Index only recorded turns. A quiet turn needs no entry, even on a long
+// imported tape. Keep engine order within each layer.
+export function indexArchive({ report, lines, events }: Archive) {
+  const frames = new Map<number, Frame>();
+  const keys = new Set([0, report.turns]);
+  function add(turn: number, side: 'known' | 'truth', label: string, text: string, key: boolean,
+    info: Pick<RecordLine, 'change' | 'summary' | 'prior'> = {}) {
+    if (turn < 0 || turn > report.turns) return;
+    if (key) keys.add(turn);
+    if (!frames.has(turn)) frames.set(turn, { known: [], truth: [], markers: [] });
+    frames.get(turn)![side].push({ label, text, key, ...info });
+  }
+  for (const line of lines) {
+    const label = line.partnerId ? 'Check-in' : line.type ? labels[line.type] : line.category;
+    add(line.turn, 'known', label, line.message, turningPoints.has(line.type)
+      || line.event?.kind === 'DOOR_BROKEN' || line.event?.kind === 'DOOR_BLOCKED');
+    if (line.event?.pos) frames.get(line.turn)?.markers.push(line.event.pos);
+  }
+  // A pack can make several attempts against one target on the same turn.
+  // Match the final report to just the last such event in engine order.
+  // Earlier contacts remain ambushes, regardless of the attacker's name.
+  const conversions = new Map<CrewId, SimEvent>();
+  for (const event of events) {
+    const { targetId, turn } = event;
+    if (event.type !== 'ASSIMILATION' || !targetId) continue;
+    const confirmed = targetId === 'macready'
+      ? report.endReason === 'MACREADY_ASSIMILATED' && turn === report.turns
+      : report.crew.some(m => m.id === targetId && m.wasThing && m.infectedOnTurn === turn);
+    if (confirmed) conversions.set(targetId, event);
+  }
+  for (const member of report.crew) {
+    if (!member.wasThing || member.infectedOnTurn === null) continue;
+    if (member.infectedOnTurn === 0) {
+      add(0, 'truth', 'Initial identity', member.name + ' · Thing', true);
+    } else if (!conversions.has(member.id)) {
+      add(member.infectedOnTurn, 'truth', 'Identity change', member.name + ' · Thing', true, { change: member.name });
+    }
+  }
+  const history = new Map<CrewId, { turn: number; label: string }[]>();
+  for (const event of events) {
+    const { type, turn, actorId, targetId, message } = event;
+    const actor = actorId === 'macready' ? 'MacReady' : report.crew.find(m => m.id === actorId)?.name;
+    const converted = targetId && conversions.get(targetId) === event;
+    const label = converted ? 'Assimilation' : type === 'SABOTAGE' ? 'Sabotage' : labels[type];
+    const change = converted ? targetId === 'macready' ? 'MacReady'
+      : report.crew.find(m => m.id === targetId)?.name : undefined;
+    // A case can point back to documented attempts and tests. No inferred
+    // locations, no future entries, no same-turn attribution to a second attack.
+    const prior = change && targetId ? history.get(targetId)?.filter(e => e.turn < turn) : undefined;
+    add(turn, 'truth', actor ? label + ' / ' + actor : label, message, turningPoints.has(type), { change, prior });
+    if (targetId && (type === 'ASSIMILATION' || type === 'BLOOD_TEST_RESULT')) {
+      const records = history.get(targetId) ?? [];
+      if (!records.some(entry => entry.turn === turn && entry.label === label)) records.push({ turn, label });
+      history.set(targetId, records);
+    }
+  }
+  // Environment entries are on a separate public tape, not in SimEvent[].
+  for (const line of lines) {
+    if (line.event && line.type) {
+      add(line.turn, 'truth', labels[line.type], line.message, line.event.kind === 'DOOR_BROKEN');
+    }
+  }
+  const { stats } = report;
+  add(report.turns, 'truth', report.outcome + ' · Score ' + report.score,
+    `${stats.bloodTests} tests · ${stats.thingsExposed} exposed · ${stats.humansCleared} cleared · ` +
+    `${stats.accusationsOnThings}/${stats.accusations} accusations on Things · ${stats.contradictionsFound} contradictions`, true, { summary: true });
+  for (const member of report.crew) {
+    const since = member.infectedOnTurn === null ? '' : ' T' + pad(member.infectedOnTurn);
+    add(report.turns, 'truth', member.name, [
+      member.wasThing ? 'Thing' + since : 'Human',
+      member.alive ? 'Alive' : 'Dead', ...(member.restrained ? ['Bound'] : []),
+    ].join(' · '), false, { summary: true });
+  }
+  return { frames, keys: [...keys].sort((a, b) => a - b) };
+}
+
+export function hiveNote(hive: NonNullable<Archive['lessons']>) {
+  return 'Blood tests witnessed · ' + hive.testsSeen + ' / Vapor learned · ' + (hive.vaporLearned ? 'Yes' : 'No') +
+    ' / Alibi discipline · ' + hive.alibiDiscipline;
+}
 
 function paintLayer(panel: HTMLElement, title: string, lines: RecordLine[] | undefined, go?: (t: number) => void) {
   panel.replaceChildren();
@@ -46,35 +144,64 @@ function paintLayer(panel: HTMLElement, title: string, lines: RecordLine[] | und
 
 // A location fix uses only the public end-of-turn reading. Never place
 // declassified actors at guessed positions or interpolate across a vent.
-function drawFix(figure: HTMLElement, archive: Archive, turn: number, visible: boolean, markers: Coord[],
-  reports: readonly RecordLine[]) {
+function drawFix(figure: HTMLElement, archive: Archive, turn: number, visible: boolean) {
   const reading = archive.readings.get(turn);
-  const diagram = figure.querySelector('svg')!;
+  const plot = figure.querySelector('svg')!;
   const caption = figure.querySelector('figcaption')!;
-  diagram.replaceChildren();
+  plot.classList.remove('shared');
+  plot.replaceChildren();
   caption.replaceChildren();
   figure.hidden = !visible || !reading;
   if (!visible || !reading) return;
   const { pos, command, contacts, hp, maxHp, visits, doors } = reading;
-  plot(diagram, { player: pos, contacts: contacts.map(m => m.pos), visits, doors, traces: markers });
+  floor(plot, { player: pos, contacts: contacts.map(m => m.pos), visits, doors });
+  // Give the smaller replay inset a full-tile fix and a heavier halo.
+  function box(x: number, y: number, width: number, height: number, color: string) {
+    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    for (const [key, value] of Object.entries({ x, y, width, height })) rect.setAttribute(key, String(value));
+    rect.setAttribute('fill', color);
+    plot.append(rect);
+  }
+  box(pos.x, pos.y, 1, 1, '#ffae42');
+  const shared = contacts.some(m => m.pos.x === pos.x && m.pos.y === pos.y);
+  if (shared) {
+    const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    ring.setAttribute('cx', String(pos.x + .5));
+    ring.setAttribute('cy', String(pos.y + .5));
+    ring.setAttribute('r', '.95');
+    ring.setAttribute('fill', 'none');
+    ring.setAttribute('stroke', 'var(--bright)');
+    ring.setAttribute('stroke-width', '.32');
+    plot.append(ring);
+  }
   const heading = document.createElement('b');
+  plot.classList.toggle('shared', shared);
   heading.textContent = command ?? (turn === 0 ? 'Watch opened' : 'Tape resumed');
   const player = document.createElement('span');
-  player.textContent = 'MacReady · ' + coord(pos) + ' · ' + hp + '/' + maxHp + ' HP';
-  caption.append(heading, player, contactLine(reading));
+  player.textContent = `MacReady · ${coord(pos)} · ${hp}/${maxHp} HP`;
+  const names = contacts.map(m => m.name + ' ' + coord(m.pos) +
+    (m.pos.x === pos.x && m.pos.y === pos.y ? ' (with you)' : ''));
+  caption.append(heading, player, names.length ? 'In sight · ' + names.join(' / ') : 'No other crew in sight');
+}
+
+function annotate(figure: HTMLElement, markers: Coord[], reports: readonly RecordLine[]) {
+  if (figure.hidden) return;
+  const plot = figure.querySelector('svg')!;
+  const caption = figure.querySelector('figcaption')!;
   // SimEvent has no coordinates. Only the exact declassified room report
   // can outline a whole room. Do not turn it into a tile or a sighting.
   for (const { change, text } of reports) {
     if (!change) continue;
     const room = station.rooms.find(r => text === change + ' was silently assimilated in ' + r.name + '.');
     if (!room) continue;
-    diagram.querySelector('[data-zone="' + room.id + '"]')?.classList.add('reported-room');
+    plot.querySelector('[data-zone="' + room.id + '"]')?.classList.add('reported-room');
     const note = document.createElement('div');
     note.className = 'room-note';
     note.textContent = '◆ ' + room.name + ' · ' + change + ' converted';
     caption.append(note);
   }
   if (markers.length) {
+    markTraces(plot, markers);
     const stamps = document.createElement('div');
     stamps.textContent = '◆ Field record · ' + [...new Set(markers.map(coord))].join(' / ');
     caption.append(stamps);
@@ -179,8 +306,8 @@ export function createReplay() {
     }
     prev.disabled = turn === 0;
     next.disabled = turn === end;
-    drawFix(fix, archive, turn, layer !== 'truth', frame?.markers ?? [],
-      layer === 'both' ? frame?.truth ?? [] : []);
+    drawFix(fix, archive, turn, layer !== 'truth');
+    annotate(fix, frame?.markers ?? [], layer === 'both' ? frame?.truth ?? [] : []);
     position.textContent = archive.readings.get(turn)?.stamp ?? 'Position not recorded on this tape';
     sync(layer);
     paintLayer(known, 'What you knew', layer === 'truth' ? undefined : frame?.known ?? []);
@@ -245,6 +372,7 @@ export function createReplay() {
     known.replaceChildren();
     truth.replaceChildren();
     fix.hidden = true;
+    fix.querySelector('svg')!.classList.remove('shared');
     fix.querySelector('svg')!.replaceChildren();
     fix.querySelector('figcaption')!.replaceChildren();
     lessons.open = false;
