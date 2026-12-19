@@ -9,6 +9,7 @@ import type { Action, Coord, CrewId, EndReason } from '../sim/types';
 import type { PlayerAction } from '../sim/environment';
 import { createSources, locationRecord, receiptDetail, sourceOf } from './dossier';
 import { action as paperButton } from './paper';
+import { createLibrary } from './library';
 import { createNotebook } from './notebook';
 import { createPlan } from './plan';
 import { chart, createNavigator, type Walk, type Goal } from './navigation';
@@ -1169,6 +1170,19 @@ byId('undo').onclick = () => {
   initialize(previous);
 };
 
+function recordTape() {
+  rememberSelection();
+  return watch.tape();
+}
+byId('open-library').onclick = createLibrary({
+  current: () => watch,
+  record: recordTape,
+  load(saved) {
+    menu.close();
+    initialize(saved);
+  },
+});
+
 const slotKey = 'rose.watch.v3';
 const load = byId('load') as HTMLButtonElement;
 function checkTape() {
@@ -1195,8 +1209,7 @@ byId('brief').onclick = () => {
 };
 byId('save').onclick = () => {
   try {
-    rememberSelection();
-    localStorage.setItem(slotKey, watch.tape());
+    localStorage.setItem(slotKey, recordTape());
     checkTape();
     if (!load.disabled) show('slot', 'Saved / ' + byId('slot').textContent);
   } catch {
