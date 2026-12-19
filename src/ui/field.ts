@@ -50,6 +50,11 @@ function fieldReport(discover: Discover) {
   const body = panel.querySelector<HTMLElement>('.paper')!;
   const turn = panel.querySelector('#field-turn')!;
   panel.querySelector<HTMLButtonElement>('footer button')!.onclick = () => panel.close();
+  panel.onclose = () => {
+    if (panel.open) return;
+    body.replaceChildren();
+    turn.textContent = '';
+  };
 
   let env: PlayerView;
   let lines: readonly Entry[];

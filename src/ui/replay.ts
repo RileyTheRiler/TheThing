@@ -153,9 +153,13 @@ export function createReplay() {
     const label = 'T' + pad(turn) + ' / ' + pad(end);
     stamp.textContent = label;
     slider.setAttribute('aria-valuetext', `Turn ${turn} of ${end}`);
+    // Move focus before disabling the focused button. Some browsers
+    // otherwise drop the next transport key on the document.
+    if ((turn === 0 && document.activeElement === prev) || (turn === end && document.activeElement === next)) {
+      slider.focus();
+    }
     prev.disabled = turn === 0;
     next.disabled = turn === end;
-    if (prev.disabled && document.activeElement === prev || next.disabled && document.activeElement === next) slider.focus();
     drawFix(fix, archive, turn, layer !== 'truth');
     position.textContent = archive.readings.get(turn)?.stamp ?? 'Position not recorded on this tape';
     sync(layer);

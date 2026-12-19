@@ -37,7 +37,7 @@ header, h2, .stats, .meter, .legend, .row, form, .directions {
   gap: 8px;
 }
 header { justify-content: start; gap: 16px; font-size: 13px; letter-spacing: 1px }
-svg { width: 84px }
+header > svg { width: 84px }
 h1 { margin: 0; font-size: 28px; letter-spacing: .12em; color: var(--bright) }
 nav { margin-left: auto; display: flex; gap: 8px }
 #help { background: var(--fill) }
@@ -196,7 +196,7 @@ form { justify-content: end; flex-wrap: wrap }
 @media (max-width: 760px) {
   .panels { grid-template-columns: 100% }
   main { grid-template-columns: 100% }
-  svg { display: none }
+  header > svg { display: none }
   h1 { font-size: 20px }
   header { font-size: 11px }
   .stats strong { font-size: 17px }
@@ -1000,10 +1000,18 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   .recon-controls, .recon-transport, #recon-stamp, #reconstruction footer { padding: 3px 6px; gap: 4px }
   .recon-controls { grid-area: 4 / 1; align-content: start; overflow-y: auto; border: 0 }
   #recon-scope, #recon-layers { width: 100%; font-size: 11px; padding-inline: 0 }
-  #recon-layers { flex-direction: column; gap: 4px }
+  #recon-layers { display: grid; grid-template-columns: 44px 1fr; gap: 4px }
+  #recon-layers button { padding: 2px; white-space: normal; border-radius: 6px }
+  #recon-layers [data-filter=truth] { grid-column: 1 / -1 }
+  #recon-fix svg { width: 64px }
   #recon-content { grid-area: 4 / 2 / 6 / 3; padding: 4px; font-size: 13px; gap: 6px }
   #recon-content h3 { padding: 5px; font-size: 12px }
   #reconstruction footer { grid-area: 5 / 1 }
   #reconstruction footer span { display: none }
   #reconstruction footer button { flex: 1 }
+}
+@media (max-height: 360px) and (min-width: 480px) {
+  #recon-layers { grid-template-columns: 44px 1fr 1fr; gap: 3px }
+  #recon-layers button { line-height: 1.1 }
+  #recon-layers [data-filter=truth] { grid-column: auto }
 }

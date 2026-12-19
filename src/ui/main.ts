@@ -515,6 +515,14 @@ function blocked(reason: string) {
   show('receipt', 'Blocked / ' + reason);
 }
 
+// Disabled controls cannot dispatch a click. A direct press can still
+// explain the public step blocker on devices without hover or a keyboard.
+controls.addEventListener('pointerdown', event => {
+  const button = event.target;
+  if (!view.ended && button instanceof HTMLButtonElement && button.disabled && button.title
+      && button.closest('.directions')) blocked(button.title);
+}, true);
+
 function dispatch(action: PlayerAction, label?: string) {
   if (view.ended) return;
   const wasOn = view.powerOn;
@@ -711,6 +719,21 @@ function drawFileLog() {
   if (entries.length) print(reports, entries);
   else if (!receipt) reports.textContent = category === 'ALL' ? 'No reports on file.' : 'No matching transmissions.';
 }
+
+// The watch owns notes. Dismissed case files should not keep a prior
+// subject's notes, receipts or event handlers in the live document.
+function clearFile() {
+  if (file.open) return;
+  for (const id of ['identity', 'bio', 'last', 'file-sources', 'death-report', 'records', 'reports']) {
+    byId(id).replaceChildren();
+  }
+  fileEntries = [];
+  notes.value = '';
+  flag.checked = false;
+  notes.oninput = flag.onchange = pick.onclick = trace.onclick = null;
+  pick.textContent = 'Select target';
+}
+file.onclose = clearFile;
 
 function openFile(id: CrewId, category: Selection = 'ALL') {
   drawDeathReport(id);
@@ -963,6 +986,7 @@ function initialize(nextWatch: typeof watch) {
     byId('undo').hidden = !previous;
   }
   watch = nextWatch;
+  clearFile();
   replay.clear();
   deck.reset();
   view = watch.view;
@@ -971,7 +995,8 @@ function initialize(nextWatch: typeof watch) {
   expanded = false;
   recent = [];
   ack.hidden = true;
-  show('last-action', '');
+  for (const id of ['last-action', 'lesson', 'advice', 'try-action']) show(id, '');
+  tryAction.onclick = null;
   observed = view.turn > 0;
   questioned = view.log.some(line => line.type === 'INTERROGATE');
   reviewed = false;
