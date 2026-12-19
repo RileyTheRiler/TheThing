@@ -1,7 +1,8 @@
 import type { AdversaryMode } from '../sim/adversary';
 import { DIFFICULTY_PRESETS, getEndgameReport, type DifficultyName } from '../sim/gameloop';
 import { createGame, step } from '../sim/engine';
-import type { Action, Coord, CrewId, SimState } from '../sim/types';
+import { getEnvironmentView, type PlayerAction } from '../sim/environment';
+import type { Coord, CrewId, SimState } from '../sim/types';
 import { getPlayerView, type DeathReport, type PlayerView, type PlayerLogEntry } from '../sim/perception';
 import { deserializeState, serializeState } from '../sim/save';
 import { ROOMS, VENTS } from '../sim/map';
@@ -28,7 +29,7 @@ export interface Entry {
   turn: number;
   message: string;
   category: Category;
-  type?: PlayerLogEntry['type'];
+  type?: PlayerLogEntry['type'] | 'DOOR' | 'EVIDENCE_FOUND';
   subjectId?: CrewId;
 }
 export interface Note { text: string; flagged: boolean }
@@ -49,13 +50,15 @@ export function start(seed: number, preset: DifficultyName = 'normal', adversary
 
 function createWatch(state: SimState, preset: DifficultyName) {
   let view = getPlayerView(state);
+  let environment = getEnvironmentView(state);
   const selection = { target: '', exit: '' };
   const notes = new Map<CrewId, Note>();
   const lines: Entry[] = [
     { turn: 0, category: 'Station', message: `Station link established. ${ROOMS.length} rooms / ${VENTS.length} vents.` },
     { turn: 0, category: 'Station', message: 'Find and eliminate the Things. Select nearby crew to observe or test.' },
   ];
-  function appendLog(offset: number) {
+  function appendLog(offset: number, afterTurn: number) {
+    const additions: Entry[] = [];
     for (const entry of view.log.slice(offset)) {
       let message = entry.message;
       if (entry.type === 'DEATH' && entry.subjectId) {
@@ -64,16 +67,30 @@ function createWatch(state: SimState, preset: DifficultyName) {
         message = victim.name + ' found dead';
         if (report) message += ' / ' + deathDetails(view, report).join(' · ');
       }
-      lines.push({ ...entry, message, category: categories[entry.type] });
+      additions.push({ ...entry, message, category: categories[entry.type] });
     }
+    // Environment events have a bounded history. Use turns, not an array
+    // offset, so a full buffer still delivers the newest public entries.
+    for (const event of environment.events) {
+      if (event.turn <= afterTurn) continue;
+      const found = event.kind === 'EVIDENCE_FOUND';
+      additions.push({
+        turn: event.turn, type: found ? 'EVIDENCE_FOUND' : 'DOOR',
+        category: found ? 'Evidence' : event.kind === 'DOOR_BROKEN' ? 'Alerts' : 'Station',
+        message: event.pos ? event.message + ' / ' + position(event.pos) : event.message,
+      });
+    }
+    lines.push(...additions.sort((a, b) => a.turn - b.turn));
   }
-  appendLog(0);
+  appendLog(0, -1);
 
-  function advance(action: Action) {
+  function advance(action: PlayerAction) {
+    const turn = view.turn;
     const offset = view.log.length;
     step(state, action);
     view = getPlayerView(state);
-    appendLog(offset);
+    environment = getEnvironmentView(state);
+    appendLog(offset, turn);
     return view;
   }
 
@@ -85,6 +102,7 @@ function createWatch(state: SimState, preset: DifficultyName) {
   return {
     seed: state.seed, mode: state.adversary.mode, preset,
     get view() { return view; },
+    get environment() { return environment; },
     get report() { return view.ended ? getEndgameReport(state) : null; },
     selection, advance, lines, notes, tape,
   };

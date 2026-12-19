@@ -161,7 +161,7 @@ th { color: var(--dim); font-weight: normal; border-bottom: 1px dashed var(--lin
 .highlight { background: var(--fill); color: var(--bright) }
 .dead { color: var(--dim); text-decoration: line-through }
 fieldset { margin: 0; padding: 10px; border: 0; min-width: 0 }
-.row + .row { margin-top: 8px }
+.row + .row, #door-actions[hidden] + .row { margin-top: 8px }
 .row > * { flex: 1 1 auto }
 button, input, select {
   font: inherit;
@@ -597,9 +597,76 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   .explore #field-status { display:block; flex-basis:100%; text-align:left; font-size:11px }
   .explore .deck-head { row-gap:2px }
   body:not(:has(#tutorial[open])):not(.guided) main:has(.explore) .readouts > :first-child { order:0 }
-  .explore #deck { aspect-ratio:1.1 }
+  .explore #deck { height: clamp(210px, 100dvh - 615px, min(88vw, 440px)); aspect-ratio: auto }
 }
 @media (min-width: 360px) and (max-width: 760px) {
   main:has(.explore) nav { display:flex; gap:4px }
   main:has(.explore) nav button { font-size:11px; padding:2px; white-space:normal }
+}
+
+/* Door controls and field observations */
+#traces { margin-left: auto; white-space: nowrap; font-size: 12px; padding: 4px 8px }
+#door-actions { display: flex; flex: 1 1 auto; gap: 6px; flex-wrap: wrap; margin-block: 6px }
+#door-actions > div {
+  display: flex; flex: 1 1 370px; gap: 8px; align-items: center;
+  background: var(--fill); border-left: 3px solid var(--door);
+  font-size: 13px; padding: 3px 6px; --door: #ffbd55;
+}
+#door-actions [data-state=OPEN] { --door: #63ffd2 }
+#door-actions [data-state=LOCKED] { --door: #ff8178 }
+#door-actions span { margin-right: auto; color: var(--door) }
+#door-actions button { min-width: 6em }
+@media (min-width: 761px) {
+  body:not(.split) main:has(.explore) #door-actions { margin: 0 }
+  body:not(.split) main:has(#door-actions > div) .explore #deck {
+    height: clamp(330px, calc(100dvh - 328px), 78dvh);
+  }
+}
+@media (max-width: 760px) {
+  #controls :is(button, select) { padding-inline: 4px; min-width: 44px }
+}
+#field-report[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto }
+#field-report .paper {
+  overflow: auto; overscroll-behavior: contain; scrollbar-color: var(--line) var(--bg);
+  font-size: 14px; overflow-wrap: anywhere;
+}
+#field-report .paper:focus-visible { outline-offset: -2px }
+#field-report p b { text-transform: uppercase }
+#field-report p span { color: var(--dim); margin-left: 12px; white-space: nowrap }
+#field-report h3:not(:first-child) { margin-top: 16px; border-top: 1px dashed var(--line); padding-top: 12px }
+.tread { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px; padding: 4px 0 }
+.tread b { min-width: 14ch }
+#grid [data-room=rec_room]::before { left: 69% }
+#grid [data-room=sleeping_quarters]::before { left: 20%; content: 'Bunks' }
+#grid .track { color: var(--ink) }
+#grid .fog { opacity: .42 }
+#grid .clue:not(.occupied) { color: var(--bright); font-size: 3.6cqw }
+#grid .sill {
+  pointer-events: none; z-index: 2; position: absolute; background: #ffbd55;
+  box-shadow: 0 0 0 1px var(--bg); transform: translate(-50%, -50%);
+}
+#grid .sill.NS { width: 74%; height: 3px; left: 50%; top: 100% }
+#grid .sill.EW { height: 74%; width: 3px; left: 100%; top: 50% }
+#grid .sill[data-state=LOCKED] { background: #ff5545 }
+#grid .sill[data-state=OPEN] { background: #63ffd2 }
+#grid .sill[data-state=BROKEN] { background: #d4d4d4 }
+@media (max-width: 950px) {
+  #door-actions > div { font-size: 12px; gap: 4px; display: grid; grid-template-columns: 1fr auto auto }
+  #door-actions b { grid-area: 1 / 1 }
+  #door-actions span { grid-area: 2 / 1; margin: 0 }
+  #door-actions button { grid-row: 1 / 3; grid-column: 2; min-height: 44px; min-width: 5em; padding-inline: 5px }
+  #door-actions button + button { grid-column: 3 }
+  #traces, #sector, #display, #layout, #field-report button { min-height: 44px; padding-inline: 4px }
+}
+@media (min-width: 761px) and (max-width: 950px) {
+  body:not(.split) main:has(#door-actions > div) .explore #deck {
+    height: clamp(330px, calc(100dvh - 430px), 78dvh);
+  }
+  #controls :is(button, select) { min-height: 44px; min-width: 44px }
+}
+@media (max-width: 480px), (min-width: 761px) and (max-width: 1050px) {
+  .scan { flex-wrap: wrap }
+  #scan { flex: 1 0 100%; order: 1 }
+  body:not(.split) .explore .scan { flex-wrap: nowrap }
+  body:not(.split) .explore #scan { flex: 1; order: 0 }
 }

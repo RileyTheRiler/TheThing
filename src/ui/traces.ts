@@ -1,0 +1,100 @@
+import type { EnvironmentView, EvidenceKind, EvidenceView, FootprintView } from '../sim/environment';
+import { tileIndex } from '../sim/map';
+import type { Direction } from '../sim/types';
+import { center, paintDoor, station, tile } from './station';
+
+const heading: Record<Direction, number> = { N: 0, E: Math.PI/2, S: Math.PI, W: -Math.PI/2 };
+const ink = { BOOT: '#c6a378', SNOW: '#e0fbff', BLOOD: '#ff5e55' };
+
+function print(ctx: CanvasRenderingContext2D, mark: FootprintView) {
+  ctx.save();
+  ctx.translate(center(mark.x), center(mark.y));
+  ctx.rotate(heading[mark.dir]);
+  ctx.globalAlpha = mark.freshness;
+  for (const side of [-1, 1]) {
+    // Staggered soles with toes pointing in the travel direction.
+    const x = side*10, y = side*9;
+    ctx.fillStyle = '#020a11';
+    ctx.fillRect(x-7,y-12,14,23);
+    ctx.fillStyle = ink[mark.tread];
+    ctx.fillRect(x-3,y-11,6,3);
+    ctx.fillRect(x-5,y-8,10,9);
+    ctx.fillRect(x-4,y+4,8,6);
+    ctx.fillStyle = '#060b14';
+    ctx.fillRect(x-5,y-5,10,2);
+  }
+  ctx.restore();
+}
+
+const marks: Record<EvidenceKind, string> = {
+  BLOOD: '#ff6559', BODY: '#ffaf8f', VENT_DISTURBED: '#7ee9ff',
+  TAMPERING: '#ffe090', BROKEN_DOOR: '#cbd5e0',
+};
+
+// Pixel glyphs distinguish clues even without colour.
+const glyphs: Record<EvidenceKind, string> = {
+  BLOOD: 'M0 -9 L6 1 V5 L3 8 H-3 L-6 5 V1 Z',
+  BODY: 'M-2 -8 H2 V-3 H7 V1 H2 V8 H-2 V1 H-7 V-3 H-2 Z',
+  VENT_DISTURBED: 'M-7 -6 H7 V-3 H-7 Z M-7 -1 H7 V2 H-7 Z M-7 4 H7 V7 H-7 Z',
+  TAMPERING: 'M0 -9 H6 L1 -2 H7 L-4 10 L-1 2 H-7 Z',
+  BROKEN_DOOR: 'M-7 -6 H-3 L0 -2 L3 -6 H7 L2 0 L7 6 H3 L0 2 L-3 6 H-7 L-2 0 Z',
+};
+const symbols = new Map(Object.entries(glyphs).map(([kind, path]) => [kind, new Path2D(path)]));
+
+// Small tags sit near the corners so a print, a vent and a person can coexist.
+// An outline is a remembered location, never a report of current activity.
+function tag(ctx: CanvasRenderingContext2D, item: EvidenceView, slot: number) {
+  ctx.save();
+  ctx.translate(center(item.x) + (slot%2 ? -26 : 26), center(item.y) - 26 + Math.floor(slot/2)*28);
+  ctx.rotate(Math.PI/4);
+  ctx.fillStyle = '#07121d';
+  ctx.fillRect(-12,-12,24,24);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = item.visibleNow ? marks[item.kind] : '#738897';
+  ctx.strokeRect(-10,-10,20,20);
+  ctx.rotate(-Math.PI/4);
+  if (item.visibleNow) {
+    ctx.fillStyle = marks[item.kind];
+    ctx.fill(symbols.get(item.kind)!);
+  }
+  ctx.restore();
+}
+
+// Project just the public snapshot. Build masks on turn changes, not per animation frame.
+export function projectField(view: EnvironmentView) {
+  const lit = new Set(view.visibleTiles.map(tileIndex));
+  const vision = new Path2D();
+  for (const { x, y } of view.visibleTiles) vision.rect(x * tile, y * tile, tile, tile);
+  const fog = new Path2D(vision);
+  fog.rect(0, 0, station.width*tile, station.height*tile);
+  const clues = new Map<number, EvidenceView[]>();
+  for (const item of view.evidence) {
+    const key = tileIndex(item);
+    if (!clues.has(key)) clues.set(key, []);
+    clues.get(key)!.push(item);
+  }
+  const tracks = new Map<number, FootprintView>();
+  for (const mark of view.footprints) tracks.set(tileIndex(mark), mark);
+
+  // Show one tag per kind on a tile. The report keeps every discovery.
+  const tags = [...clues.values()].map(items =>
+    [...new Map(items.map(item => [item.kind, item])).values()]);
+  function draw(ctx: CanvasRenderingContext2D) {
+    ctx.save();
+    ctx.fillStyle = '#010916c7';
+    ctx.fill(fog, 'evenodd');
+    for (const door of view.doors) {
+      ctx.globalAlpha = lit.has(tileIndex(door.a)) || lit.has(tileIndex(door.b)) ? 1 : .38;
+      paintDoor(ctx, door);
+    }
+    ctx.globalAlpha = 1;
+    // The view is oldest first. Show the most recent tread on an overlapping tile;
+    // the field report retains all visible impressions and their directions.
+    for (const mark of tracks.values()) print(ctx, mark);
+    for (const items of tags) items.forEach((item, i) => tag(ctx, item, i));
+    ctx.restore();
+  }
+  return { view, vision, lit, clues, tracks, draw };
+}
+
+export type Field = ReturnType<typeof projectField>;

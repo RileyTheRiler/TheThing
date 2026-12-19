@@ -32,7 +32,7 @@ export const STEPS: Step[] = [
     title: 'Room scan',
     target: '.scan',
     view: 'map',
-    text: 'Choose a room here to check its last visit, visible crew and vents without spending a turn. Choose Follow player to return to your position. You can also select rooms directly on the CRT map.',
+    text: 'Choose a room here to check its last visit, visible crew and vents without spending a turn. Choose Follow player to return to your position. Traces shows fading footprints and evidence. Hollow markers show remembered locations.',
   },
   {
     title: 'Telemetry',
@@ -62,7 +62,7 @@ export const STEPS: Step[] = [
     title: 'Moving',
     target: '#controls > .row:nth-of-type(1)',
     view: 'map',
-    text: 'Move one square with the arrows or N, S, E, W. Standing on a vent lets you pick an exit and jump [V]. Wait [.] passes a turn. Every action here costs one turn.',
+    text: 'Use arrows or N, S, E, W. Cross striped doors or use the buttons beside one to open or lock it. Red locks block passage. From a vent, pick an exit and jump [V]. Wait [.]. Each action costs one turn.',
   },
   {
     title: 'Investigating',
