@@ -110,6 +110,10 @@ export function createFoley(ctx: BaseAudioContext) {
     }
   }
 
+  function bump() {
+    if (active) door(ctx.currentTime, 'DOOR_BLOCKED');
+  }
+
   function turn(lines: readonly Entry[], moved: boolean, wasOn: boolean, powerOn: boolean) {
     if (!active) return;
     const now = ctx.currentTime;
@@ -138,10 +142,12 @@ export function createFoley(ctx: BaseAudioContext) {
         tone(now, 120, 34, .88, .2);
         tone(now, 239, 68, .62, .065);
       }
-    } else if (!impact && !radio) {
-      if (lines.some(e => e.category === 'Alerts')) tone(now, 158, 134, .48, .085);
-      else if (!moved) tone(now, 740, 740, .09, .045);
+    }
+    if (lines.some(e => e.category === 'Alerts' && e.type !== 'DOOR')) {
+      tone(now + (impact || radio ? .13 : 0), 158, 134, .48, .085);
+    } else if (wasOn === powerOn && !impact && !radio && !moved) {
+      tone(now, 740, 740, .09, .045);
     }
   }
-  return { update, relay, turn };
+  return { update, relay, bump, turn };
 }

@@ -19,8 +19,12 @@ export function routeTo(field: Field, from: Coord, to: Coord) {
   const blocked = (reason: string) => ({ to, reason, path: [], dir: null });
   const adjacent = Math.abs(from.x-to.x) + Math.abs(from.y-to.y) === 1;
   if (adjacent) {
-    const stop = stepBlocker(field.doors, from, directionToward(from, to)!);
+    const dir = directionToward(from, to)!;
+    const stop = stepBlocker(field.doors, from, dir);
     if (stop) return blocked(obstacles[stop]);
+    // A closed door can block sight without blocking this single step.
+    // Consult only its near edge, never a route through the darkness.
+    return { to, reason: '', path: [to], dir };
   }
   if (!field.lit.has(tileIndex(to))) return;
   const path = findPath(field.doors, from, to);

@@ -753,7 +753,7 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   body:not(.split) main:has(.explore) #controls :is(button,select) { font-size:13px; padding:6px }
   body:not(.split) main:has(.explore) #controls .directions { flex-basis:auto; gap:4px }
   body:not(.split):not(:has(#tutorial[open])) main:has(.explore) #controls .row > :disabled { display:none }
-  body:not(.split) main:has(.explore) #controls .row:not(:has(:enabled)) { flex:0; margin:0 }
+  body:not(.split):not(:has(#tutorial[open])) main:has(.explore) #controls .row:not(:has(:enabled)) { flex:0; margin:0 }
   body:not(.split) main:has(.explore) .map { border-color:#436364 }
 }
 @media (max-width:760px) {
@@ -859,6 +859,10 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   #controls :is(#destination, [data-key=v]):disabled { order: 1 }
   #controls .row:not(:first-child), #controls #door-actions { flex-basis: 100%; margin: 0 }
   #controls .row:nth-of-type(2) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  /* Keep combat and the accusation slot within reach on a busy turn.
+     Leave unavailable commands in the grid, after the active ones. */
+  body:not(:has(#tutorial[open])) #controls .row:nth-of-type(2) > button:disabled:not([data-key=c]) { order: 1 }
+  body:not(:has(#tutorial[open])) #controls .row:nth-of-type(2) > [data-key=x]:enabled { grid-area: 2 / 3 }
   #controls kbd { display: none }
   #controls #target { width: 100% }
   #controls .row:last-child button { flex: 1 1 28%; font-size: 12px }
@@ -986,7 +990,7 @@ body:has(#tutorial[open]) #expand-readings { display: none }
 #recon-stamp { justify-content: start; border-bottom: 1px solid var(--line); font-size: 13px }
 #recon-turn { flex: none; padding: 3px 6px; color: var(--bg); background: var(--ink); text-shadow: none }
 #recon-content {
-  display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+  display: grid; align-items: start; grid-template-columns: repeat(2,minmax(0,1fr));
   align-content: start; overflow-y: auto; overscroll-behavior: contain;
   scrollbar-color: var(--line) var(--bg); padding: 14px; gap: 14px;
   text-transform: none; line-height: 1.45; overflow-wrap: anywhere;
