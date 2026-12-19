@@ -9,7 +9,13 @@ import {
   ROOM_BY_ID,
   tileIndex,
 } from './map';
-import { playerVisibleTiles, type DoorState } from './environment';
+import {
+  FOOTPRINT_TTL,
+  playerVisibleTiles,
+  type DoorState,
+  type EvidenceView,
+  type Tread,
+} from './environment';
 import { averageTrustInPlayer, isRestrained, moodFromTrust, type CrewMood, type MutinyPhase } from './social';
 import type { RadioStatus } from './station';
 import type { EndDetail } from './gameloop';
@@ -21,8 +27,11 @@ import type {
   CrewMember,
   CrewStats,
   CrewStatement,
+  Direction,
   EndReason,
   ForensicTell,
+  PhysicalClue,
+  PhysicalClueKind,
   RoomId,
   SimEvent,
   SimState,
@@ -360,6 +369,21 @@ export const EVIDENCE_SLIP = 15;
 export const EVIDENCE_SOLO_CONTRADICTION = 25;
 export const EVIDENCE_TESTIMONY_CONTRADICTION = 12;
 export const EVIDENCE_VAPOR_CLEAR = 10;
+/** Environmental Forensics: seen climbing out of a vent, or alone over fresh sabotage. */
+export const EVIDENCE_VENT_EXIT = 25;
+export const EVIDENCE_TAMPERING_SCENE = 25;
+
+/**
+ * Evidence points for one physical clue. Snow and blood tracks are neutral on their
+ * own (people go to the Kennel, people get hurt): they only count once a statement
+ * contradicts them, which scores as a PHYSICAL contradiction.
+ */
+export const PHYSICAL_CLUE_WEIGHT: Record<PhysicalClueKind, number> = {
+  SNOW_TRACKS: 0,
+  BLOOD_TRAIL: 0,
+  VENT_EXIT: EVIDENCE_VENT_EXIT,
+  TAMPERING_SCENE: EVIDENCE_TAMPERING_SCENE,
+};
 
 /**
  * 0–100 "how worried should MacReady be" score built only from things he witnessed.
@@ -385,6 +409,10 @@ export function computeEvidenceScore(state: SimState, id: CrewId): number {
   for (const c of state.forensics.contradictions) {
     if (c.turn <= since || !c.crewIds.includes(id)) continue;
     score += c.kind === 'TESTIMONY' ? EVIDENCE_TESTIMONY_CONTRADICTION : EVIDENCE_SOLO_CONTRADICTION;
+  }
+  for (const clue of state.forensics.physical) {
+    if (clue.crewId !== id || clue.turn <= since) continue;
+    score += PHYSICAL_CLUE_WEIGHT[clue.kind];
   }
   for (const turn of p.vaporClears[id] ?? []) {
     if (turn > since) score -= EVIDENCE_VAPOR_CLEAR;
@@ -425,6 +453,12 @@ export interface CrewDossier {
   contradictions: Contradiction[];
   /** Turns on which MacReady saw this crew member's breath fog in the cold. */
   vaporClears: number[];
+  /**
+   * Environmental Forensics: physical traces MacReady watched this crew member leave
+   * (snowy or bloody tracks into a new area, climbing out of a vent, standing over
+   * fresh sabotage), oldest first. Public: built only from what was in his sight.
+   */
+  physicalClues: PhysicalClue[];
   lastInterrogatedTurn: number | null;
   /** Tied up after a successful accusation (public). */
   restrained: boolean;
@@ -476,6 +510,13 @@ export interface PlayerView {
   hypothermia: HypothermiaOutlook;
   /** Environmental Simulation: every door's state (public: the station door board). */
   doors: Record<string, DoorState>;
+  /**
+   * Environmental Forensics: evidence MacReady has found and that still exists (same
+   * items as getEnvironmentView().evidence; never says who caused it).
+   */
+  evidence: EvidenceView[];
+  /** Environmental Forensics: footprints on tiles MacReady can see now, oldest first. */
+  tracks: TrackView[];
   ended: boolean;
   endReason: EndReason | null;
   /** Milestone 7: helicopter variant of endReason (RESCUED / RESCUE_CONTAMINATED); null until the game ends. */
@@ -519,6 +560,7 @@ export function getPlayerView(state: SimState): PlayerView {
         .filter((c) => c.crewIds.includes(id))
         .map((c) => ({ ...c, crewIds: [...c.crewIds] })),
       vaporClears: [...(p.vaporClears[id] ?? [])],
+      physicalClues: state.forensics.physical.filter((c) => c.crewId === id).map((c) => ({ ...c })),
       lastInterrogatedTurn: state.forensics.lastInterrogatedTurn[id] ?? null,
       restrained: isRestrained(state, id),
       evidenceScore: computeEvidenceScore(state, id),
@@ -563,10 +605,43 @@ export function getPlayerView(state: SimState): PlayerView {
       lethalForPlayer: state.stationTemp <= HYPOTHERMIA_TEMP && player.alive && player.hp <= HYPOTHERMIA_DAMAGE,
     },
     doors: { ...state.environment.doors },
+    evidence: visibleEvidence(state),
+    tracks: visibleTracks(state),
     ended: state.ended,
     endReason: state.endReason,
     endDetail: state.ended ? state.endDetail : null,
   };
+}
+
+/**
+ * A footprint as MacReady reads it. `mine` marks his own boot prints (he knows
+ * where he walked); nobody else's maker is ever given.
+ */
+export interface TrackView {
+  x: number;
+  y: number;
+  dir: Direction;
+  tread: Tread;
+  /** Turns since it was left (0 = this turn). */
+  age: number;
+  mine: boolean;
+}
+
+function visibleTracks(state: SimState): TrackView[] {
+  if (!state.crew.macready.alive) return [];
+  const seen = playerVisibleTiles(state);
+  return state.environment.footprints
+    .filter((f) => seen.has(tileIndex(f)) && state.turn - f.turn < FOOTPRINT_TTL)
+    .map((f) => ({ x: f.x, y: f.y, dir: f.dir, tread: f.tread, age: state.turn - f.turn, mine: f.makerId === 'macready' }));
+}
+
+function visibleEvidence(state: SimState): EvidenceView[] {
+  const env = state.environment;
+  const seen = state.crew.macready.alive ? playerVisibleTiles(state) : new Set<number>();
+  const known = new Set(env.discovered);
+  return env.evidence
+    .filter((e) => known.has(e.id))
+    .map((e) => ({ id: e.id, kind: e.kind, x: e.x, y: e.y, turn: e.turn, detail: e.detail, visibleNow: seen.has(tileIndex(e)) }));
 }
 
 export function copyDeathReport(r: DeathReport): DeathReport {
@@ -577,14 +652,27 @@ export function copyDeathReport(r: DeathReport): DeathReport {
 // Evidence receipt (UI helper)
 // ---------------------------------------------------------------------------
 
-export type EvidenceReceiptKind = 'CONTRADICTION' | 'TELL' | 'BLOOD_TEST_RESULT' | 'VAPOR_CLEAR' | 'STATEMENT';
+/**
+ * PHYSICAL: a damning physical clue (vent exit, alone over fresh sabotage).
+ * TRACKS: a neutral one (snowy or bloody tracks), kept for the record.
+ */
+export type EvidenceReceiptKind =
+  | 'CONTRADICTION'
+  | 'TELL'
+  | 'PHYSICAL'
+  | 'BLOOD_TEST_RESULT'
+  | 'VAPOR_CLEAR'
+  | 'TRACKS'
+  | 'STATEMENT';
 
 /** Higher is more damning. Ranking order: CONTRADICTION, TELL, BLOOD_TEST_RESULT, then the rest. */
 export const EVIDENCE_SEVERITY: Record<EvidenceReceiptKind, number> = {
   CONTRADICTION: 3,
   TELL: 2,
+  PHYSICAL: 2,
   BLOOD_TEST_RESULT: 1,
   VAPOR_CLEAR: 0,
+  TRACKS: 0,
   STATEMENT: 0,
 };
 
@@ -620,6 +708,11 @@ export function buildEvidenceReceipt(dossier: CrewDossier): EvidenceReceiptItem[
       weight: t.kind === 'BREATH_VAPOR' ? EVIDENCE_VAPOR_ANOMALY : EVIDENCE_SLIP,
       text: t.detail,
     });
+  }
+  for (const c of dossier.physicalClues ?? []) {
+    const weight = PHYSICAL_CLUE_WEIGHT[c.kind];
+    const kind: EvidenceReceiptKind = weight > 0 ? 'PHYSICAL' : 'TRACKS';
+    items.push({ kind, severity: EVIDENCE_SEVERITY[kind], turn: c.turn, weight, text: c.detail });
   }
   if (dossier.bloodTest) {
     const thing = dossier.bloodTest.verdict === 'THING';

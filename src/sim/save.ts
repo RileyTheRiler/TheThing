@@ -41,6 +41,8 @@ import type {
   ForensicsState,
   ForensicTell,
   ForensicTellKind,
+  PhysicalClue,
+  PhysicalClueKind,
   RoomId,
   SimEvent,
   SimState,
@@ -68,8 +70,10 @@ export const SAVE_SCHEMA_ID = 'the-sick-rose/sim-state';
  *   evidence, discoveries, environment log). Older saves start with every door
  *   closed and no prints or evidence; crew positions load unchanged (anyone
  *   standing on what is now furniture can still step off it).
+ * - v9 (Environmental Forensics): adds `forensics.physical` (physical clues MacReady
+ *   tied to crew) and the PHYSICAL contradiction kind. Older saves start with no clues.
  */
-export const SAVE_SCHEMA_VERSION = 8;
+export const SAVE_SCHEMA_VERSION = 9;
 export const OLDEST_SUPPORTED_SAVE_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -161,7 +165,8 @@ const EVENT_TYPES: readonly SimEvent['type'][] = [
   'MUTINY',
   'GAME_END',
 ];
-const CONTRADICTION_KINDS: readonly ContradictionKind[] = ['SELF', 'WITNESS', 'TESTIMONY'];
+const CONTRADICTION_KINDS: readonly ContradictionKind[] = ['SELF', 'WITNESS', 'TESTIMONY', 'PHYSICAL'];
+const PHYSICAL_CLUE_KINDS: readonly PhysicalClueKind[] = ['SNOW_TRACKS', 'BLOOD_TRAIL', 'VENT_EXIT', 'TAMPERING_SCENE'];
 const TELL_KINDS: readonly ForensicTellKind[] = ['BREATH_VAPOR', 'LINGUISTIC_SLIP'];
 
 function obj(v: unknown, path: string): Obj {
@@ -340,7 +345,22 @@ function readTell(v: unknown, path: string): ForensicTell {
   };
 }
 
-function readForensics(v: unknown, path: string): ForensicsState {
+function readPhysicalClue(v: unknown, path: string): PhysicalClue {
+  const o = obj(v, path);
+  // Key order matches recordPhysicalClues so a save round-trips byte for byte.
+  return {
+    turn: int(o.turn, `${path}.turn`, 0),
+    crewId: crewId(o.crewId, `${path}.crewId`),
+    room: nullable(o.room, `${path}.room`, roomId),
+    kind: oneOf(o.kind, PHYSICAL_CLUE_KINDS, `${path}.kind`),
+    placedTurn: int(o.placedTurn, `${path}.placedTurn`, 0),
+    placedRoom: nullable(o.placedRoom, `${path}.placedRoom`, roomId),
+    evidenceId: nullable(o.evidenceId, `${path}.evidenceId`, (x, p) => int(x, p, 1)),
+    detail: str(o.detail, `${path}.detail`),
+  };
+}
+
+function readForensics(v: unknown, path: string, version: number): ForensicsState {
   const o = obj(v, path);
   const lastRaw = obj(o.lastInterrogatedTurn, `${path}.lastInterrogatedTurn`);
   const lastInterrogatedTurn: Partial<Record<CrewId, number>> = {};
@@ -360,6 +380,10 @@ function readForensics(v: unknown, path: string): ForensicsState {
     ),
     tells: arr(o.tells, `${path}.tells`).map((x, i) => readTell(x, `${path}.tells[${i}]`)),
     lastInterrogatedTurn,
+    physical:
+      version >= 9
+        ? arr(o.physical, `${path}.physical`).map((x, i) => readPhysicalClue(x, `${path}.physical[${i}]`))
+        : [],
   };
 }
 
@@ -406,7 +430,7 @@ function readState(v: unknown, path: string, version: number): SimState {
     crew,
     crewOrder,
     bloodTest: readBloodTest(o.bloodTest, `${path}.bloodTest`),
-    forensics: readForensics(o.forensics, `${path}.forensics`),
+    forensics: readForensics(o.forensics, `${path}.forensics`, version),
     perception: createEmptyPerception(),
     social: createInitialSocial(CREW_IDS),
     adversary: createHiveMemory('classic'),

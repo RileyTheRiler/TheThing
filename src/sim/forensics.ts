@@ -1,5 +1,6 @@
 import { disciplinedLie } from './adversary';
-import { getLocalTemperature, getRoomIdAt, inSameRoomOrAdjacent, ROOM_BY_ID } from './map';
+import { isSnowyRoom, playerVisibleTiles } from './environment';
+import { DIR_DELTAS, getLocalTemperature, getRoomIdAt, inSameRoomOrAdjacent, ROOM_BY_ID, tileIndex } from './map';
 import { resolve2d6, type SeededRng } from './rng';
 import type {
   Contradiction,
@@ -7,6 +8,8 @@ import type {
   CrewMember,
   CrewStatement,
   ForensicsState,
+  PhysicalClue,
+  PhysicalClueKind,
   Roll2d6Result,
   RoomId,
   SimState,
@@ -34,6 +37,7 @@ export function createEmptyForensics(): ForensicsState {
     contradictions: [],
     tells: [],
     lastInterrogatedTurn: {},
+    physical: [],
   };
 }
 
@@ -314,6 +318,10 @@ export function detectContradictions(state: SimState, statement: CrewStatement):
     });
   }
 
+  // PHYSICAL: a trace MacReady watched them leave puts them somewhere else.
+  const clue = physicalClash(state, statement);
+  if (clue) found.push(physicalContradiction(state, clue, statement));
+
   return found;
 }
 
@@ -418,4 +426,164 @@ export function interrogate(state: SimState, rng: SeededRng, targetId: CrewId): 
   }
 
   return true;
+}
+
+// ---------------------------------------------------------------------------
+// Environmental Forensics: physical traces tied to crew (save v9)
+// ---------------------------------------------------------------------------
+
+/** Hidden suspicion when MacReady sees someone climb out of a vent or stand over fresh sabotage. */
+export const SUSPICION_PHYSICAL_ACT = 35;
+/** Oldest physical clues are dropped past this many. */
+export const MAX_PHYSICAL_CLUES = 120;
+
+/** "the Rec Room" / "the corridors". */
+function place(room: RoomId | null): string {
+  return room ? `the ${ROOM_BY_ID[room].name}` : 'the corridors';
+}
+
+const TRACE_PHRASE: Record<PhysicalClueKind, string> = {
+  SNOW_TRACKS: 'their snowy tracks lead in from',
+  BLOOD_TRAIL: 'their blood trail leads in from',
+  VENT_EXIT: 'MacReady watched them climb out of the vent in',
+  TAMPERING_SCENE: 'MacReady found them over fresh tampering in',
+};
+
+/** A clue of the speaker's that their statement cannot stand next to, if any. */
+function physicalClash(state: SimState, statement: CrewStatement): PhysicalClue | null {
+  const already = state.forensics.contradictions.some(
+    (c) => c.kind === 'PHYSICAL' && c.aboutTurn === statement.aboutTurn && c.crewIds[0] === statement.speakerId,
+  );
+  if (already) return null;
+  return (
+    state.forensics.physical.find(
+      (p) =>
+        p.crewId === statement.speakerId &&
+        p.placedTurn === statement.aboutTurn &&
+        p.placedRoom !== statement.claimedRoom,
+    ) ?? null
+  );
+}
+
+function physicalContradiction(state: SimState, clue: PhysicalClue, statement: CrewStatement): Contradiction {
+  const name = state.crew[clue.crewId].name;
+  return {
+    turn: state.turn,
+    kind: 'PHYSICAL',
+    aboutTurn: statement.aboutTurn,
+    crewIds: [clue.crewId],
+    message: `${name} claims ${place(statement.claimedRoom)} on turn ${statement.aboutTurn}, but ${TRACE_PHRASE[clue.kind]} ${place(clue.placedRoom)}.`,
+  };
+}
+
+function pushContradiction(state: SimState, c: Contradiction): void {
+  state.forensics.contradictions.push(c);
+  for (const id of c.crewIds) {
+    state.crew[id].suspicion = clampSuspicion(state.crew[id].suspicion + SUSPICION_SOLO_CONTRADICTION);
+  }
+  state.events.push({ turn: state.turn, type: 'CONTRADICTION', actorId: 'macready', targetId: c.crewIds[0], message: c.message });
+}
+
+function addClue(state: SimState, clue: PhysicalClue): void {
+  const list = state.forensics.physical;
+  list.push(clue);
+  if (list.length > MAX_PHYSICAL_CLUES) list.splice(0, list.length - MAX_PHYSICAL_CLUES);
+  state.events.push({ turn: state.turn, type: 'OBSERVE', actorId: 'macready', targetId: clue.crewId, message: clue.detail });
+  if (clue.kind === 'VENT_EXIT' || clue.kind === 'TAMPERING_SCENE') {
+    const m = state.crew[clue.crewId];
+    m.suspicion = clampSuspicion(m.suspicion + SUSPICION_PHYSICAL_ACT);
+  }
+  // Anything they already told MacReady about that turn is now checked against it.
+  for (const s of state.forensics.statements) {
+    if (s.speakerId !== clue.crewId) continue;
+    const hit = physicalClash(state, s);
+    if (hit) pushContradiction(state, physicalContradiction(state, hit, s));
+  }
+}
+
+/**
+ * End-of-turn pass (RNG-free, after the environment update): for every crew member
+ * standing on a tile MacReady can see, read the physical traces of their own turn.
+ *
+ * Only what he could observe is used: who stands where, the fresh print under their
+ * boots (its tread and heading, never its hidden maker), and fresh vent or tampering
+ * evidence on their tile. A clue is only taken when the reading is unambiguous: they
+ * stand alone on the tile (no one else, living or dead) and there is exactly one
+ * print from this turn under them. Everyone moves at most one step per turn, so:
+ * - a fresh print heading `dir` means they spent last turn one tile back (`placedTurn`
+ *   T-1); SNOW and BLOOD treads are recorded when that crosses into a new area;
+ * - a vent grate disturbed this turn, with no print, means they came out of it;
+ * - tool marks left this turn under someone alone means they made them.
+ * Never reads `infected` or a print's `makerId`.
+ */
+export function recordPhysicalClues(state: SimState): void {
+  const player = state.crew.macready;
+  if (!player.alive) return;
+  const env = state.environment;
+  const seen = playerVisibleTiles(state);
+  const T = state.turn;
+  for (const id of state.crewOrder) {
+    const m = state.crew[id];
+    if (m.isPlayer || !m.alive || !seen.has(tileIndex(m.pos))) continue;
+    const { x, y } = m.pos;
+    const crowded = state.crewOrder.some((o) => o !== id && state.crew[o].pos.x === x && state.crew[o].pos.y === y);
+    if (crowded) continue;
+    const room = getRoomIdAt(m.pos);
+    const prints = env.footprints.filter((f) => f.turn === T && f.x === x && f.y === y);
+    const base = { turn: T, crewId: id, room };
+
+    if (prints.length === 1) {
+      const f = prints[0]!;
+      const d = DIR_DELTAS[f.dir];
+      const fromRoom = getRoomIdAt({ x: x - d.x, y: y - d.y });
+      if (fromRoom !== room) {
+        if (f.tread === 'BLOOD') {
+          addClue(state, {
+            ...base,
+            kind: 'BLOOD_TRAIL',
+            placedTurn: T - 1,
+            placedRoom: fromRoom,
+            evidenceId: null,
+            detail: `${m.name} is bleeding, leaving a blood trail into ${place(room)} from ${place(fromRoom)}.`,
+          });
+        } else if (f.tread === 'SNOW' && !isSnowyRoom(room)) {
+          addClue(state, {
+            ...base,
+            kind: 'SNOW_TRACKS',
+            placedTurn: T - 1,
+            placedRoom: fromRoom,
+            evidenceId: null,
+            detail: `${m.name} tracks fresh Kennel/Hangar snow into ${place(room)} from ${place(fromRoom)}.`,
+          });
+        }
+      }
+      continue;
+    }
+    if (prints.length > 0) continue;
+
+    const fresh = (kind: 'VENT_DISTURBED' | 'TAMPERING') =>
+      env.evidence.find((e) => e.kind === kind && e.turn === T && e.x === x && e.y === y);
+    const vent = fresh('VENT_DISTURBED');
+    if (vent) {
+      addClue(state, {
+        ...base,
+        kind: 'VENT_EXIT',
+        placedTurn: T,
+        placedRoom: room,
+        evidenceId: vent.id,
+        detail: `${m.name} climbs out of the vent grate in ${place(room)}.`,
+      });
+    }
+    const tamper = fresh('TAMPERING');
+    if (tamper) {
+      addClue(state, {
+        ...base,
+        kind: 'TAMPERING_SCENE',
+        placedTurn: T,
+        placedRoom: room,
+        evidenceId: tamper.id,
+        detail: `${m.name} stands alone over fresh tool marks and torn wiring in ${place(room)}.`,
+      });
+    }
+  }
 }

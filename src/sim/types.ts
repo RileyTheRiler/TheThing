@@ -206,7 +206,12 @@ export interface CrewStatement {
   text: string;
 }
 
-export type ContradictionKind = 'SELF' | 'WITNESS' | 'TESTIMONY';
+/**
+ * SELF: a crew member changed their story. WITNESS: MacReady's own eyes say otherwise.
+ * TESTIMONY: two accounts cannot both be true. PHYSICAL (save v9): a physical trace
+ * MacReady watched them leave (tracks, a vent grate, tool marks) places them elsewhere.
+ */
+export type ContradictionKind = 'SELF' | 'WITNESS' | 'TESTIMONY' | 'PHYSICAL';
 
 export interface Contradiction {
   turn: number;
@@ -226,10 +231,38 @@ export interface ForensicTell {
   detail: string;
 }
 
+/**
+ * Environmental Forensics (save v9): a physical trace MacReady saw a crew member
+ * leave, read only from what was in his sight (who stood where, the prints under
+ * their boots, a fresh vent grate or fresh tool marks on their tile).
+ * - SNOW_TRACKS: they walked into a new area tracking Kennel/Hangar snow.
+ * - BLOOD_TRAIL: they walked into a new area bleeding.
+ * - VENT_EXIT: they climbed out of a vent grate (crew never use the vents).
+ * - TAMPERING_SCENE: they stood alone over fresh sabotage.
+ */
+export type PhysicalClueKind = 'SNOW_TRACKS' | 'BLOOD_TRAIL' | 'VENT_EXIT' | 'TAMPERING_SCENE';
+
+export interface PhysicalClue {
+  /** Turn MacReady saw it. */
+  turn: number;
+  crewId: CrewId;
+  kind: PhysicalClueKind;
+  /** Where MacReady saw them (null = corridor). */
+  room: RoomId | null;
+  /** The trace places them in `placedRoom` at the end of `placedTurn`. */
+  placedTurn: number;
+  placedRoom: RoomId | null;
+  /** The environment evidence it ties to (vent grate, tool marks), else null. */
+  evidenceId: number | null;
+  detail: string;
+}
+
 export interface ForensicsState {
   whereabouts: WhereaboutsSnapshot[];
   statements: CrewStatement[];
   contradictions: Contradiction[];
   tells: ForensicTell[];
   lastInterrogatedTurn: Partial<Record<CrewId, number>>;
+  /** Environmental Forensics (save v9): physical traces MacReady tied to someone. */
+  physical: PhysicalClue[];
 }

@@ -144,3 +144,19 @@ engine will make (walls, furniture and locked doors are excluded).
 NPCs and the bots walk shortest paths (cached distance fields, ties N/E/S/W) around walls and
 furniture. A locked door on the way costs the walker a turn: humans and hidden Things unlock it,
 exposed Things smash it. Every walkable tile reaches every room centre; nobody can be trapped.
+
+## 4. Environmental Forensics (save v9)
+
+Physical traces now feed the forensics layer, from MacReady's point of view only.
+
+| PlayerView field | type | use |
+|---|---|---|
+| `crew[i].physicalClues` | `PhysicalClue[]` | `{ turn, crewId, kind, room, placedTurn, placedRoom, evidenceId, detail }`; kinds `SNOW_TRACKS`, `BLOOD_TRAIL`, `VENT_EXIT`, `TAMPERING_SCENE` |
+| `crew[i].contradictions[].kind` | adds `'PHYSICAL'` | a statement a trace disproves |
+| `evidence` | `EvidenceView[]` | found evidence, same as `getEnvironmentView().evidence` |
+| `tracks` | `TrackView[]` | visible prints `{ x, y, dir, tread, age, mine }`; `mine` = MacReady's own boots |
+
+`buildEvidenceReceipt` adds two kinds: `PHYSICAL` (severity 2, vent exit or alone over fresh
+sabotage, +25) and `TRACKS` (severity 0, snowy/bloody tracks, neutral). Clues also appear in
+the log as `OBSERVE` entries about the crew member; physical contradictions as `CONTRADICTION`.
+No `Action`, `SimEvent` or `EndReason` member was added.

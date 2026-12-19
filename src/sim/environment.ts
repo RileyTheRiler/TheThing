@@ -134,6 +134,11 @@ export const LOCKED_DOOR_COST = 4;
 /** Rooms cold enough to leave snow on boots. */
 const SNOWY_ROOMS = new Set(['kennel', 'hangar']);
 
+/** Kennel and Hangar: walking out of them tracks snow for a few steps. */
+export function isSnowyRoom(room: string | null): boolean {
+  return room !== null && SNOWY_ROOMS.has(room);
+}
+
 export const DOOR_STATES: readonly DoorState[] = ['OPEN', 'CLOSED', 'LOCKED', 'BROKEN'];
 export const DIRECTIONS: readonly Direction[] = ['N', 'E', 'S', 'W'];
 
