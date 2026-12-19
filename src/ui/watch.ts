@@ -5,7 +5,7 @@ import { getEnvironmentView, type PlayerAction } from '../sim/environment';
 import type { Coord, CrewId, SimState } from '../sim/types';
 import { getPlayerView, type DeathReport, type PlayerView, type PlayerLogEntry } from '../sim/perception';
 import { deserializeState, serializeState } from '../sim/save';
-import { station } from './station';
+import { ROOMS, VENTS } from '../sim/map';
 
 export const pad = (n: number) => String(n).padStart(2, '0');
 export const position = ({ x, y }: Coord) => `${pad(x)},${pad(y)}`;
@@ -54,7 +54,7 @@ function createWatch(state: SimState, preset: DifficultyName) {
   const selection = { target: '', exit: '' };
   const notes = new Map<CrewId, Note>();
   const lines: Entry[] = [
-    { turn: 0, category: 'Station', message: `Station link established. ${station.rooms.length} rooms / ${station.vents.length} vents.` },
+    { turn: 0, category: 'Station', message: `Station link established. ${ROOMS.length} rooms / ${VENTS.length} vents.` },
     { turn: 0, category: 'Station', message: 'Find and eliminate the Things. Select nearby crew to observe or test.' },
   ];
   function appendLog(offset: number, afterTurn: number) {

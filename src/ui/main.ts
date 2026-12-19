@@ -193,32 +193,35 @@ function inspect() {
 
 function drawMap() {
   const visible = view.crew.filter(m => m.alive && m.inSight);
-  const field = projectField(watch.environment);
+  const field = projectField(watch.environment, view);
   deck.update(visible, view.player.pos, field);
   drawSills(field);
-  drawFieldControls(view, field.view);
+  drawFieldControls(view);
   for (const { cell, pos, vent, furniture, doors } of cells) {
     const index = tileIndex(pos);
     const clues = field.clues.get(index);
-    const tracks = field.tracks.get(index);
-    const track = tracks?.at(-1);
+    const track = field.tracks.get(index);
     const here = visible.filter(m => m.pos?.x === pos.x && m.pos.y === pos.y);
     const names = here.map(m => m.name);
     if (furniture) names.push(furniture.label);
     for (const door of doors) names.push(door.name + ' ' + view.doors[door.id]);
-    for (const print of tracks ?? []) names.push(print.tread + ' ' + print.dir);
+    if (track) names.push((track.mine ? 'Yours · ' : 'Unknown · ') + track.tread + ' ' + track.dir);
     for (const clue of clues ?? []) names.push((clue.visibleNow ? '' : 'Remembered · ') + clue.detail);
     cell.title = [position(pos), getRoomNameAt(pos), ...(vent ? ['Vent'] : []), ...names].join(' / ');
     cell.className = vent ? 'vent' : '';
-    if (!field.lit.has(index)) cell.classList.add('fog');
+    if (!field.lit.has(index) && !here.length) cell.classList.add('fog');
     if (clues) cell.classList.add('clue');
+    if (track && !clues && !here.length && !vent) {
+      cell.classList.add('track');
+      if (track.mine) cell.classList.add('mine');
+      cell.style.opacity = String(track.freshness);
+    } else cell.style.removeProperty('opacity');
     if (here.length) cell.classList.add('occupied');
     if (here.some(m => m.isPlayer)) cell.classList.add('player');
     const markers = here.map(symbol).join('');
     if (markers.length > 1) cell.classList.add('compact');
     if (markers.length > 2) cell.classList.add('stack');
     const evidence = clues?.[0];
-    cell.style.opacity = track && !markers && !vent && !evidence ? String(track.freshness) : '';
     cell.textContent = markers || (evidence ? (evidence.visibleNow ? '◆' : '◇')
       : vent ? '+' : furniture ? '#' : track ? trackArrows[track.dir] : '.');
   }
@@ -367,7 +370,7 @@ function render() {
   const nearby = new Set<CrewId>();
   const exits: HTMLOptionElement[] = [];
   for (const { action } of available) {
-    if ('targetId' in action) nearby.add(action.targetId);
+    if ('targetId' in action && dossier(action.targetId).inReach) nearby.add(action.targetId);
     if (action.type === 'VENT_MOVE') {
       const vent = VENT_BY_ID[action.destVentId]!;
       exits.push(new Option(getRoomNameAt(vent.coord), vent.id));
@@ -491,8 +494,6 @@ for (const button of controls.querySelectorAll<HTMLButtonElement>('button[data-k
 
 const guide = byId('guide') as HTMLDialogElement;
 const pages = [...guide.querySelectorAll('article')];
-pages[0]!.querySelector('p')!.textContent =
-  'You wear the orange parka. Move with the arrow keys. Walls and furniture (#) block your path. Walk through a striped door or open it to see beyond. Tap crew for files. Select Traces to review footprints and physical evidence.';
 const back = byId('back') as HTMLButtonElement;
 const next = byId('next');
 let page = 0;
@@ -582,6 +583,13 @@ function concerns(entry: Entry, member: CrewDossier) {
 }
 
 function evidenceLabel(member: CrewDossier, item: EvidenceReceiptItem) {
+  if (item.kind === 'PHYSICAL' || item.kind === 'TRACKS') {
+    const clue = member.physicalClues.find(c => c.turn === item.turn && c.detail === item.text);
+    if (clue) {
+      const place = ROOMS.find(room => room.id === clue.placedRoom)?.name ?? 'Corridor';
+      return `${item.kind} / ${clue.kind.replaceAll('_', ' ')} · ${place} T${pad(clue.placedTurn)}`;
+    }
+  }
   // The receipt omits the tell subtype and the turn a statement describes.
   if (item.kind === 'TELL') {
     const tell = member.tells.find(t => t.turn === item.turn && t.detail === item.text);
@@ -634,9 +642,16 @@ function openFile(id: CrewId) {
   for (const evidence of buildEvidenceReceipt(member)) {
     const item = document.createElement('li');
     const stamp = document.createElement('b');
+    item.dataset.kind = evidence.kind;
     const weight = evidence.weight > 0 ? `+${evidence.weight}` : String(evidence.weight);
     stamp.textContent = `T${pad(evidence.turn)} · ${weight} · ${evidenceLabel(member, evidence)}`;
-    item.append(stamp, document.createElement('br'), evidence.text);
+    const conflict = evidence.kind === 'CONTRADICTION' && member.contradictions.find(
+      c => c.kind === 'PHYSICAL' && c.turn === evidence.turn && evidence.text === `${c.kind}: ${c.message}`,
+    );
+    if (conflict) {
+      stamp.textContent = `T${pad(evidence.turn)} · ${weight} · PHYSICAL CONTRADICTION`;
+    }
+    item.append(stamp, document.createElement('br'), conflict ? conflict.message : evidence.text);
     records.append(item);
   }
   records.scrollTop = 0;
@@ -659,8 +674,8 @@ function openFile(id: CrewId) {
     coach();
   };
   pick.disabled = view.ended || ![...target.options].some(option => option.value === id);
-  const distant = member.alive && !member.isPlayer && member.inSight && !member.inReach;
-  pick.textContent = !pick.disabled ? 'Select ' + member.name : distant ? 'Out of reach' : 'Unavailable';
+  const distant = member.alive && !member.isPlayer && member.inSight && !member.inReach && !view.ended;
+  pick.textContent = distant ? 'In sight · Out of reach' : pick.disabled ? 'Unavailable' : 'Select ' + member.name;
   pick.onclick = () => {
     target.value = id;
     guideAction();

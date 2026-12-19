@@ -1,4 +1,4 @@
-import { getDoorActions, stepBlocker, type DoorAction, type EnvironmentView } from '../sim/environment';
+import { getDoorActions, stepBlocker, type DoorAction } from '../sim/environment';
 import { directionToward, getRoomNameAt, tileIndex } from '../sim/map';
 import type { PlayerView } from '../sim/perception';
 import type { Direction } from '../sim/types';
@@ -17,75 +17,58 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = '') {
   return item;
 }
 
-function fieldReport(scan: HTMLElement) {
-  const button = node('button', 'Traces');
-  button.id = 'traces';
-  button.setAttribute('aria-haspopup', 'dialog');
-  button.setAttribute('aria-controls', 'field-report');
-  scan.append(button);
-  const panel = node('dialog');
-  panel.id = 'field-report';
-  panel.setAttribute('aria-labelledby', 'field-heading');
-  const head = node('h2', 'Field report');
-  head.id = 'field-heading';
-  const turn = node('span');
-  head.append(turn);
-  const body = node('div');
-  body.className = 'paper';
-  const close = node('button', 'Back to map');
-  close.onclick = () => panel.close();
-  const footer = node('footer');
-  footer.append(close);
-  panel.append(head, body, footer);
-  document.body.append(panel);
+function fieldReport() {
+  const button = document.querySelector<HTMLButtonElement>('#traces')!;
+  const panel = document.querySelector<HTMLDialogElement>('#field-report')!;
+  const body = panel.querySelector<HTMLElement>('.paper')!;
+  const turn = panel.querySelector('#field-turn')!;
+  panel.querySelector('button')!.onclick = () => panel.close();
 
-  function show(env: EnvironmentView) {
+  function show(env: PlayerView) {
     turn.textContent = 'Turn ' + pad(env.turn);
     body.replaceChildren(node('h3', 'Physical evidence'));
     if (!env.evidence.length) body.append(node('p', 'No physical evidence found.'));
     for (const item of env.evidence) {
       const row = node('p');
       const state = item.visibleNow ? 'In sight' : 'Remembered';
-      row.append(node('b', state + ' · ' + position(item)), node('br'), item.detail);
+      const kind = item.kind.replaceAll('_', ' ').toLowerCase();
+      row.append(node('b', kind + ' · ' + position(item)), node('span', state), node('br'), item.detail);
       body.append(row);
     }
     body.append(node('h3', 'Visible tracks'));
-    if (!env.footprints.length) body.append(node('p', 'No prints in sight.'));
-    for (const print of [...env.footprints].reverse()) {
+    if (!env.tracks.length) body.append(node('p', 'No prints in sight.'));
+    for (const print of [...env.tracks].reverse()) {
       const age = print.age ? print.age + (print.age === 1 ? ' turn ago' : ' turns ago') : 'Just now';
       const row = node('div');
       row.className = 'tread';
       row.append(node('b', position(print) + ' ' + arrows[print.dir] + ' ' + print.tread),
-        node('span', getRoomNameAt(print)), node('span', age));
+        node('span', print.mine ? 'Yours' : 'Unknown'), node('span', getRoomNameAt(print)), node('span', age));
       body.append(row);
     }
     body.append(node('h3', 'Reading the floor'),
-      node('p', 'Prints fade with age. A bright diamond marks evidence you can see. An empty diamond marks a location you remember.'),
+      node('p', 'A ring on the deck or an underlined arrow on the CRT marks your own prints. Prints point in the direction of travel and fade with age. A bright diamond marks evidence you can see. An empty diamond marks a location you remember.'),
       node('p', 'Amber stripes mark closed doors. Walk through one or open it to see beyond. Green lights mark an open door. Unlock a red padlock before crossing. A broken door stays open.'));
     panel.showModal();
     panel.scrollTop = body.scrollTop = 0;
   }
 
-  return (env: EnvironmentView) => {
-    const count = env.footprints.length + env.evidence.length;
+  return (env: PlayerView) => {
+    const count = env.tracks.length + env.evidence.length;
     button.textContent = count ? 'Traces · ' + count : 'Traces';
     button.onclick = () => show(env);
+    button.title = env.evidence.length + ' evidence markers / ' + env.tracks.length + ' visible prints';
   };
 }
 
 // This panel never synthesizes a command from a door's state. Each button
 // dispatches the exact option the simulation supplied for this turn.
 export function createFieldControls(controls: HTMLFieldSetElement, dispatch: (action: DoorAction) => void) {
-  const report = fieldReport(document.querySelector<HTMLElement>('.map .scan')!);
-  const doors = node('aside');
-  doors.id = 'door-actions';
-  doors.setAttribute('aria-label', 'Nearby doors');
-  // Keep movement controls in the same place when arriving at a doorway.
-  controls.querySelector('.row')!.after(doors);
+  const report = fieldReport();
+  const doors = controls.querySelector<HTMLElement>('#door-actions')!;
   const movement = controls.querySelectorAll<HTMLButtonElement>('.directions button');
 
-  return (view: PlayerView, env: EnvironmentView) => {
-    report(env);
+  return (view: PlayerView) => {
+    report(view);
     const active = document.activeElement;
     const focused = active instanceof HTMLButtonElement && doors.contains(active) ? active.dataset.door : undefined;
     doors.replaceChildren();

@@ -542,6 +542,7 @@ body:has(#tutorial[open]) #expand-readings { display: none }
 @media (max-width: 760px) {
   body[data-view=map] main:has(.explore) > section:has(#controls),
   body:not([data-view]) main:has(.explore) > section:has(#controls) { order: -1 }
+  #deck { aspect-ratio: 1.25 }
   #display { min-height: 44px; min-width: 44px }
 }
 .explore + .readouts table { height: calc(100% - 36px) }
@@ -577,7 +578,7 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   }
   body:not(.split) .explore #deck {
     flex:none; min-height:0; max-height:none; aspect-ratio:auto;
-    height:clamp(330px, calc(100dvh - 292px), 78dvh);
+    height:clamp(330px, calc(100dvh - 276px), 78dvh);
   }
   body:not(.split) .explore .scan { padding:3px 10px; min-height:34px }
   body:not(.split) main:has(.explore) header { font-size:11px; line-height:1.1 }
@@ -596,9 +597,9 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   .explore #field-status { display:block; flex-basis:100%; text-align:left; font-size:11px }
   .explore .deck-head { row-gap:2px }
   body:not(:has(#tutorial[open])):not(.guided) main:has(.explore) .readouts > :first-child { order:0 }
-  .explore #deck { height: clamp(218px, 100dvh - 580px, min(88vw, 440px)); aspect-ratio: auto }
-  #controls .directions { flex-basis: 100% }
-  #controls .directions button { padding-inline: 3px }
+  .explore #deck { height: clamp(210px, 100dvh - 615px, min(88vw, 440px)); aspect-ratio: auto }
+}
+@media (min-width: 360px) and (max-width: 760px) {
   main:has(.explore) nav { display:flex; gap:4px }
   main:has(.explore) nav button { font-size:11px; padding:2px; white-space:normal }
 }
@@ -617,27 +618,34 @@ body:has(#tutorial[open]) #expand-readings { display: none }
 #door-actions button { min-width: 6em }
 @media (min-width: 761px) {
   body:not(.split) main:has(.explore) #door-actions { margin: 0 }
+  body:not(.split) main:has(#door-actions > div) .explore #deck {
+    height: clamp(330px, calc(100dvh - 328px), 78dvh);
+  }
 }
-@media (min-width: 951px) and (max-width: 1320px) {
-  body:not(.split) .explore #deck { height: clamp(330px, 100dvh - 336px, 78dvh) }
+@media (max-width: 760px) {
+  #controls :is(button, select) { padding-inline: 4px; min-width: 44px }
 }
-@media (min-width: 761px) and (max-width: 950px) {
-  body:not(.split) .explore #deck { height: clamp(330px, 100dvh - 420px, 72dvh) }
+#field-report[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto }
+#field-report .paper {
+  overflow: auto; overscroll-behavior: contain; scrollbar-color: var(--line) var(--bg);
+  font-size: 14px; overflow-wrap: anywhere;
 }
-@media (max-width: 359px) {
-  main:has(.explore) nav button { min-width: 0; font-size: 10px; overflow-wrap: anywhere }
-  .explore #deck { height: clamp(178px, 100dvh - 468px, 230px) }
-  #controls .row:first-of-type > :is(select, button) { padding-inline: 3px }
-}
-#field-report { overflow: auto }
-#field-report .paper { font-size: 14px; overflow-wrap: anywhere }
+#field-report .paper:focus-visible { outline-offset: -2px }
+#field-report p b { text-transform: uppercase }
+#field-report p span { color: var(--dim); margin-left: 12px; white-space: nowrap }
 #field-report h3:not(:first-child) { margin-top: 16px; border-top: 1px dashed var(--line); padding-top: 12px }
-#field-report footer { position: sticky; bottom: 0; background: var(--bg) }
 .tread { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px; padding: 4px 0 }
 .tread b { min-width: 14ch }
 #grid [data-room=rec_room]::before { left: 69% }
 #grid [data-room=sleeping_quarters]::before { left: 20%; content: 'Bunks' }
-#grid .fog:not(.occupied) { opacity: .42 }
+#grid .track { color: var(--ink) }
+#grid .track.mine { color: var(--bright); text-decoration: underline }
+#records [data-kind="TRACKS"] b { color: var(--dim) }
+#records [data-kind="PHYSICAL"], #records [data-kind="CONTRADICTION"] {
+  border-left: 2px solid var(--bright);
+  padding-left: 8px;
+}
+#grid .fog { opacity: .42 }
 #grid .clue:not(.occupied) { color: var(--bright); font-size: 3.6cqw }
 #grid .sill {
   pointer-events: none; z-index: 2; position: absolute; background: #ffbd55;
@@ -649,14 +657,22 @@ body:has(#tutorial[open]) #expand-readings { display: none }
 #grid .sill[data-state=OPEN] { background: #63ffd2 }
 #grid .sill[data-state=BROKEN] { background: #d4d4d4 }
 @media (max-width: 950px) {
-  #door-actions > div { display: grid; grid-template-columns: 1fr 1fr; font-size: 12px; gap: 4px }
-  #door-actions b { grid-area: 1 / 1 / 2 / -1; padding-right: 8ch }
-  #door-actions span { grid-area: 1 / 2; justify-self: end; margin: 0 }
-  #door-actions button { grid-row: 2; min-height: 44px }
-  #door-actions button:only-of-type { grid-column: 1 / -1 }
-  #traces { min-height: 44px; padding-inline: 4px }
+  #door-actions > div { font-size: 12px; gap: 4px; display: grid; grid-template-columns: 1fr auto auto }
+  #door-actions b { grid-area: 1 / 1 }
+  #door-actions span { grid-area: 2 / 1; margin: 0 }
+  #door-actions button { grid-row: 1 / 3; grid-column: 2; min-height: 44px; min-width: 5em; padding-inline: 5px }
+  #door-actions button + button { grid-column: 3 }
+  #traces, #sector, #display, #layout, #field-report button { min-height: 44px; padding-inline: 4px }
+}
+@media (min-width: 761px) and (max-width: 950px) {
+  body:not(.split) main:has(#door-actions > div) .explore #deck {
+    height: clamp(330px, calc(100dvh - 430px), 78dvh);
+  }
+  #controls :is(button, select) { min-height: 44px; min-width: 44px }
 }
 @media (max-width: 480px), (min-width: 761px) and (max-width: 1050px) {
   .scan { flex-wrap: wrap }
   #scan { flex: 1 0 100%; order: 1 }
+  body:not(.split) .explore .scan { flex-wrap: nowrap }
+  body:not(.split) .explore #scan { flex: 1; order: 0 }
 }

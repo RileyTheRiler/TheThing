@@ -40,10 +40,9 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   toggle.onclick = () => display(canvas.hidden);
 
   function resize() {
-    if (!canvas.clientWidth || !canvas.clientHeight) return;
+    if (!canvas.clientWidth) return;
     const aspect = canvas.clientWidth / canvas.clientHeight;
-    // Leave room to pan between opposite sectors even on a wide, short display.
-    canvas.width = Math.round(tile * Math.min(station.width-2, (station.height-2) * aspect,
+    canvas.width = Math.round(tile * Math.min(station.width, station.height * aspect,
       canvas.clientWidth < 540 ? 8 : Math.max(12, 6.6 * aspect)));
     canvas.height = Math.round(canvas.width / aspect);
     draw(1);
@@ -134,12 +133,12 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       ctx.fill();
       ctx.restore();
     }
+    field.draw(ctx);
     const shade = ctx.createRadialGradient(ox+w/2,oy+h/2,h*.32,ox+w/2,oy+h/2,Math.hypot(w,h)/2);
     shade.addColorStop(0,'#01091400');
     shade.addColorStop(1,document.body.classList.contains('blizzard') ? '#a4e3ff9c' : '#010914aa');
     ctx.fillStyle = shade;
     ctx.fillRect(ox,oy,w,h);
-    field.draw(ctx);
     hits = [];
     for (const m of moving.sort((a,b)=>a.y-b.y)) {
       const a = m.actor;
@@ -194,11 +193,22 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   function hit(event: MouseEvent) {
     const x = event.offsetX*canvas.width/canvas.clientWidth;
     const y = event.offsetY*canvas.height/canvas.clientHeight;
+    // Keep a 44 CSS pixel target on small screens. Resolve exact sprite
+    // hits first so padding never steals a tap from a neighbouring coat.
+    const pad = 22 * canvas.width / canvas.clientWidth;
+    let closest: Actor | undefined;
+    let distance = Infinity;
     // The last sprite painted is the one visible on top.
     for (let i = hits.length - 1; i >= 0; i--) {
       const h = hits[i]!;
-      if (Math.abs(h.x - x) < 36 && y > h.y - 72 && y < h.y + 65) return h.actor;
+      const dx = Math.abs(h.x - x), dy = y - h.y;
+      if (dx < 36 && dy > -72 && dy < 65) return h.actor;
+      if (dx < pad && Math.abs(dy) < Math.max(pad, 65) && dx*dx + dy*dy < distance) {
+        closest = h.actor;
+        distance = dx*dx + dy*dy;
+      }
     }
+    return closest;
   }
   canvas.onmousemove = event => {
     const actor = hit(event);
@@ -236,8 +246,9 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       canvas.setAttribute('aria-label', 'Orange parka / '+getRoomNameAt(pos)+' / Arrow keys to move');
       cancelAnimationFrame(frame);
       frame = 0;
-      if (!before.length || canvas.hidden || document.body.classList.contains('plain') ||
-          matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (canvas.hidden) return;
+      if (!before.length || document.body.classList.contains('plain') ||
+          matchMedia('(prefers-reduced-motion: reduce)').matches) return draw(1);
       const start = performance.now();
       function animate(now: number) {
         const t = clamp((now-start)/285,1);

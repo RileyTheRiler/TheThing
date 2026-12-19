@@ -1,52 +1,39 @@
 import type { EnvironmentView, EvidenceKind, EvidenceView, FootprintView } from '../sim/environment';
 import { tileIndex } from '../sim/map';
-import type { Coord, Direction } from '../sim/types';
+import type { PlayerView } from '../sim/perception';
+import type { Direction } from '../sim/types';
 import { center, paintDoor, station, tile } from './station';
 
-type Brush = CanvasRenderingContext2D;
-type Tread = FootprintView['tread'];
 const heading: Record<Direction, number> = { N: 0, E: Math.PI/2, S: Math.PI, W: -Math.PI/2 };
-const ink: Record<Tread, string> = { BOOT: '#d4b589', SNOW: '#e0fbff', BLOOD: '#ff5e55' };
-const stamps = new Map<Tread, HTMLCanvasElement>();
+const ink = { BOOT: '#c6a378', SNOW: '#e0fbff', BLOOD: '#ff5e55' };
 
-// Compose each pair of soles once. Apply freshness to the finished impression
-// in a single draw so the tread and outline fade at exactly the same rate.
-function stamp(tread: Tread) {
-  const cached = stamps.get(tread);
-  if (cached) return cached;
-  const image = document.createElement('canvas');
-  image.width = image.height = 48;
-  const ctx = image.getContext('2d')!;
+type Print = FootprintView & { mine: boolean };
+
+function print(ctx: CanvasRenderingContext2D, mark: Print) {
+  ctx.save();
+  ctx.translate(center(mark.x), center(mark.y));
+  ctx.rotate(heading[mark.dir]);
+  ctx.globalAlpha = mark.freshness;
+  if (mark.mine) {
+    ctx.strokeStyle = '#94ffb5';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 29, 0, 2*Math.PI);
+    ctx.stroke();
+  }
   for (const side of [-1, 1]) {
-    const x = 24 + side*10, y = 24 + side*9;
+    // Staggered soles with toes pointing in the travel direction.
+    const x = side*10, y = side*9;
     ctx.fillStyle = '#020a11';
-    ctx.fillRect(x-7,y-10,14,22);
-    ctx.fillRect(x-4,y-13,8,3);
-    ctx.fillStyle = ink[tread];
+    ctx.fillRect(x-7,y-12,14,23);
+    ctx.fillStyle = ink[mark.tread];
     ctx.fillRect(x-3,y-11,6,3);
     ctx.fillRect(x-5,y-8,10,9);
     ctx.fillRect(x-4,y+4,8,6);
     ctx.fillStyle = '#060b14';
     ctx.fillRect(x-5,y-5,10,2);
   }
-  stamps.set(tread, image);
-  return image;
-}
-
-function prints(ctx: Brush, marks: FootprintView[]) {
-  const columns = Math.ceil(Math.sqrt(marks.length));
-  const rows = Math.ceil(marks.length / columns);
-  const gap = tile / columns;
-  const size = Math.min(48, gap);
-  marks.forEach((mark, i) => {
-    ctx.save();
-    ctx.translate(center(mark.x) + (i%columns - (columns-1)/2)*gap,
-      center(mark.y) + (Math.floor(i/columns) - (rows-1)/2)*gap);
-    ctx.rotate(heading[mark.dir]);
-    ctx.globalAlpha = mark.freshness;
-    ctx.drawImage(stamp(mark.tread), -size/2, -size/2, size, size);
-    ctx.restore();
-  });
+  ctx.restore();
 }
 
 const marks: Record<EvidenceKind, string> = {
@@ -54,72 +41,64 @@ const marks: Record<EvidenceKind, string> = {
   TAMPERING: '#ffe090', BROKEN_DOOR: '#cbd5e0',
 };
 
-// One corner tag per location. Even a stack of clues stays within its tile.
-// Outside the current view, only the remembered outline remains.
-function tag(ctx: Brush, items: EvidenceView[]) {
-  const item = items[0]!;
-  const color = marks[item.kind];
+// Pixel glyphs distinguish clues even without colour.
+const glyphs: Record<EvidenceKind, string> = {
+  BLOOD: 'M0 -9 L6 1 V5 L3 8 H-3 L-6 5 V1 Z',
+  BODY: 'M-2 -8 H2 V-3 H7 V1 H2 V8 H-2 V1 H-7 V-3 H-2 Z',
+  VENT_DISTURBED: 'M-7 -6 H7 V-3 H-7 Z M-7 -1 H7 V2 H-7 Z M-7 4 H7 V7 H-7 Z',
+  TAMPERING: 'M0 -9 H6 L1 -2 H7 L-4 10 L-1 2 H-7 Z',
+  BROKEN_DOOR: 'M-7 -6 H-3 L0 -2 L3 -6 H7 L2 0 L7 6 H3 L0 2 L-3 6 H-7 L-2 0 Z',
+};
+const symbols = new Map(Object.entries(glyphs).map(([kind, path]) => [kind, new Path2D(path)]));
+
+// Small tags sit near the corners so a print, a vent and a person can coexist.
+// An outline is a remembered location, never a report of current activity.
+function tag(ctx: CanvasRenderingContext2D, item: EvidenceView, slot: number) {
   ctx.save();
-  ctx.translate(center(item.x)+28, center(item.y)-28);
+  ctx.translate(center(item.x) + (slot%2 ? -26 : 26), center(item.y) - 26 + Math.floor(slot/2)*28);
   ctx.rotate(Math.PI/4);
   ctx.fillStyle = '#07121d';
-  ctx.fillRect(-13,-13,26,26);
+  ctx.fillRect(-12,-12,24,24);
   ctx.lineWidth = 3;
-  ctx.strokeStyle = item.visibleNow ? color : '#8196a5';
-  ctx.strokeRect(-11,-11,22,22);
+  ctx.strokeStyle = item.visibleNow ? marks[item.kind] : '#738897';
+  ctx.strokeRect(-10,-10,20,20);
   ctx.rotate(-Math.PI/4);
   if (item.visibleNow) {
-    ctx.fillStyle = color;
-    if (items.length > 1) {
-      ctx.font = 'bold 17px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(String(items.length), 0, 6, 17);
-    } else {
-      switch (item.kind) {
-        case 'BLOOD':
-          ctx.fillRect(-2,-8,4,5); ctx.fillRect(-4,-3,8,3);
-          ctx.fillRect(-6,0,12,5); ctx.fillRect(-4,5,8,2);
-          break;
-        case 'BODY':
-          ctx.fillRect(-2,-8,4,16); ctx.fillRect(-6,-4,12,4);
-          break;
-        case 'VENT_DISTURBED':
-          for (let x=-6; x<=4; x+=5) ctx.fillRect(x,-5,3,10);
-          break;
-        case 'BROKEN_DOOR':
-          ctx.fillRect(-6,-6,4,12); ctx.fillRect(1,-2,4,9);
-          break;
-        case 'TAMPERING':
-          ctx.fillRect(-1,-8,5,5); ctx.fillRect(-4,-3,8,5); ctx.fillRect(-1,2,4,6);
-          break;
-      }
-    }
+    ctx.fillStyle = marks[item.kind];
+    ctx.fill(symbols.get(item.kind)!);
   }
   ctx.restore();
 }
 
-function byTile<T extends Coord>(items: T[]) {
-  const groups = new Map<number, T[]>();
-  for (const item of items) {
-    const key = tileIndex(item);
-    const group = groups.get(key);
-    if (group) group.push(item);
-    else groups.set(key, [item]);
-  }
-  return groups;
-}
-
 // Project just the public snapshot. Build masks on turn changes, not per animation frame.
-export function projectField(view: EnvironmentView) {
+export function projectField(env: EnvironmentView, player: PlayerView) {
+  const view = {
+    ...env,
+    doors: env.doors.map(door => ({ ...door, state: player.doors[door.id]! })),
+    evidence: player.evidence,
+  };
   const lit = new Set(view.visibleTiles.map(tileIndex));
   const vision = new Path2D();
   for (const { x, y } of view.visibleTiles) vision.rect(x * tile, y * tile, tile, tile);
   const fog = new Path2D(vision);
   fog.rect(0, 0, station.width*tile, station.height*tile);
-  const clues = byTile(view.evidence);
-  const tracks = byTile(view.footprints);
+  const clues = new Map<number, EvidenceView[]>();
+  for (const item of view.evidence) {
+    const key = tileIndex(item);
+    if (!clues.has(key)) clues.set(key, []);
+    clues.get(key)!.push(item);
+  }
+  // Match opacity by age so overlapping prints never inherit another boot's ownership.
+  const opacity = new Map(env.footprints.map(f => [f.age, f.freshness]));
+  const tracks = new Map<number, Print>();
+  for (const mark of player.tracks) {
+    tracks.set(tileIndex(mark), { ...mark, freshness: opacity.get(mark.age) ?? 1 });
+  }
 
-  function draw(ctx: Brush) {
+  // Show one tag per kind on a tile. The report keeps every discovery.
+  const tags = [...clues.values()].map(items =>
+    [...new Map(items.map(item => [item.kind, item])).values()]);
+  function draw(ctx: CanvasRenderingContext2D) {
     ctx.save();
     ctx.fillStyle = '#010916c7';
     ctx.fill(fog, 'evenodd');
@@ -128,8 +107,10 @@ export function projectField(view: EnvironmentView) {
       paintDoor(ctx, door);
     }
     ctx.globalAlpha = 1;
-    for (const group of tracks.values()) prints(ctx, group);
-    for (const items of clues.values()) tag(ctx, items);
+    // The view is oldest first. Show the most recent tread on an overlapping tile;
+    // the field report retains all visible impressions and their directions.
+    for (const mark of tracks.values()) print(ctx, mark);
+    for (const items of tags) items.forEach((item, i) => tag(ctx, item, i));
     ctx.restore();
   }
   return { view, vision, lit, clues, tracks, draw };

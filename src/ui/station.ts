@@ -10,39 +10,37 @@ type Brush = CanvasRenderingContext2D;
 
 // Artwork measurements in a 512px atlas cell. The seam falls between objects,
 // so a passage can split the illustration without cutting a bed or chair in half.
-type Panel = [room: RoomId, left: number, right: number];
-type RoomArt = { cell: number; depth: number; seam?: number; before?: Panel; after?: Panel };
-// Wider banks get another run of bunks, shelving or equipment to keep the
-// illustrated props in proportion at one tile deep.
-const artwork: Record<RoomId, RoomArt> = {
-  infirmary: { cell: 0, depth: 222, after: ['infirmary', 0, 512] },
-  mess_hall: { cell: 1, depth: 190, before: ['storage', 0, 106], after: ['storage', 322, 512] },
-  radio_room: { cell: 2, depth: 198, after: ['radio_room', 0, 148] },
-  storage: { cell: 3, depth: 184, after: ['storage', 0, 512] },
+const artwork: Record<RoomId, { cell: number; depth: number; seam?: number }> = {
+  infirmary: { cell: 0, depth: 222 },
+  mess_hall: { cell: 1, depth: 190 },
+  radio_room: { cell: 2, depth: 198 },
+  storage: { cell: 3, depth: 184 },
   sleeping_quarters: { cell: 4, depth: 178, seam: 242 },
-  rec_room: { cell: 5, depth: 192, seam: 231, after: ['sleeping_quarters', 375, 512] },
-  lab: { cell: 6, depth: 210, before: ['infirmary', 320, 512] },
-  kennel: { cell: 7, depth: 220, after: ['kennel', 0, 512] },
-  hangar: { cell: 8, depth: 210, before: ['storage', 0, 512] },
+  rec_room: { cell: 5, depth: 192, seam: 231 },
+  lab: { cell: 6, depth: 210 },
+  kennel: { cell: 7, depth: 220 },
+  hangar: { cell: 8, depth: 210 },
   generator: { cell: 9, depth: 162 },
 };
 
 function paintRooms(ctx: Brush, quarters: HTMLImageElement, plant: HTMLImageElement) {
   for (const room of station.rooms) {
-    const { cell, depth, seam, before, after } = artwork[room.id];
+    const { cell, depth, seam } = artwork[room.id];
     const atlas = cell < 6 ? quarters : plant;
     const sx = cell % 3 * 512, sy = Math.floor(cell % 6 / 3) * 512;
     const x = room.x1 * tile, y = room.y1 * tile;
     const width = (room.x2 - room.x1 + 1) * tile;
     const height = (room.y2 - room.y1 + 1) * tile;
 
-    // Crop above the baked-in corner grates. Only real vent tiles get a grate.
-    ctx.drawImage(atlas, sx+14, sy+depth, 484, 460-depth, x, y+tile, width, height-tile);
-    // Keep the same floor in the gaps that lead to a north doorway.
+    // Lay down clear floor first, cropping out the decorative corner grates.
+    // Mirror at the join to keep the reflected lights continuous.
     ctx.save();
-    ctx.translate(x, y+tile);
-    ctx.scale(1, -1);
-    ctx.drawImage(atlas, sx+14, sy+depth, 484, (460-depth)*tile/(height-tile), 0, 0, width, tile);
+    ctx.translate(x, y);
+    for (let half = 0; half < 2; half++) {
+      ctx.drawImage(atlas, sx + 14, sy + depth, 484, 460 - depth, 0, 0, width, height/2);
+      ctx.translate(0, height);
+      ctx.scale(1, -1);
+    }
     ctx.restore();
 
     const runs: { x: number; width: number }[] = [];
@@ -57,28 +55,7 @@ function paintRooms(ctx: Brush, quarters: HTMLImageElement, plant: HTMLImageElem
       const cut = (j: number) => runs.length === 2 && j === 1 && seam ? seam : Math.round(512*j/runs.length);
       const start = cut(i), end = cut(i+1);
       const left = run.x * tile, w = run.width * tile;
-      const panels: Panel[] = [[room.id, start, end]];
-      if (before && i === 0) panels.unshift(before);
-      if (after && i === runs.length-1) panels.push(after);
-      const lengths = panels.map(([id, a, b]) => (b-a)/(artwork[id].depth-5));
-      const total = lengths.reduce((a,b) => a+b);
-      let cursor = left;
-      panels.forEach(([id, a, b], j) => {
-        const art = artwork[id];
-        const px = art.cell % 3 * 512, py = Math.floor(art.cell % 6 / 3) * 512;
-        const size = j === panels.length-1 ? left+w-cursor : Math.round(w*lengths[j]!/total);
-        ctx.drawImage(art.cell < 6 ? quarters : plant, px+a, py+5, b-a, art.depth-5, cursor, y+4, size, tile-4);
-        cursor += size;
-      });
-      // End posts cap the cut sides of each bank, including both sides of a passage.
-      for (const px of [left, left+w-7]) {
-        ctx.fillStyle = '#05101d';
-        ctx.fillRect(px, y+5, 7, tile-5);
-        ctx.fillStyle = '#405972';
-        ctx.fillRect(px+2, y+10, 3, tile-15);
-        ctx.fillStyle = '#73929a';
-        for (let bolt = 16; bolt < tile; bolt += 32) ctx.fillRect(px+2, y+bolt, 3, 3);
-      }
+      ctx.drawImage(atlas, sx + start, sy + 5, end-start, depth-5, left, y + 4, w, tile - 4);
       const shadow = ctx.createLinearGradient(0, y+tile, 0, y+tile+18);
       shadow.addColorStop(0, '#000916c9');
       shadow.addColorStop(1, '#00091600');
