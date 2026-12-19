@@ -1,0 +1,42 @@
+.roster { container-type: inline-size }
+.roster table { table-layout: fixed; font-size: clamp(11px, 3.32cqi, 14px); overflow-wrap: anywhere }
+.roster :is(td, th) { padding-inline: 2px }
+.roster th:first-child { width: 22% }
+.roster th:nth-child(2) { width: 9% }
+.roster th:nth-child(3) { width: auto }
+.roster th:nth-child(4) { width: 20% }
+.roster th:last-child { width: 24% }
+.roster :is(th, td):is(:nth-child(2), :nth-child(4)) { text-align: center }
+.roster td { line-height: 1.1 }
+.roster small { display: block; font-size: max(11px, .9em); color: var(--dim) }
+.roster .name {
+  width: 100%; display: flex; align-items: center; gap: 7px;
+  border: none; padding: 0; font-size: inherit;
+}
+.roster .name span:last-child { border-bottom: 1px dotted var(--line) }
+.roster .photo { display: none }
+.roster .dead { text-decoration: none }
+.roster .dead .name span:last-child { text-decoration: line-through }
+.roster [data-exposed] td:last-child { color: #ffad96; font-weight: bold }
+@media (min-width: 951px) and (pointer: fine) {
+  .roster .name { min-height: 24px }
+}
+@container (min-width: 350px) {
+  .roster th:nth-child(4) { width: 19% }
+  .roster th:last-child { width: 23% }
+}
+@container (min-width: 470px) {
+  .roster th:nth-child(4) { width: 17% }
+  .roster th:last-child { width: 22% }
+}
+@container (min-width: 540px) {
+  .roster .photo { display: block; width: 28px; height: 28px; flex: none }
+  .roster th:first-child { width: 24% }
+}
+@container (min-width: 730px) {
+  .roster small + small { display: inline }
+  .roster small:has(+ small) { display: inline-block }
+  .roster small + small::before { content: ' / ' }
+  .roster .name { gap: 12px }
+  .roster .photo { width: 36px; height: 36px }
+}

@@ -9,6 +9,7 @@ import type { Action, Coord, CrewId, EndReason } from '../sim/types';
 import type { PlayerAction } from '../sim/environment';
 import { createSources, locationRecord } from './dossier';
 import { showReceipts } from './receipt';
+import { createManifest, status } from './manifest';
 import { action as paperButton } from './paper';
 import { bindTapes } from './library';
 import { createManual } from './manual';
@@ -396,46 +397,11 @@ function whereabouts(m: CrewDossier) {
   return `Last T${pad(m.lastSeen.turn)} · ${getRoomNameAt(m.lastSeen.pos)}`;
 }
 
-function status(m: CrewDossier) {
-  if (!m.alive) return 'Dead';
-  if (m.restrained) return 'Restrained';
-  if (m.isPlayer) return 'You';
-  if (m.exposed) return '! Thing';
-  return m.bloodTest ? `${m.bloodTest.verdict} T${pad(m.bloodTest.turn)}` : 'Unknown';
-}
-
-function aliveCount() {
-  return view.crew.filter(m => m.alive).length;
-}
-
 function crewLabel(member: CrewDossier) {
   return member.name + (watch.notes.get(member.id)?.flagged ? '*' : '');
 }
 
-function drawCrew() {
-  show('count', `${aliveCount()} / ${view.crew.length} alive`);
-  const body = byId('crew') as HTMLTableSectionElement;
-  body.replaceChildren();
-  for (const m of view.crew) {
-    const { id } = m;
-    const row = body.insertRow();
-    row.className = !m.alive ? 'dead' : m.isPlayer || m.exposed || m.restrained ? 'highlight' : '';
-    row.title = `${m.role} / ${m.pos ? position(m.pos) : whereabouts(m)}`;
-    const name = document.createElement('button');
-    name.id = 'crew-' + id;
-    name.className = 'name';
-    name.textContent = crewLabel(m);
-    name.setAttribute('aria-haspopup', 'dialog');
-    name.onclick = () => openFile(id);
-    row.insertCell().append(name);
-    for (const value of [
-      m.hp === null ? '—' : `${m.hp}/${m.maxHp}`, whereabouts(m),
-      m.isPlayer ? '—' : String(m.evidenceScore), status(m),
-    ]) {
-      row.insertCell().textContent = value;
-    }
-  }
-}
+const manifest = createManifest(openFile);
 
 function options(select: HTMLSelectElement, items: HTMLOptionElement[], empty: string) {
   const previous = select.value;
@@ -509,7 +475,7 @@ function render(change?: SampleChange) {
   if (walk) walk = walk.arrived ? undefined : chart(view, available, walk.goal);
   drawMap();
   mixer.sync();
-  drawCrew();
+  manifest.draw(view, crewLabel);
   show('location', `${getRoomNameAt(pos)} / ${position(pos)}`);
   show('vitals', `HP ${view.player.hp}/${view.player.maxHp}`);
   byId('vitals').classList.toggle('wounded', view.player.hp < view.player.maxHp);
@@ -920,7 +886,7 @@ timeline.panel.addEventListener('close', () => {
 function updateNote(id: CrewId, text: string, flagged: boolean) {
   if (text || flagged) watch.notes.set(id, { text, flagged });
   else watch.notes.delete(id);
-  show('crew-' + id, crewLabel(dossier(id)));
+  manifest.rename(id, crewLabel(dossier(id)));
 }
 
 function openFile(id: CrewId, category: Selection = 'ALL') {
