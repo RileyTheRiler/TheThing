@@ -7,6 +7,8 @@ import {
 } from '../sim/map';
 import type { Action, Coord, CrewId, EndReason } from '../sim/types';
 
+import { createDeck } from './deck';
+import { createScore } from './music';
 import { createTimeline } from './timeline';
 import { createTutorial } from './tutorial';
 import { start, restore, pad, position, deathDetails, type Entry } from './watch';
@@ -42,6 +44,7 @@ const input = (id: string) => byId(id) as HTMLInputElement;
 const notes = byId('notes') as HTMLTextAreaElement;
 const flag = input('flag');
 const pick = byId('pick') as HTMLButtonElement;
+const deck = createDeck(byId('deck') as HTMLCanvasElement, byId('display'), openFile);
 const trace = byId('trace');
 const timeline = createTimeline(() => watch, openFile);
 const guidance = byId('guidance');
@@ -157,6 +160,7 @@ grid.onclick = event => {
   inspect();
 };
 function inspect() {
+  deck.focus(sector.value);
   const pos = view.player.pos;
   const room = ROOMS.find(r => r.id === (sector.value || view.player.room));
   const local = !room || room.id === view.player.room;
@@ -174,6 +178,7 @@ function inspect() {
 
 function drawMap() {
   const visible = view.crew.filter(m => m.alive && m.inSight);
+  deck.update(visible, view.player.pos, view.powerOn);
   for (const { cell, pos, vent } of cells) {
     const here = visible.filter(m => m.pos?.x === pos.x && m.pos.y === pos.y);
     const names = here.map(m => m.name);
@@ -302,6 +307,7 @@ function render() {
   const pos = view.player.pos;
   drawStation();
   drawMap();
+  syncScore();
   inspect();
   drawCrew();
   show('location', `${getRoomNameAt(pos)} / ${position(pos)}`);
@@ -414,6 +420,7 @@ function dispatch(action: Action) {
   if (view.ended) return;
   const offset = watch.lines.length;
   view = watch.advance(action);
+  if (action.type === 'MOVE' || action.type === 'VENT_MOVE') sector.value = '';
   recent = watch.lines.slice(offset);
   observed ||= action.type === 'OBSERVE';
   questioned ||= action.type === 'INTERROGATE';
@@ -674,6 +681,32 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-close]'
 }
 
 let audio: AudioContext | undefined;
+let score: ReturnType<typeof createScore> | undefined;
+const enabled = input('soundtrack');
+const volume = input('volume');
+enabled.disabled = volume.disabled = !window.AudioContext;
+
+function syncScore() {
+  score?.setScene(view.ended ? 'closed' : !view.powerOn ? 'outage' :
+    view.bloodTest.phase !== 'IDLE' ? 'test' : 'watch');
+}
+function mixMusic() {
+  score?.update(enabled.checked && !document.hidden, volume.valueAsNumber / 100);
+}
+function toggleMusic(on: boolean) {
+  if (on) {
+    audio ??= new AudioContext();
+    void audio.resume();
+    score ??= createScore(audio);
+    syncScore();
+  }
+  enabled.checked = on;
+  mixMusic();
+}
+enabled.onchange = () => toggleMusic(enabled.checked);
+volume.oninput = mixMusic;
+document.addEventListener('visibilitychange', mixMusic);
+
 function cue(alert: boolean) {
   if (!input('sound').checked || !audio) return;
   const tone = audio.createOscillator();
@@ -759,6 +792,7 @@ function initialize(nextWatch: typeof watch) {
     byId('undo').hidden = !previous;
   }
   watch = nextWatch;
+  deck.reset();
   view = watch.view;
   seed.value = '';
   advanced.open = false;

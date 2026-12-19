@@ -525,3 +525,23 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   #session { overflow-wrap: anywhere; max-width: 16ch }
   #tutorial footer button { padding-inline: 5px; font-size: 12px }
 }
+
+#volume { width: 8em; accent-color: var(--ink) }
+.map.explore #grid, .map.explore .legend { display: none }
+#deck { width: 100%; aspect-ratio: 13/8; background: #061729; image-rendering: pixelated }
+#display { font-size: 12px; padding: 3px 9px }
+.explore .scan { margin-top: auto }
+@media (min-width: 951px) {
+  main:has(.explore) { width: min(1440px, 97%) }
+  .panels:has(.explore) { grid-template-columns: 1fr max(405px, 33%) }
+  .explore #deck { flex: 1; min-height: 410px; max-height: 62vh; min-width: 0 }
+}
+@media (max-width: 950px) {
+  #deck { aspect-ratio: 1; }
+}
+@media (max-width: 760px) {
+  body[data-view=map] main:has(.explore) > section:has(#controls),
+  body:not([data-view]) main:has(.explore) > section:has(#controls) { order: -1 }
+  #deck { aspect-ratio: 1.25 }
+}
+.explore + .readouts table { height: calc(100% - 36px) }

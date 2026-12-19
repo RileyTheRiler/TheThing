@@ -43,7 +43,8 @@
   </div>
   <div class="panels">
     <section class="map">
-      <h2>Station map <span id="location"></span></h2>
+      <h2><button id="display" aria-controls="deck grid">Overhead</button><span id="location"></span></h2>
+      <canvas id="deck" hidden role="img" aria-label="Overhead station view"></canvas>
       <div id="grid" role="img" aria-label="Outpost 31, 20 by 20"></div>
       <div class="scan"><select id="sector" aria-label="Inspect room"></select><span id="scan"></span></div>
       <div class="legend"><span><b>@</b> You</span><span><b>A–Z</b> Crew</span><span><b>!</b> Exposed</span><span><b class="vent">+</b> Vent</span></div>
@@ -156,6 +157,8 @@
     <h3>Receiver</h3>
     <p><label><input type="checkbox" id="plain"> Clear screen / reduce motion</label></p>
     <label><input type="checkbox" id="sound"> Audio cues</label>
+    <label><input type="checkbox" id="soundtrack"> Music</label>
+    <label>Volume <input type="range" id="volume" min="0" max="100" value="55"></label>
     <h3>Tutorial</h3>
     <p><label><input type="checkbox" id="tutorial-pref"> Show tutorial on every launch</label></p>
     <p><label>Field guidance <select id="guidance-mode">
@@ -222,6 +225,7 @@
   <div aria-live="polite" aria-atomic="true">
     <article>
       <h3>Read the station map</h3>
+      <p>Follow the orange parka with the arrow keys. Tap visible crew for files. Furniture and wall trim are scenery. Switch to CRT map for the full station.</p>
       <p>You’re MacReady <b>@</b>. Find and eliminate the Things before the outpost freezes or time runs out.</p>
       <p>Letters mark crew in sight. Remote scans show visit history and visible contacts only. Match them to the manifest. <b>Ch</b> and <b>Co</b> distinguish Childs and Copper. Only an exposed Thing gets a <b>!</b>.</p>
       <p>Each action costs a turn. You can read this manual, change the display or select a target for free.</p>
