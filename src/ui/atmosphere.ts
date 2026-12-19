@@ -148,7 +148,7 @@ function makeBeam() {
   }
   return lens;
 }
-const lens = makeBeam();
+let lens: HTMLCanvasElement | undefined;
 
 export function paintLight(ctx: Brush, field: Field, ox: number, oy: number,
   floor: HTMLCanvasElement, me: Coord | undefined, heading: number, progress: number, switched: boolean) {
@@ -188,7 +188,7 @@ export function paintLight(ctx: Brush, field: Field, ox: number, oy: number,
     ctx.rotate(heading);
     ctx.globalAlpha = on ? .49 : .96;
     ctx.globalCompositeOperation = 'lighter';
-    ctx.drawImage(lens, 30, -tile);
+    ctx.drawImage(lens ??= makeBeam(), 30, -tile);
     pool(ctx, 31, 0, 36, '#ffdda0', .58);
   }
   ctx.restore();

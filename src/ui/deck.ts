@@ -19,9 +19,15 @@ function load(url: URL) {
   return image.decode().then(() => image);
 }
 
+// The CRT, plan and controls remain playable without the canvas renderer.
+function deckContext(canvas: HTMLCanvasElement) {
+  if (typeof Path2D !== 'function' || typeof ResizeObserver !== 'function') return null;
+  try { return canvas.getContext('2d'); } catch { return null; }
+}
+
 export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open: (id: CrewId) => void,
   move: (key: string) => void, bump: (reason: string) => void) {
-  const ctx = canvas.getContext('2d');
+  const ctx = deckContext(canvas);
   const panel = canvas.closest('section')!;
   let floor: HTMLCanvasElement | undefined;
   let sprites: HTMLCanvasElement;
@@ -90,7 +96,6 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     if (active) resize();
     else stop();
   }
-  toggle.onclick = () => display(canvas.hidden);
 
   function resize() {
     clearHover();
@@ -103,7 +108,6 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     scale = canvas.width / canvas.clientWidth;
     draw(frame ? progress : 1);
   }
-  new ResizeObserver(resize).observe(canvas);
   if (ctx) Promise.all([
     load(new URL('./quarters.webp', import.meta.url)),
     load(new URL('./plant.webp', import.meta.url)),
@@ -140,8 +144,15 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       visit(i-4*sprites.width); visit(i+4*sprites.width);
     }
     sprite.putImageData(pixels,0,0);
-    toggle.hidden = false;
     display(true);
+    new ResizeObserver(resize).observe(canvas);
+    toggle.onclick = () => display(canvas.hidden);
+    toggle.hidden = false;
+    canvas.addEventListener('contextlost', () => {
+      toggle.hidden = true;
+      display(false);
+    });
+    canvas.addEventListener('contextrestored', () => { toggle.hidden = false; });
   }).catch(() => display(false));
 
   function draw(t: number) {

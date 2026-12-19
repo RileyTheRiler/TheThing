@@ -49,7 +49,7 @@ const glyphs: Record<EvidenceKind, string> = {
   TAMPERING: 'M0 -9 H6 L1 -2 H7 L-4 10 L-1 2 H-7 Z',
   BROKEN_DOOR: 'M-7 -6 H-3 L0 -2 L3 -6 H7 L2 0 L7 6 H3 L0 2 L-3 6 H-7 L-2 0 Z',
 };
-const symbols = new Map(Object.entries(glyphs).map(([kind, path]) => [kind, new Path2D(path)]));
+const symbols = new Map<EvidenceKind, Path2D>();
 
 // The discovery itself is public. A field cover has no face, uniform,
 // cause or association with anyone passing through the same square.
@@ -91,12 +91,14 @@ function tag(ctx: CanvasRenderingContext2D, item: EvidenceView, x: number, y: nu
   ctx.rotate(-Math.PI/4);
   if (item.visibleNow) {
     ctx.fillStyle = marks[item.kind];
+    if (!symbols.has(item.kind)) symbols.set(item.kind, new Path2D(glyphs[item.kind]));
     ctx.fill(symbols.get(item.kind)!);
   }
   ctx.restore();
 }
 
-// Project just the public snapshot. Build masks on turn changes, not per animation frame.
+// Project just the public snapshot. Only the overhead renderer requests
+// canvas paths. Cache them for this turn, including while the camera moves.
 export function projectField(env: EnvironmentView, player: PlayerView) {
   const view = {
     ...env,
@@ -104,10 +106,14 @@ export function projectField(env: EnvironmentView, player: PlayerView) {
     evidence: player.evidence,
   };
   const lit = new Set(view.visibleTiles.map(tileIndex));
-  const vision = new Path2D();
-  for (const { x, y } of view.visibleTiles) vision.rect(x * tile, y * tile, tile, tile);
-  const fog = new Path2D(vision);
-  fog.rect(0, 0, station.width*tile, station.height*tile);
+  let vision: Path2D | undefined, fog: Path2D | undefined;
+  function sight() {
+    if (!vision) {
+      vision = new Path2D();
+      for (const { x, y } of view.visibleTiles) vision.rect(x * tile, y * tile, tile, tile);
+    }
+    return vision;
+  }
   const clues = new Map<number, EvidenceView[]>();
   for (const item of view.evidence) {
     const key = tileIndex(item);
@@ -141,7 +147,15 @@ export function projectField(env: EnvironmentView, player: PlayerView) {
     ctx.restore();
   }
   const radio = player.station.readings.radio;
-  return { view, vision, fog, lit, clues, tracks, tags, draw, doors: player.doors, ended: player.ended,
+  return { view, lit, clues, tracks, tags, draw, doors: player.doors, ended: player.ended,
+    get vision() { return sight(); },
+    get fog() {
+      if (!fog) {
+        fog = new Path2D(sight());
+        fog.rect(0, 0, station.width*tile, station.height*tile);
+      }
+      return fog;
+    },
     storm: player.station.stormActive, localTemp: player.localTemp, room: player.player.room,
     radio: radio?.turn === player.turn ? radio.value : undefined,
     restrained: new Set(player.crew.filter(m => m.inSight && m.restrained).map(m => m.id)) };
