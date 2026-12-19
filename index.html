@@ -105,6 +105,7 @@
     <h2>Command input <span id="prompt" role="status"></span></h2>
     <div class="receiver-copy">
       <div id="receipt" role="status"></div>
+      <button id="turn-log" hidden aria-haspopup="dialog" aria-controls="timeline"></button>
       <button id="ack" hidden aria-label="Acknowledge receiver bulletin" title="Acknowledge bulletin · no turn">Ack</button>
     </div>
     <fieldset id="controls">
@@ -236,7 +237,7 @@
       <div class="file-log-heading"><h3>Watch log</h3><button id="trace" aria-haspopup="dialog" aria-controls="timeline">View in timeline</button></div>
       <div class="channels" id="file-channels" role="group" aria-label="Watch log categories"></div>
       <div id="file-content">
-        <div id="forensics" hidden><h3 id="receipt-heading">Evidence receipt</h3><ol id="records" tabindex="0"></ol></div>
+        <div id="forensics" hidden><h3 id="receipt-heading" tabindex="-1">Evidence receipt</h3><ol id="records" tabindex="0"></ol></div>
         <div id="reports" tabindex="0"></div>
       </div>
     </div>
@@ -314,7 +315,7 @@
       <h3>Move and observe</h3>
       <p>Use the arrow keys or <kbd>N</kbd> north, <kbd>S</kbd> south, <kbd>E</kbd> east and <kbd>W</kbd> west. Each move takes you one square.</p>
       <p>You may see crew beyond your reach. Move closer until their name appears in the target menu. Select them and press <kbd>O</kbd> to observe.</p>
-      <p>Press <kbd>I</kbd> to question nearby crew. Press <kbd>T</kbd> to compare accounts. Use Social for crew exchanges, Physical for clues and tests, or System for doors and station activity. Expand a turn for context.</p>
+      <p>Press <kbd>I</kbd> to question nearby crew. On busy turns, select “+ more” beside the reply to see the full exchange. Press <kbd>T</kbd> to compare accounts. Use Social for crew exchanges, Physical for clues and tests, or System for doors and station activity. Expand a turn for context.</p>
       <p>Select a name to open the file. Filter by source, compare turns in the timeline or write a note. A higher evidence score means more cause for concern. Check with a blood test.</p>
       <p>Press <kbd>C</kbd> to accuse someone before witnesses. They may restrain the suspect. Press <kbd>L</kbd> to release them. Failed accusations can turn the crew against you. Watch for a mutiny warning.</p>
     </article>

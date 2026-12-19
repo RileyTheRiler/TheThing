@@ -132,18 +132,19 @@ export function createTimeline(current: () => TimelineSource, openFile: (id: Cre
     records.scrollTop = 0;
   }
 
-  function show(id?: CrewId, category: Selection = 'ALL', discovery?: number) {
+  function show(id?: CrewId, category: Selection = 'ALL', link?: number | 'latest') {
     channels.select(category);
     const { view } = current();
     crew.replaceChildren(new Option('All crew', ''), ...view.crew.map(m => new Option(m.name, m.id)));
     crew.value = id ?? '';
-    kind.value = discovery === undefined ? '' : 'EVIDENCE_FOUND';
+    kind.value = typeof link === 'number' ? 'EVIDENCE_FOUND' : '';
     stamp.textContent = `Turn ${String(view.turn).padStart(2, '0')}`;
     draw();
     panel.showModal();
     panel.scrollTop = 0;
-    if (discovery !== undefined) {
-      const row = records.querySelector<HTMLElement>(`[data-discovery="${discovery}"]`);
+    if (link !== undefined) {
+      const row = records.querySelector<HTMLElement>(link === 'latest'
+        ? '.timeline-turn h3' : `[data-discovery="${link}"]`);
       if (row) {
         row.tabIndex = -1;
         row.focus();

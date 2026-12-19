@@ -41,7 +41,7 @@ header > svg { width: 84px }
 h1 { margin: 0; font-size: 28px; letter-spacing: .12em; color: var(--bright) }
 nav { margin-left: auto; display: flex; gap: 8px }
 #help { background: var(--fill) }
-#help:hover, #help:focus-visible { background: var(--ink) }
+#help:active, #help:focus-visible { background: var(--ink) }
 dialog {
   width: min(94%, 570px);
   max-height: 92dvh;
@@ -176,7 +176,13 @@ button, input, select {
 input { width: 14ch; cursor: text }
 .directions button { flex: 1; white-space: nowrap }
 button:disabled, select:disabled { color: var(--dim); border-color: var(--line); opacity: .72; cursor: default }
-button:enabled:hover, button:focus-visible, .amber #theme { background: var(--ink); color: var(--bg) }
+button:enabled:active, button:focus-visible, .amber #theme { background: var(--ink); color: var(--bg) }
+/* Emulated mouse events can otherwise light an unrelated command after a
+   touch dialog closes or the command row reflows between turns. */
+@media (hover: hover) {
+  button:enabled:hover, #help:hover, #locate:hover { background: var(--ink); color: var(--bg) }
+  #controls [data-key=x]:enabled:hover { background: #ffb4a4; color: #220905 }
+}
 :focus-visible { outline: 2px solid var(--bright); outline-offset: 1px }
 kbd { font: inherit; font-weight: bold }
 kbd::before { content: "[" }
@@ -227,7 +233,9 @@ body { min-height: 100vh }
 .name { padding: 1px 0; border: none; border-bottom: 1px dotted var(--line); background: none; color: inherit }
 .receiver-copy { display:flex; align-items:center; min-height:34px; border-bottom:1px dashed var(--line) }
 #receipt { padding: 5px 12px; font-size: 14px; text-transform: none; color: var(--bright); flex:1; overflow-wrap:anywhere }
-#ack { margin: 3px 6px; font-size: 12px; font-weight: bold }
+#ack, #turn-log { margin: 3px 6px; font-size: 12px; font-weight: bold; white-space: nowrap }
+#turn-log { padding-inline: 5px }
+#turn-log:not([hidden]) + #ack { margin-left: 0 }
 #ack:disabled { opacity: 1; border-color: transparent }
 #filter { margin-right: auto }
 .Alerts { color: var(--bright); font-weight: bold }
@@ -489,6 +497,7 @@ body.plain::after { display: none }
 }
 #timeline-kinds { grid-column: 1 / -1 }
 #timeline-kinds button { flex: 1 1 auto; padding-inline: 5px }
+.timeline-turn h3:focus { align-self: start; background: var(--ink); color: var(--bg); text-shadow: none }
 #timeline-records [data-discovery]:focus { background: var(--fill); outline-offset: 2px }
 .timeline-filters label { min-width: 0; color: var(--dim); font-size: 12px; letter-spacing: .08em }
 .timeline-filters select { display: block; width: 100%; margin-top: 5px; font-size: 15px }
@@ -798,7 +807,7 @@ body:has(#tutorial[open]) #expand-readings { display: none }
 #vitals.wounded { color: #ffb483 }
 #target:enabled { border-left: 3px solid var(--ink); color: var(--bright) }
 #controls [data-key=x]:enabled { border-color: #ff927f; color: #ffb4a4 }
-#controls [data-key=x]:enabled:is(:hover, :focus-visible) { background: #ffb4a4; color: #220905 }
+#controls [data-key=x]:enabled:is(:active, :focus-visible) { background: #ffb4a4; color: #220905 }
 @media (min-width: 1051px) {
   body:not(.split) main:has(.explore) #console { display: grid; grid-template-columns: auto minmax(0, 1fr) }
   body:not(.split) main:has(.explore) #console h2 { gap: 18px }
@@ -881,7 +890,7 @@ body:has(#tutorial[open]) #expand-readings { display: none }
 .deck-head:has(#return-player:not([hidden])) #location::before { content: 'You · '; color: var(--dim) }
 #return-player { padding: 4px 6px; font-size: 12px; border-color: #a1ffef; white-space: nowrap }
 #locate { padding: 4px 8px; font-size: 12px; color: var(--bright) }
-#locate:is(:hover,:focus-visible) { color: var(--bg) }
+#locate:is(:active,:focus-visible) { color: var(--bg) }
 .personnel:has(#locate:not([hidden])) p { margin: 5px 0 8px }
 @media (max-width: 460px) {
   #trace-records { padding: 10px }

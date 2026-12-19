@@ -57,8 +57,11 @@ const sources = createSources(byId('file-sources'), records, () => {
   drawFileLog();
   const heading = byId('receipt-heading');
   const paper = heading.closest('.paper')!;
-  if (paper.getBoundingClientRect().bottom - heading.getBoundingClientRect().top < 120) {
+  if (sources.value && paper.getBoundingClientRect().bottom - heading.getBoundingClientRect().top < 120) {
     byId('history').scrollIntoView({ block: 'start' });
+    // The filter can scroll out of view on short screens. Keep the next
+    // keyboard stop with the receipt the reader just opened.
+    heading.focus({ preventScroll: true });
   }
 });
 let fileEntries: Entry[] = [];
@@ -111,12 +114,15 @@ function setGuidance(value: string) {
   coach();
 }
 
-function reviewTimeline() {
-  timeline.show(undefined, logChannels.value);
+function reviewTimeline(link?: number | 'latest') {
+  // A direct link must work even when the radio is on another channel.
+  timeline.show(undefined, link === undefined ? logChannels.value : 'ALL', link);
   reviewed = true;
   coach();
 }
-byId('ledger').onclick = reviewTimeline;
+byId('ledger').onclick = () => reviewTimeline();
+const turnLog = byId('turn-log');
+turnLog.onclick = () => reviewTimeline('latest');
 mode.onchange = () => setGuidance(mode.value);
 byId('end-guidance').onclick = () => {
   const finished = mode.value === 'guided' && view.log.some(line => line.type === 'BLOOD_TEST_RESULT');
@@ -194,11 +200,7 @@ for (const room of ROOMS) {
 }
 
 const drawSills = createSchematic(grid);
-const drawFieldControls = createFieldControls(controls, dispatch, id => {
-  timeline.show(undefined, 'ALL', id);
-  reviewed = true;
-  coach();
-}, locateRecord);
+const drawFieldControls = createFieldControls(controls, dispatch, reviewTimeline, locateRecord);
 
 function locateRecord(record: MapReference) {
   if (document.body.dataset.view) views[0]!.click();
@@ -540,7 +542,7 @@ ack.onclick = () => {
 };
 
 function blocked(reason: string) {
-  ack.hidden = true;
+  turnLog.hidden = ack.hidden = true;
   show('receipt', 'Blocked / ' + reason);
 }
 
@@ -574,6 +576,12 @@ function dispatch(action: PlayerAction, label?: string) {
     ?? (action.type === 'OBSERVE' ? 'Observation complete. Check the crew file for evidence.' : 'Turn complete.');
   show('receipt', result);
   show('last-action', result);
+  turnLog.hidden = view.ended || recent.length < 2;
+  if (!turnLog.hidden) {
+    turnLog.textContent = '+' + (recent.length - 1) + ' more';
+    turnLog.title = 'Review all ' + recent.length + ' transmissions from T' + pad(view.turn);
+    turnLog.setAttribute('aria-label', turnLog.textContent + ' · ' + turnLog.title);
+  }
   ack.hidden = view.ended || !priority || priority.category === 'Station';
   ack.disabled = false;
   ack.textContent = 'Ack';
@@ -1043,7 +1051,9 @@ function initialize(nextWatch: typeof watch) {
   advanced.open = false;
   expanded = false;
   recent = [];
-  ack.hidden = true;
+  turnLog.hidden = ack.hidden = true;
+  turnLog.title = turnLog.textContent = '';
+  turnLog.removeAttribute('aria-label');
   for (const id of ['last-action', 'lesson', 'advice', 'try-action']) show(id, '');
   tryAction.onclick = null;
   observed = view.turn > 0;
