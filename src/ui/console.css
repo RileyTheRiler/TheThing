@@ -1,3 +1,14 @@
+/* Use the height of a shallow pane to limit the map width. Keep the
+   actual canvas bounds for picking, including next to a pinned plan. */
+body:not(.split) .explore #deck {
+  width: auto; max-width: 100%; min-width: 0; margin-inline: auto;
+  aspect-ratio: var(--camera-aspect);
+}
+body:not(.split,.plain) .explore {
+  background: repeating-linear-gradient(130deg,#10222c 0 1px,transparent 1px 9px) #06111c;
+  & .scan { background: var(--bg) }
+}
+
 /* Keep the selected contact, latest reply and movement in one band.
    Reserve a fixed height for guidance instead of resizing on every turn. */
 @media (min-width: 761px) and (min-height: 481px) {
@@ -6,8 +17,9 @@
     & #controls { grid-column: 1 / -1 }
     & .receiver-copy { border-left: 2px solid var(--ink) }
     &:has(#guidance:not([hidden])) { --lesson-clearance: 106px }
+    @media (pointer: coarse) { --deck-min: 204px }
     & .explore #deck {
-      height: clamp(220px, 100dvh - var(--deck-clearance,284px) - var(--lesson-clearance,0px), 78dvh);
+      height: clamp(var(--deck-min,220px), 100dvh - var(--deck-clearance,284px) - var(--lesson-clearance,0px), 78dvh);
     }
   }
 }
@@ -223,7 +235,9 @@
     & header svg { width: 65px }
     & .deck-head { padding: 4px 6px; gap: 5px }
     & #location { max-width: none; flex: 1; text-align: left }
-    & #deck { height: clamp(236px, 100dvh - 381px, 580px); min-height: 0; max-height: none; flex: 1 0 auto; aspect-ratio: auto }
+    /* Leave room for the second row of 44px actions when a vent is in reach. */
+    @media (pointer: coarse) and (max-width: 1350px) { --deck-min: 182px }
+    & #deck { height: clamp(var(--deck-min,236px), 100dvh - 381px, 580px); min-height: 0; max-height: none; flex: 1 0 auto; aspect-ratio: auto }
     & #grid { width: min(96%, clamp(263px, 100dvh - 423px, 465px)); min-width: 0 }
     & .scan { padding: 3px 6px; min-height: 40px; flex-wrap: nowrap }
     & .legend { margin-block: 3px }

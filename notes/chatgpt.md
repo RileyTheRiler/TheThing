@@ -29,6 +29,7 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 - `J` opens Notebook. `Z` opens Plan. Keep map and timeline jumps turn-free. Use the shared location record, dossier receipts and stamped public lines. Clear nested views on restart. Keep private notes out of the incident transcript.
 - The sample follows the drawn subject, even after selection changes. Dock the original Heat and Apply buttons. Keep the verdict turn on every negative result.
 - Use the same opt-in mixer for independent sound and score. Stop motion on hide or reduced motion. Defer canvas work so the CRT still boots if graphics fail.
+- Frame a parka one row north, even in landscape. Keep clicks inside the canvas. The pinned plan must fit the deck without shifting commands. Check a south step in Normal / Classic 4 at 844 × 390 and 1366 × 575.
 - Check Normal / Classic 4 with Question and separately with B H H A. Test 375 × 812 and 390 × 844 in both map modes, rotate through landscape, then check Station Actions at step 11 in Wide.
 
 ## Verification Before Handoff

@@ -29,6 +29,10 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   move: (key: string) => void, bump: (reason: string) => void) {
   const ctx = deckContext(canvas);
   const panel = canvas.closest('section')!;
+  // One neighbouring tile plus space for the tallest stride above it.
+  // Leave a column at each edge for the camera to pan between rooms.
+  const minRows = 3.9, maxColumns = station.width - 2;
+  canvas.style.setProperty('--camera-aspect', String(maxColumns / minRows));
   let floor: HTMLCanvasElement | undefined;
   let sprites: HTMLCanvasElement;
   let poses: HTMLImageElement[] = [];
@@ -101,9 +105,8 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     clearHover();
     if (!canvas.clientWidth || !canvas.clientHeight) return stop();
     const aspect = canvas.clientWidth / canvas.clientHeight;
-    // Even a short viewport must leave room for the camera to pan.
-    canvas.width = Math.round(tile * Math.min(station.width-2, (station.height-2) * aspect,
-      canvas.clientWidth < 540 ? 8 : Math.max(12, 6.6 * aspect)));
+    const columns = canvas.clientWidth < 540 ? Math.max(8, minRows * aspect) : Math.max(12, 6.6 * aspect);
+    canvas.width = Math.round(tile * Math.min(columns, maxColumns, (station.height-2) * aspect));
     canvas.height = Math.round(canvas.width / aspect);
     scale = canvas.width / canvas.clientWidth;
     draw(frame ? progress : 1);
