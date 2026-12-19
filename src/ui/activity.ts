@@ -4,11 +4,13 @@ import type { Coord, CrewId } from '../sim/types';
 import { center, tile } from './station';
 import type { Field } from './traces';
 import type { Entry } from './watch';
+import type { Box } from './nameplates';
 
 interface Signal {
   label: string;
   color: string;
   anchor: Coord | CrewId;
+  partner?: CrewId;
 }
 
 const amber = '#ffbf54', red = '#ff887b', ice = '#a1ffef';
@@ -40,8 +42,15 @@ export function signalsFor(entries: readonly Entry[], field: Field, ink = '#88fa
         anchor: { x: (a.x+b.x)/2, y: (a.y+b.y)/2 }, label: doors[event.kind], color,
       });
     } else if (subjectId) {
-      if (type === 'OBSERVE' && line.channel === 'SOCIAL' && !signals.has(subjectId)) {
-        signals.set(subjectId, { anchor: subjectId, label: line.partnerId ? 'CHECK-IN' : 'OBSERVED', color: ink });
+      if (type === 'RESTRAIN') {
+        const held = field.restrained.has(subjectId);
+        signals.set(subjectId, { anchor: subjectId, label: held ? 'BOUND' : 'FREE', color: held ? amber : ice });
+      } else if (type === 'CONTRADICTION') {
+        signals.set(subjectId, { anchor: subjectId, label: 'CONFLICT', color: red });
+      } else if (type === 'OBSERVE' && line.channel === 'PHYSICAL' && !signals.has(subjectId)) {
+        signals.set(subjectId, { anchor: subjectId, label: 'TRACE', color: ice });
+      } else if (type === 'OBSERVE' && !signals.has(subjectId)) {
+        signals.set(subjectId, { anchor: subjectId, partner: line.partnerId, label: line.partnerId ? 'CHECK-IN' : 'OBSERVED', color: ink });
       } else if (type === 'ACCUSE' || type === 'REPAIR' || type === 'SABOTAGE') {
         signals.set(subjectId, {
           anchor: subjectId, label: type === 'ACCUSE' ? 'ACCUSED' : type,
@@ -55,15 +64,14 @@ export function signalsFor(entries: readonly Entry[], field: Field, ink = '#88fa
 }
 
 type Sprite = Coord & { actor: { id: CrewId } };
-type Box = { left: number; top: number; right: number; bottom: number };
 
 // Use the renderer's actual sprite offsets and the camera's pixel coordinates.
 // Reserve both the parka and its nameplate before trying a space above or below.
-export function paintSignals(ctx: CanvasRenderingContext2D, signals: Signal[], sprites: Sprite[],
-  ox: number, oy: number, scale: number, progress: number) {
+export function paintSignals(ctx: CanvasRenderingContext2D, signals: Signal[], sprites: Sprite[], reserved: Box[],
+  ox: number, oy: number, scale: number, opacity: number, pulse: number) {
   const { width, height } = ctx.canvas;
-  // Include the longest exposed nameplate and the lift of a walking coat.
-  const busy: Box[] = sprites.map(s => ({ left: s.x-60, right: s.x+60, top: s.y-88, bottom: s.y+68 }));
+  const busy: Box[] = sprites.map(s => ({ left: s.x-46, right: s.x+46, top: s.y-88, bottom: s.y+39 }));
+  busy.push(...reserved);
   const unit = Math.max(1, scale);
   const h = Math.ceil(22*unit);
   const cap = width / scale < 540 ? 2 : 3;
@@ -71,12 +79,37 @@ export function paintSignals(ctx: CanvasRenderingContext2D, signals: Signal[], s
   ctx.font = 'bold ' + Math.round(12*unit) + 'px Consolas, monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.globalAlpha = progress;
+  ctx.globalAlpha = opacity;
   let count = 0;
-  for (const { anchor, label, color } of signals) {
+  for (const { anchor, partner, label, color } of signals) {
     const point = typeof anchor === 'string' ? sprites.find(s => s.actor.id === anchor)
       : { x: center(anchor.x)-ox, y: center(anchor.y)-oy };
     if (!point || point.x < 0 || point.x >= width || point.y < 0 || point.y >= height) continue;
+    // The ellipse sits behind boots and names. Even when no label fits,
+    // the source remains legible on a crowded tile.
+    const crew = typeof anchor === 'string';
+    const radius = (crew ? 40 : 21) + 28*pulse;
+    ctx.save();
+    ctx.globalAlpha *= .8 - .45*pulse;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2*unit;
+    ctx.beginPath();
+    ctx.ellipse(point.x, point.y + (crew ? 26 : 0), radius, radius*(crew ? .44 : .78), 0, 0, 2*Math.PI);
+    ctx.stroke();
+    ctx.restore();
+    const other = partner && sprites.find(s => s.actor.id === partner);
+    if (other) {
+      // A matching pulse on the second visible coat, never a vector towards
+      // an unseen speaker or a guessed conversation based on proximity.
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.globalAlpha *= .8 - .45*pulse;
+      ctx.lineWidth = 2*unit;
+      ctx.beginPath();
+      ctx.ellipse(other.x, other.y+26, radius, radius*.44, 0, 0, 2*Math.PI);
+      ctx.stroke();
+      ctx.restore();
+    }
     const w = Math.ceil(ctx.measureText(label).width + 19*unit);
     // A new clue can be directly under one or more crew. Clear their coats
     // just as for a conversation, without attributing the clue to anyone.

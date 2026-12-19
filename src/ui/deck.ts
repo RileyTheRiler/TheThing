@@ -3,14 +3,15 @@ import { getRoomNameAt } from '../sim/map';
 import type { Coord, CrewId } from '../sim/types';
 import { buildFloor, center, station, tile } from './station';
 import type { Field } from './traces';
+import { stillFrames, onMotionChange } from './motion';
+import { paintLight, paintWeather } from './atmosphere';
 import { paintSignals, signalsFor } from './activity';
-import type { Entry } from './watch';
+import { nameplates, paintNames, type Plate } from './nameplates';
+import { routeTo, arrows } from './field';
+import { position, type Entry } from './watch';
+import { paintCoat, positionCast, type Actor, type Sprite } from './cast';
 
-export const coats: Record<CrewId, number> = {
-  macready: 0, childs: 1, blair: 2, copper: 3, palmer: 4, fuchs: 5, garry: 6, norris: 7,
-};
 const clamp = (v: number, max: number) => Math.max(0, Math.min(v, max));
-type Actor = Coord & Pick<CrewDossier, 'name' | 'id' | 'exposed' | 'isPlayer'>;
 
 function load(url: URL) {
   const image = new Image();
@@ -18,25 +19,78 @@ function load(url: URL) {
   return image.decode().then(() => image);
 }
 
-export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open: (id: CrewId) => void) {
-  const ctx = canvas.getContext('2d');
+// The CRT, plan and controls remain playable without the canvas renderer.
+function deckContext(canvas: HTMLCanvasElement) {
+  if (typeof Path2D !== 'function' || typeof ResizeObserver !== 'function') return null;
+  try { return canvas.getContext('2d'); } catch { return null; }
+}
+
+export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open: (id: CrewId) => void,
+  move: (key: string) => void, bump: (reason: string) => void) {
+  const ctx = deckContext(canvas);
   const panel = canvas.closest('section')!;
+  // One neighbouring tile plus space for the tallest stride above it.
+  // Leave a column at each edge for the camera to pan between rooms.
+  const minRows = 3.9, maxColumns = station.width - 2;
+  canvas.style.setProperty('--camera-aspect', String(maxColumns / minRows));
   let floor: HTMLCanvasElement | undefined;
   let sprites: HTMLCanvasElement;
   let poses: HTMLImageElement[] = [];
   const facing = new Map<CrewId, number>();
+  const previousHeading = new Map<CrewId, number>();
   let crew: Actor[] = [], before: Actor[] = [];
   let player: Coord = {x:0,y:0};
   let field: Field;
   let sector = '', angle = 0;
+  let reference: Coord | undefined;
+  const phosphor = () => getComputedStyle(canvas).getPropertyValue('--ink').trim();
+  let ink = phosphor(), target = '';
+  let plates: Plate[] = [];
+  let hover: CrewId | undefined;
   let frame = 0, scale = 1, progress = 1;
   let signals: ReturnType<typeof signalsFor> = [];
+  const readout = document.getElementById('route-readout')!;
+  let route: ReturnType<typeof routeTo>;
+  let ox = 0, oy = 0, hoverFrame = 0;
+  let signalStart = 0, still = false;
   let expiry = 0;
+  let settling = 1, switched = false;
+  function clearHover() {
+    hover = undefined;
+    route = undefined;
+    readout.textContent = canvas.title = '';
+    readout.classList.remove('blocked');
+    canvas.style.cursor = 'default';
+    cancelAnimationFrame(hoverFrame);
+    hoverFrame = 0;
+  }
+  function repaint() {
+    if (frame || hoverFrame) return;
+    hoverFrame = requestAnimationFrame(() => {
+      hoverFrame = 0;
+      draw(1);
+    });
+  }
   function clearSignals() {
     window.clearTimeout(expiry);
     signals = [];
   }
-  let hits: (Coord & { actor: Actor; step: boolean })[] = [];
+  function stop() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    progress = settling = 1;
+    clearSignals();
+    clearHover();
+  }
+  onMotionChange(() => {
+    stop();
+    draw(1);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stop();
+    else draw(1);
+  });
+  let hits: Sprite[] = [];
   toggle.hidden = true;
   function display(active: boolean) {
     panel.classList.toggle('explore', active);
@@ -44,21 +98,19 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     toggle.textContent = active ? 'CRT map' : 'Overhead';
     toggle.setAttribute('aria-pressed', String(active));
     if (active) resize();
-    else clearSignals();
+    else stop();
   }
-  toggle.onclick = () => display(canvas.hidden);
 
   function resize() {
-    if (!canvas.clientWidth || !canvas.clientHeight) return clearSignals();
+    clearHover();
+    if (!canvas.clientWidth || !canvas.clientHeight) return stop();
     const aspect = canvas.clientWidth / canvas.clientHeight;
-    // Even a short viewport must leave room for the camera to pan.
-    canvas.width = Math.round(tile * Math.min(station.width-2, (station.height-2) * aspect,
-      canvas.clientWidth < 540 ? 8 : Math.max(12, 6.6 * aspect)));
+    const columns = canvas.clientWidth < 540 ? Math.max(8, minRows * aspect) : Math.max(12, 6.6 * aspect);
+    canvas.width = Math.round(tile * Math.min(columns, maxColumns, (station.height-2) * aspect));
     canvas.height = Math.round(canvas.width / aspect);
     scale = canvas.width / canvas.clientWidth;
     draw(frame ? progress : 1);
   }
-  new ResizeObserver(resize).observe(canvas);
   if (ctx) Promise.all([
     load(new URL('./quarters.webp', import.meta.url)),
     load(new URL('./plant.webp', import.meta.url)),
@@ -95,8 +147,15 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       visit(i-4*sprites.width); visit(i+4*sprites.width);
     }
     sprite.putImageData(pixels,0,0);
-    toggle.hidden = false;
     display(true);
+    new ResizeObserver(resize).observe(canvas);
+    toggle.onclick = () => display(canvas.hidden);
+    toggle.hidden = false;
+    canvas.addEventListener('contextlost', () => {
+      toggle.hidden = true;
+      display(false);
+    });
+    canvas.addEventListener('contextrestored', () => { toggle.hidden = false; });
   }).catch(() => display(false));
 
   function draw(t: number) {
@@ -104,179 +163,239 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     progress = t;
     const {width:w,height:h} = canvas;
     const room = station.rooms.find(r => r.id === sector);
-    const moving = crew.map(actor => {
-      const prior = before.find(a => a.id === actor.id);
-      const dx = actor.x - (prior?.x ?? actor.x), dy = actor.y - (prior?.y ?? actor.y);
-      const step = Math.abs(dx)+Math.abs(dy) === 1;
-      const shift = step ? 1-t : 0;
-      return {actor,x:center(actor.x-dx*shift),y:center(actor.y-dy*shift),step};
-    });
+    const moving = positionCast(crew, before, t);
     const me = moving.find(m => m.actor.isPlayer);
-    const cx = room ? center((room.x1+room.x2)/2) : me?.x ?? center(player.x);
-    const cy = room ? center((room.y1+room.y2)/2) : me?.y ?? center(player.y);
-    const ox = Math.round(clamp(cx-w/2, floor.width-w)), oy = Math.round(clamp(cy-h/2, floor.height-h));
+    const cx = reference ? center(reference.x) : room ? center((room.x1+room.x2)/2) : me?.cx ?? center(player.x);
+    const cy = reference ? center(reference.y) : room ? center((room.y1+room.y2)/2) : me?.cy ?? center(player.y);
+    ox = Math.round(clamp(cx-w/2, floor.width-w));
+    oy = Math.round(clamp(cy-h/2, floor.height-h));
     ctx.save();
     ctx.translate(-ox,-oy);
     ctx.drawImage(floor,0,0);
-    if (!field.view.powerOn) {
-      ctx.fillStyle = '#03071bc4';
-      ctx.fillRect(ox,oy,w,h);
-      for (const r of station.rooms) {
-        const x = center(r.x2), y = center(r.y1);
-        const glow = ctx.createRadialGradient(x,y,0,x,y,180);
-        glow.addColorStop(0,'#ff3016ad');
-        glow.addColorStop(1,'#ff000000');
-        ctx.fillStyle = glow;
-        ctx.fillRect(x-180,y-180,360,360);
-      }
-    }
-    if (me) {
+    const beamHeading = (t < .12 ? previousHeading.get('macready') : undefined) ?? angle;
+    paintLight(ctx, field, ox, oy, floor, me, beamHeading, settling, switched);
+    ctx.fillStyle = '#010916c7';
+    ctx.fill(field.fog, 'evenodd');
+    ctx.save();
+    ctx.translate(ox, oy);
+    paintWeather(ctx, field, settling);
+    ctx.restore();
+    if (route?.dir) {
       ctx.save();
-      ctx.clip(field.vision);
-      ctx.translate(me.x,me.y);
-      ctx.rotate(angle);
-      ctx.globalCompositeOperation = 'lighter';
-      const beam = ctx.createLinearGradient(18,0,260,0);
-      beam.addColorStop(0,'#ffc351ec');
-      beam.addColorStop(1,'#ffad2200');
-      ctx.fillStyle = beam;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = Math.max(4, 4*scale);
+      ctx.lineCap = 'round';
+      ctx.setLineDash([1, 15]);
       ctx.beginPath();
-      ctx.moveTo(18,-5); ctx.lineTo(260,-80); ctx.lineTo(260,80); ctx.lineTo(18,5);
-      ctx.fill();
+      ctx.moveTo(center(player.x), center(player.y));
+      for (const step of route.path) ctx.lineTo(center(step.x), center(step.y));
+      ctx.stroke();
       ctx.restore();
     }
     field.draw(ctx);
-    const shade = ctx.createRadialGradient(ox+w/2,oy+h/2,h*.32,ox+w/2,oy+h/2,Math.hypot(w,h)/2);
-    shade.addColorStop(0,'#01091400');
-    shade.addColorStop(1,document.body.classList.contains('blizzard') ? '#a4e3ff9c' : '#010914aa');
-    ctx.fillStyle = shade;
-    ctx.fillRect(ox,oy,w,h);
+    if (reference) {
+      // A record marks a tile. Only the live sight list can place a coat.
+      ctx.save();
+      ctx.strokeStyle = '#a1ffef';
+      ctx.lineWidth = 2 * Math.max(1, scale);
+      ctx.setLineDash([12, 6]);
+      ctx.strokeRect(reference.x*tile+3, reference.y*tile+3, tile-6, tile-6);
+      ctx.restore();
+    }
+    if (route) {
+      ctx.save();
+      ctx.translate(center(route.to.x), center(route.to.y));
+      ctx.strokeStyle = route.dir ? ink : '#ff9474';
+      ctx.lineWidth = Math.max(3, 2*scale);
+      ctx.beginPath();
+      for (let i=0; i<4; i++) {
+        ctx.moveTo(18, 34); ctx.lineTo(34, 34); ctx.lineTo(34, 18);
+        ctx.rotate(Math.PI/2);
+      }
+      if (!route.dir) {
+        ctx.moveTo(-9,-9); ctx.lineTo(9,9); ctx.moveTo(-9,9); ctx.lineTo(9,-9);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.restore();
-    hits = moving.sort((a,b)=>a.y-b.y).map(m => {
-      const a = m.actor;
-      const group = crew.filter(b => b.x === a.x && b.y === a.y);
-      const offset = (group.indexOf(a)-(group.length-1)/2)*Math.min(46,100/group.length);
-      return { x: m.x+offset-ox, y: m.y-oy, actor: a, step: m.step };
-    });
-    if (signals.length && t > .55) paintSignals(ctx, signals, hits, ox, oy, scale, (t-.55)/.45);
-    for (const { x, y, actor: a, step } of hits) {
-      ctx.save();
-      ctx.translate(x,y);
-      ctx.fillStyle = '#000a';
-      ctx.beginPath(); ctx.ellipse(0,33,36,10,0,0,Math.PI*2); ctx.fill();
-      if (a.isPlayer) {
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = '#ffcb65'; ctx.stroke();
+    hits = moving.sort((a,b) => a.y-b.y).map(m => ({ ...m, x: m.x-ox, y: m.y-oy }));
+    const markers = field.tags.map(({ x, y }) => ({
+      left: x-ox-17, top: y-oy-17, right: x-ox+17, bottom: y-oy+17,
+    }));
+    for (const { coord } of station.vents) {
+      const x = center(coord.x)-ox, y = center(coord.y)-oy;
+      markers.push({ left: x-30, right: x+30, top: y-18, bottom: y+18 });
+    }
+    plates = nameplates(ctx, hits, scale, target, markers);
+    if (signals.length && t > .55) {
+      const age = still ? 0 : clamp((performance.now()-signalStart)/1350, 1);
+      const fade = Math.min(1, (1-age)*3);
+      paintSignals(ctx, signals, hits, [...plates, ...markers], ox, oy, scale, fade*(t-.55)/.45, age);
+    }
+    paintNames(ctx, plates, ink, hover);
+    for (const sprite of hits) {
+      const id = sprite.actor.id;
+      const direction = (t < .12 ? previousHeading.get(id) : undefined) ?? facing.get(id) ?? 0;
+      paintCoat(ctx, sprite, sprites, poses, direction, t, id === target, ink);
+      if (hover === id) {
+        ctx.strokeStyle = '#ecffff';
+        ctx.lineWidth = Math.max(scale, 2);
+        const w = sprite.size*36;
+        ctx.strokeRect(sprite.x-w, sprite.y-2*w, w*2, w*3);
       }
-      const n = coats[a.id], size = sprites.width/4;
-      ctx.save();
-      const heading = facing.get(a.id) ?? 0;
-      const vertical = Math.abs(heading) === Math.PI/2;
-      const walking = step && t < 1;
-      // Reflect the return step. Side profiles alternate standing and extended poses.
-      const phase = walking ? Math.floor(t * 5) : 0;
-      const lift = walking ? 5 * Math.abs(Math.sin(t * Math.PI * 2)) : 0;
-      if (vertical ? phase === 3 : Math.cos(heading) < 0) ctx.scale(-1,1);
-      const resting = vertical && phase % 2 === 0;
-      const pose = resting ? poses[3] : phase % 2 ? poses[vertical ? (heading < 0 ? 1 : 2) : 0] : undefined;
-      if (pose) {
-        const unit = pose.width / 4;
-        const row = Math.floor(n/4) + (resting && heading < 0 ? 2 : 0);
-        const span = resting ? 118 : heading === Math.PI/2 ? 124 : 134;
-        ctx.drawImage(pose, n%4*unit, row*unit, unit, unit,
-          -span/2, -span*.62-lift, span, span);
-      } else {
-        ctx.drawImage(sprites,n%4*size+90,Math.floor(n/4)*size+60,size-180,size-92,
-          -42,-76-lift,84,112);
-      }
-      ctx.restore();
-      if (!a.isPlayer) {
-        ctx.font = 'bold 21px monospace';
-        ctx.textAlign = 'center';
-        const label = (a.exposed ? '! ' : '')+a.name;
-        const width = ctx.measureText(label).width+12;
-        ctx.fillStyle = '#04101de6';
-        ctx.fillRect(-width/2,39,width,26);
-        ctx.fillStyle = a.exposed ? '#ff8872' : '#dcf7fc';
-        ctx.fillText(label,0,59);
-      }
-      ctx.restore();
     }
   }
   function hit(event: MouseEvent) {
     const x = event.offsetX*canvas.width/canvas.clientWidth;
     const y = event.offsetY*canvas.height/canvas.clientHeight;
+    const name = plates.find(b => x >= b.left && x < b.right && y >= b.top && y < b.bottom);
+    if (name) return name.sprite.actor;
     // Keep a 44 CSS pixel target on small screens. Resolve exact sprite
     // hits first so padding never steals a tap from a neighbouring coat.
-    const pad = 22 * canvas.width / canvas.clientWidth;
-    let closest: Actor | undefined;
+    const touch = 'pointerType' in event && event.pointerType === 'touch';
+    const pad = touch ? 22 * canvas.width / canvas.clientWidth : 0;
+    let closest: Plate['sprite']['actor'] | undefined;
     let distance = Infinity;
     // The last sprite painted is the one visible on top.
     for (let i = hits.length - 1; i >= 0; i--) {
       const h = hits[i]!;
       const dx = Math.abs(h.x - x), dy = y - h.y;
-      if (dx < 36 && dy > -72 && dy < 65) return h.actor;
-      if (dx < pad && Math.abs(dy) < Math.max(pad, 65) && dx*dx + dy*dy < distance) {
+      if (dx < 33*h.size && dy > -72*h.size && dy < 38*h.size) return h.actor;
+      if (dx < pad && Math.abs(dy) < Math.max(pad, 38) && dx*dx + dy*dy < distance) {
         closest = h.actor;
         distance = dx*dx + dy*dy;
       }
     }
+    // A displaced name is another route to the same crew file. Pad it
+    // for touch only, resolving overlaps by the nearest label centre.
+    if (touch) {
+      for (const plate of plates) {
+        const dx = x - (plate.left + plate.right)/2, dy = y - (plate.top + plate.bottom)/2;
+        if (Math.abs(dx) < pad && Math.abs(dy) < pad && dx*dx + dy*dy < distance) {
+          closest = plate.sprite.actor;
+          distance = dx*dx + dy*dy;
+        }
+      }
+    }
     return closest;
+  }
+  function locate(event: MouseEvent) {
+    return {
+      x: Math.floor((ox + event.offsetX*scale)/tile),
+      y: Math.floor((oy + event.offsetY*canvas.height/canvas.clientHeight)/tile),
+    };
   }
   canvas.onmousemove = event => {
     const actor = hit(event);
-    canvas.style.cursor = actor ? 'pointer' : 'default';
     canvas.title = actor?.name ?? '';
+    if (hover !== actor?.id) {
+      hover = actor?.id;
+      repaint();
+    }
+    canvas.style.cursor = actor ? 'pointer' : 'default';
+    const to = locate(event);
+    if (!actor && route && route.to.x === to.x && route.to.y === to.y) {
+      canvas.style.cursor = route.dir ? 'crosshair' : 'not-allowed';
+      return;
+    }
+    const old = route;
+    route = !actor && progress === 1 && matchMedia('(any-hover:hover)').matches
+      ? routeTo(field, player, to) : undefined;
+    if (!old && !route) return;
+    readout.classList.toggle('blocked', !!route?.reason);
+    if (route) {
+      canvas.style.cursor = route.dir ? 'crosshair' : 'not-allowed';
+      readout.textContent = position(to) + ' / ' + (route.dir
+        ? route.path.length + (route.path.length === 1 ? ' step' : ' steps') + ' / Click for 1 ' + arrows[route.dir]
+        : 'Blocked / ' + route.reason);
+    } else readout.textContent = '';
+    repaint();
+  };
+  canvas.onmouseleave = () => {
+    clearHover();
+    repaint();
   };
   canvas.onclick = event => {
     const actor = hit(event);
-    if (actor) open(actor.id);
+    if (actor) return open(actor.id);
+    // Only a displayed preview can spend a turn. Touch taps still inspect crew.
+    if (!route || event.pointerType === 'touch') return;
+    const to = locate(event);
+    if (route.to.x !== to.x || route.to.y !== to.y) return;
+    if (route.dir) move(route.dir.toLowerCase());
+    else bump(route.reason);
   };
   return {
-    reset() { clearSignals(); crew = []; facing.clear(); angle = 0; },
-    focus(id: string) {
-      if (sector === id) return;
+    reset() { stop(); plates = []; crew = []; facing.clear(); angle = 0; },
+    select(id: string) {
+      const color = phosphor();
+      if (target === id && ink === color) return;
+      target = id;
+      ink = color;
+      if (!frame) draw(1);
+    },
+    focus(id: string, point?: Coord) {
+      if (sector === id && point === reference) return;
+      clearHover();
       sector = id;
+      reference = point;
       if (!frame) draw(1);
     },
     update(living: CrewDossier[], pos: Coord, snapshot: Field, fresh: readonly Entry[]) {
+      switched = !!crew.length && field.view.powerOn !== snapshot.view.powerOn;
       field = snapshot;
-      canvas.title = '';
-      canvas.style.cursor = 'default';
+      stop();
       hits = [];
+      plates = [];
       before = crew;
-      crew = living.flatMap(({id,name,pos,exposed,isPlayer}) => pos ? [{id,name,...pos,exposed,isPlayer}] : []);
+      previousHeading.clear();
+      crew = living.flatMap(({id, name, pos, exposed, isPlayer, hp, maxHp, restrained}) =>
+        pos ? [{id, name, ...pos, exposed, isPlayer, hp, maxHp, restrained}] : []);
       for (const actor of crew) {
         const last = before.find(other => other.id === actor.id);
         if (!last) {
           facing.delete(actor.id);
           continue;
         }
+        previousHeading.set(actor.id, facing.get(actor.id) ?? 0);
         const dx = actor.x-last.x, dy = actor.y-last.y;
         if (Math.abs(dx)+Math.abs(dy) === 1) facing.set(actor.id, Math.atan2(dy,dx));
       }
       angle = facing.get('macready') ?? 0;
       player = {...pos};
       canvas.setAttribute('aria-label', 'Orange parka / '+getRoomNameAt(pos)+' / Arrow keys to move');
-      cancelAnimationFrame(frame);
-      frame = 0;
-      clearSignals();
-      if (canvas.hidden || !canvas.clientWidth) return;
-      if (fresh.length) signals = signalsFor(fresh, field, getComputedStyle(canvas).getPropertyValue('--ink').trim());
-      // One expiry repaint, no idle frame loop. Reduced motion gets a static tag.
-      if (signals.length) expiry = window.setTimeout(() => {
-        clearSignals();
-        draw(1);
-      }, 1800);
-      if (!before.length || document.body.classList.contains('plain') ||
-          matchMedia('(prefers-reduced-motion: reduce)').matches) return draw(1);
-      const start = performance.now();
-      function animate(now: number) {
-        const t = clamp((now-start)/285,1);
-        draw(t);
-        frame = t<1 ? requestAnimationFrame(animate) : 0;
+      if (document.hidden || canvas.hidden || !canvas.clientWidth) return;
+      if (fresh.length) signals = signalsFor(fresh, field, ink);
+      // Static for reduced motion. Otherwise share the short walk loop, then
+      // stop repainting entirely once the signal has faded.
+      still = stillFrames();
+      if (!before.length || still) {
+        if (signals.length) expiry = window.setTimeout(() => {
+          clearSignals();
+          draw(1);
+        }, 1350);
+        return draw(1);
       }
-      animate(start);
+      signalStart = performance.now();
+      let nextFrame = signalStart;
+      const settleTime = switched || field.storm || field.room === 'generator' || field.room === 'radio_room' ? 760 : 380;
+      function animate(now: number) {
+        if (now < nextFrame) {
+          frame = requestAnimationFrame(animate);
+          return;
+        }
+        const elapsed = now-signalStart;
+        const t = clamp(elapsed/285,1);
+        settling = clamp(elapsed/settleTime, 1);
+        if (elapsed >= 1350) clearSignals();
+        draw(t);
+        // Limit the high-resolution deck to 30 fps in motion and 12 fps for
+        // residual light and signal decay. No animation loop while idle.
+        nextFrame = now + (t < 1 ? 32 : 80);
+        frame = settling<1 || signals.length ? requestAnimationFrame(animate) : 0;
+      }
+      animate(signalStart);
     },
   };
 }

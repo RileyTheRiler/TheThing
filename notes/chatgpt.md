@@ -17,13 +17,21 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 - Zero-spend rule: zero paid API keys, paid media/LLM endpoints, or external runtime API calls.
 
 ## Living Station UI (M12)
-- Pass only the current step's new public watch entries to the deck. Anchor tags to visible doorway ends, evidence with `visibleNow`, or the rendered crew hit boxes. Never pin an anonymous broadcast to a person.
-- Draw tags before the parkas and reserve space for names. Keep at most two tags on narrow maps or three on wider maps. Use one expiry repaint and keep reduced-motion tags still.
-- Match an `OBSERVE` to a physical clue by subject, turn and exact public detail. Use the matching dossier contradiction to distinguish physical conflicts from testimony. Keep ranked evidence in the crew file once.
-- The v10 check-in publishes one subject ID. Cross-link the second person only for the explicit two-name check-in message in `watch.ts`. If its wording changes, keep it as an ordinary social observation until a structured second ID is available.
-- For a quick check, start Normal / Classic with Incident ID 40. Wait twice for Copper's vent trace, then once more for the Rec Room check-in. Press T and compare Social and Physical under either display mode.
+- Use new public entries for this turn only. Anchor pulses to lit doors, visible evidence or rendered parkas. Anonymous reports stay on the radio. Never replay tags or one-shot audio on load.
+- Reserve parka, name and evidence bounds before drawing up to two narrow-screen tags or three wide. Stop drawing at 1.35 s. Reduced motion gets one still frame and one expiry repaint. Keep WebAudio opt-in.
+- Check adjacent `stepBlocker` before sight. An unlocked closed door can admit one step across the sight boundary. Longer previews use `findPath` and visible, unblocked edges. Click once for one step. Reserve enlarged parka targets for touch.
+- Match physical observations by subject, turn and exact detail. Use the dossier for conflict provenance. Filter the single ranked receipt in place. Cross-file a v10 check-in only for its explicit two-name message until a second ID is supplied.
+- Keep readings in memory from the start or resume turn. Only `state.ended === true` permits the report, event archive and hive lessons. Mark missing positions unavailable. Confirm conversions against the final identity report.
+- Check Normal / Classic ID 40 at T02 (Copper) and T03 (check-in). Normal / Adaptive ID 1 with Wait ends at T36. Compare the resisted T03 ambush with T06 in reconstruction.
+
+## Living Outpost UI (M13)
+- Use one public sight list for the chart description, crew selection and live markers. A dashed tile comes from a recorded location. Clear it on the next command. Never draw a historical parka.
+- `J` opens Notebook. `Z` opens Plan. Keep map and timeline jumps turn-free. Use the shared location record, dossier receipts and stamped public lines. Clear nested views on restart. Keep private notes out of the incident transcript.
+- The sample follows the drawn subject, even after selection changes. Dock the original Heat and Apply buttons. Keep the verdict turn on every negative result.
+- Use the same opt-in mixer for independent sound and score. Stop motion on hide or reduced motion. Defer canvas work so the CRT still boots if graphics fail.
+- Frame a parka one row north, even in landscape. Keep clicks inside the canvas. The pinned plan must fit the deck without shifting commands. Check a south step in Normal / Classic 4 at 844 × 390 and 1366 × 575.
+- Check Normal / Classic 4 with Question and separately with B H H A. Test 375 × 812 and 390 × 844 in both map modes, rotate through landscape, then check Station Actions at step 11 in Wide.
 
 ## Verification Before Handoff
-1. `npm run typecheck`
-2. `npm run build`
-3. `node scripts/check-zero-spend.mjs`
+- Run `npm run typecheck`, `npm run build`, `npm test` and `npm run test:e2e`. Check portrait, landscape, split, CRT and reduced motion with temporary probes outside the checkout.
+- Run `node scripts/check-zero-spend.mjs` and `node scripts/check-pr-guardrails.mjs --branch <feature> --base origin/main`.

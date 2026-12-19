@@ -1,15 +1,46 @@
-import { getDoorActions, stepBlocker, type DoorAction } from '../sim/environment';
+import { findPath, getDoorActions, stepBlocker, type DoorAction } from '../sim/environment';
 import { directionToward, getRoomNameAt, tileIndex } from '../sim/map';
 import type { PlayerView } from '../sim/perception';
-import type { Direction } from '../sim/types';
+import type { Coord, Direction } from '../sim/types';
 import { station } from './station';
-import { pad, position } from './watch';
+import { quickFilters } from './channels';
+import { pad, position, type Entry } from './watch';
 import type { Field } from './traces';
 
 export const arrows: Record<Direction, string> = { N: '↑', S: '↓', W: '←', E: '→' };
+const bearings: Record<Direction, string> = { N: 'north', S: 'south', E: 'east', W: 'west' };
 const obstacles = {
   WALL: 'Wall', FURNITURE: 'Furniture', LOCKED: 'Locked door', OUT_OF_BOUNDS: 'Exterior wall',
 };
+
+// findPath also serves NPCs that can deal with locks. Check every edge
+// against the player's step helper, including the near face of a dark wall.
+export function routeTo(field: Field, from: Coord, to: Coord) {
+  if (field.ended || (from.x === to.x && from.y === to.y)) return;
+  const blocked = (reason: string) => ({ to, reason, path: [], dir: null });
+  const adjacent = Math.abs(from.x-to.x) + Math.abs(from.y-to.y) === 1;
+  if (adjacent) {
+    const dir = directionToward(from, to)!;
+    const stop = stepBlocker(field.doors, from, dir);
+    if (stop) return blocked(obstacles[stop]);
+    // A closed door can block sight without blocking this single step.
+    // Consult only its near edge, never a route through the darkness.
+    return { to, reason: '', path: [to], dir };
+  }
+  if (!field.lit.has(tileIndex(to))) return;
+  const path = findPath(field.doors, from, to);
+  if (!path?.length) {
+    return blocked(station.furniture.some(f => tileIndex(f) === tileIndex(to)) ? 'Furniture' : 'No route');
+  }
+  let prev = from;
+  for (const next of path) {
+    const stop = stepBlocker(field.doors, prev, directionToward(prev, next)!);
+    if (stop) return blocked(obstacles[stop]);
+    if (!field.lit.has(tileIndex(next))) return blocked('Route outside sight');
+    prev = next;
+  }
+  return { to, reason: '', path, dir: directionToward(from, path[0]!) };
+}
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = '') {
   const item = document.createElement(tag);
@@ -17,58 +48,119 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = '') {
   return item;
 }
 
-function fieldReport() {
+export interface MapReference { pos: Coord; label: string }
+type Locate = (reference: MapReference) => void;
+type Discover = (id: number) => void;
+function fieldReport(discover: Discover, locate: Locate) {
   const button = document.querySelector<HTMLButtonElement>('#traces')!;
   const panel = document.querySelector<HTMLDialogElement>('#field-report')!;
   const body = panel.querySelector<HTMLElement>('.paper')!;
   const turn = panel.querySelector('#field-turn')!;
-  panel.querySelector('button')!.onclick = () => panel.close();
+  panel.querySelector<HTMLButtonElement>('footer button')!.onclick = () => panel.close();
+  panel.onclose = () => {
+    if (panel.open) return;
+    body.replaceChildren();
+    turn.textContent = '';
+  };
 
-  function show(env: PlayerView) {
-    turn.textContent = 'Turn ' + pad(env.turn);
-    body.replaceChildren(node('h3', 'Physical evidence'));
+  let env: PlayerView;
+  let lines: readonly Entry[];
+  const sync = quickFilters(panel.querySelector('#trace-filters')!, body, {
+    all: 'All', evidence: 'Evidence', unknown: 'Unknown tracks', mine: 'Your tracks',
+  }, draw);
+  function draw(filter: string) {
+    sync(filter);
+    body.replaceChildren();
+    body.scrollTop = 0;
+    if (filter === 'all' || filter === 'evidence') drawEvidence();
+    if (filter !== 'evidence') drawTracks(filter);
+    if (filter === 'all') drawKey();
+  }
+  function mapButton(pos: Coord, label: string, kind: 'evidence' | 'track') {
+    const button = node('button', 'Map');
+    button.dataset.locate = kind;
+    button.setAttribute('aria-label', 'Show on map · ' + label + ' · ' + position(pos));
+    button.setAttribute('aria-controls', 'deck grid');
+    button.onclick = () => {
+      panel.close();
+      locate({ pos, label });
+    };
+    return button;
+  }
+  function drawEvidence() {
+    body.append(node('h3', 'Physical evidence'));
     if (!env.evidence.length) body.append(node('p', 'No physical evidence found.'));
     for (const item of env.evidence) {
       const row = node('p');
       const state = item.visibleNow ? 'In sight' : 'Remembered';
       const kind = item.kind.replaceAll('_', ' ').toLowerCase();
       row.append(node('b', kind + ' · ' + position(item)), node('span', state), node('br'), item.detail);
+      const found = lines.find(line => line.event?.evidenceId === item.id);
+      const tools = node('span');
+      tools.className = 'trace-tools';
+      tools.append(mapButton(item, `${state} · ${kind} T${pad(item.turn)}`, 'evidence'));
+      if (found) {
+        const link = node('button', 'Timeline · T' + pad(found.turn));
+        link.dataset.discovery = String(item.id);
+        link.setAttribute('aria-haspopup', 'dialog');
+        link.setAttribute('aria-controls', 'timeline');
+        link.onclick = () => {
+          panel.close();
+          discover(item.id);
+        };
+        tools.append(link);
+      }
+      row.append(tools);
       body.append(row);
     }
-    body.append(node('h3', 'Visible tracks'));
-    if (!env.tracks.length) body.append(node('p', 'No prints in sight.'));
-    for (const print of [...env.tracks].reverse()) {
+  }
+  function drawTracks(filter: string) {
+    body.append(node('h3', filter === 'all' ? 'Visible tracks' : filter === 'mine' ? 'Your tracks' : 'Unknown tracks'));
+    const tracks = env.tracks.filter(print => filter === 'all' || print.mine === (filter === 'mine'));
+    if (!tracks.length) body.append(node('p', 'No prints in sight.'));
+    for (const print of tracks.reverse()) {
       const age = print.age ? print.age + (print.age === 1 ? ' turn ago' : ' turns ago') : 'Just now';
       const row = node('div');
       row.className = 'tread';
-      row.append(node('b', position(print) + ' ' + arrows[print.dir] + ' ' + print.tread),
-        node('span', print.mine ? 'Yours' : 'Unknown'), node('span', getRoomNameAt(print)), node('span', age));
+      const tread = arrows[print.dir] + ' ' + print.tread;
+      const owner = print.mine ? 'Yours' : 'Unknown';
+      row.append(node('b', position(print) + ' ' + tread), node('span', owner),
+        node('span', getRoomNameAt(print)), node('span', age),
+        mapButton(print, `${owner} · ${tread} · ${age}`, 'track'));
       body.append(row);
     }
+  }
+  function drawKey() {
     body.append(node('h3', 'Reading the floor'),
       node('p', 'A ring on the deck or an underlined arrow on the CRT marks your own prints. Prints point in the direction of travel and fade with age. A bright diamond marks evidence you can see. An empty diamond marks a location you remember.'),
       node('p', 'Amber stripes mark closed doors. Walk through one or open it to see beyond. Green lights mark an open door. Unlock a red padlock before crossing. A broken door stays open.'));
-    panel.showModal();
-    panel.scrollTop = body.scrollTop = 0;
   }
 
-  return (env: PlayerView) => {
+  return (view: PlayerView, entries: readonly Entry[]) => {
+    env = view;
+    lines = entries;
     const count = env.tracks.length + env.evidence.length;
     button.textContent = count ? 'Traces · ' + count : 'Traces';
-    button.onclick = () => show(env);
+    button.onclick = () => {
+      turn.textContent = 'Turn ' + pad(env.turn);
+      draw('all');
+      panel.showModal();
+      panel.scrollTop = body.scrollTop = 0;
+    };
     button.title = env.evidence.length + ' evidence markers / ' + env.tracks.length + ' visible prints';
   };
 }
 
 // This panel never synthesizes a command from a door's state. Each button
 // dispatches the exact option the simulation supplied for this turn.
-export function createFieldControls(controls: HTMLFieldSetElement, dispatch: (action: DoorAction) => void) {
-  const report = fieldReport();
+export function createFieldControls(controls: HTMLFieldSetElement, dispatch: (action: DoorAction, label: string) => void,
+  discover: Discover, locate: Locate) {
+  const report = fieldReport(discover, locate);
   const doors = controls.querySelector<HTMLElement>('#door-actions')!;
   const movement = controls.querySelectorAll<HTMLButtonElement>('.directions button');
 
-  return (view: PlayerView) => {
-    report(view);
+  return (view: PlayerView, lines: readonly Entry[]) => {
+    report(view, lines);
     const active = document.activeElement;
     const focused = active instanceof HTMLButtonElement && doors.contains(active) ? active.dataset.door : undefined;
     doors.replaceChildren();
@@ -90,7 +182,7 @@ export function createFieldControls(controls: HTMLFieldSetElement, dispatch: (ac
       button.dataset.door = id;
       button.dataset.op = action.op;
       button.setAttribute('aria-label', label);
-      button.onclick = () => dispatch(action);
+      button.onclick = () => dispatch(action, label);
       group.append(button);
     }
     doors.hidden = !groups.size;
@@ -99,6 +191,7 @@ export function createFieldControls(controls: HTMLFieldSetElement, dispatch: (ac
       const dir = button.dataset.key!.toUpperCase() as Direction;
       const obstruction = stepBlocker(view.doors, view.player.pos, dir);
       button.title = obstruction ? obstacles[obstruction] : '';
+      button.setAttribute('aria-label', 'Move ' + bearings[dir] + (obstruction ? ', blocked by ' + obstacles[obstruction] : ''));
     }
   };
 }
