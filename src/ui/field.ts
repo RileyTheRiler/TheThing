@@ -216,7 +216,7 @@ export function createSchematic(grid: HTMLElement) {
   return (field: Field) => {
     for (const door of field.view.doors) {
       const marker = markers.get(door.id)!;
-      marker.dataset.state = door.state;
+      if (marker.dataset.state !== door.state) marker.dataset.state = door.state;
       marker.classList.toggle('fog', !field.lit.has(tileIndex(door.a)) && !field.lit.has(tileIndex(door.b)));
     }
   };

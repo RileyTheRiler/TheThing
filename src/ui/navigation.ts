@@ -68,7 +68,8 @@ export function createNavigator(set: (goal?: Goal) => void) {
     plot.title = preview ? 'Set walking route · ' + preview.name + ' / ' + preview.distance : '';
     plot.onclick = preview ? () => set(preview.goal) : null;
     label.hidden = clear.hidden = !active;
-    label.textContent = active?.text ?? '';
+    const text = active?.text ?? '';
+    if (label.textContent !== text) label.textContent = text;
     label.title = active && 'pos' in active.goal ? 'Fixed tile · ' + active.goal.label : '';
     label.classList.toggle('at-lock', !!active?.next?.unlock);
     for (const el of document.querySelectorAll('.route-command, .route-step')) {

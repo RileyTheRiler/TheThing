@@ -39,7 +39,10 @@ import { start, modeLabel, pad, position, deathDetails, type Entry } from './wat
 
 const byId = (id: string) => document.getElementById(id)!;
 function show(id: string, value: string) {
-  byId(id).textContent = value;
+  const node = byId(id);
+  // A repeated response still acknowledges an input. Persistent readings
+  // should only trigger live-region announcements when their text changes.
+  if (id === 'receipt' || node.textContent !== value) node.textContent = value;
 }
 const seed = byId('seed') as HTMLInputElement;
 const adaptive = byId('adaptive') as HTMLInputElement;
@@ -211,7 +214,9 @@ const cells = Array.from({ length: MAP_WIDTH * MAP_HEIGHT }, (_, i) => {
   grid.append(cell);
   const furniture = station.furniture.find(f => tileIndex(f) === i);
   const doors = station.doors.filter(d => tileIndex(d.a) === i || tileIndex(d.b) === i);
-  return { cell, pos, vent: getVentAt(pos), furniture, doors };
+  const vent = getVentAt(pos);
+  const address = position(pos) + ' / ' + getRoomNameAt(pos) + (vent ? ' / Vent' : '');
+  return { cell, pos, index: i, address, vent, furniture, doors };
 });
 for (const room of ROOMS) {
   const outline = document.createElement('div');
@@ -361,33 +366,48 @@ function drawMap() {
   deck.update(visible, view.player.pos, field, recent);
   drawSills(field);
   drawFieldControls(view, watch.lines);
-  for (const { cell, pos, vent, furniture, doors } of cells) {
-    const index = tileIndex(pos);
+  // Keep the CRT current even behind the overhead view. Compose a whole
+  // tile before writing so a quiet turn doesn't replace 400 text nodes.
+  const occupants = new Map<number, CrewDossier[]>();
+  for (const m of visible) {
+    if (!m.pos) continue;
+    const index = tileIndex(m.pos);
+    const group = occupants.get(index);
+    if (group) group.push(m);
+    else occupants.set(index, [m]);
+  }
+  for (const { cell, index, address, vent, furniture, doors } of cells) {
     const clues = field.clues.get(index);
     const track = field.tracks.get(index);
-    const here = visible.filter(m => m.pos?.x === pos.x && m.pos.y === pos.y);
-    const names = here.map(m => m.name);
+    const here = occupants.get(index);
+    const names = here?.map(m => m.name) ?? [];
     if (furniture) names.push(furniture.label);
     for (const door of doors) names.push(door.name + ' ' + view.doors[door.id]);
     if (track) names.push((track.mine ? 'Yours · ' : 'Unknown · ') + track.tread + ' ' + track.dir);
     for (const clue of clues ?? []) names.push((clue.visibleNow ? '' : 'Remembered · ') + clue.detail);
-    cell.title = [position(pos), getRoomNameAt(pos), ...(vent ? ['Vent'] : []), ...names].join(' / ');
-    cell.className = vent ? 'vent' : '';
-    if (!field.lit.has(index) && !here.length) cell.classList.add('fog');
-    if (clues) cell.classList.add('clue');
-    if (track && !clues && !here.length && !vent) {
-      cell.classList.add('track');
-      if (track.mine) cell.classList.add('mine');
-      cell.style.opacity = String(track.freshness);
-    } else cell.style.removeProperty('opacity');
-    if (here.length) cell.classList.add('occupied');
-    if (here.some(m => m.isPlayer)) cell.classList.add('player');
-    const markers = here.map(symbol).join('');
-    if (markers.length > 1) cell.classList.add('compact');
-    if (markers.length > 2) cell.classList.add('stack');
+    const title = names.length ? address + ' / ' + names.join(' / ') : address;
+    const classes = vent ? ['vent'] : [];
+    if (!field.lit.has(index) && !here) classes.push('fog');
+    if (clues) classes.push('clue');
+    let opacity = '';
+    if (track && !clues && !here && !vent) {
+      classes.push('track');
+      if (track.mine) classes.push('mine');
+      opacity = String(track.freshness);
+    }
+    if (here) classes.push('occupied');
+    if (here?.some(m => m.isPlayer)) classes.push('player');
+    const markers = here?.map(symbol).join('');
+    if (markers && markers.length > 1) classes.push('compact');
+    if (markers && markers.length > 2) classes.push('stack');
     const evidence = clues?.[0];
-    cell.textContent = markers || (evidence ? (evidence.visibleNow ? '◆' : '◇')
+    const icon = markers || (evidence ? (evidence.visibleNow ? '◆' : '◇')
       : vent ? '+' : furniture ? '#' : track ? trackArrows[track.dir] : '.');
+    const style = classes.join(' ');
+    if (cell.title !== title) cell.title = title;
+    if (cell.className !== style) cell.className = style;
+    if (cell.style.opacity !== opacity) cell.style.opacity = opacity;
+    if (cell.textContent !== icon) cell.textContent = icon;
   }
 }
 
@@ -563,7 +583,7 @@ function guideAction() {
   const restraint = selected?.restrained ? ' / Restrained' : '';
   show('prompt', view.endReason?.replaceAll('_', ' ') ?? (target.value ? 'In range / ' + person + restraint : 'No crew in range'));
   selectExposed.hidden = !other;
-  selectExposed.textContent = other ? 'Select ' + other.name : '';
+  show('select-exposed', other ? 'Select ' + other.name : '');
   selectExposed.title = other ? 'Select exposed ' + other.name + ' · no turn' : '';
   grid.querySelector('.current-target')?.classList.remove('current-target');
   if (target.options.length > 1 && selected?.inSight && selected.pos) {
