@@ -17,3 +17,6 @@ Build *The Sick Rose* (1982 terminal systemic thriller at U.S. Outpost 31) with 
 1. `npm run typecheck` — passes both headless `tsconfig.sim.json` and full `tsconfig.json`.
 2. `npm test` — all unit tests and seeded Monte Carlo runs pass with zero crashes/loops.
 3. Flag any PR crossing ownership boundaries (Claude editing `src/ui/` or ChatGPT editing `src/sim/`).
+
+## Handoffs
+Whenever another tool or reviewer needs to act, always give the user a ready-to-paste prompt naming the owner, relevant branch or PR, scope, verification steps, and completion criteria.
