@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/src/ui/instrument.css">
   <link rel="stylesheet" href="/src/ui/briefing.css">
   <link rel="stylesheet" href="/src/ui/console.css">
+  <link rel="stylesheet" href="/src/ui/navigation.css">
   <script type="module" src="/src/ui/main.ts"></script>
 </head>
 <body>
@@ -78,6 +79,9 @@
       </button>
       <div id="grid" role="img" aria-label="Outpost 31, 20 by 20" aria-describedby="map-reading"></div>
       <div class="scan"><select id="sector" aria-label="Inspect room"></select><span id="scan"></span><span id="map-reference" hidden role="status"></span><span id="route-readout"></span>
+        <button id="plot-route" hidden aria-label="Set walking route">Route</button>
+        <span id="bearing" role="status" hidden></span>
+        <button id="clear-route" hidden aria-label="Clear walking route">Clear</button>
         <button id="traces" aria-haspopup="dialog" aria-controls="field-report">Traces</button>
       </div>
       <div class="legend"><span><b>@</b> You</span><span><b>A–Z</b> Crew</span><span><b>!</b> Exposed</span><span><b class="vent">+</b> Vent</span></div>
@@ -325,12 +329,16 @@
       </div>
       <div id="plan-report" role="region" aria-label="Sector report" tabindex="0">
         <div id="plan-status" role="status"></div>
+        <div id="plan-course" hidden>
+          <div aria-live="polite"><b id="plan-range"></b><span id="plan-via"></span></div>
+          <button id="plan-set" aria-describedby="plan-range plan-via">Set route</button>
+        </div>
         <div id="plan-contents"></div>
       </div>
     </div>
   </div>
   <footer><button id="plan-home">Your sector</button><button id="plan-pin" aria-pressed="false">Pin inset</button>
-    <span>Inspect only · no turn</span><button data-close>Close</button>
+    <span>Planning · no turn</span><button data-close>Close</button>
   </footer>
 </dialog>
 <dialog id="notebook" aria-labelledby="notebook-title">
@@ -427,7 +435,8 @@
       <p>Open Traces to separate your tracks from unknown prints. A discovery stamp opens that turn in the timeline. Map marks a recorded tile with a dashed frame. Use ↩ You to return. On the full CRT map, <b>@</b> marks you, MacReady. Find and eliminate the Things before the outpost freezes or time runs out.</p>
       <p>On the overhead display, point at visible floor to plot a route. Click once to take the first step only. Tap a parka or name to read the file. The highlighted name marks the selected target.</p>
       <p>Letters mark crew in sight. Remote scans show visit history and visible contacts only. Match them to the manifest. <b>Ch</b> and <b>Co</b> distinguish Childs and Copper. Only an exposed Thing gets a <b>!</b>.</p>
-      <p>Plan <kbd>Z</kbd> lists rooms, doors and sightings. Only connected vent exits available to you appear as links. You can pin the plan on a wide overhead display.</p>
+      <p>Plan <kbd>Z</kbd> lists rooms, doors and sightings. Set exit selects a connected vent. Check the destination before you press Vent jump. You can pin the plan on a wide overhead display.</p>
+      <p>Select a room in Plan, then Set route. Follow the highlighted direction or unlock a door yourself. Distance counts steps on foot. A lock can take another turn. Route on a map record leads to that exact square, even if the person moves. Clear cancels the route.</p>
       <p>Move or act to spend one turn. Read, change the display or select a target for free.</p>
     </article>
     <article hidden>

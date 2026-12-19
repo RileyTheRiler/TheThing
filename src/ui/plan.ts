@@ -1,8 +1,10 @@
 import { getDoorActions, type EnvironmentView } from '../sim/environment';
 import { directionToward, getRoomIdAt, getRoomNameAt } from '../sim/map';
 import type { PlayerView } from '../sim/perception';
-import type { Coord, RoomId } from '../sim/types';
+import type { Coord, RoomId, VentNode } from '../sim/types';
 import { plot } from './diagram';
+import { chart, sectorOf, type Goal, type Walk } from './navigation';
+import type { ActionOption } from '../sim/gameloop';
 import { locationRecord } from './dossier';
 import { arrows, type MapReference } from './field';
 import { station } from './station';
@@ -17,7 +19,10 @@ const codes: Record<RoomId, string> = {
 interface Snapshot {
   view: PlayerView;
   visible: EnvironmentView['visibleTiles'];
-  exits: Coord[];
+  exits: VentNode[];
+  selectedExit: string;
+  available: ActionOption[];
+  walk?: Walk;
 }
 function diagram({ view, visible, exits }: Snapshot) {
   const contacts: Coord[] = [], past: Coord[] = [];
@@ -28,11 +33,17 @@ function diagram({ view, visible, exits }: Snapshot) {
   }
   const nearby = new Set(getDoorActions(view).map(item => item.action.doorId));
   return { player: view.player.pos, contacts, past, traces: view.evidence, visible,
-    visits: view.roomVisits, doors: view.doors, nearby, exits };
+    visits: view.roomVisits, doors: view.doors, nearby, exits: exits.map(v => v.coord) };
 }
 
-export function createPlan(current: () => Snapshot, locate: (point: MapReference) => void,
-  inspectRoom: (id: RoomId) => void) {
+interface PlanControls {
+  locate: (point: MapReference) => void;
+  inspectRoom: (id: RoomId) => void;
+  setRoute: (goal?: Goal) => void;
+  selectExit: (id: string) => void;
+}
+
+export function createPlan(current: () => Snapshot, { locate, inspectRoom, setRoute, selectExit }: PlanControls) {
   const panel = document.querySelector<HTMLDialogElement>('#station-plan')!;
   const get = <T extends HTMLElement = HTMLElement>(id: string) => panel.querySelector<T>('#' + id)!;
   const zone = get<HTMLSelectElement>('plan-zone');
@@ -44,6 +55,8 @@ export function createPlan(current: () => Snapshot, locate: (point: MapReference
   const small = inset.querySelector('svg')!;
   inset.append(panel.querySelector('.plan-key')!.cloneNode(true));
   const locateRoom = get<HTMLButtonElement>('plan-locate');
+  const set = get<HTMLButtonElement>('plan-set');
+  const route = get('plan-course');
   let pinned = false;
   const overview = document.getElementById('overview')!;
 
@@ -66,7 +79,29 @@ export function createPlan(current: () => Snapshot, locate: (point: MapReference
   const selected = () => (zone.value || null) as RoomId | null;
 
   function select(room: RoomId | null) {
-    const { view, exits } = current();
+    const data = current();
+    const { view, exits, available, walk } = data;
+    const active = walk && !walk.arrived && sectorOf(walk.goal) === room;
+    const course = active ? walk : room && chart(view, available, { room });
+    const preview = course && !course.arrived ? course : undefined;
+    route.hidden = !preview;
+    const frame = diagram(data);
+    plot(board, { ...frame, path: preview?.path });
+    set.onclick = null;
+    if (preview) {
+      const via = preview.doors[0];
+      const point = preview.path[preview.path.length - 1]!;
+      const heading = (active ? 'Route' : 'On foot') + ' · ' + preview.distance;
+      const info = 'pos' in preview.goal ? 'Fixed tile ' + position(point)
+        : via ? 'Via ' + via.name.replace(/ door$/, '') + ' · ' + view.doors[via.id] : 'Entry ' + position(point);
+      get('plan-range').textContent = heading;
+      get('plan-via').textContent = info;
+      set.textContent = active ? 'Clear route' : 'Set route';
+      set.onclick = () => {
+        panel.close();
+        setRoute(active ? undefined : preview.goal);
+      };
+    }
     zone.value = room ?? '';
     const local = view.player.room === room;
     const visited = room && view.roomVisits[room];
@@ -74,8 +109,12 @@ export function createPlan(current: () => Snapshot, locate: (point: MapReference
       : !room ? 'Station corridors' : visited == null ? 'Unvisited' : 'Last visit T' + pad(visited);
     get('plan-status').textContent = zone.selectedOptions[0]!.text + ' / ' + status;
     locateRoom.disabled = !room;
-    for (const [id, button] of roomButtons) {
-      button.setAttribute('aria-pressed', String(id === room));
+    // Keep room codes clear of the route endpoint and public contacts.
+    const points = [frame.player, ...frame.contacts, ...frame.past, ...frame.traces, ...frame.exits, ...(preview?.path ?? [])];
+    for (const r of station.rooms) {
+      const button = roomButtons.get(r.id)!;
+      button.setAttribute('aria-pressed', String(r.id === room));
+      button.classList.toggle('label-low', points.some(p => getRoomIdAt(p) === r.id && p.y === r.y1));
     }
     content.replaceChildren();
     get('plan-report').scrollTop = 0;
@@ -100,6 +139,25 @@ export function createPlan(current: () => Snapshot, locate: (point: MapReference
       content.append(button);
       return button;
     }
+    function linkedExit(exit: VentNode) {
+      const { id, coord } = exit;
+      const name = getRoomNameAt(coord);
+      const pair = document.createElement('div');
+      pair.className = 'exit-choice';
+      const map = mark(name, 'Vent', coord, 'Vent exit');
+      map.className = 'vent-key';
+      const choose = document.createElement('button');
+      choose.dataset.exit = id;
+      choose.setAttribute('aria-label', 'Set vent exit · ' + name + ' / ' + position(coord) + ' · no turn');
+      choose.setAttribute('aria-pressed', String(id === data.selectedExit));
+      choose.textContent = id === data.selectedExit ? 'Selected' : 'Set exit';
+      choose.onclick = () => {
+        panel.close();
+        selectExit(id);
+      };
+      pair.append(map, choose);
+      content.append(pair);
+    }
     const inside = (p: Coord) => getRoomIdAt(p) === room;
     const nearby = new Set(getDoorActions(view).map(item => item.action.doorId));
     function listDoors(close: boolean) {
@@ -117,12 +175,24 @@ export function createPlan(current: () => Snapshot, locate: (point: MapReference
         row.dataset.state = state;
       }
     }
+    const { readings } = view.station;
+    const equipment = room === 'generator' ? ['Fuel', readings.fuel] as const
+      : room === 'storage' ? ['Drums', readings.fuelDrums] as const
+      : room === 'radio_room' ? ['Radio', readings.radio] as const : undefined;
+    if (equipment) {
+      const [name, reading] = equipment;
+      const item = document.createElement('p');
+      item.className = 'plan-reading';
+      const caption = document.createElement('b');
+      caption.textContent = name;
+      item.append(caption, reading ? reading.value + ' · T' + pad(reading.turn) : 'No reading on file');
+      content.append(item);
+    }
     listDoors(true);
-    if (local && exits.length) {
+    const linked = local ? exits : exits.filter(v => inside(v.coord));
+    if (linked.length) {
       block('Your vent · connected exits');
-      for (const pos of exits) {
-        mark(getRoomNameAt(pos), 'Vent', pos, 'Vent exit').className = 'vent-key';
-      }
+      linked.forEach(linkedExit);
     }
     block('Contacts');
     let count = 0;
@@ -148,7 +218,7 @@ export function createPlan(current: () => Snapshot, locate: (point: MapReference
       }
     }
     listDoors(false);
-    for (const v of station.vents.filter(v => inside(v.coord))) {
+    for (const v of station.vents.filter(v => inside(v.coord) && !linked.some(e => e.id === v.id))) {
       mark('Vent', getRoomNameAt(v.coord), v.coord, 'Vent').className = 'vent-key';
     }
   }
@@ -156,8 +226,6 @@ export function createPlan(current: () => Snapshot, locate: (point: MapReference
   function show() {
     const data = current();
     const { view } = data;
-    const frame = diagram(data);
-    plot(board, frame);
     get('plan-time').textContent = 'T' + pad(view.turn) + ' / ' + getRoomNameAt(view.player.pos);
     for (const r of station.rooms) {
       const button = roomButtons.get(r.id)!;
@@ -166,12 +234,8 @@ export function createPlan(current: () => Snapshot, locate: (point: MapReference
       const caption = here ? 'Here' : visit === undefined ? 'Unvisited' : 'Visited T' + pad(visit);
       button.title = r.name + ' / ' + caption;
       button.setAttribute('aria-label', button.title);
-      // Leave the first row free when there is a marker on it.
-      const top = [frame.player, ...frame.contacts, ...frame.past, ...frame.traces, ...frame.exits]
-        .some(p => getRoomIdAt(p) === r.id && p.y === r.y1);
-      button.classList.toggle('label-low', top);
     }
-    select(view.player.room);
+    select(data.walk && !data.walk.arrived ? sectorOf(data.walk.goal) : view.player.room);
     panel.showModal();
     panel.scrollTop = 0;
   }
@@ -180,7 +244,10 @@ export function createPlan(current: () => Snapshot, locate: (point: MapReference
   // frame loop, even with a full crew and a long evidence list.
   function update() {
     inset.hidden = !pinned;
-    if (pinned) plot(small, diagram(current()));
+    if (pinned) {
+      const data = current();
+      plot(small, { ...diagram(data), path: data.walk?.path });
+    }
     else small.replaceChildren();
   }
   zone.onchange = () => select(selected());
@@ -201,6 +268,9 @@ export function createPlan(current: () => Snapshot, locate: (point: MapReference
   panel.onclose = () => {
     if (panel.open) return;
     board.replaceChildren();
+    route.hidden = true;
+    set.onclick = null;
+    get('plan-range').textContent = get('plan-via').textContent = '';
     content.replaceChildren();
     get('plan-time').textContent = get('plan-status').textContent = '';
     for (const b of roomButtons.values()) {

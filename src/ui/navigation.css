@@ -1,0 +1,44 @@
+/* A course is a reading. Only the existing turn commands spend time. */
+.diagram .walk-base, .diagram .walk-line { stroke-linejoin: round }
+.diagram .walk-base { stroke: #001319; stroke-width: .30 }
+.diagram .walk-line, .diagram .walk-end { stroke: #a1ffef; stroke-width: .16 }
+.diagram .walk-line { stroke-dasharray: .43 .19 }
+#plan-course {
+  display: flex; justify-content: space-between; align-items: center; gap: 5px;
+  padding: 8px 6px; background: #092025; border-left: 3px solid #a1ffef;
+}
+#plan-contents .plan-reading {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 4px;
+  font-size: 12px; text-transform: uppercase; color: var(--ink);
+}
+#plan-course b { display: block; color: #a1ffef }
+#plan-via { color: #cbdee0; font-size: 12px }
+#plan-set, #plot-route, #clear-route { flex: none; color: #a1ffef; border-color: #a1ffef; white-space: nowrap; padding-inline: 6px }
+:is(#plan-set, #plot-route, #clear-route):is(:hover, :focus-visible) { color: #04171a; background: #a1ffef }
+#bearing { color: #a1ffef; flex: 1; font-weight: bold; text-wrap: pretty }
+#bearing.at-lock { color: #ffab8b }
+#controls button.route-command {
+  border-color: #a1ffef;
+  box-shadow: inset 0 -4px #a1ffef;
+  color: #a1ffef;
+  background: #10353b;
+}
+#controls button.route-command:is(:hover, :focus-visible) { color: #04171a; background: #a1ffef }
+#grid span.route-step { outline: 2px solid #a1ffef; outline-offset: -2px }
+.scan:has(#bearing:not([hidden])) :is(#sector, #scan),
+.scan:has(#route-readout:not(:empty)) #bearing { display: none }
+@media (max-width: 760px), (max-height: 480px), (any-pointer: coarse) {
+  #plot-route, #clear-route { font-size: 12px; min-width: 44px; min-height: 44px; padding-inline: 4px }
+  #plan-course { font-size: 12px; padding: 4px }
+  #plan-via { font-size: 11px }
+  .scan:has(#plot-route:not([hidden])) #sector { min-width: 65px; width: max-content; max-width: 43%; font-size: 10.5px }
+}
+#plan-contents .exit-choice { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px }
+#plan-contents .exit-choice button { gap: 3px }
+#plan-contents button[data-exit] {
+  min-width: 10ch; justify-content: center; border: 1px solid #97eeff; margin-top: 3px;
+  color: #97eeff; font-size: 12px;
+}
+#plan-contents button[data-exit]:is([aria-pressed=true], :hover, :focus-visible) {
+  background: #97eeff; color: #03152a;
+}

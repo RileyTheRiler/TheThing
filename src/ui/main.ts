@@ -10,6 +10,7 @@ import type { PlayerAction } from '../sim/environment';
 import { createSources, evidenceLabel, locationRecord, sourceOf } from './dossier';
 import { createNotebook } from './notebook';
 import { createPlan } from './plan';
+import { chart, createNavigator, type Walk, type Goal } from './navigation';
 import { createDeck } from './deck';
 import { portrait } from './cast';
 import { station } from './station';
@@ -223,8 +224,8 @@ for (const room of ROOMS) {
   sector.add(new Option(room.name, room.id));
 }
 
-function focusMap() {
-  follow.focus({ preventScroll: true });
+function focusMap(control = follow) {
+  control.focus({ preventScroll: true });
   // In the short CRT layout the map section uses display:contents and
   // has no scroll box. Follow the visible title and chart in either mode.
   const header = follow.closest('h2')!;
@@ -235,15 +236,40 @@ function focusMap() {
   }
 }
 
-const plan = createPlan(() => ({
-  view, visible: watch.environment.visibleTiles,
-  exits: available.flatMap(({ action }) => action.type === 'VENT_MOVE' ? [VENT_BY_ID[action.destVentId]!.coord] : []),
-}), locateRecord, room => {
+let walk: Walk | undefined;
+const navigation = createNavigator(setRoute);
+function setRoute(goal?: Goal) {
   if (document.body.dataset.view) views[0]!.click();
+  walk = goal && chart(view, available, goal);
+  sector.value = '';
   reference = undefined;
-  sector.value = room;
   inspect();
-  focusMap();
+  plan.update();
+  focusMap(byId('overview'));
+}
+const plan = createPlan(() => ({
+  view, available, walk, visible: watch.environment.visibleTiles, selectedExit: destination.value,
+  exits: available.flatMap(({ action }) => action.type === 'VENT_MOVE' ? [VENT_BY_ID[action.destVentId]!] : []),
+}), {
+  locate: locateRecord, setRoute,
+  inspectRoom(room) {
+    if (document.body.dataset.view) views[0]!.click();
+    reference = undefined;
+    sector.value = room;
+    inspect();
+    focusMap();
+  },
+  selectExit(id) {
+    if (![...destination.options].some(option => option.value === id)) return;
+    if (document.body.dataset.view) views[0]!.click();
+    reference = undefined;
+    sector.value = '';
+    destination.value = id;
+    guideAction();
+    inspect();
+    focusMap(byId('overview'));
+    destination.scrollIntoView({ block: 'nearest' });
+  },
 });
 
 const drawSills = createSchematic(grid);
@@ -274,11 +300,14 @@ grid.onclick = event => {
   inspect();
 };
 function inspect() {
-  deck.focus(sector.value, reference?.pos);
+  const inspecting = !!reference || !!sector.value;
+  deck.focus(sector.value, reference?.pos, inspecting ? undefined : walk?.next);
   const pos = view.player.pos;
   const selected = reference ? getRoomIdAt(reference.pos) : sector.value || view.player.room;
   const room = ROOMS.find(r => r.id === selected);
-  follow.hidden = !reference && !sector.value;
+  follow.hidden = !inspecting;
+  const goal = reference ?? (sector.value && room ? { room: room.id } : undefined);
+  navigation.display(walk, goal && chart(view, available, goal), inspecting);
   grid.querySelector('.map-pin')?.classList.remove('map-pin');
   sector.hidden = byId('scan').hidden = !!reference;
   byId('map-reference').hidden = !reference;
@@ -467,9 +496,10 @@ function render(change?: SampleChange) {
   const pos = view.player.pos;
   drawStation();
   document.body.classList.toggle('blizzard', view.station.stormActive);
+  available = getAvailableActions(view);
+  if (walk) walk = walk.arrived ? undefined : chart(view, available, walk.goal);
   drawMap();
   syncScore();
-  inspect();
   drawCrew();
   show('location', `${getRoomNameAt(pos)} / ${position(pos)}`);
   show('vitals', `HP ${view.player.hp}/${view.player.maxHp}`);
@@ -493,7 +523,6 @@ function render(change?: SampleChange) {
 
   drawSample(view, change);
 
-  available = getAvailableActions(view);
   plan.update();
   const nearby = new Set<CrewId>();
   const exits: HTMLOptionElement[] = [];
@@ -508,6 +537,7 @@ function render(change?: SampleChange) {
   options(destination, exits, 'Off vent');
   controls.disabled = view.ended;
   guideAction();
+  inspect();
 }
 
 function dossier(id: CrewId) {
@@ -1136,6 +1166,7 @@ function initialize(nextWatch: typeof watch) {
   replay.clear();
   foley?.clear();
   deck.reset();
+  walk = undefined;
   view = watch.view;
   seed.value = '';
   advanced.open = false;

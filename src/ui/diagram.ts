@@ -13,6 +13,7 @@ interface Diagram {
   doors?: Readonly<Record<string, DoorState>>;
   nearby?: Set<string>;
   exits?: readonly Coord[];
+  path?: readonly Coord[];
 }
 
 const ns = 'http://www.w3.org/2000/svg';
@@ -43,6 +44,12 @@ export function floor(svg: SVGSVGElement, data: Diagram) {
   }
   if (data.visible?.length) {
     out.append(shape('path', 'sight', { d: data.visible.map(p => 'M' + p.x + ' ' + p.y + 'h1v1h-1z').join('') }));
+  }
+  if (data.path?.length) {
+    const target = data.path[data.path.length - 1]!;
+    const d = 'M' + center(data.player) + 'L' + data.path.map(center).join(' ');
+    out.append(shape('path', 'walk-base', { d }), shape('path', 'walk-line', { d }));
+    out.append(shape('rect', 'walk-end', { x: target.x+.06, y: target.y+.06, width: .88, height: .88 }));
   }
   out.append(shape('path', 'bulkhead', { d: walls.map(wall).join('') }));
   for (const door of station.doors) {

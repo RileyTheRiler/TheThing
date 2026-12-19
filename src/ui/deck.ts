@@ -8,6 +8,7 @@ import { paintLight, paintWeather } from './atmosphere';
 import { paintSignals, signalsFor } from './activity';
 import { nameplates, paintNames, type Plate } from './nameplates';
 import { routeTo, arrows } from './field';
+import type { Bearing } from './navigation';
 import { position, type Entry } from './watch';
 import { paintCoat, positionCast, type Actor, type Sprite } from './cast';
 
@@ -43,6 +44,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   let field: Field;
   let sector = '', angle = 0;
   let reference: Coord | undefined;
+  let bearing: Bearing | undefined;
   const phosphor = () => getComputedStyle(canvas).getPropertyValue('--ink').trim();
   let ink = phosphor(), target = '';
   let plates: Plate[] = [];
@@ -245,6 +247,27 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
         ctx.strokeRect(sprite.x-w, sprite.y-2*w, w*2, w*3);
       }
     }
+    if (me && bearing && !route && t === 1) {
+      // Keep the pointer off the centre of the coat and clear of the lock
+      // symbols on the sills. Never illuminate remote tiles on this deck.
+      const dir = bearing.dir;
+      const side = me.x === me.cx ? (dir === 'E' ? 1 : -1) : Math.sign(me.x - me.cx);
+      ctx.save();
+      ctx.translate(me.cx-ox+side*31, me.cy-oy+(dir === 'N' ? -31 : 31));
+      ctx.rotate({ E: 0, S: 1, W: 2, N: -1 }[dir] * Math.PI/2);
+      ctx.beginPath();
+      ctx.moveTo(-9, -12);
+      ctx.lineTo(11, 0);
+      ctx.lineTo(-9, 12);
+      ctx.closePath();
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#02131c';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.fillStyle = bearing.unlock ? '#ff9d6d' : '#a1ffef';
+      ctx.fill();
+      ctx.restore();
+    }
   }
   function hit(event: MouseEvent) {
     const x = event.offsetX*canvas.width/canvas.clientWidth;
@@ -335,8 +358,9 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       ink = color;
       if (!frame) draw(1);
     },
-    focus(id: string, point?: Coord) {
-      if (sector === id && point === reference) return;
+    focus(id: string, point?: Coord, next?: Bearing) {
+      if (sector === id && point === reference && next === bearing) return;
+      bearing = next;
       clearHover();
       sector = id;
       reference = point;
