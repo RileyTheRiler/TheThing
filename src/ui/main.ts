@@ -793,7 +793,7 @@ document.addEventListener('keydown', event => {
     }
     return;
   }
-  if (event.target === adaptive && event.key.toLowerCase() === 'g') {
+  if (!setup.open && event.target === adaptive && event.key.toLowerCase() === 'g') {
     form.requestSubmit();
     return;
   }
@@ -1286,11 +1286,64 @@ function initialize(nextWatch: typeof watch) {
 const advanced = byId('incident-options') as HTMLDetailsElement;
 advanced.ontoggle = () => { if (!advanced.open) seed.value = ''; };
 seed.oninvalid = () => { advanced.open = true; };
+
+// Dock the original controls here. The footer and Station use exactly the
+// same preset defaults, input validation and single new-game submit path.
+const setup = byId('watch-setup') as HTMLDialogElement;
+const formHome = form.parentElement!;
+function setupReading() {
+  if (!setup.open) return;
+  const id = seed.value === '' ? 'Auto ID' : 'ID ' + seed.valueAsNumber;
+  const limit = DIFFICULTY_PRESETS[chosenPreset()].maxTurns;
+  const label = adaptive.checked ? 'Adaptive' : 'Classic';
+  show('setup-preview', seed.validity.valid
+    ? [id, chosenPreset(), label, limit + ' turns'].join(' · ')
+    : 'Check incident ID.');
+}
+function returnControls() {
+  setup.close();
+  formHome.append(form);
+}
+byId('open-setup').onclick = () => {
+  const prior = { id: seed.value, preset: difficulty.value, adaptive: adaptive.checked, open: advanced.open };
+  function cancel() {
+    returnControls();
+    advanced.open = prior.open;
+    seed.value = prior.id;
+    difficulty.value = prior.preset;
+    adaptive.checked = prior.adaptive;
+  }
+  setup.oncancel = event => { event.preventDefault(); cancel(); };
+  byId('setup-cancel').onclick = cancel;
+  show('setup-current', ['ID ' + watch.seed, watch.preset, modeLabel[watch.mode]].join(' / '));
+  byId('setup-fields').append(form);
+  advanced.open = true;
+  setup.showModal();
+  byId('setup-paper').scrollTop = 0;
+  setupReading();
+};
+byId('setup-repeat').onclick = () => {
+  seed.value = String(watch.seed);
+  difficulty.value = watch.preset;
+  adaptive.checked = watch.mode === 'adaptive';
+  setupReading();
+};
+byId('setup-fresh').onclick = () => {
+  seed.value = '';
+  setupReading();
+};
+difficulty.addEventListener('change', setupReading);
+adaptive.addEventListener('change', setupReading);
+seed.addEventListener('input', setupReading);
 form.onsubmit = event => {
   event.preventDefault();
   seed.blur();
   adaptive.blur();
   difficulty.blur();
+  if (setup.open) {
+    returnControls();
+    menu.close();
+  }
   // A clock-based incident number is an input to the deterministic simulation.
   const incidentId = seed.value ? seed.valueAsNumber : Number(String(Date.now()).slice(-9));
   initialize(start(incidentId, chosenPreset(), adaptive.checked ? 'adaptive' : 'classic'));

@@ -201,8 +201,8 @@
     </div>
     <div id="log" role="log" tabindex="0" aria-label="Event log"></div>
   </section>
-  <form><button type="button" id="review" hidden>Incident report</button>
-    <label>Next game <select id="difficulty" aria-label="Difficulty preset"></select></label>
+  <form id="watch-form"><button type="button" id="review" hidden>Incident report</button>
+    <label>Difficulty <select id="difficulty" aria-label="Difficulty preset"></select></label>
     <label class="difficulty"><input type="checkbox" id="adaptive"> Adaptive Things</label>
     <details id="incident-options">
       <summary>Advanced</summary>
@@ -220,7 +220,10 @@
         <h3>Local tape</h3>
         <p id="slot" role="status"></p>
         <div class="row"><button id="save">Save watch</button><button id="load">Load watch</button></div>
-        <button id="open-library" aria-haspopup="dialog" aria-controls="library">Watch library · A / B / C</button>
+        <div class="watch-tools">
+          <button id="open-library" aria-haspopup="dialog" aria-controls="library">Watch library</button>
+          <button id="open-setup" aria-haspopup="dialog" aria-controls="watch-setup">Set up watch</button>
+        </div>
         <button id="undo" hidden>Recover previous watch</button>
         <p>Save replaces the quick tape, including notes. Load replaces your watch. The library holds three more tapes here. Sight records restart on load. Inspecting a save can reveal hidden identities.</p>
       </section>
@@ -261,6 +264,23 @@
     </div>
   </div>
   <footer><button id="brief">Field manual</button><button data-close autofocus>Resume</button></footer>
+</dialog>
+<dialog id="watch-setup" aria-labelledby="setup-title">
+  <h2 id="setup-title">Set up watch <span>Outpost 31</span></h2>
+  <div id="setup-paper" tabindex="0" role="region" aria-label="Incident settings">
+    <div class="setup-origin">
+      <span>Current watch</span><b id="setup-current"></b>
+      <button id="setup-repeat" title="Copy the incident ID, difficulty and mode">Use current</button>
+      <button id="setup-fresh" title="Clear the incident ID only">Auto ID</button>
+    </div>
+    <div id="setup-fields"></div>
+    <p>A new watch replaces this one. Save first.</p>
+  </div>
+  <footer>
+    <span id="setup-preview" role="status" aria-atomic="true"></span>
+    <button id="setup-cancel" autofocus>Cancel</button>
+    <button id="setup-start" type="submit" form="watch-form" aria-describedby="setup-preview">Start</button>
+  </footer>
 </dialog>
 <dialog id="library" aria-labelledby="library-title">
   <h2 id="library-title">Watch library <span>Station 31</span></h2>
@@ -519,7 +539,7 @@
         <dt>F / U</dt><dd>Fetch fuel / refuel</dd>
         <dt>P / K</dt><dd>Repair radio / call rescue</dd>
         <dt>R / .</dt><dd>Repair / wait</dd>
-        <dt>M</dt><dd>Briefing, save, load, display and audio</dd>
+        <dt>M</dt><dd>Briefing, watch library, new game setup, display and audio</dd>
         <dt>G</dt><dd>Start a new incident. Enter an Incident ID under Advanced to repeat a setup.</dd>
         <dt>? / Esc</dt><dd>Open / close manual</dd>
       </dl>

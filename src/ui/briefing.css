@@ -166,3 +166,59 @@
   #guidance :is(#try-action,#end-guidance) { padding-inline: 5px; font-size: 12px }
   .lesson-head { justify-content: space-between }
 }
+
+/* Same fields as the footer. Keep the start control and setup summary
+   reachable while the paper scrolls on a landscape phone. */
+#station-menu .watch-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px }
+#station-menu .watch-tools button { margin: 0; font-size: 13px; padding-inline: 5px }
+#watch-setup[open] {
+  display: grid; grid-template-rows: auto minmax(0,1fr) auto;
+  max-width: 98vw; max-height: 96dvh; overflow: hidden;
+}
+#setup-title { color: var(--bg); background: var(--ink); text-shadow: none }
+#setup-title span { font-size: 12px }
+#setup-paper { overflow-y: auto; scrollbar-color: var(--line) var(--bg); overscroll-behavior: contain; padding: 14px; font-size: 14px }
+.setup-origin {
+  display: grid; gap: 6px; grid-template-columns: minmax(0,1fr) auto auto;
+  align-items: center; border-left: 3px solid var(--ink); padding: 8px; background: var(--fill);
+}
+.setup-origin span { color: var(--dim); font-size: 12px }
+.setup-origin b { grid-area: 2 / 1; font-size: 13px }
+.setup-origin button { grid-row: span 2 }
+#watch-setup :is(button,select,#seed,.difficulty) { min-width: 44px; min-height: 44px }
+#watch-setup button { font-size: 13px; padding-inline: 9px }
+#watch-setup form { margin-top: 12px; display: grid; grid-template-columns: 1fr auto; gap: 10px }
+#watch-setup :is(form button, #incident-options summary) { display: none }
+#watch-setup #difficulty { font-size: 16px }
+#watch-setup #incident-options { grid-column: 1 / -1; width: 100%; max-width: none }
+#watch-setup #incident-options label { padding: 0; display: flex; align-items: center; gap: 8px; text-transform: uppercase }
+#watch-setup #seed { flex: 1; font-size: 16px; padding-inline: 8px }
+#watch-setup #id-help { margin-top: 6px; color: var(--dim); font-size: 13px; padding-inline: 0; line-height: 1.35 }
+#setup-paper p { text-transform: none; margin: 10px 0 0; line-height: 1.4 }
+#watch-setup footer { gap: 8px; align-items: center }
+#setup-preview { margin-right: auto; font-size: 13px; color: var(--bright) }
+#watch-setup #setup-start { font-weight: bold }
+@media (max-width: 540px) {
+  #setup-paper { padding: 10px; font-size: 13px }
+  .setup-origin { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .setup-origin :is(span,b) { grid-column: 1 / -1 }
+  .setup-origin button { grid-row: auto }
+  #watch-setup form { grid-template-columns: minmax(0,1fr); gap: 5px }
+  #watch-setup #difficulty { flex: 1 }
+  #watch-setup form > label:first-of-type { display: flex; gap: 8px; align-items: center }
+  #watch-setup #incident-options label { flex-wrap: wrap }
+  #watch-setup form #seed { width: 100%; flex-basis: 132px }
+  #watch-setup footer { padding: 8px }
+  #setup-preview { font-size: 12px }
+  #setup-title { font-size: 14px }
+}
+@media (max-height: 450px) {
+  #setup-paper { padding: 8px; font-size: 13px }
+  #watch-setup footer, #setup-title { padding-block: 6px }
+  #watch-setup form { gap: 6px; margin-top: 6px }
+}
+#watch-setup footer button { flex: none; min-width: 68px; padding-inline: 6px }
+@media (max-height: 545px) {
+  #watch-setup #id-help { display: none }
+  #setup-paper p { margin-top: 7px; font-size: 12px }
+}

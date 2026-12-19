@@ -1,5 +1,4 @@
 /* Local tape library. Only public watch readings are printed on a label. */
-#open-library { width: 100%; margin-top: 8px }
 #library[open] {
   display: grid; width: min(96vw, 770px); max-width: 98vw; max-height: 96dvh;
   grid-template-rows: auto auto minmax(0,1fr) auto; overflow: hidden; font-size: 14px;
