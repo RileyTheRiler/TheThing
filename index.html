@@ -244,6 +244,7 @@
   <div class="paper">
     <h3><span id="verdict"></span><span id="rescue-verdict"></span></h3><p id="dispatch"></p><p id="summary"></p>
     <h3 id="score"></h3><p id="results"></p>
+    <button id="reconstruct" aria-haspopup="dialog" aria-controls="reconstruction">Incident reconstruction</button>
     <h3>Declassified crew manifest</h3>
     <table><thead><tr><th>Name</th><th>Identity</th><th>Infected</th><th>Fate</th></tr></thead>
       <tbody id="fates"></tbody>
@@ -251,6 +252,39 @@
     <h3>Final transmissions</h3><div id="highlights" tabindex="0"></div>
   </div>
   <footer><button data-close autofocus>Review station</button><button id="replay">Replay incident</button></footer>
+</dialog>
+<dialog id="reconstruction" aria-labelledby="reconstruction-title">
+  <h2 id="reconstruction-title">Incident reconstruction <span id="recon-id"></span></h2>
+  <div class="recon-controls">
+    <select id="recon-scope" aria-label="Turns to review">
+      <option value="key">Key turning points</option>
+      <option value="all">All turns</option>
+    </select>
+    <div class="channels" id="recon-layers" role="group" aria-label="Reconstruction layers"></div>
+  </div>
+  <div class="recon-transport">
+    <button id="recon-prev" aria-label="Previous turn">◀ Prev</button>
+    <div class="recon-track">
+      <div id="recon-marks" aria-hidden="true"></div>
+      <input id="recon-slider" aria-label="Review turn" type="range" min="0" step="1" autofocus>
+    </div>
+    <button id="recon-next" aria-label="Next turn">Next ▶</button>
+  </div>
+  <div id="recon-stamp" role="status" aria-atomic="true">
+    <b id="recon-turn"></b><span id="recon-position"></span>
+  </div>
+  <div id="recon-content" tabindex="0" role="region" aria-label="Turn records">
+    <section id="recon-known" aria-label="What you knew"></section>
+    <section id="recon-truth" aria-label="What actually happened"></section>
+    <figure id="recon-fix" hidden>
+      <svg aria-hidden="true"></svg>
+      <figcaption></figcaption>
+    </figure>
+    <details id="recon-lessons" hidden>
+      <summary>Adaptive hive lessons · final</summary><p></p>
+    </details>
+  </div>
+  <footer><span>← → Step · Home / End</span><button data-close>Back to report</button></footer>
 </dialog>
 <dialog id="field-report" aria-labelledby="field-heading">
   <h2 id="field-heading">Field report <span id="field-turn"></span></h2>

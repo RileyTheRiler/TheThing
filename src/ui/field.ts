@@ -123,7 +123,7 @@ function fieldReport(discover: Discover) {
 
 // This panel never synthesizes a command from a door's state. Each button
 // dispatches the exact option the simulation supplied for this turn.
-export function createFieldControls(controls: HTMLFieldSetElement, dispatch: (action: DoorAction) => void, discover: Discover) {
+export function createFieldControls(controls: HTMLFieldSetElement, dispatch: (action: DoorAction, label: string) => void, discover: Discover) {
   const report = fieldReport(discover);
   const doors = controls.querySelector<HTMLElement>('#door-actions')!;
   const movement = controls.querySelectorAll<HTMLButtonElement>('.directions button');
@@ -151,7 +151,7 @@ export function createFieldControls(controls: HTMLFieldSetElement, dispatch: (ac
       button.dataset.door = id;
       button.dataset.op = action.op;
       button.setAttribute('aria-label', label);
-      button.onclick = () => dispatch(action);
+      button.onclick = () => dispatch(action, label);
       group.append(button);
     }
     doors.hidden = !groups.size;

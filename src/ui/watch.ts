@@ -5,7 +5,7 @@ import { getEnvironmentView, type EnvironmentEvent, type PlayerAction } from '..
 import type { Coord, CrewId, SimState } from '../sim/types';
 import { getPlayerView, type DeathReport, type PlayerView, type PlayerLogEntry } from '../sim/perception';
 import { deserializeState, serializeState } from '../sim/save';
-import { ROOMS, VENTS } from '../sim/map';
+import { getRoomNameAt, ROOMS, VENTS } from '../sim/map';
 
 export const pad = (n: number) => String(n).padStart(2, '0');
 export const position = ({ x, y }: Coord) => `${pad(x)},${pad(y)}`;
@@ -87,9 +87,25 @@ export function start(seed: number, preset: DifficultyName = 'normal', adversary
   return createWatch(createGame(seed, { ...config, adversary: mode }), preset, mode);
 }
 
+function reading(view: PlayerView, command?: string) {
+  const { pos, hp, maxHp } = view.player;
+  return {
+    command, pos, hp, maxHp,
+    contacts: view.crew.flatMap(m => !m.isPlayer && m.inSight && m.pos ? [{ name: m.name, pos: m.pos }] : []),
+    stamp: [
+      getRoomNameAt(pos), position(pos), view.localTemp + '°C',
+      view.powerOn ? 'Power on' : 'Power off', view.station.stormActive ? 'Blizzard' : 'Clear',
+      'Crew ' + view.crewMood,
+    ].join(' · '),
+  };
+}
+
 function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMode) {
   let view = getPlayerView(state);
   let environment = getEnvironmentView(state);
+  // A tape may resume mid-watch. Record only public end-of-turn readings
+  // actually available in this session, never interpolate missing positions.
+  const readings = new Map([[view.turn, reading(view)]]);
   const selection = { target: '', exit: '' };
   const notes = new Map<CrewId, Note>();
   const lines: Entry[] = [
@@ -126,12 +142,13 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
   }
   appendLog(0, -1);
 
-  function advance(action: PlayerAction) {
+  function advance(action: PlayerAction, label?: string) {
     const turn = view.turn;
     const offset = view.log.length;
     step(state, action);
     view = getPlayerView(state);
     environment = getEnvironmentView(state);
+    readings.set(view.turn, reading(view, label));
     appendLog(offset, turn);
     return view;
   }
@@ -145,7 +162,19 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
     seed: state.seed, mode, preset,
     get view() { return view; },
     get environment() { return environment; },
-    get report() { return view.ended ? getEndgameReport(state) : null; },
+    get report() { return state.ended === true ? getEndgameReport(state) : null; },
+    // Keep the ended-watch boundary here. Neither the renderer nor its
+    // controls receive a reference to the live simulation or its memory.
+    get reconstruction() {
+      if (state.ended !== true) return null;
+      const report = getEndgameReport(state);
+      const { mode, testsSeen, vaporLearned, alibiDiscipline } = state.adversary;
+      return {
+        report, readings, lines, seed: state.seed,
+        events: state.events.map(event => ({ ...event })),
+        lessons: mode === 'adaptive' ? { testsSeen, vaporLearned, alibiDiscipline } : null,
+      };
+    },
     selection, advance, lines, notes, tape,
   };
 }

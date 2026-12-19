@@ -10,7 +10,7 @@ interface TimelineSource {
 
 // Event codes also cover failed attempts. A survivor who fights off an
 // ambush gets an ASSIMILATION event in the public log.
-const labels: Record<NonNullable<Entry['type']>, string> = {
+export const labels: Record<NonNullable<Entry['type']>, string> = {
   MOVE: 'Movement', VENT: 'Vent', OBSERVE: 'Observation', INTERROGATE: 'Questioning',
   BLOOD_TEST_START: 'Blood sample', BLOOD_TEST_HEAT: 'Wire heat', BLOOD_TEST_RESULT: 'Blood result',
   ATTACK: 'Combat', ASSIMILATION: 'Ambush', DEATH: 'Death', SABOTAGE: 'Station alert',

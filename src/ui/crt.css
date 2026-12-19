@@ -865,3 +865,85 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   body:not(.split) .explore .scan { flex-wrap: nowrap }
   body:not(.split) .explore #scan { flex: 1; order: 0 }
 }
+
+/* Declassified watch. Keep transport fixed while either record scrolls. */
+#reconstruct { width: 100%; margin-bottom: 18px; font-weight: bold; letter-spacing: .05em }
+#reconstruction[open] {
+  width: min(94%, 920px); height: min(91dvh, 680px);
+  display: grid; grid-template-rows: auto auto auto auto minmax(0,1fr) auto;
+  grid-template-columns: minmax(0,1fr);
+}
+#reconstruction-title { flex-wrap: wrap }
+#recon-id { font-size: 12px; color: var(--dim) }
+.recon-controls, .recon-transport, #recon-stamp {
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px; justify-content: space-between;
+}
+.recon-controls { flex-wrap: wrap; border-bottom: 1px dashed var(--line); font-size: 13px }
+.recon-controls button { white-space: nowrap }
+.recon-transport { font-size: 13px; background: var(--fill) }
+.recon-track { flex: 1; min-width: 0; position: relative }
+#recon-marks { position: absolute; inset: 0 9px; pointer-events: none }
+#recon-marks i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--dim) }
+#recon-slider {
+  position: relative; margin: 0; padding: 0; border: 0; display: block;
+  width: 100%; height: 44px; accent-color: var(--ink); cursor: ew-resize; background: transparent;
+}
+#recon-stamp { justify-content: start; border-bottom: 1px solid var(--line); font-size: 13px }
+#recon-turn { flex: none; padding: 3px 6px; color: var(--bg); background: var(--ink); text-shadow: none }
+#recon-content {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+  align-content: start; overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-color: var(--line) var(--bg); padding: 14px; gap: 14px;
+  text-transform: none; line-height: 1.45; overflow-wrap: anywhere;
+}
+#recon-content:focus-visible { outline-offset: -2px }
+#recon-content:has(section[hidden]) { grid-template-columns: minmax(0,1fr) }
+#recon-content section { border: 1px solid var(--line) }
+#recon-content h3, #recon-lessons summary {
+  background: var(--fill); padding: 9px 12px; font-size: 14px; text-transform: uppercase;
+}
+#recon-truth h3 { background: var(--ink); color: var(--bg); text-shadow: none }
+#recon-content section div, #recon-content p { padding: 10px 12px; margin: 0 }
+#recon-content section div + div { border-top: 1px dashed var(--line) }
+#recon-content b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--dim) }
+#recon-content .turning-point b { color: var(--bright) }
+#recon-content .turning-point b::before { content: '◆ ' }
+#recon-fix {
+  grid-column: 1 / -1; display: flex; gap: 14px; align-items: center;
+  margin: 0; padding: 10px 12px; border: 1px dashed var(--line); font-size: 13px;
+}
+#recon-fix svg { flex: none; width: 94px; border: 1px solid var(--line) }
+#recon-fix span { display: block; margin: 4px 0 }
+#recon-fix span::before { content: '■ '; color: #ffae42 }
+#recon-content #recon-fix b { color: var(--bright) }
+#recon-lessons { grid-column: 1 / -1; border: 1px dashed var(--line) }
+#recon-lessons summary { cursor: pointer; font-weight: bold }
+#reconstruction footer { align-items: center; font-size: 13px; gap: 6px }
+@media (max-width: 640px) {
+  #recon-content { grid-template-columns: minmax(0,1fr); font-size: 14px; gap: 8px; padding: 8px }
+  .recon-controls, .recon-transport, #recon-stamp, #reconstruction footer { padding: 5px 7px; gap: 5px }
+  #recon-layers, #recon-scope { flex: 1 0 100%; min-width: 0 }
+  #recon-layers button { padding: 3px; flex: auto; white-space: normal; border-radius: 6px }
+  #recon-stamp { font-size: 12px }
+  #recon-content section div, #recon-content p, #recon-content h3 { padding: 6px 8px }
+  #recon-fix { padding: 7px; gap: 8px; font-size: 12px }
+  #recon-fix svg { width: 76px }
+  #recon-id, #reconstruction footer span { display: none }
+  #reconstruction footer button { flex: 1 }
+}
+@media (max-height: 480px) and (min-width: 480px) {
+  #reconstruction[open] {
+    grid-template-columns: 165px minmax(0,1fr);
+    grid-template-rows: auto auto auto minmax(0,1fr) auto;
+  }
+  #reconstruction-title, .recon-transport, #recon-stamp { grid-column: 1 / -1 }
+  .recon-controls, .recon-transport, #recon-stamp, #reconstruction footer { padding: 3px 6px; gap: 4px }
+  .recon-controls { grid-area: 4 / 1; align-content: start; overflow-y: auto; border: 0 }
+  #recon-scope, #recon-layers { width: 100%; font-size: 11px; padding-inline: 0 }
+  #recon-layers { flex-direction: column; gap: 4px }
+  #recon-content { grid-area: 4 / 2 / 6 / 3; padding: 4px; font-size: 13px; gap: 6px }
+  #recon-content h3 { padding: 5px; font-size: 12px }
+  #reconstruction footer { grid-area: 5 / 1 }
+  #reconstruction footer span { display: none }
+  #reconstruction footer button { flex: 1 }
+}

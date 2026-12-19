@@ -15,6 +15,7 @@ import { projectField } from './traces';
 import { arrows as trackArrows, createFieldControls, createSchematic } from './field';
 import { createFoley } from './audio';
 import { createScore } from './music';
+import { createReplay } from './replay';
 import { createTimeline } from './timeline';
 import { createChannels, type Selection } from './channels';
 import { createTutorial } from './tutorial';
@@ -77,6 +78,11 @@ layout.onclick = () => {
   layout.textContent = split ? 'Wide view' : 'Split view';
 };
 const trace = byId('trace');
+const replay = createReplay();
+byId('reconstruct').onclick = () => {
+  const data = watch.reconstruction;
+  if (data) replay.show(data);
+};
 const timeline = createTimeline(() => watch, openFile);
 const guidance = byId('guidance');
 const mode = byId('guidance-mode') as HTMLSelectElement;
@@ -499,11 +505,11 @@ function blocked(reason: string) {
   show('receipt', 'Blocked / ' + reason);
 }
 
-function dispatch(action: PlayerAction) {
+function dispatch(action: PlayerAction, label?: string) {
   if (view.ended) return;
   const wasOn = view.powerOn;
   const offset = watch.lines.length;
-  view = watch.advance(action);
+  view = watch.advance(action, label);
   if (action.type === 'MOVE' || action.type === 'VENT_MOVE' || action.type === 'DOOR') sector.value = '';
   recent = watch.lines.slice(offset);
   observed ||= action.type === 'OBSERVE';
@@ -537,7 +543,7 @@ for (const button of controls.querySelectorAll<HTMLButtonElement>('button[data-k
   }
   button.onclick = () => {
     const action = commands.get(key);
-    if (action) dispatch(action);
+    if (action) dispatch(action, available.find(option => option.action === action)?.label);
   };
 }
 
@@ -805,7 +811,7 @@ function incident() {
   byId('highlights').replaceChildren();
   byId('review').hidden = false;
   report.showModal();
-  report.scrollTop = 0;
+  report.scrollTop = report.querySelector('.paper')!.scrollTop = 0;
   const highlights = byId('highlights');
   print(highlights, watch.lines.filter(e => e.category === 'Evidence' || e.category === 'Alerts'));
   if (!highlights.childElementCount) highlights.textContent = 'No transmissions recorded.';
@@ -941,6 +947,7 @@ function initialize(nextWatch: typeof watch) {
     byId('undo').hidden = !previous;
   }
   watch = nextWatch;
+  replay.clear();
   deck.reset();
   view = watch.view;
   seed.value = '';
