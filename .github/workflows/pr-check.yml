@@ -1,0 +1,25 @@
+name: PR Guardrails
+
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: pr-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guardrails:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Enforce ownership, doc limits, and zero-spend audit
+        run: >
+          node scripts/check-pr-guardrails.mjs
+          --branch "${{ github.head_ref }}"
+          --base "origin/${{ github.base_ref }}"
