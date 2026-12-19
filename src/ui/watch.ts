@@ -111,10 +111,10 @@ function changes(before: PlayerView, after: PlayerView) {
   return list;
 }
 
-function reading(view: PlayerView, command?: string, previous?: PlayerView) {
+function reading(view: PlayerView, command?: string, previous?: PlayerView, kind?: PlayerAction['type']) {
   const { pos, hp, maxHp } = view.player;
   return {
-    command, pos, hp, maxHp, doors: view.doors, visits: view.roomVisits,
+    command, kind, pos, hp, maxHp, doors: view.doors, visits: view.roomVisits,
     changes: previous ? changes(previous, view) : [],
     contacts: view.crew.flatMap(m => !m.isPlayer && m.inSight && m.pos ? [{ id: m.id, name: m.name, pos: m.pos }] : []),
     stamp: [
@@ -176,7 +176,7 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
     step(state, action);
     view = getPlayerView(state);
     environment = getEnvironmentView(state);
-    readings.set(view.turn, reading(view, label, previous));
+    readings.set(view.turn, reading(view, label, previous, action.type));
     appendLog(offset, previous.turn);
     return view;
   }

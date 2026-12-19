@@ -15,6 +15,7 @@ interface Diagram {
   nearby?: Set<string>;
   exits?: readonly Coord[];
   path?: readonly Coord[];
+  course?: { trail: Coord[][]; stops: Coord[] };
 }
 
 const ns = 'http://www.w3.org/2000/svg';
@@ -52,6 +53,16 @@ export function floor(svg: SVGSVGElement, data: Diagram) {
     out.append(shape('path', 'walk-base', { d }), shape('path', 'walk-line', { d }));
     out.append(shape('rect', 'walk-end', { x: target.x+.06, y: target.y+.06, width: .88, height: .88 }));
   }
+  if (data.course) {
+    const { trail, stops } = data.course;
+    if (trail.length) {
+      const d = trail.map(leg => 'M' + leg.map(center).join('L')).join('');
+      out.append(shape('path', 'walk-base', { d }), shape('path', 'course-line', { d }));
+    }
+    for (const p of unique(stops)) {
+      out.append(shape('rect', 'course-start', { x: p.x+.28, y: p.y+.28, width: .44, height: .44 }));
+    }
+  }
   out.append(shape('path', 'bulkhead', { d: walls.map(wall).join('') }));
   for (const door of station.doors) {
     const state = data.doors?.[door.id];
@@ -81,6 +92,11 @@ export function floor(svg: SVGSVGElement, data: Diagram) {
     out.append(shape('circle', 'contact', { cx: p.x+.5, cy: p.y+.5, r: .31 }));
   }
   svg.replaceChildren(out);
+  if (data.course) {
+    const { trail, stops } = data.course;
+    labelRooms(svg, rooms.map(r => r.id), [data.player, ...data.contacts, ...stops,
+      ...trail.flat(), ...(data.traces ?? [])], 'course-label');
+  }
 }
 
 // Place diamonds last so the player does not cover a discovery on the same tile.
@@ -100,16 +116,15 @@ export function plot(svg: SVGSVGElement, data: Diagram) {
   markTraces(svg, data.traces ?? []);
 }
 
-// Mark a claimed room, never a fictional tile. Keep labels off any row
-// that already contains a recorded person or intake.
-export function markClaims(svg: SVGSVGElement, ids: RoomId[], points: Coord[]) {
+// Keep labels off any row already occupied by a recorded person,
+// path, field marker or intake. Never place a person from a room name.
+function labelRooms(svg: SVGSVGElement, ids: RoomId[], points: Coord[], cls: string) {
   const occupied = [...points, ...station.vents.map(v => v.coord)];
   for (const r of station.rooms) {
     if (!ids.includes(r.id)) continue;
-    svg.querySelector('[data-zone="' + r.id + '"]')!.classList.add('claimed-room');
     for (let y = r.y1; y <= r.y2; y++) {
       if (occupied.some(p => p.y === y && p.x >= r.x1 && p.x <= r.x2)) continue;
-      const label = shape('text', 'claimed-label', {
+      const label = shape('text', cls, {
         x: (r.x1+r.x2+1)/2, y: y+.73, 'text-anchor': 'middle',
       });
       label.textContent = codes[r.id].toUpperCase();
@@ -117,4 +132,9 @@ export function markClaims(svg: SVGSVGElement, ids: RoomId[], points: Coord[]) {
       break;
     }
   }
+}
+
+export function markClaims(svg: SVGSVGElement, ids: RoomId[], points: Coord[]) {
+  for (const id of ids) svg.querySelector('[data-zone="' + id + '"]')?.classList.add('claimed-room');
+  labelRooms(svg, ids, points, 'claimed-label');
 }

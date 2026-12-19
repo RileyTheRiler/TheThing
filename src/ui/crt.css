@@ -1104,13 +1104,13 @@ body:has(#tutorial[open]) #expand-readings { display: none }
 #recon-lessons { grid-column: 1 / -1; border: 1px dashed var(--line) }
 #recon-lessons summary { cursor: pointer; font-weight: bold }
 #reconstruction footer { align-items: center; font-size: 13px; gap: 6px }
-@media (min-width: 925px) and (min-height: 481px) {
-  #recon-content:has(#recon-fix:not([hidden])) { grid-template-columns: repeat(2, minmax(0, 1fr)) 220px }
-  #recon-content:has(#recon-truth[hidden]):has(#recon-fix:not([hidden])) { grid-template-columns: minmax(0,1fr) 220px }
+@media (min-width: 925px) and (min-height: 601px) {
+  #recon-content:has(#recon-fix:not([hidden])) { grid-template-columns: repeat(2, minmax(0, 1fr)) var(--map-width, 220px) }
+  #recon-content:has(#recon-truth[hidden]):has(#recon-fix:not([hidden])) { grid-template-columns: minmax(0,1fr) var(--map-width, 220px) }
   #recon-fix { grid-column: -2 / -1; grid-row: 1; display: grid; padding: 10px }
   #recon-fix svg { width: 100% }
 }
-@media (max-width: 840px) and (min-height: 481px) {
+@media (max-width: 840px) and (min-height: 601px) {
   .recon-controls { gap: 5px; padding: 5px 7px }
   #recon-layers { flex-basis: 100% }
   #recon-layers button { flex: 1 }
@@ -1130,7 +1130,7 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   #recon-id, #reconstruction footer span { display: none }
   #reconstruction footer button { flex: 1 }
 }
-@media (max-height: 480px) and (min-width: 480px) {
+@media (max-height: 600px) and (min-width: 480px) {
   #reconstruction[open] {
     height: 98dvh; max-height: 98dvh;
     grid-template-columns: 165px minmax(0,1fr);

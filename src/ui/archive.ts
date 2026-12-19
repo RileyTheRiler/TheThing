@@ -42,6 +42,7 @@ export function saveTranscript(data: Archive) {
     if (reading) {
       text.push(reading.stamp, (reading.command ?? (turn === 0 ? 'Watch opened' : 'Tape resumed')) +
         ' · ' + reading.hp + '/' + reading.maxHp + ' HP');
+      if (reading.changes.length) text.push('  Same turn · ' + reading.changes.join(' · '));
       text.push(reading.contacts.length ? '  In sight' : '  No other crew in sight');
       for (const { name, pos } of reading.contacts) text.push('  ' + position(pos) + '  |  ' + name);
     } else text.push('Position not recorded on this tape');

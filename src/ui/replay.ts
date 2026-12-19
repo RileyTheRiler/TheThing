@@ -3,6 +3,7 @@ import { quickFilters } from './channels';
 import { floor, markTraces } from './diagram';
 import { station } from './station';
 import { labels } from './timeline';
+import { recordedPath, routeCaption, showOrder } from './watchplot';
 import { pad, position as coord, type Entry, type start } from './watch';
 
 export type Archive = NonNullable<ReturnType<typeof start>['reconstruction']>;
@@ -117,7 +118,7 @@ function paintLayer(panel: HTMLElement, title: string, lines: RecordLine[] | und
   panel.append(heading);
   if (!lines.length) {
     const empty = document.createElement('p');
-    empty.textContent = 'No entries recorded this turn.';
+    empty.textContent = go ? 'No entries in the event record.' : 'No entries in the public log.';
     panel.append(empty);
   }
   for (const line of lines) {
@@ -149,7 +150,8 @@ function paintLayer(panel: HTMLElement, title: string, lines: RecordLine[] | und
 
 // A location fix uses only the public end-of-turn reading. Never place
 // declassified actors at guessed positions or interpolate across a vent.
-function drawFix(figure: HTMLElement, archive: Archive, turn: number, visible: boolean) {
+function drawFix(figure: HTMLElement, archive: Archive, turn: number, visible: boolean,
+  route: ReturnType<typeof recordedPath> | undefined, markers: Coord[]) {
   const reading = archive.readings.get(turn);
   const plot = figure.querySelector('svg')!;
   const caption = figure.querySelector('figcaption')!;
@@ -159,7 +161,7 @@ function drawFix(figure: HTMLElement, archive: Archive, turn: number, visible: b
   figure.hidden = !visible || !reading;
   if (!visible || !reading) return;
   const { pos, command, contacts, hp, maxHp, visits, doors } = reading;
-  floor(plot, { player: pos, contacts: contacts.map(m => m.pos), visits, doors });
+  floor(plot, { player: pos, contacts: contacts.map(m => m.pos), visits, doors, course: route, traces: markers });
   // Give the smaller replay inset a full-tile fix and a heavier halo.
   function box(x: number, y: number, width: number, height: number, color: string) {
     const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
@@ -226,6 +228,7 @@ function chart(index: ReturnType<typeof indexArchive>, marks: HTMLElement, jump:
     if (!frame) continue;
     const known = layer === 'truth' ? [] : frame.known;
     const actual = layer === 'known' ? [] : frame.truth.filter(row => !row.summary);
+    if (!known.length && !actual.length) continue;
     const changes = actual.flatMap(row => row.change ? [row.change] : []);
     const lines = [...actual, ...known].filter(line => line.key);
     if (lines.length || changes.length) {
@@ -257,6 +260,7 @@ export function createReplay() {
   const next = panel.querySelector<HTMLButtonElement>('#recon-next')!;
   const content = panel.querySelector<HTMLElement>('#recon-content')!;
   const fix = panel.querySelector<HTMLElement>('#recon-fix')!;
+  const map = panel.querySelector<HTMLButtonElement>('#recon-map')!;
   const lessons = panel.querySelector<HTMLDetailsElement>('#recon-lessons')!;
   const jump = panel.querySelector<HTMLSelectElement>('#recon-jump')!;
   const marks = panel.querySelector<HTMLElement>('#recon-marks')!;
@@ -267,7 +271,9 @@ export function createReplay() {
   const incident = panel.querySelector('#recon-id')!;
   let archive: Archive | undefined;
   let index: ReturnType<typeof indexArchive> | undefined;
+  let keys: number[] = [];
   let turn = 0;
+  let expanded = false;
   let layer = 'both';
   const sync = quickFilters(panel.querySelector('#recon-layers')!, content, {
     both: 'Both', known: 'What you knew', truth: 'Ground truth',
@@ -280,7 +286,7 @@ export function createReplay() {
   // Offer the adjacent logged entries without backfilling the silent turn.
   function adjacent(panel: HTMLElement, side: 'known' | 'truth') {
     if (panel.hidden || !index || index.frames.get(turn)?.[side].length) return;
-    const turns = scope.value === 'key' ? index.keys : [...index.frames.keys()].sort((a,b) => a - b);
+    const turns = scope.value === 'key' ? keys : [...index.frames.keys()].sort((a,b) => a - b);
     const active = turns.filter(t => index!.frames.get(t)?.[side].length);
     const earlier = active.filter(t => t < turn).at(-1);
     const later = active.find(t => t > turn);
@@ -311,11 +317,26 @@ export function createReplay() {
     }
     prev.disabled = turn === 0;
     next.disabled = turn === end;
-    drawFix(fix, archive, turn, layer !== 'truth');
-    annotate(fix, frame?.markers ?? [], layer === 'both' ? frame?.truth ?? [] : []);
-    position.textContent = archive.readings.get(turn)?.stamp ?? 'Position not recorded on this tape';
+    const reading = archive.readings.get(turn);
+    const first = archive.readings.keys().next().value;
+    const visible = layer !== 'truth';
+    const route = visible && expanded && reading ? recordedPath(archive.readings, turn) : undefined;
+    map.hidden = !visible || first === undefined;
+    map.setAttribute('aria-expanded', String(!!route));
+    map.textContent = reading || first === undefined ? 'Map' : 'Map T' + pad(first) + ' →';
+    map.classList.toggle('resume', !reading);
+    map.title = reading ? (route ? 'Shrink watch map' : 'Expand watch map')
+      : 'Map from the first recorded position' + (first === undefined ? '' : ', turn ' + first);
+    map.setAttribute('aria-label', map.title);
+    fix.classList.toggle('expanded', !!route);
+    const markers = frame?.markers ?? [];
+    drawFix(fix, archive, turn, visible, route, markers);
+    annotate(fix, markers, layer === 'both' ? frame?.truth ?? [] : []);
+    if (route) routeCaption(fix.querySelector('figcaption')!, route, turn, go);
+    position.textContent = reading?.stamp ?? 'Position not recorded on this tape';
     sync(layer);
     paintLayer(known, 'What you knew', layer === 'truth' ? undefined : frame?.known ?? []);
+    showOrder(known, reading);
     paintLayer(truth, 'What actually happened', layer === 'known' ? undefined : frame?.truth ?? [], go);
     adjacent(known, 'known');
     adjacent(truth, 'truth');
@@ -328,30 +349,52 @@ export function createReplay() {
   function seek(value: number) {
     if (!index) return;
     slider.valueAsNumber = Math.max(0, Math.min(value, Number(slider.max)));
-    turn = scope.value === 'key' ? index.keys[slider.valueAsNumber]! : slider.valueAsNumber;
+    turn = scope.value === 'key' ? keys[slider.valueAsNumber]! : slider.valueAsNumber;
     draw();
   }
 
   function go(t: number) {
     if (!index) return;
     slider.focus({ preventScroll: true });
-    seek(scope.value === 'key' ? index.keys.indexOf(t) : t);
+    if (scope.value === 'key' && !keys.includes(t)) {
+      scope.value = 'all';
+      turn = t;
+      setScope();
+    } else seek(scope.value === 'key' ? keys.indexOf(t) : t);
   }
 
-  function setScope() {
+  function setScope(keepTurn = true) {
     if (!archive || !index) return;
+    // A silent conversion must not create a stop on the public track.
+    // Retain the selected turn for comparison even if it drops out of scope.
+    const { frames } = index;
+    const end = archive.report.turns;
+    const side = layer === 'known' ? 'known' : 'truth';
+    keys = layer === 'both' ? index.keys : index.keys.filter(t =>
+      t === 0 || t === end || frames.get(t)?.[side].some(row => row.key));
+    if (keepTurn && !keys.includes(turn)) scope.value = 'all';
     const key = scope.value === 'key';
-    const max = key ? index.keys.length - 1 : archive.report.turns;
+    const max = key ? keys.length - 1 : end;
     slider.max = String(max);
     panel.dataset.layer = layer;
-    chart(index, marks, jump, layer, key, max);
-    seek(key ? index.keys.findIndex(t => t >= turn) : turn);
+    chart({ frames, keys }, marks, jump, layer, key, max);
+    seek(key ? keys.findIndex(t => t >= turn) : turn);
   }
-  scope.onchange = setScope;
+  map.onclick = () => {
+    if (!archive || map.hidden) return;
+    if (archive.readings.has(turn)) {
+      expanded = !expanded;
+      draw();
+    } else {
+      expanded = true;
+      go(archive.readings.keys().next().value!);
+    }
+  };
+  scope.onchange = () => setScope(false);
   jump.onchange = () => {
     if (!index || !jump.value) return;
     const t = Number(jump.value);
-    seek(scope.value === 'key' ? index.keys.indexOf(t) : t);
+    seek(scope.value === 'key' ? keys.indexOf(t) : t);
   };
   slider.oninput = () => seek(slider.valueAsNumber);
   prev.onclick = () => seek(slider.valueAsNumber - 1);
@@ -363,12 +406,16 @@ export function createReplay() {
     };
     if (Object.hasOwn(steps, event.key)) {
       event.preventDefault();
+      if (event.target instanceof HTMLButtonElement && content.contains(event.target)) {
+        slider.focus({ preventScroll: true });
+      }
       seek(steps[event.key]!);
     }
   };
 
   function clear() {
     archive = index = undefined;
+    keys = [];
     turn = 0;
     incident.textContent = stamp.textContent = position.textContent = '';
     marks.replaceChildren();
@@ -376,7 +423,15 @@ export function createReplay() {
     delete panel.dataset.layer;
     known.replaceChildren();
     truth.replaceChildren();
+    expanded = false;
+    map.hidden = true;
+    map.classList.remove('resume');
+    map.setAttribute('aria-expanded', 'false');
+    map.removeAttribute('aria-label');
+    map.title = '';
+    map.textContent = 'Map';
     fix.hidden = true;
+    fix.classList.remove('expanded');
     fix.querySelector('svg')!.classList.remove('shared');
     fix.querySelector('svg')!.replaceChildren();
     fix.querySelector('figcaption')!.replaceChildren();
@@ -395,6 +450,7 @@ export function createReplay() {
     scope.value = index.keys.includes(focusTurn) ? 'key' : 'all';
     panel.querySelector('[data-close]')!.textContent = fromRecord ? 'Back to record' : 'Back to report';
     layer = 'both';
+    expanded = false;
     turn = focusTurn;
     setScope();
     panel.showModal();

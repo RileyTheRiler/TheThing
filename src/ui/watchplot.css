@@ -1,0 +1,78 @@
+/* The recorder is separate from the station log. Map expansion stays
+   inside the same scrollable paper, below the turn controls. */
+#recon-map {
+  flex: none; margin-left: auto; min-width: 64px; padding-inline: 7px; white-space: nowrap;
+}
+#recon-map:not(.resume)::after { content: ' +' }
+#recon-map[aria-expanded=true]::after { content: ' −' }
+#recon-map[aria-expanded=true] { border-color: var(--bright); background: var(--fill) }
+#recon-map[aria-expanded=true]:is(:hover, :focus-visible) { background: var(--ink); color: var(--bg) }
+#recon-content .recon-order {
+  font-size: 13px; border-left: 3px solid #9addf5; background: #082029; color: #bdeaeb;
+}
+#recon-content .recon-order b { color: #adf3ff }
+#recon-content .recon-order + p { font-size: 13px; color: var(--dim) }
+
+#recon-content { container-type: size }
+#recon-fix.expanded {
+  display: grid; align-items: start; grid-column: 1 / -1; grid-row: 1;
+  grid-template-columns: min(46%, 100cqh - 24px, 386px) minmax(0,1fr);
+  gap: 16px; border-style: solid;
+}
+#recon-fix.expanded svg { width: 100% }
+#recon-fix.expanded figcaption { font-size: 14px }
+#recon-fix.expanded figcaption > b { font-size: 14px }
+#recon-fix .course-line, #recon-fix .walk-base { stroke-linecap: round }
+#recon-fix .course-line { stroke: #89dffa; stroke-width: .16 }
+#recon-fix .course-start { stroke: #89dffa; fill: var(--bg); stroke-width: .1 }
+#recon-fix .course-label {
+  font: bold .68px monospace; fill: var(--bright); stroke: var(--bg); stroke-width: .16;
+  paint-order: stroke; letter-spacing: .035px;
+}
+.route-key {
+  margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line);
+}
+.route-key strong { font-size: 13px; color: #9addf5; font-weight: normal }
+.route-key .walked::before { content: '━━ ' }
+.route-key small { display: block; margin-top: 4px; color: var(--ink); font-size: 12px; white-space: pre-wrap }
+.route-links { display: flex; gap: 6px; margin: 0 0 8px; flex-wrap: wrap }
+.route-links button { font-size: 13px; min-width: 100px; padding-inline: 6px }
+@media (min-width: 925px) and (min-height: 601px) {
+  #reconstruction[open] { width: min(96vw, 1280px); height: min(94dvh, 880px) }
+  #recon-content:has(#recon-fix.expanded) { --map-width: min(37%, 440px) }
+  #recon-fix.expanded { grid-column: -2 / -1; grid-template-columns: minmax(0, 1fr); gap: 12px }
+  #recon-fix.expanded svg { width: min(100%, 100cqh - 80px); justify-self: center }
+  #recon-fix.expanded figcaption { font-size: 13px }
+  .route-key { margin-top: 6px; padding-top: 6px }
+}
+@media (max-width: 780px), (max-height: 600px) {
+  #recon-fix.expanded { gap: 10px }
+  #recon-fix.expanded figcaption { font-size: 13px }
+  .route-links button { min-width: 0; flex: auto; min-height: 44px }
+}
+@media (max-height: 600px) and (min-width: 480px) {
+  #recon-fix.expanded { grid-template-columns: min(46%, 100cqh - 22px, 310px) minmax(0,1fr) }
+  #recon-fix.expanded figcaption { font-size: 12px }
+  .route-key { padding-top: 4px; margin-top: 6px }
+}
+@media (max-width: 540px) and (min-height: 601px), (max-width: 479px) {
+  #recon-fix.expanded { grid-template-columns: minmax(0,1fr) }
+  #recon-fix.expanded svg { width: min(100%, 100cqh - 18px, 38dvh); justify-self: center }
+  .route-key { padding-top: 6px; margin-top: 7px }
+}
+@media (max-width: 479px) and (max-height: 600px) {
+  #reconstruction-title, .recon-controls, .recon-transport, #recon-stamp, #reconstruction footer {
+    padding-block: 3px; gap: 3px;
+  }
+  #recon-content { padding: 4px }
+}
+@media (max-height: 360px) and (min-width: 480px) {
+  /* Share the 44px transport row. Leave room for all three layer keys. */
+  #recon-stamp { position: relative; font-size: 11px }
+  #recon-map { position: absolute; bottom: calc(100% + 3px); right: 6px }
+  .recon-transport:has(+ #recon-stamp #recon-map:not([hidden])) { padding-right: 76px }
+  .recon-transport:has(+ #recon-stamp #recon-map.resume:not([hidden])) { padding-right: 94px }
+}
+@container (max-height: 280px) {
+  #recon-fix .course-label { font-size: .95px }
+}

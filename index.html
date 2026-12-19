@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/src/ui/briefing.css">
   <link rel="stylesheet" href="/src/ui/library.css">
   <link rel="stylesheet" href="/src/ui/personnel.css">
+  <link rel="stylesheet" href="/src/ui/watchplot.css">
   <link rel="stylesheet" href="/src/ui/survey.css">
   <link rel="stylesheet" href="/src/ui/notes.css">
   <link rel="stylesheet" href="/src/ui/console.css">
@@ -268,7 +269,7 @@
       <p>Use Plan <kbd>Z</kbd> to find the Generator, Storage and Radio Room. Check equipment in person. T marks the last reading. A dash means no reading.</p>
       <p>A rescue call is final. Restrain every surviving Thing before landing. A blizzard can delay the helicopter.</p>
       <h3>After the watch</h3>
-      <p>Open Incident reconstruction to compare your log with the declassified report. The map covers only the turns you played since starting or loading.</p>
+      <p>Open Incident reconstruction to compare your log with the declassified report. Expand Map to follow recorded steps and jump between positions. Coverage starts when you begin or load a watch.</p>
     </div>
   </div>
   <footer><button id="brief">Field manual</button><button data-close autofocus>Resume</button></footer>
@@ -516,6 +517,7 @@
   </div>
   <div id="recon-stamp" role="status" aria-atomic="true">
     <b id="recon-turn"></b><span id="recon-position"></span>
+    <button type="button" id="recon-map" aria-controls="recon-fix" aria-expanded="false" hidden>Map</button>
   </div>
   <div id="recon-content" tabindex="0" role="region" aria-label="Turn records">
     <section id="recon-known" aria-label="What you knew"></section>
