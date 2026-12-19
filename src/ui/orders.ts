@@ -9,7 +9,7 @@ interface Desk {
 
 // Never turn an absence of power into a diagnosis. A gauge is an in-person
 // reading, stamped even when it has gone stale. Only offer bound commands.
-function outage({ view, commands }: Desk) {
+function outage({ view, commands, selected }: Desk) {
   const { readings, carryingFuel } = view.station;
   const { fuel, fuelDrums } = readings;
   if (commands.has('r')) return '[R] Attempt restart.';
@@ -19,7 +19,7 @@ function outage({ view, commands }: Desk) {
     const drums = fuelDrums?.value === 0 ? 'No drums at T' + pad(fuelDrums.turn) + '.' : '[Z] Find Storage.';
     return 'Tank empty at T' + pad(fuel.turn) + '. ' + drums;
   }
-  return '[Z] Find the Generator and check the tank.';
+  return selected?.exposed ? '[Z] Generator.' : '[Z] Find the Generator and check the tank.';
 }
 
 export function bulletin(desk: Desk) {
@@ -42,7 +42,10 @@ export function bulletin(desk: Desk) {
   }
   if (can('u')) tasks.push('[U] Refuel the generator.');
   if (can('f')) tasks.push('[F] Collect a fuel drum.');
-  if (!view.powerOn) tasks.push((view.stationTemp + '°C. ' + outage(desk)).trim());
+  if (!view.powerOn) {
+    const status = selected?.exposed ? '' : view.stationTemp + '°C. ';
+    tasks.push((status + outage(desk)).trim());
+  }
   if (can('p')) tasks.push('[P] Repair the radio.');
   if (can('k')) tasks.push('[K] Call rescue. Restrain all Things before landing.');
   if (!tasks.length && selected) {
