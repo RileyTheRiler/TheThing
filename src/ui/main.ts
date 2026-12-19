@@ -14,6 +14,7 @@ import { createNotebook } from './notebook';
 import { createPlan } from './plan';
 import { chart, createNavigator, type Walk, type Goal } from './navigation';
 import { createDeck } from './deck';
+import { createDisplay } from './display';
 import { createSurvey } from './survey';
 import { portrait } from './cast';
 import { station } from './station';
@@ -84,22 +85,10 @@ const input = (id: string) => byId(id) as HTMLInputElement;
 const notes = byId('notes') as HTMLTextAreaElement;
 const flag = input('flag');
 const pick = byId('pick') as HTMLButtonElement;
-const deck = createDeck(byId('deck') as HTMLCanvasElement, byId('display'), openFile, key => buttons.get(key)?.click(),
-  blocked, pos => survey.show(pos));
-const layout = byId('layout');
-const canSplit = matchMedia('(min-width: 761px) and (min-height: 481px)');
-let split = false;
-function syncLayout() {
-  // Keep the preference through rotations. A narrow screen needs the
-  // map, crew and log tabs regardless of the last desktop setting.
-  layout.hidden = !canSplit.matches;
-  document.body.classList.toggle('split', split && canSplit.matches);
-  layout.setAttribute('aria-pressed', String(split));
-  layout.textContent = split ? 'Wide view' : 'Split view';
-}
-layout.onclick = () => { split = !split; syncLayout(); };
-canSplit.addEventListener('change', syncLayout);
-syncLayout();
+const display = createDisplay(() => deck.select(target.value));
+const deck = createDeck(byId('deck') as HTMLCanvasElement, byId('display'), {
+  display, open: openFile, move: key => buttons.get(key)?.click(), bump: blocked, inspect: pos => survey.show(pos),
+});
 const trace = byId('trace');
 const locate = byId('locate') as HTMLButtonElement;
 const follow = byId('return-player');
@@ -858,13 +847,6 @@ document.addEventListener('keydown', event => {
   }
 });
 
-byId('theme').onclick = () => {
-  const amber = document.body.classList.toggle('amber');
-  byId('theme').setAttribute('aria-pressed', String(amber));
-  show('theme', amber ? 'Green' : 'Amber');
-  deck.select(target.value);
-};
-
 const views = document.querySelectorAll<HTMLButtonElement>('[data-view]');
 for (const tab of views) {
   tab.onclick = () => {
@@ -1134,6 +1116,7 @@ let foley: ReturnType<typeof createFoley> | undefined;
 const sound = input('sound');
 const enabled = input('soundtrack');
 const volume = input('volume');
+enabled.checked = sound.checked = false;
 sound.disabled = enabled.disabled = volume.disabled = !window.AudioContext;
 
 function syncScore() {
@@ -1188,7 +1171,6 @@ volume.oninput = () => {
 };
 document.addEventListener('visibilitychange', mix);
 byId('display').addEventListener('click', () => foley?.relay());
-input('plain').onchange = () => document.body.classList.toggle('plain', input('plain').checked);
 
 let previous: ReturnType<typeof start> | undefined;
 function rememberSelection() {

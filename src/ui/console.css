@@ -157,8 +157,14 @@ body:not(.split,.plain) .explore {
     & header { gap: 2px }
     & #grid { width: min(94%, clamp(245px, 100dvh - 543px, 350px)); min-width: 0; padding-block: 9px 4px }
     & #grid div::before { font-size: max(7.5px, 2.7cqw) }
+    /* Missing or loading graphics leave the first track empty. Keep the
+       room stamp out of that zero-width slot even during a cold start. */
     & .deck-head #overview { grid-column: 2 }
-    & .deck-head:has(#display[hidden]) { grid-template-columns: 0 auto minmax(0, 1fr) auto }
+    & .deck-head:has(#display[hidden]) {
+      grid-template-columns: 0 auto minmax(0, 1fr) auto;
+      & #location { grid-column: 3 }
+      & #vitals { grid-column: 4 }
+    }
     & #location { text-align: left }
     & .scan { padding: 1px 3px; flex-wrap: nowrap; font-size: 11px; gap: 4px }
     & #scan { flex: 1; order: 0 }
@@ -167,6 +173,8 @@ body:not(.split,.plain) .explore {
     & .legend { margin-block: 1px }
   }
 }
+/* On tall phones both maps keep the same inactive rows below live
+   commands. Switching from the CRT after loading should not add buttons. */
 @media (max-width: 760px) and (min-height: 775px) {
   body:not(:has(#tutorial[open])) main:has(.map:not(.explore)) {
     & .map .deck-head { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 1px 5px; padding: 2px 4px }
@@ -182,8 +190,6 @@ body:not(.split,.plain) .explore {
     & .receiver-copy :is(#turn-log,#ack) { padding-inline: 3px; font-size: 11px; margin-inline: 2px }
     & #controls { grid-column: 1 / -1; padding: 3px; gap: 4px }
     & #console:has(#sample:not([hidden])) .receiver-copy { order: 1 }
-    & #controls .row > :disabled:not([data-key=c]),
-    & #controls .row:not(:first-child):not(:has(:enabled)) { display: none }
   }
 }
 @media (min-width: 568px) and (max-width: 760px) and (max-height: 480px) {

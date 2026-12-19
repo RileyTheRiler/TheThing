@@ -33,7 +33,9 @@
 #station-menu .switches label { display: flex; align-items: center; min-height: 44px; gap: 6px; cursor: pointer }
 #station-menu .switches input { cursor: pointer }
 #station-menu .sound-mix { font-size: inherit; margin-bottom: 14px }
-#guidance-mode { margin-left: auto }
+#guidance-mode, #contrast { margin-left: auto }
+#station-menu label:has(#remember-display) { border-top: 1px dashed var(--line) }
+#station-menu #display-status { margin-top: 0 }
 #station-menu :is(#undo,#tutorial-replay) { width: 100% }
 #undo { margin-top: 8px }
 #station-menu :is(button,select,#volume), #guide button { min-height: 44px }

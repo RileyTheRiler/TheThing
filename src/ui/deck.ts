@@ -48,8 +48,16 @@ function deckContext(canvas: HTMLCanvasElement) {
   try { return canvas.getContext('2d'); } catch { return null; }
 }
 
-export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open: (id: CrewId) => void,
-  move: (key: string) => void, bump: (reason: string) => void, inspect: (pos: Coord) => void) {
+interface DeckControls {
+  display: { overhead: boolean; setOverhead(active: boolean): void };
+  open(id: CrewId): void;
+  move(key: string): void;
+  bump(reason: string): void;
+  inspect(pos: Coord): void;
+}
+
+export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, controls: DeckControls) {
+  const { open, move, bump, inspect } = controls;
   const ctx = deckContext(canvas);
   const panel = canvas.closest('section')!;
   // One neighbouring tile plus space for the tallest stride above it.
@@ -171,9 +179,12 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       visit(i-4*sprites.width); visit(i+4*sprites.width);
     }
     sprite.putImageData(pixels,0,0);
-    display(true);
+    display(controls.display.overhead);
     new ResizeObserver(resize).observe(canvas);
-    toggle.onclick = () => display(canvas.hidden);
+    toggle.onclick = () => {
+      display(canvas.hidden);
+      controls.display.setOverhead(!canvas.hidden);
+    };
     toggle.hidden = false;
     canvas.addEventListener('contextlost', () => {
       toggle.hidden = true;
@@ -401,12 +412,16 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       if (!frame) draw(1);
     },
     focus(id: string, point?: Coord, next?: Bearing) {
-      if (sector === id && point === reference && next === bearing) return;
+      const changed = sector !== id || point !== reference;
+      if (!changed && next === bearing) return;
       bearing = next;
       clearHover();
       sector = id;
       reference = point;
-      if (!frame) draw(1);
+      // A camera cut has no continuous stride. Land on the new positions
+      // and rebuild their hit areas now, keeping light and signal decay.
+      if (changed && frame) before = [];
+      if (changed || !frame) draw(frame ? progress : 1);
     },
     update(living: CrewDossier[], pos: Coord, snapshot: Field, fresh: readonly Entry[]) {
       switched = !!crew.length && field.view.powerOn !== snapshot.view.powerOn;

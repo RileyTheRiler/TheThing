@@ -232,6 +232,9 @@
       <section>
         <h3>Receiver</h3>
         <label><input type="checkbox" id="plain"> Clear screen / reduce motion</label>
+        <label>Contrast <select id="contrast">
+          <option value="auto">System</option><option value="regular">Standard</option><option value="high">High</option>
+        </select></label>
         <div class="sound-mix">
           <label><input type="checkbox" id="sound"> Cues &amp; ambience</label>
           <label><input type="checkbox" id="soundtrack"> Music</label>
@@ -239,6 +242,8 @@
             <output id="gain-readout" for="volume" aria-hidden="true">55%</output>
           </label>
         </div>
+        <label><input type="checkbox" id="remember-display" aria-describedby="display-status"> Remember display &amp; volume</label>
+        <p id="display-status" role="status">Keeps color, map, layout, motion, contrast and volume here. Sound starts off.</p>
       </section>
       <section>
         <h3>Tutorial</h3>

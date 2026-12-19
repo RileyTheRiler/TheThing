@@ -61,6 +61,7 @@
   display: flex; align-items: center; justify-content: space-between; width: 100%; text-align: left;
   padding: 8px 5px; border: 0; border-bottom: 1px dashed var(--line); gap: 12px;
 }
+#plan-contents button:is(:hover, :focus-visible, :active) b { color: inherit }
 #plan-contents span { text-align: right; font-size: 12px }
 #plan-contents span::after { content: ' ↗' }
 #plan-contents [data-sighting=last] b::before { content: '○ ' }
@@ -136,3 +137,11 @@
   #plan-inset .plan-key { grid-template-columns: 1fr; gap: 1px }
 }
 .split #plan-inset .plan-key { grid-template-columns: 1fr; gap: 1px }
+
+/* Preserve the plotted marks on their dark chart, as with the canvas.
+   Controls and text around it still use the system palette. */
+@media (forced-colors: active) {
+  svg.diagram, .wire-assembly { forced-color-adjust: none }
+  #plan-rooms button[aria-pressed=true] span { text-decoration: underline }
+  #plan-rooms button:focus-visible { outline-color: Highlight }
+}
