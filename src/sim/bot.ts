@@ -2,16 +2,28 @@ import { createGame, getCrewInSameRoom, getLivingCrew, step } from './engine';
 import { checkBreathVapor } from './forensics';
 import { getAvailableActions, rescueCallDeadline, type EndDetail } from './gameloop';
 import { SeededRng } from './rng';
-import { canStep, nextStep, pathDistance, type DoorState } from './environment';
+import {
+  canStep,
+  getDoorActions,
+  isBesideDoor,
+  nextStep,
+  pathDistance,
+  type DoorAction,
+  type DoorState,
+  type PlayerAction,
+} from './environment';
 import { SOLO_RESTRAIN_EVIDENCE } from './social';
 import { getPlayerView, type CrewDossier, type PlayerView } from './perception';
 import {
+  DIR_DELTAS,
   directionToward,
+  DOOR_BY_ID,
   getLocalTemperature,
   getRoomCenter,
   getRoomIdAt,
   getVentAt,
   inSameRoomOrAdjacent,
+  isWalkable,
   VENT_BY_ID,
 } from './map';
 import type { Action, Coord, CrewMember, EndReason, RoomId, SimConfig, SimState } from './types';
@@ -75,6 +87,13 @@ export interface BotOptions {
    * PlayerView, from its own RNG stream (the game's RNG is never touched).
    */
   random?: boolean;
+  /**
+   * Environmental Forensics: also follow other people's fresh footprints when there
+   * are no other leads. Off by default: chasing every set of prints walks the bot
+   * into isolation (classic / fair 272 -> 235 wins per 1,000 in A/B runs). Fresh
+   * evidence leads (vent grates, tool marks, blood) are always on for the fair bot.
+   */
+  trails?: boolean;
 }
 
 /** Seed salt for the random bot's private RNG stream. */
@@ -347,8 +366,85 @@ export function chooseFairBotAction(view: PlayerView, options: BotOptions = {}):
     return moveActionToward(view.doors, me, leads[0]!.lastSeen!.pos);
   }
 
+  // No crew leads: follow fresh physical traces before falling back to the patrol.
+  const trace = traceLead(view, options.trails === true);
+  if (trace) return moveActionToward(view.doors, me, trace);
+
   // No leads: patrol to the room MacReady has gone longest without checking.
   return moveActionToward(view.doors, me, getRoomCenter(patrolRoom(view)));
+}
+
+/** Evidence this fresh (turns since it was left) is worth a detour. */
+const EVIDENCE_LEAD_AGE = 6;
+/** Someone else's tracks this fresh are worth following. */
+const TRACK_LEAD_AGE = 2;
+
+/**
+ * Environmental Forensics: where fresh physical traces point, from the PlayerView only.
+ * 1. Found evidence of something happening (a vent grate pushed ajar, tool marks,
+ *    fresh blood) in a room MacReady has not set foot in since: go and look.
+ * 2. With `followTracks`, someone else's fresh tracks in sight: go to where they
+ *    lead (one step past the freshest print, along its heading).
+ * Returns null when nothing fresh is in view, or MacReady already stands on it.
+ */
+export function traceLead(view: PlayerView, followTracks = false): Coord | null {
+  const me = view.player;
+  const evidence = view.evidence
+    .filter((e) => e.kind === 'VENT_DISTURBED' || e.kind === 'TAMPERING' || e.kind === 'BLOOD')
+    .filter((e) => view.turn - e.turn <= EVIDENCE_LEAD_AGE && !(e.x === me.pos.x && e.y === me.pos.y))
+    .filter((e) => {
+      const room = getRoomIdAt(e);
+      if (room === null) return !e.visibleNow;
+      return room !== me.room && (view.roomVisits[room] ?? -1) < e.turn;
+    })
+    .sort((a, b) => b.turn - a.turn || walkDistance(view.doors, me.pos, a) - walkDistance(view.doors, me.pos, b))[0];
+  if (evidence) return { x: evidence.x, y: evidence.y };
+  if (!followTracks) return null;
+
+  const track = view.tracks
+    .filter((t) => !t.mine && t.age <= TRACK_LEAD_AGE && !(t.x === me.pos.x && t.y === me.pos.y))
+    .sort((a, b) => a.age - b.age || walkDistance(view.doors, me.pos, a) - walkDistance(view.doors, me.pos, b))[0];
+  if (!track) return null;
+  const d = DIR_DELTAS[track.dir];
+  const ahead = { x: track.x + d.x, y: track.y + d.y };
+  const target = canStep(view.doors, track, track.dir) && isWalkable(ahead) ? ahead : { x: track.x, y: track.y };
+  return target.x === me.pos.x && target.y === me.pos.y ? null : target;
+}
+
+/** MacReady at or below this HP shuts doors on an exposed Thing rather than meet it. */
+const LOCK_DOOR_HP = 1;
+/** Only lock against a Thing this close (walking steps to MacReady). */
+const LOCK_DOOR_RANGE = 6;
+
+/**
+ * Door tactics for the fair bot, from the PlayerView only: badly hurt, beside a door,
+ * with an exposed Thing in sight on the far side whose shortest way to him runs
+ * through that door, MacReady locks it. The Thing must spend a turn smashing it.
+ * Never against a restrained or unexposed crew member, and never a door already broken.
+ */
+export function chooseFairBotDoorAction(view: PlayerView): DoorAction | null {
+  const me = view.player;
+  if (view.ended || me.hp > LOCK_DOOR_HP) return null;
+  const threats = view.crew.filter((c) => !c.isPlayer && c.alive && c.exposed && c.inSight && !c.inReach && c.pos);
+  if (threats.length === 0) return null;
+  for (const option of getDoorActions(view)) {
+    if (option.action.op !== 'LOCK') continue;
+    const door = DOOR_BY_ID[option.action.doorId];
+    if (!door || !isBesideDoor(me.pos, door)) continue;
+    const far = door.a.x === me.pos.x && door.a.y === me.pos.y ? door.b : door.a;
+    for (const t of threats) {
+      const toMe = pathDistance(view.doors, t.pos!, me.pos);
+      if (toMe > LOCK_DOOR_RANGE) continue;
+      // The door lies on a shortest walk from the Thing to MacReady.
+      if (pathDistance(view.doors, t.pos!, far) + 1 === toMe) return option.action;
+    }
+  }
+  return null;
+}
+
+/** The fair bot's full move: door tactics first, then `chooseFairBotAction`. */
+export function chooseFairBotStep(view: PlayerView, options: BotOptions = {}): PlayerAction {
+  return chooseFairBotDoorAction(view) ?? chooseFairBotAction(view, options);
 }
 
 /** A HUMAN verdict this recent makes someone a trusted buddy. */
@@ -480,10 +576,10 @@ export function runBotGame(
     if (iterations > hardGuard) {
       throw new Error(`Infinite loop detected on seed ${seed} at turn ${state.turn}`);
     }
-    const action = botRng
+    const action: PlayerAction = botRng
       ? chooseRandomBotAction(getPlayerView(state), botRng)
       : options.fair
-        ? chooseFairBotAction(getPlayerView(state), options)
+        ? chooseFairBotStep(getPlayerView(state), options)
         : chooseBotAction(state, options);
     step(state, action);
   }

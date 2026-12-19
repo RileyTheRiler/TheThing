@@ -10,6 +10,7 @@ import {
   applyObserveForensics,
   createEmptyForensics,
   interrogate,
+  recordPhysicalClues,
   recordWhereabouts,
 } from './forensics';
 import { createEmptyPerception, perceiveTurn } from './perception';
@@ -790,6 +791,11 @@ export function step(state: SimState, action: PlayerAction): SimState {
   }
   const firstNewEvent = state.events.length;
   runTurn(state, action);
+  // Environment: tampering marks, expiry, evidence MacReady can now see (RNG-free).
+  updateEnvironment(state, firstNewEvent);
+  // Environmental Forensics: physical traces MacReady watched crew leave (RNG-free).
+  // Before the hive and social passes so they see any PHYSICAL contradiction it raises.
+  recordPhysicalClues(state);
   // 5. Social dynamics: trust, restraints, mutiny (RNG-free).
   // Hive memory: what the Things have learned this turn (RNG-free).
   updateHive(state, firstNewEvent);
@@ -797,8 +803,6 @@ export function step(state: SimState, action: PlayerAction): SimState {
     updateSocial(state, firstNewEvent);
     finalizeIfEnded(state);
   }
-  // Environment: tampering marks, expiry, evidence MacReady can now see (RNG-free).
-  updateEnvironment(state, firstNewEvent);
   // 6. Project the turn into what MacReady could perceive (RNG-free).
   perceiveTurn(state, firstNewEvent);
   return state;

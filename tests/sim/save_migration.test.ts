@@ -22,8 +22,8 @@ import {
 } from '../../src/sim';
 
 /**
- * Milestones 6–10 + Environmental Simulation save coverage: every older schema (v1–v7)
- * migrates into a playable v8 game, and current saves round-trip exactly, mid-game and after both helicopter endings.
+ * Milestones 6–10 + Environmental Simulation + Environmental Forensics save coverage:
+ * every older schema (v1–v8) migrates into a playable v9 game, and current saves round-trip exactly, mid-game and after both helicopter endings.
  */
 
 const BOT: BotOptions = { fair: true, social: true, rescue: true };
@@ -57,6 +57,10 @@ function downgrade(state: SimState, version: number): string {
   const env = JSON.parse(serializeState(state)) as Env;
   env.version = version;
   const st = env.state;
+  if (version < 9) {
+    delete st.forensics.physical;
+    st.forensics.contradictions = st.forensics.contradictions.filter((c: { kind: string }) => c.kind !== 'PHYSICAL');
+  }
   if (version < 8) delete st.environment;
   if (version < 7 && st.perception) delete st.perception.deathReports;
   if (version < 6) {
@@ -83,7 +87,16 @@ function rejectPath(json: string): string {
   throw new Error('save was accepted');
 }
 
-describe('Save migration v1–v7 → v8', () => {
+/** Forensics as a pre-v9 save holds it: no physical clues or PHYSICAL contradictions. */
+function preV9Forensics(s: SimState): SimState['forensics'] {
+  return {
+    ...s.forensics,
+    contradictions: s.forensics.contradictions.filter((c) => c.kind !== 'PHYSICAL'),
+    physical: [],
+  };
+}
+
+describe('Save migration v1–v8 → v9', () => {
   // Turn 40 is past the first storm change (turn 14–24) for every seed.
   const original = midGame(40);
 
@@ -93,16 +106,18 @@ describe('Save migration v1–v7 → v8', () => {
     expect(original.station.stormChangeTurn).toBeGreaterThan(40);
   });
 
-  for (const version of [1, 2, 3, 4, 5, 6, 7]) {
+  for (const version of [1, 2, 3, 4, 5, 6, 7, 8]) {
     describe(`v${version}`, () => {
       const json = downgrade(original, version);
 
       it('loads, keeps the core simulation, and defaults only what the version lacked', () => {
         const migrated = deserializeState(json);
         // Core simulation state is identical.
-        for (const key of ['seed', 'rngState', 'turn', 'maxTurns', 'powerOn', 'stationTemp', 'crew', 'crewOrder', 'bloodTest', 'forensics', 'events', 'ended', 'endReason'] as const) {
+        for (const key of ['seed', 'rngState', 'turn', 'maxTurns', 'powerOn', 'stationTemp', 'crew', 'crewOrder', 'bloodTest', 'events', 'ended', 'endReason'] as const) {
           expect(migrated[key]).toEqual(original[key]);
         }
+        // Pre-v9: forensics load whole, with no physical clues yet.
+        expect(migrated.forensics).toEqual(preV9Forensics(original));
         // Older layers survive; newer ones get their defaults.
         if (version >= 2) {
           expect({ ...migrated.perception, readings: null, deathReports: null }).toEqual({
@@ -119,7 +134,7 @@ describe('Save migration v1–v7 → v8', () => {
         if (version < 6) expect(migrated.endDetail).toBeNull();
         if (version < 6) expect(migrated.station.rescueEta).toBeNull();
         // Pre-v8: every door closed, no prints or evidence yet.
-        expect(migrated.environment).toEqual(createEnvironment());
+        expect(migrated.environment).toEqual(version >= 8 ? original.environment : createEnvironment());
         // Death reports are rebuilt blind: same victims, turns and body locations, no named finders.
         if (version >= 7) {
           expect(migrated.perception.deathReports).toEqual(original.perception.deathReports);
@@ -153,11 +168,11 @@ describe('Save migration v1–v7 → v8', () => {
         }
       });
 
-      it('re-saves as v8, round-trips exactly, and plays on deterministically to an ending', () => {
+      it('re-saves as v9, round-trips exactly, and plays on deterministically to an ending', () => {
         const migrated = deserializeState(json);
         const resaved = serializeState(migrated);
         expect(JSON.parse(resaved).version).toBe(SAVE_SCHEMA_VERSION);
-        expect(SAVE_SCHEMA_VERSION).toBe(8);
+        expect(SAVE_SCHEMA_VERSION).toBe(9);
         expect(deserializeState(resaved)).toEqual(migrated);
 
         const a = playOut(deserializeState(json));
@@ -180,8 +195,31 @@ describe('Save migration v1–v7 → v8', () => {
     expect(deserializeState(downgrade(fresh, 4)).station).toEqual(fresh.station);
   });
 
-  it('rejects versions outside v1–v8', () => {
-    for (const version of [0, 9]) {
+  it('the v9 fixture itself round-trips its physical clues exactly', () => {
+    const copy = deserializeState(serializeState(original));
+    expect(copy.forensics).toEqual(original.forensics);
+    expect(serializeState(copy)).toBe(serializeState(original));
+  });
+
+  it('v9 requires forensics.physical and rejects corrupted clues', () => {
+    const good = JSON.parse(serializeState(original)) as Env;
+    const bad = (mutate: (st: Record<string, any>) => void): string => {
+      const env = structuredClone(good);
+      mutate(env.state);
+      return rejectPath(JSON.stringify(env));
+    };
+    const clue = { turn: 3, crewId: 'childs', room: 'lab', kind: 'VENT_EXIT', placedTurn: 3, placedRoom: 'lab', evidenceId: 1, detail: 'x' };
+    expect(bad((st) => delete st.forensics.physical)).toBe('$.state.forensics.physical');
+    expect(bad((st) => (st.forensics.physical = [{ ...clue, kind: 'FINGERPRINT' }]))).toBe('$.state.forensics.physical[0].kind');
+    expect(bad((st) => (st.forensics.physical = [{ ...clue, crewId: 'windows' }]))).toBe('$.state.forensics.physical[0].crewId');
+    expect(bad((st) => (st.forensics.physical = [{ ...clue, placedRoom: 'attic' }]))).toBe('$.state.forensics.physical[0].placedRoom');
+    expect(bad((st) => (st.forensics.contradictions = [{ turn: 1, kind: 'HUNCH', aboutTurn: 0, crewIds: ['childs'], message: '' }]))).toBe(
+      '$.state.forensics.contradictions[0].kind',
+    );
+  });
+
+  it('rejects versions outside v1–v9', () => {
+    for (const version of [0, 10]) {
       const env = JSON.parse(serializeState(original)) as Env;
       env.version = version;
       expect(rejectPath(JSON.stringify(env))).toContain('version');
