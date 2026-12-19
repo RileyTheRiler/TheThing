@@ -9,19 +9,19 @@
 - Balance changes must update `PINNED_WINS` in `tests/sim/monte_carlo.test.ts` and this table together:
 ```text
 batch                                  win%  avgT  p50  p90   dead  assim  frozen  tied  heli+/- stall
-classic / baseline                    26.5%  27.6   26   46  42.6%  11.7%   19.2%  0.0%      0/0     0
-classic / forensics                   22.9%  27.9   26   50  39.6%  22.6%   14.9%  0.0%      0/0     0
-classic / fair                        23.4%  28.6   27   48  41.2%  26.1%    9.3%  0.0%      0/0     0
-classic / fair+social                 24.1%  29.2   27   50  40.8%  26.0%    9.1%  0.0%      0/0     0
-classic / fair+social+rescue          24.0%  30.3   27   54  38.7%  26.4%    9.3%  0.0%    14/16     0
-classic / fair+social+cautious        23.7%  29.4   28   50  41.7%  25.4%    9.2%  0.0%      0/0     0
+classic / baseline                    26.6%  27.6   26   46  42.5%  11.7%   19.2%  0.0%      0/0     0
+classic / forensics                   23.1%  28.0   26   50  38.8%  23.1%   15.0%  0.0%      0/0     0
+classic / fair                        23.4%  28.6   27   48  41.2%  25.9%    9.5%  0.0%      0/0     0
+classic / fair+social                 24.0%  29.2   27   50  40.6%  26.0%    9.4%  0.0%      0/0     0
+classic / fair+social+rescue          24.0%  30.4   27   54  38.3%  26.4%    9.7%  0.0%    15/16     0
+classic / fair+social+cautious        23.6%  29.4   28   50  41.5%  25.4%    9.5%  0.0%      0/0     0
 classic / random                       6.2%  19.2   18   33  17.6%   8.0%    8.8% 59.4%      0/0     0
-adaptive / baseline                   27.9%  24.1   22   41  35.9%  26.7%    9.5%  0.0%      0/0     0
-adaptive / fair+social                25.3%  24.5   21   44  35.8%  33.4%    5.5%  0.0%      0/0     0
-adaptive / fair+social+rescue         25.4%  24.9   21   44  35.4%  33.5%    5.6%  0.1%      6/0     0
-preset easy / fair+social+rescue      55.5%  28.2   25   56  22.4%  16.9%    4.4%  0.0%     12/8     0
-preset normal / fair+social+rescue    24.0%  30.3   27   54  38.7%  26.4%    9.3%  0.0%    14/16     0
-preset hard / fair+social+rescue      12.3%  23.1   19   43  41.0%  40.7%    5.9%  0.0%      5/1     0
+adaptive / baseline                   27.9%  24.1   22   41  35.8%  26.9%    9.4%  0.0%      0/0     0
+adaptive / fair+social                25.3%  24.5   21   44  35.6%  33.5%    5.6%  0.0%      0/0     0
+adaptive / fair+social+rescue         25.4%  25.0   21   44  35.2%  33.6%    5.7%  0.1%      6/0     0
+preset easy / fair+social+rescue      55.5%  28.2   25   55  22.3%  17.0%    4.4%  0.0%     12/8     0
+preset normal / fair+social+rescue    24.0%  30.4   27   54  38.3%  26.4%    9.7%  0.0%    15/16     0
+preset hard / fair+social+rescue      12.3%  23.2   19   43  41.1%  40.6%    5.9%  0.0%      5/1     0
 ```
 
 ## Current Modules on `main`

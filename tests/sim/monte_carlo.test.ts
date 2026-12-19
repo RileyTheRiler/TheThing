@@ -24,13 +24,16 @@ const MAX_AVG_TURNS = 50;
  * change here is a real balance shift: update this table (and NOW.md's baselines)
  * on purpose, in the same PR that causes it.
  */
+// Milestone 10 (hypothermia warnings): a lethal cold strike on someone not yet warned
+// becomes a warning instead, so a few cold deaths come one strike later.
+// baseline 265 -> 266, forensics 229 -> 231, fair+social 241 -> 240, cautious 237 -> 236.
 const PINNED_WINS: Record<string, number> = {
-  'classic / baseline': 265,
-  'classic / forensics': 229,
+  'classic / baseline': 266,
+  'classic / forensics': 231,
   'classic / fair': 234,
-  'classic / fair+social': 241,
+  'classic / fair+social': 240,
   'classic / fair+social+rescue': 240,
-  'classic / fair+social+cautious': 237,
+  'classic / fair+social+cautious': 236,
   // 63 -> 62: the random bot picks uniformly from getAvailableActions, which now also
   // offers INTERROGATE on exposed Things (fewer of its picks are ATTACK).
   'classic / random': 62,

@@ -35,9 +35,13 @@ import {
   getRoomIdAt,
   getRoomNameAt,
   getVentAt,
+  HYPOTHERMIA_DAMAGE,
+  HYPOTHERMIA_INTERVAL,
+  HYPOTHERMIA_TEMP,
   inBounds,
   inSameRoomOrAdjacent,
   manhattan,
+  nextHypothermiaTurn,
   ROOMS,
   stepCoord,
   VENT_BY_ID,
@@ -664,12 +668,62 @@ function applyThermalTick(state: SimState): void {
     });
   }
 
-  // Extreme cold inflicts hypothermia on uninfected humans every 4 turns.
-  if (state.stationTemp <= -30 && state.turn % 4 === 0) {
-    for (const member of getLivingCrew(state)) {
-      if (!member.infected) {
-        applyDamage(state, member, 1, 'hypothermia');
+  applyHypothermia(state, prevTemp);
+}
+
+/** Turns within which a hypothermia warning still counts as fair notice. */
+const HYPOTHERMIA_WARNING_WINDOW = HYPOTHERMIA_INTERVAL;
+
+function warnedOfHypothermia(state: SimState, id: CrewId): boolean {
+  for (let i = state.events.length - 1; i >= 0; i--) {
+    const e = state.events[i]!;
+    if (e.turn < state.turn - HYPOTHERMIA_WARNING_WINDOW) return false;
+    if (e.turn < state.turn && e.type === 'THERMAL' && e.targetId === id) return true;
+  }
+  return false;
+}
+
+function pushHypothermiaWarning(state: SimState, member: CrewMember): void {
+  const message = member.isPlayer
+    ? 'HYPOTHERMIA WARNING: MacReady can no longer feel his hands. One more stretch in this cold will kill him.'
+    : `HYPOTHERMIA WARNING: ${member.name} is shaking badly and slurring. One more stretch in this cold will kill them.`;
+  state.events.push({ turn: state.turn, type: 'THERMAL', targetId: member.id, message });
+}
+
+/**
+ * Extreme cold inflicts hypothermia on uninfected humans every HYPOTHERMIA_INTERVAL turns.
+ * Nobody dies of it unwarned: anyone whom the next strike would kill is warned the turn
+ * before, and a strike that would kill someone not yet warned becomes a warning instead.
+ * Warnings go by HP alone (never by infection), so a Thing at 1 HP is warned too. RNG-free.
+ */
+function applyHypothermia(state: SimState, prevTemp: number): void {
+  if (state.stationTemp > HYPOTHERMIA_TEMP) return;
+  if (prevTemp > HYPOTHERMIA_TEMP) {
+    state.events.push({
+      turn: state.turn,
+      type: 'THERMAL',
+      message: `HYPOTHERMIA RISK: Station temperature is ${state.stationTemp}°C. Exposure will cost ${HYPOTHERMIA_DAMAGE} HP every ${HYPOTHERMIA_INTERVAL} turns.`,
+    });
+  }
+  const lethal = (m: CrewMember): boolean => m.hp <= HYPOTHERMIA_DAMAGE;
+  const living = getLivingCrew(state);
+
+  if (state.turn % HYPOTHERMIA_INTERVAL === 0) {
+    const spared = new Set<CrewId>();
+    for (const member of living) {
+      if (lethal(member) && !warnedOfHypothermia(state, member.id)) {
+        pushHypothermiaWarning(state, member);
+        spared.add(member.id);
       }
+    }
+    for (const member of living) {
+      if (!member.infected && !spared.has(member.id)) {
+        applyDamage(state, member, HYPOTHERMIA_DAMAGE, 'hypothermia');
+      }
+    }
+  } else if (nextHypothermiaTurn(state.turn) === state.turn + 1) {
+    for (const member of living) {
+      if (lethal(member)) pushHypothermiaWarning(state, member);
     }
   }
 }

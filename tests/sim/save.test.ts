@@ -221,8 +221,10 @@ describe('Save migration', () => {
     const env = JSON.parse(serializeState(original));
     env.version = 2;
     delete env.state.social;
+    delete env.state.perception.deathReports;
     const migrated = deserializeState(JSON.stringify(env));
-    expect(migrated.perception).toEqual(original.perception);
+    expect({ ...migrated.perception, deathReports: [] }).toEqual({ ...original.perception, deathReports: [] });
+    expect(migrated.perception.deathReports.map((r) => r.victimId)).toEqual(original.perception.deathReports.map((r) => r.victimId));
     expect(migrated.social).toEqual(createGame(9).social);
   });
 });
