@@ -3,6 +3,11 @@
 #history, #file-notes, #citation .paper { min-width: 0 }
 #file .file-log-heading h3, #file #receipt-heading, #citation-stamp { color: #ffcf86 }
 #file .file-log-heading h3 { border-left: 3px double #ffbf54; padding-left: 8px }
+#file #evidence-key { margin: 4px 0; color: var(--dim); font-size: 13px; line-height: 1.35 }
+#file .receipt-header { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+#file #receipt-heading { overflow-wrap: anywhere; min-width: 0 }
+#receipt-order { flex: none; min-height: 44px; max-width: 48%; font-size: 13px; padding-inline: 4px }
+#records [data-timing] { display: block; font-size: 12px; color: #ffcf86; margin-top: 3px }
 #records .receipt-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 5px }
 #records .receipt-tools button { margin: 0; min-height: 44px; min-width: 44px; padding-inline: 7px; font-size: 12px }
 #records [data-quote], #jump-notes { color: #9af7b3; border-color: #65b880 }
@@ -57,6 +62,7 @@
 }
 @media (max-width: 640px), (max-height: 480px) {
   #file-notes #notes { font-size: 16px }
+  #file #receipt-heading { font-size: 13px; letter-spacing: .03em }
   #file footer { gap: 4px }
   #file footer button, #citation footer button { font-size: 12px; padding: 4px }
   #file footer :is(#jump-notes,[data-close]) { flex-shrink: 0 }

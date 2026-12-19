@@ -116,7 +116,7 @@
       <section class="roster">
         <h2>Crew manifest <span id="count"></span></h2>
         <table>
-          <thead><tr><th>Name</th><th>HP</th><th>Location</th><th title="Evidence score out of 100">Evidence</th><th>Status</th></tr></thead>
+          <thead><tr><th>Name</th><th>HP</th><th>Location</th><th title="Concern out of 100. Open a crew file to check the sources.">Evidence</th><th>Status</th></tr></thead>
           <tbody id="crew"></tbody>
         </table>
       </section>
@@ -343,6 +343,7 @@
   <div class="paper">
     <div class="personnel"><div id="portrait" aria-hidden="true"></div>
       <div><h3 id="bio"></h3><p id="last"></p>
+        <p id="evidence-key" hidden>Evidence measures concern. A score alone cannot establish identity.</p>
         <button id="locate" hidden aria-controls="deck grid">Show on map</button>
       </div>
     </div>
@@ -352,7 +353,15 @@
       <div class="file-log-heading"><h3>Watch log</h3><button id="trace" aria-haspopup="dialog" aria-controls="timeline">View in timeline</button></div>
       <div class="channels" id="file-channels" role="group" aria-label="Watch log categories"></div>
       <div id="file-content">
-        <div id="forensics" hidden><h3 id="receipt-heading" tabindex="-1">Evidence receipt</h3><ol id="records" tabindex="0"></ol></div>
+        <div id="forensics" hidden>
+          <div class="receipt-header">
+            <h3 id="receipt-heading" tabindex="-1">Evidence receipt</h3>
+            <select id="receipt-order" aria-label="Receipt order" aria-controls="records" hidden>
+              <option value="rank">Ranked</option><option value="time">Newest first</option>
+            </select>
+          </div>
+          <ol id="records" tabindex="0" aria-labelledby="receipt-heading"></ol>
+        </div>
         <div id="reports" tabindex="0"></div>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { buildEvidenceReceipt, type CrewDossier, type Reading } from '../sim/perception';
+import type { CrewDossier, Reading } from '../sim/perception';
 import { DIFFICULTY_PRESETS, getAvailableActions, type DifficultyName } from '../sim/gameloop';
 import {
   tileIndex, VENT_BY_ID,
@@ -7,7 +7,8 @@ import {
 import type { Action, Coord, CrewId, EndReason } from '../sim/types';
 
 import type { PlayerAction } from '../sim/environment';
-import { createSources, locationRecord, receiptDetail, sourceOf } from './dossier';
+import { createSources, locationRecord } from './dossier';
+import { showReceipts } from './receipt';
 import { action as paperButton } from './paper';
 import { bindTapes } from './library';
 import { createManual } from './manual';
@@ -61,6 +62,7 @@ const filter = byId('filter') as HTMLSelectElement;
 const logChannels = createChannels(byId('log-channels'), log, () => drawLog());
 const records = byId('records');
 const reports = byId('reports');
+const receiptOrder = byId('receipt-order') as HTMLSelectElement;
 const fileChannels = createChannels(byId('file-channels'), byId('file-content'), () => {
   sources.select();
   drawFileLog();
@@ -71,7 +73,8 @@ const sources = createSources(byId('file-sources'), records, () => {
   const heading = byId('receipt-heading');
   const paper = heading.closest('.paper')!;
   if (sources.value && paper.getBoundingClientRect().bottom - heading.getBoundingClientRect().top < 120) {
-    byId('history').scrollIntoView({ block: 'start' });
+    const start = paper.clientHeight < 270 ? byId('forensics') : byId('history');
+    start.scrollIntoView({ block: 'start' });
     // The filter can scroll out of view on short screens. Keep the next
     // keyboard stop with the receipt the reader just opened.
     heading.focus({ preventScroll: true });
@@ -893,6 +896,10 @@ function clearFile() {
     byId(id).replaceChildren();
   }
   fileEntries = [];
+  receiptOrder.onchange = null;
+  receiptOrder.hidden = true;
+  receiptOrder.value = 'rank';
+  byId('evidence-key').hidden = true;
   notes.value = '';
   memo.clear();
   flag.checked = false;
@@ -931,6 +938,7 @@ function openFile(id: CrewId, category: Selection = 'ALL') {
     if (test && (member.restrained || member.exposed || !member.alive)) details.push(`Blood T${pad(test.turn)} / ${test.verdict}`);
   }
   show('last', details.join(' · '));
+  byId('evidence-key').hidden = member.isPlayer;
   const record = locationRecord(view, member);
   locate.hidden = member.isPlayer || !record;
   locate.onclick = null;
@@ -944,44 +952,20 @@ function openFile(id: CrewId, category: Selection = 'ALL') {
   }
   fileEntries = watch.lines.filter(e => concerns(e, member));
   fileChannels.select(category);
-  records.replaceChildren();
-  for (const evidence of buildEvidenceReceipt(member)) {
-    const item = document.createElement('li');
-    const stamp = document.createElement('b');
-    item.dataset.kind = evidence.kind;
-    item.dataset.source = sourceOf[evidence.kind];
-    const weight = evidence.weight > 0 ? `+${evidence.weight}` : String(evidence.weight);
-    const { label, conflict, about } = receiptDetail(member, evidence);
-    stamp.textContent = `T${pad(evidence.turn)} · ${weight} · ${label}`;
-    const physical = conflict && conflict.kind === 'PHYSICAL';
-    if (physical) stamp.textContent = `T${pad(evidence.turn)} · ${weight} · PHYSICAL CONTRADICTION`;
-    item.dataset.channel = physical || evidence.kind === 'PHYSICAL' || evidence.kind === 'TRACKS'
-      || evidence.kind === 'BLOOD_TEST_RESULT' ? 'PHYSICAL' : 'SOCIAL';
-    item.append(stamp);
-    if (conflict) {
-      const badge = document.createElement('span');
-      badge.dataset.conflict = conflict.kind;
-      badge.textContent = conflict.kind + ' / T' + pad(conflict.aboutTurn);
-      item.append(badge);
-    }
-    const message = conflict ? conflict.message : evidence.text;
-    item.append(document.createElement('br'), message);
-    const tools = document.createElement('div');
-    tools.className = 'receipt-tools';
-    if (about !== undefined) {
-      const check = paperButton('Check alibis · T' + pad(about), () => {
-        file.close();
-        timeline.panel.close();
-        notebook.review(about);
-      }, 'notebook');
-      check.dataset.about = String(about);
-      tools.append(check);
-    }
-    const source = conflict ? conflict.kind + ' / T' + pad(conflict.aboutTurn) + ' · Conflict' : label;
-    tools.append(memo.quote(member.name, 'T' + pad(evidence.turn) + ' · ' + source, message));
-    item.append(tools);
-    records.append(item);
-  }
+  const logged = new Set(watch.lines.map(line => line.turn));
+  for (const turn of watch.commandLog().keys()) logged.add(turn);
+  showReceipts(member, records, receiptOrder, {
+    logged, quote: memo.quote,
+    log: timeline.panel.open ? undefined : turn => {
+      file.close();
+      reviewTimeline({ turn });
+    },
+    alibi(turn) {
+      file.close();
+      timeline.panel.close();
+      notebook.review(turn);
+    },
+  });
   sources.populate(member);
   byId('file-channels').hidden = !fileEntries.length && !records.childElementCount;
   notes.value = watch.notes.get(id)?.text ?? '';
