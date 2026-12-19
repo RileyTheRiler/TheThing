@@ -12,6 +12,7 @@ import {
   getPlayerView,
   getRoomCenter,
   SAVE_SCHEMA_VERSION,
+  createEnvironment,
   SaveValidationError,
   serializeState,
   step,
@@ -21,8 +22,8 @@ import {
 } from '../../src/sim';
 
 /**
- * Milestones 6–10 save coverage: every older schema (v1–v6) migrates into a playable
- * v7 game, and current saves round-trip exactly, mid-game and after both helicopter endings.
+ * Milestones 6–10 + Environmental Simulation save coverage: every older schema (v1–v7)
+ * migrates into a playable v8 game, and current saves round-trip exactly, mid-game and after both helicopter endings.
  */
 
 const BOT: BotOptions = { fair: true, social: true, rescue: true };
@@ -56,6 +57,7 @@ function downgrade(state: SimState, version: number): string {
   const env = JSON.parse(serializeState(state)) as Env;
   env.version = version;
   const st = env.state;
+  if (version < 8) delete st.environment;
   if (version < 7 && st.perception) delete st.perception.deathReports;
   if (version < 6) {
     delete st.endDetail;
@@ -81,7 +83,7 @@ function rejectPath(json: string): string {
   throw new Error('save was accepted');
 }
 
-describe('Save migration v1–v6 → v7', () => {
+describe('Save migration v1–v7 → v8', () => {
   // Turn 40 is past the first storm change (turn 14–24) for every seed.
   const original = midGame(40);
 
@@ -91,7 +93,7 @@ describe('Save migration v1–v6 → v7', () => {
     expect(original.station.stormChangeTurn).toBeGreaterThan(40);
   });
 
-  for (const version of [1, 2, 3, 4, 5, 6]) {
+  for (const version of [1, 2, 3, 4, 5, 6, 7]) {
     describe(`v${version}`, () => {
       const json = downgrade(original, version);
 
@@ -114,9 +116,15 @@ describe('Save migration v1–v6 → v7', () => {
         }
         expect(migrated.social).toEqual(version >= 3 ? original.social : createInitialSocial(CREW_IDS));
         expect(migrated.adversary).toEqual(version >= 4 ? original.adversary : createHiveMemory('classic'));
-        expect(migrated.endDetail).toBeNull();
-        expect(migrated.station.rescueEta).toBeNull();
+        if (version < 6) expect(migrated.endDetail).toBeNull();
+        if (version < 6) expect(migrated.station.rescueEta).toBeNull();
+        // Pre-v8: every door closed, no prints or evidence yet.
+        expect(migrated.environment).toEqual(createEnvironment());
         // Death reports are rebuilt blind: same victims, turns and body locations, no named finders.
+        if (version >= 7) {
+          expect(migrated.perception.deathReports).toEqual(original.perception.deathReports);
+          return;
+        }
         const blind = (rs: SimState['perception']['deathReports']) =>
           rs.map((r) => ({ victimId: r.victimId, turn: r.turn, location: r.location }));
         expect(blind(migrated.perception.deathReports)).toEqual(blind(original.perception.deathReports));
@@ -145,11 +153,11 @@ describe('Save migration v1–v6 → v7', () => {
         }
       });
 
-      it('re-saves as v7, round-trips exactly, and plays on deterministically to an ending', () => {
+      it('re-saves as v8, round-trips exactly, and plays on deterministically to an ending', () => {
         const migrated = deserializeState(json);
         const resaved = serializeState(migrated);
         expect(JSON.parse(resaved).version).toBe(SAVE_SCHEMA_VERSION);
-        expect(SAVE_SCHEMA_VERSION).toBe(7);
+        expect(SAVE_SCHEMA_VERSION).toBe(8);
         expect(deserializeState(resaved)).toEqual(migrated);
 
         const a = playOut(deserializeState(json));
@@ -172,8 +180,8 @@ describe('Save migration v1–v6 → v7', () => {
     expect(deserializeState(downgrade(fresh, 4)).station).toEqual(fresh.station);
   });
 
-  it('rejects versions outside v1–v7', () => {
-    for (const version of [0, 8]) {
+  it('rejects versions outside v1–v8', () => {
+    for (const version of [0, 9]) {
       const env = JSON.parse(serializeState(original)) as Env;
       env.version = version;
       expect(rejectPath(JSON.stringify(env))).toContain('version');

@@ -64,11 +64,23 @@ export function manhattan(a: Coord, b: Coord): number {
   return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 }
 
+/**
+ * Same room, or the same/neighbouring tile with no wall between them (a doorway
+ * frame counts as open here, whatever the door's state: this is the static
+ * reach used by combat, observation and the blood test).
+ */
 export function inSameRoomOrAdjacent(a: Coord, b: Coord): boolean {
   const ra = getRoomIdAt(a);
   const rb = getRoomIdAt(b);
   if (ra !== null && ra === rb) return true;
-  return manhattan(a, b) <= 1;
+  return openlyAdjacent(a, b);
+}
+
+/** Same tile, or 4-neighbours not separated by a wall (doorways count as open). */
+export function openlyAdjacent(a: Coord, b: Coord): boolean {
+  const d = manhattan(a, b);
+  if (d === 0) return true;
+  return d === 1 && !isWallBetween(a, b);
 }
 
 export const DIR_DELTAS: Record<Direction, Coord> = {
@@ -182,4 +194,186 @@ export const HYPOTHERMIA_DAMAGE = 1;
 /** First turn after `turn` on which hypothermia strikes. */
 export function nextHypothermiaTurn(turn: number): number {
   return (Math.floor(turn / HYPOTHERMIA_INTERVAL) + 1) * HYPOTHERMIA_INTERVAL;
+}
+
+
+// ---------------------------------------------------------------------------
+// Station geometry (Environmental Simulation)
+//
+// Walls are thin: they sit on the EDGE between two 4-adjacent tiles, so every
+// tile keeps its room and the renderer's room rectangles stay exact. There is a
+// wall between two tiles exactly when they belong to different rooms (a corridor
+// tile has room null) and no door is defined on that edge. The map border is
+// solid. See docs/environment-sim.md for the drawn layout.
+// ---------------------------------------------------------------------------
+
+/** 'NS': you walk north/south through it (it sits in an east-west wall). */
+export type DoorOrientation = 'NS' | 'EW';
+
+export interface DoorDef {
+  id: string;
+  name: string;
+  /** The two tiles the doorway joins (a is north of b, or west of b). */
+  a: Coord;
+  b: Coord;
+  orientation: DoorOrientation;
+  /** Rooms on each side (null = corridor), matching a and b. */
+  rooms: [RoomId | null, RoomId | null];
+}
+
+interface RawDoor {
+  id: string;
+  name: string;
+  a: [number, number];
+  b: [number, number];
+}
+
+/**
+ * Doorways. Rooms in the top two rows open on their SOUTH edge where the overhead
+ * renderer already paints a threshold; side doors join the rest so that every
+ * room's north wall (where the room art puts its furniture) stays solid except
+ * for Sleeping Quarters (north) and Generator (north-east corner).
+ */
+const RAW_DOORS: readonly RawDoor[] = [
+  { id: 'infirmary_s', name: 'Infirmary south door', a: [2, 4], b: [2, 5] },
+  { id: 'infirmary_mess', name: 'Infirmary / Mess Hall door', a: [4, 2], b: [5, 2] },
+  { id: 'mess_s', name: 'Mess Hall / Rec Room door', a: [7, 4], b: [7, 5] },
+  { id: 'mess_e', name: 'Mess Hall east door', a: [9, 2], b: [10, 2] },
+  { id: 'radio_w', name: 'Radio Room west door', a: [10, 2], b: [11, 2] },
+  { id: 'radio_s', name: 'Radio Room south door', a: [12, 4], b: [12, 5] },
+  { id: 'radio_storage', name: 'Radio Room / Storage door', a: [14, 2], b: [15, 2] },
+  { id: 'storage_s', name: 'Storage south door', a: [17, 4], b: [17, 5] },
+  { id: 'quarters_n', name: 'Sleeping Quarters north door', a: [2, 5], b: [2, 6] },
+  { id: 'quarters_rec', name: 'Sleeping Quarters / Rec Room door', a: [4, 8], b: [5, 8] },
+  { id: 'quarters_s', name: 'Sleeping Quarters south door', a: [2, 10], b: [2, 11] },
+  { id: 'rec_s', name: 'Rec Room south door', a: [7, 10], b: [7, 11] },
+  { id: 'rec_e', name: 'Rec Room east door', a: [10, 7], b: [11, 7] },
+  { id: 'lab_w', name: 'Lab west door', a: [10, 12], b: [11, 12] },
+  { id: 'lab_e', name: 'Lab east door', a: [14, 12], b: [15, 12] },
+  { id: 'lab_s', name: 'Lab south door', a: [12, 14], b: [12, 15] },
+  { id: 'kennel_hangar', name: 'Kennel / Hangar door', a: [4, 17], b: [5, 17] },
+  { id: 'hangar_e', name: 'Hangar east door', a: [10, 17], b: [11, 17] },
+  { id: 'generator_w', name: 'Generator west door', a: [14, 17], b: [15, 17] },
+  { id: 'generator_n', name: 'Generator north door', a: [19, 14], b: [19, 15] },
+];
+
+export function tileIndex(c: Coord): number {
+  return c.y * MAP_WIDTH + c.x;
+}
+
+export function tileAt(index: number): Coord {
+  return { x: index % MAP_WIDTH, y: Math.floor(index / MAP_WIDTH) };
+}
+
+function edgeKey(a: Coord, b: Coord): number {
+  const i = tileIndex(a);
+  const j = tileIndex(b);
+  return i < j ? i * 1024 + j : j * 1024 + i;
+}
+
+export const DOORS: readonly DoorDef[] = RAW_DOORS.map((d) => {
+  const a = { x: d.a[0], y: d.a[1] };
+  const b = { x: d.b[0], y: d.b[1] };
+  return {
+    id: d.id,
+    name: d.name,
+    a,
+    b,
+    orientation: a.x === b.x ? 'NS' : 'EW',
+    rooms: [getRoomIdAt(a), getRoomIdAt(b)],
+  };
+});
+
+export const DOOR_BY_ID: Record<string, DoorDef> = Object.fromEntries(DOORS.map((d) => [d.id, d]));
+export const DOOR_IDS: readonly string[] = DOORS.map((d) => d.id);
+
+const DOOR_BY_EDGE = new Map<number, DoorDef>(DOORS.map((d) => [edgeKey(d.a, d.b), d]));
+
+/** The door on the edge between two 4-adjacent tiles, if any. */
+export function doorBetween(a: Coord, b: Coord): DoorDef | null {
+  if (manhattan(a, b) !== 1) return null;
+  return DOOR_BY_EDGE.get(edgeKey(a, b)) ?? null;
+}
+
+/** True when a solid wall (not a doorway) separates two 4-adjacent in-bounds tiles. */
+export function isWallBetween(a: Coord, b: Coord): boolean {
+  if (manhattan(a, b) !== 1 || !inBounds(a) || !inBounds(b)) return true;
+  if (getRoomIdAt(a) === getRoomIdAt(b)) return false;
+  return !DOOR_BY_EDGE.has(edgeKey(a, b));
+}
+
+/** A wall segment on the edge between two tiles, for the renderer. */
+export interface WallSegment {
+  a: Coord;
+  b: Coord;
+  orientation: DoorOrientation;
+}
+
+/** Every interior wall segment (the map border is also solid but not listed). */
+export const WALLS: readonly WallSegment[] = (() => {
+  const out: WallSegment[] = [];
+  for (let y = 0; y < MAP_HEIGHT; y++) {
+    for (let x = 0; x < MAP_WIDTH; x++) {
+      const a = { x, y };
+      const east = { x: x + 1, y };
+      const south = { x, y: y + 1 };
+      if (inBounds(east) && isWallBetween(a, east)) out.push({ a, b: east, orientation: 'EW' });
+      if (inBounds(south) && isWallBetween(a, south)) out.push({ a, b: south, orientation: 'NS' });
+    }
+  }
+  return out;
+})();
+
+export interface FurnitureDef {
+  x: number;
+  y: number;
+  roomId: RoomId;
+  label: string;
+}
+
+/** What the room art shows along each north wall. */
+const FURNITURE_LABELS: Record<RoomId, string> = {
+  infirmary: 'Medical beds and cabinets',
+  mess_hall: 'Galley counters',
+  radio_room: 'Radio consoles',
+  storage: 'Supply crates',
+  sleeping_quarters: 'Bunks and lockers',
+  rec_room: 'Couch, TV and stove',
+  lab: 'Lab benches',
+  kennel: 'Dog kennels',
+  hangar: 'Workbench and helicopter',
+  generator: 'Generator block',
+};
+
+/**
+ * Furniture fills each room's north row (y1), as in the room art, leaving gaps
+ * for doorways and floor vents. Furniture tiles cannot be walked on; they do not
+ * block sight (it is all low against the wall).
+ */
+export const FURNITURE: readonly FurnitureDef[] = (() => {
+  const keep = new Set<number>();
+  for (const d of DOORS) {
+    keep.add(tileIndex(d.a));
+    keep.add(tileIndex(d.b));
+  }
+  for (const v of RAW_VENTS) keep.add(tileIndex(v));
+  const out: FurnitureDef[] = [];
+  for (const room of ROOMS) {
+    for (let x = room.x1; x <= room.x2; x++) {
+      const c = { x, y: room.y1 };
+      if (!keep.has(tileIndex(c))) out.push({ x, y: room.y1, roomId: room.id, label: FURNITURE_LABELS[room.id] });
+    }
+  }
+  return out;
+})();
+
+const FURNITURE_TILES = new Set<number>(FURNITURE.map((f) => tileIndex(f)));
+
+export function isFurniture(c: Coord): boolean {
+  return FURNITURE_TILES.has(tileIndex(c));
+}
+
+/** In bounds and not furniture. */
+export function isWalkable(c: Coord): boolean {
+  return inBounds(c) && !FURNITURE_TILES.has(tileIndex(c));
 }

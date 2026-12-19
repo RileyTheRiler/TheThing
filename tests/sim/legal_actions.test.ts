@@ -425,5 +425,5 @@ describe('getAvailableActions parity with engine validation', () => {
     }
     expect(accepted).toBeGreaterThan(1000);
     expect(omitted).toBeGreaterThan(0); // the audit really sees omissions, and each is documented
-  });
+  }, 30_000); // Walks many full games; pathfinding and sight make it ~4–5 s on a laptop.
 });

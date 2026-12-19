@@ -1,5 +1,18 @@
 import { CREW_IDS } from './crew';
-import { inBounds, ROOM_BY_ID } from './map';
+import { DOOR_IDS, inBounds, ROOM_BY_ID } from './map';
+import {
+  createEnvironment,
+  DIRECTIONS,
+  DOOR_STATES,
+  type DoorState,
+  type EnvironmentEvent,
+  type EnvironmentEventKind,
+  type EnvironmentEvidence,
+  type EnvironmentState,
+  type EvidenceKind,
+  type Footprint,
+  type Tread,
+} from './environment';
 import {
   buildDeathReport,
   createEmptyPerception,
@@ -51,8 +64,12 @@ export const SAVE_SCHEMA_ID = 'the-sick-rose/sim-state';
  * - v7 (Milestone 10): adds `perception.deathReports`. Older saves rebuild them "blind"
  *   from their DEATH events: the body's location is kept, every other death is a
  *   roll-call discovery with no named witnesses or discoverer.
+ * - v8 (Environmental Simulation): adds `environment` (door states, footprints,
+ *   evidence, discoveries, environment log). Older saves start with every door
+ *   closed and no prints or evidence; crew positions load unchanged (anyone
+ *   standing on what is now furniture can still step off it).
  */
-export const SAVE_SCHEMA_VERSION = 7;
+export const SAVE_SCHEMA_VERSION = 8;
 export const OLDEST_SUPPORTED_SAVE_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -394,6 +411,7 @@ function readState(v: unknown, path: string, version: number): SimState {
     social: createInitialSocial(CREW_IDS),
     adversary: createHiveMemory('classic'),
     station: createStation(0),
+    environment: createEnvironment(),
     ended,
     endReason,
     endDetail: null,
@@ -418,6 +436,9 @@ function readState(v: unknown, path: string, version: number): SimState {
   // Pre-v5 saves had no station: build one for the seed with storms caught up to the saved turn.
   state.station =
     version >= 5 ? readStation(o.station, `${path}.station`, version) : createStation(state.seed, state.turn);
+  if (version >= 8) {
+    state.environment = readEnvironment(o.environment, `${path}.environment`);
+  }
   if (version >= 6) {
     state.endDetail = nullable(o.endDetail, `${path}.endDetail`, (x, p) => oneOf(x, END_DETAILS, p));
     const expected = state.endDetail === 'RESCUED' ? 'HUMANS_WIN' : state.endDetail === 'RESCUE_CONTAMINATED' ? 'THINGS_WIN' : null;
@@ -555,6 +576,7 @@ function readSighting(v: unknown, path: string): CrewSighting {
     turn: int(o.turn, `${path}.turn`, 0),
     room: nullable(o.room, `${path}.room`, roomId),
     pos: coord,
+    searched: o.searched === undefined ? false : bool(o.searched, `${path}.searched`),
   };
 }
 
@@ -608,4 +630,89 @@ function readRoomVisits(v: unknown, path: string): Partial<Record<RoomId, number
     out[roomId(key, `${path}.${key}`)] = int(o[key], `${path}.${key}`, 0);
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// v8: environment
+// ---------------------------------------------------------------------------
+
+const TREADS: readonly Tread[] = ['BOOT', 'SNOW', 'BLOOD'];
+const EVIDENCE_KINDS: readonly EvidenceKind[] = ['BLOOD', 'BODY', 'VENT_DISTURBED', 'TAMPERING', 'BROKEN_DOOR'];
+const ENV_EVENT_KINDS: readonly EnvironmentEventKind[] = [
+  'DOOR_OPENED',
+  'DOOR_CLOSED',
+  'DOOR_LOCKED',
+  'DOOR_UNLOCKED',
+  'DOOR_BROKEN',
+  'DOOR_BLOCKED',
+  'EVIDENCE_FOUND',
+];
+
+function tile(o: Obj, path: string): { x: number; y: number } {
+  const c = { x: int(o.x, `${path}.x`), y: int(o.y, `${path}.y`) };
+  if (!inBounds(c)) throw new SaveValidationError(path, 'tile out of bounds');
+  return c;
+}
+
+function readFootprint(v: unknown, path: string): Footprint {
+  const o = obj(v, path);
+  return {
+    ...tile(o, path),
+    turn: int(o.turn, `${path}.turn`, 0),
+    dir: oneOf(o.dir, DIRECTIONS, `${path}.dir`),
+    tread: oneOf(o.tread, TREADS, `${path}.tread`),
+    makerId: crewId(o.makerId, `${path}.makerId`),
+  };
+}
+
+function readEvidence(v: unknown, path: string): EnvironmentEvidence {
+  const o = obj(v, path);
+  return {
+    id: int(o.id, `${path}.id`, 1),
+    kind: oneOf(o.kind, EVIDENCE_KINDS, `${path}.kind`),
+    ...tile(o, path),
+    turn: int(o.turn, `${path}.turn`, 0),
+    expiresTurn: nullable(o.expiresTurn, `${path}.expiresTurn`, (x, p) => int(x, p, 0)),
+    detail: str(o.detail, `${path}.detail`),
+  };
+}
+
+function readEnvEvent(v: unknown, path: string): EnvironmentEvent {
+  const o = obj(v, path);
+  const e: EnvironmentEvent = {
+    turn: int(o.turn, `${path}.turn`, 0),
+    kind: oneOf(o.kind, ENV_EVENT_KINDS, `${path}.kind`),
+    message: str(o.message, `${path}.message`),
+  };
+  const doorId = optional(o, 'doorId', path, (x, p) => oneOf(x, DOOR_IDS, p));
+  if (doorId !== undefined) e.doorId = doorId;
+  const evidenceId = optional(o, 'evidenceId', path, (x, p) => int(x, p, 1));
+  if (evidenceId !== undefined) e.evidenceId = evidenceId;
+  const pos = optional(o, 'pos', path, (x, p) => tile(obj(x, p), p));
+  if (pos !== undefined) e.pos = pos;
+  const actorId = optional(o, 'actorId', path, crewId);
+  if (actorId !== undefined) e.actorId = actorId;
+  return e;
+}
+
+function readEnvironment(v: unknown, path: string): EnvironmentState {
+  const o = obj(v, path);
+  const doorsRaw = obj(o.doors, `${path}.doors`);
+  const doors: Record<string, DoorState> = {};
+  for (const id of DOOR_IDS) doors[id] = oneOf(doorsRaw[id], DOOR_STATES, `${path}.doors.${id}`);
+  for (const key of Object.keys(doorsRaw)) oneOf(key, DOOR_IDS, `${path}.doors.${key}`);
+  const evidence = arr(o.evidence, `${path}.evidence`).map((x, i) => readEvidence(x, `${path}.evidence[${i}]`));
+  const nextEvidenceId = int(o.nextEvidenceId, `${path}.nextEvidenceId`, 1);
+  if (evidence.some((e) => e.id >= nextEvidenceId)) {
+    throw new SaveValidationError(`${path}.nextEvidenceId`, 'must exceed every evidence id');
+  }
+  return {
+    doors,
+    footprints: arr(o.footprints, `${path}.footprints`).map((x, i) => readFootprint(x, `${path}.footprints[${i}]`)),
+    evidence,
+    nextEvidenceId,
+    discovered: arr(o.discovered, `${path}.discovered`).map((x, i) => int(x, `${path}.discovered[${i}]`, 1)),
+    snowSteps: readCrewKeyed(o.snowSteps, `${path}.snowSteps`, (x, p) => int(x, p, 0)),
+    events: arr(o.events, `${path}.events`).map((x, i) => readEnvEvent(x, `${path}.events[${i}]`)),
+  };
 }
