@@ -1,12 +1,14 @@
 import { getRoomNameAt } from '../sim/map';
 import type { CrewDossier, PlayerView } from '../sim/perception';
 import type { CrewId } from '../sim/types';
+import { createAlibis } from './alibis';
+import { action, el } from './paper';
 import { portrait } from './cast';
 import { quickFilters } from './channels';
 import { locationRecord } from './dossier';
 import type { MapReference } from './field';
 import { findings, sources, type Finding } from './findings';
-import { pad, position, type Entry, type Note } from './watch';
+import { pad, position, type Entry, type Note, type Sighting } from './watch';
 
 interface Pages {
   view: PlayerView;
@@ -14,29 +16,13 @@ interface Pages {
   lines: readonly Entry[];
   notes: ReadonlyMap<CrewId, Note>;
   target: string;
+  sightings: () => Sighting[];
 }
 interface Links {
   file: (id: CrewId, edit: boolean) => void;
   map: (point: MapReference) => void;
   turn: (turn: number) => void;
   flag: (id: CrewId, flagged: boolean) => void;
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', cls = '') {
-  const node = document.createElement(tag);
-  node.className = cls;
-  node.textContent = text;
-  return node;
-}
-function action(label: string, run: () => void, dialog?: string) {
-  const button = el('button', label);
-  button.type = 'button';
-  button.onclick = run;
-  if (dialog) {
-    button.setAttribute('aria-haspopup', 'dialog');
-    button.setAttribute('aria-controls', dialog);
-  }
-  return button;
 }
 
 export function createNotebook(current: () => Pages, links: Links) {
@@ -62,8 +48,9 @@ export function createNotebook(current: () => Pages, links: Links) {
 
   source.add(new Option('All sources', ''));
   for (const [key, label] of Object.entries(sources)) source.add(new Option(label, key));
+  const alibis = createAlibis(current, { file: fileButton, turn: links.turn, map: mapButton });
   const sync = quickFilters(modes, rows, {
-    records: 'Findings', notes: 'Notes', compare: 'Compare',
+    records: 'Findings', notes: 'Notes', compare: 'Compare', alibis: 'Alibis',
   }, next => {
     if (next === mode) return;
     if (mode === 'notes') noteQuery = search.value;
@@ -151,6 +138,13 @@ export function createNotebook(current: () => Pages, links: Links) {
     line.append(title, el('p', entry.text));
     const actions = el('div', '', 'book-actions');
     if (!compare) for (const m of entry.people) actions.append(fileButton(m));
+    if (entry.about !== undefined) {
+      const about = entry.about;
+      const jump = action('Check ' + stamp(about), () => review(about));
+      jump.dataset.about = String(about);
+      jump.setAttribute('aria-label', 'Check alibis for turn ' + about);
+      actions.append(jump);
+    }
     if (entry.map) actions.append(mapButton(entry.map));
     if (actions.childElementCount) line.append(actions);
     if (compare) {
@@ -177,7 +171,7 @@ export function createNotebook(current: () => Pages, links: Links) {
       target?.scrollIntoView({ block: 'nearest' });
     }
   }
-  function draw() {
+  function draw(about?: number) {
     sync(mode);
     const compare = mode === 'compare', list = mode === 'notes';
     const { view, notes } = current();
@@ -192,6 +186,9 @@ export function createNotebook(current: () => Pages, links: Links) {
     source.hidden = turn.hidden = order.hidden = list;
     pair.hidden = !compare;
     panel.dataset.page = mode;
+    search.hidden = get('book-filters').hidden = mode === 'alibis';
+    alibis.display(mode === 'alibis', about);
+    if (mode === 'alibis') return;
     flags.setAttribute('aria-pressed', String(flagged));
     order.setAttribute('aria-pressed', String(oldest));
     order.textContent = oldest ? 'Oldest ↑' : 'Newest ↓';
@@ -257,12 +254,14 @@ export function createNotebook(current: () => Pages, links: Links) {
   order.onclick = () => { oldest = !oldest; draw(); };
   flags.onclick = () => { flagged = !flagged; draw(); };
   reset.onclick = () => {
+    if (mode === 'alibis') return alibis.reset();
     noteQuery = recordQuery = search.value = crew.value = source.value = turn.value = '';
     oldest = flagged = false;
     draw();
   };
   function clear() {
     records = [];
+    alibis.clear();
     refresh = false;
     rows.replaceChildren();
     for (const select of [crew, left, right, turn]) select.replaceChildren();
@@ -295,8 +294,17 @@ export function createNotebook(current: () => Pages, links: Links) {
     draw();
     panel.showModal();
   }
+  function review(about: number) {
+    if (!panel.open) show();
+    if (mode === 'notes') noteQuery = search.value;
+    else recordQuery = search.value;
+    search.value = recordQuery;
+    mode = 'alibis';
+    draw(about);
+    rows.focus({ preventScroll: true });
+  }
   return {
-    show, clear,
+    show, clear, review,
     close: () => panel.close(),
     noteChanged() { refresh = panel.open; },
     resume() {

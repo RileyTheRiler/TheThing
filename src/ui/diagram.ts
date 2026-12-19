@@ -1,6 +1,7 @@
 import type { DoorState } from '../sim/environment';
 import { tileIndex } from '../sim/map';
 import type { Coord, RoomId } from '../sim/types';
+import { codes } from './passage';
 import { station } from './station';
 
 interface Diagram {
@@ -97,4 +98,23 @@ export function plot(svg: SVGSVGElement, data: Diagram) {
   }
   svg.append(shape('rect', 'own-fix', { x: x+.13, y: y+.13, width: .74, height: .74 }));
   markTraces(svg, data.traces ?? []);
+}
+
+// Mark a claimed room, never a fictional tile. Keep labels off any row
+// that already contains a recorded person or intake.
+export function markClaims(svg: SVGSVGElement, ids: RoomId[], points: Coord[]) {
+  const occupied = [...points, ...station.vents.map(v => v.coord)];
+  for (const r of station.rooms) {
+    if (!ids.includes(r.id)) continue;
+    svg.querySelector('[data-zone="' + r.id + '"]')!.classList.add('claimed-room');
+    for (let y = r.y1; y <= r.y2; y++) {
+      if (occupied.some(p => p.y === y && p.x >= r.x1 && p.x <= r.x2)) continue;
+      const label = shape('text', 'claimed-label', {
+        x: (r.x1+r.x2+1)/2, y: y+.73, 'text-anchor': 'middle',
+      });
+      label.textContent = codes[r.id].toUpperCase();
+      svg.append(label);
+      break;
+    }
+  }
 }

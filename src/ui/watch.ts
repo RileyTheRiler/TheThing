@@ -91,7 +91,7 @@ function reading(view: PlayerView, command?: string) {
   const { pos, hp, maxHp } = view.player;
   return {
     command, pos, hp, maxHp, doors: view.doors, visits: view.roomVisits,
-    contacts: view.crew.flatMap(m => !m.isPlayer && m.inSight && m.pos ? [{ name: m.name, pos: m.pos }] : []),
+    contacts: view.crew.flatMap(m => !m.isPlayer && m.inSight && m.pos ? [{ id: m.id, name: m.name, pos: m.pos }] : []),
     stamp: [
       getRoomNameAt(pos), position(pos), view.localTemp + '°C',
       view.powerOn ? 'Power on' : 'Power off', view.station.stormActive ? 'Blizzard' : 'Clear',
@@ -101,6 +101,7 @@ function reading(view: PlayerView, command?: string) {
 }
 
 export type WatchFix = ReturnType<typeof reading>;
+export type Sighting = Pick<WatchFix, 'pos' | 'contacts' | 'doors'> & { turn: number };
 
 function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMode) {
   let view = getPlayerView(state);
@@ -164,6 +165,11 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
     seed: state.seed, mode, preset,
     get view() { return view; },
     get environment() { return environment; },
+    // Same-session positions from the public view. No event history,
+    // endgame data, inferred positions or records from before a load.
+    sightings(): Sighting[] {
+      return Array.from(readings, ([turn, { pos, contacts, doors }]) => ({ turn, pos, contacts, doors }));
+    },
     get report() { return state.ended === true ? getEndgameReport(state) : null; },
     // Keep the ended-watch boundary here. Neither the renderer nor its
     // controls receive a reference to the live simulation or its memory.

@@ -119,3 +119,71 @@
   #book-pair { order: -1 }
   #book-tools #book-modes { order: -2 }
 }
+
+/* The statement and the sight record have different dates. Only a
+   sight record gets position controls or dots on the chart. */
+#records [data-about] { display: block; margin-top: 6px; padding-inline: 8px; font-size: 12px }
+#book-rows button[data-about], #records [data-about] { color: var(--bright); background: var(--fill) }
+#book-rows button[data-about]:is(:hover,:focus-visible), #records [data-about]:is(:hover,:focus-visible) {
+  color: var(--bg); background: var(--bright);
+}
+#notebook:not([data-page=alibis]) #alibi-help { display: none }
+#alibi-help { color: var(--dim); font-size: 13px; align-self: center }
+@media (max-width: 800px), (max-height: 490px) { #alibi-help { display: none } }
+#book-tools #alibi-tools { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 2fr }
+.alibi-nav { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 5px; min-width: 0 }
+#alibi-tools .alibi-nav button { min-width: 44px; font-size: 16px }
+#alibi-tools .alibi-nav select { width: 100%; text-align: center; color: var(--bright) }
+.alibi-page { display: grid; grid-template-columns: minmax(0, 1.56fr) minmax(0,1fr); align-items: start }
+.alibi-head, .alibi-point { display: flex; gap: 8px; justify-content: space-between; align-items: center }
+.alibi-head {
+  grid-column: 1 / -1; padding: 6px 13px; color: var(--bright); text-transform: uppercase;
+  letter-spacing: .05em; border-bottom: 1px solid var(--dim); background: var(--fill);
+}
+.alibi-page h3 {
+  display: block; margin: 0; padding: 6px 12px; font-size: 12px; letter-spacing: .04em;
+  color: var(--dim); background: var(--fill); border-bottom: 1px solid var(--line); text-transform: uppercase;
+}
+.alibi-glance { display: none; color: var(--bright); padding-top: 4px; font-size: 12px }
+.alibi-sight { border-left: 1px solid var(--line) }
+.alibi-sight .diagram { margin: 14px auto 9px; width: min(90%, 31dvh); min-width: min(210px, 96%) }
+.alibi-sight .claimed-label {
+  font-size: .83px; font-weight: bold; fill: #b5fffa; text-shadow: none;
+  stroke: var(--bg); stroke-width: .14; paint-order: stroke fill;
+}
+#book-rows .alibi-page .alibi-conflict strong { text-align: left }
+.alibi-sight .diagram .claimed-room { stroke: #a1ffef; stroke-width: .36; stroke-dasharray: .38 .3; opacity: 1; fill: #60ffff24 }
+.alibi-key { text-align: center; color: #a1ffef; padding: 3px 5px 10px; font-size: 12px }
+.alibi-point { border-bottom: 1px dashed var(--line); padding: 5px 12px; font-size: 13px }
+.alibi-point[data-seen=macready] strong { color: #ffb54b }
+.alibi-page .book-heading { justify-content: space-between; margin-bottom: 5px }
+.alibi-statement, .alibi-trace, .alibi-conflict { padding: 10px 12px; border-bottom: 1px dashed var(--line) }
+.alibi-page :is(.alibi-statement, .alibi-trace) strong { color: var(--bright) }
+.alibi-conflict { background: #ff91600e; color: #ffc4a6; border-left: 3px solid #ffae80 }
+.alibi-conflict .book-heading strong { color: #ffb389 }
+#book-rows .alibi-page [data-file] { font-weight: bold; border-color: var(--dim) }
+.alibi-page :is(.alibi-point, .alibi-trace, .alibi-statement):focus-within { background: var(--fill) }
+@media (max-width: 950px), (any-pointer: coarse) {
+  #notebook :is(button,select,input), #records [data-about] { min-height: 44px; min-width: 44px }
+}
+@media (max-width: 680px), (max-height: 490px) and (max-width: 860px) {
+  .alibi-page { grid-template-columns: minmax(0,1fr) }
+  .alibi-glance { display: block }
+  .alibi-page > div { border-left: none }
+  .alibi-sight .diagram { width: min(90%, 270px) }
+  .alibi-head, .alibi-statement, .alibi-trace, .alibi-conflict { padding: 7px 9px }
+  .alibi-head strong { font-size: 13px; letter-spacing: 0 }
+  .alibi-page .book-heading { margin-bottom: 4px }
+  #book-tools #alibi-tools { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .alibi-nav { grid-column: 1 / -1 }
+}
+@media (max-width: 390px), (min-width: 801px) and (max-width: 885px) {
+  #book-tools #book-modes button { padding-inline: 2px; font-size: 11px }
+}
+@media (max-height: 490px) and (min-width: 560px) {
+  #book-tools #book-modes { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)) }
+  #book-tools #book-modes button { font-size: 11px; padding-inline: 1px }
+  #book-tools #alibi-tools { grid-template-columns: minmax(0,1fr) }
+  #alibi-tools .alibi-nav { grid-template-columns: repeat(2,minmax(0,1fr)); order: -1 }
+  #alibi-tools #alibi-turn { grid-area: 1 / 1 / 2 / 3; font-size: 12px }
+}

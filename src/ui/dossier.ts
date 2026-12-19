@@ -12,24 +12,32 @@ export function locationRecord(view: PlayerView, member: CrewDossier) {
   if (seen) return { pos: seen.pos, turn: seen.turn, label: 'Last seen T' + pad(seen.turn) + (seen.searched ? ' · Trail cold' : '') };
 }
 
-export function evidenceLabel(member: CrewDossier, item: EvidenceReceiptItem) {
-  if (item.kind === 'PHYSICAL' || item.kind === 'TRACKS') {
-    const clue = member.physicalClues.find(c => c.turn === item.turn && c.detail === item.text);
+// Match each receipt to the exact dossier entry. A check-in, a trace
+// and an interview may all be filed on the same turn.
+export function receiptDetail(member: CrewDossier, { kind, turn, text }: EvidenceReceiptItem) {
+  let label = kind.replaceAll('_', ' ');
+  let about: number | undefined;
+  const conflict = kind === 'CONTRADICTION' ? member.contradictions.find(
+    c => c.turn === turn && text === c.kind + ': ' + c.message,
+  ) : undefined;
+  if (conflict) about = conflict.aboutTurn;
+  if (kind === 'PHYSICAL' || kind === 'TRACKS') {
+    const clue = member.physicalClues.find(c => c.turn === turn && c.detail === text);
     if (clue) {
       const place = station.rooms.find(room => room.id === clue.placedRoom)?.name ?? 'Corridor';
-      return `${item.kind} / ${clue.kind.replaceAll('_', ' ')} · ${place} T${pad(clue.placedTurn)}`;
+      about = clue.placedTurn;
+      label = `${kind} / ${clue.kind.replaceAll('_', ' ')} · ${place} T${pad(about)}`;
     }
   }
-  // The receipt omits the tell subtype and the turn a statement describes.
-  if (item.kind === 'TELL') {
-    const tell = member.tells.find(t => t.turn === item.turn && t.detail === item.text);
-    if (tell) return tell.kind.replaceAll('_', ' ');
+  if (kind === 'TELL') {
+    const tell = member.tells.find(t => t.turn === turn && t.detail === text);
+    if (tell) label = tell.kind.replaceAll('_', ' ');
   }
-  if (item.kind === 'STATEMENT') {
-    const statement = member.statements.find(s => s.turn === item.turn && s.text === item.text);
-    if (statement) return `Statement about T${pad(statement.aboutTurn)}`;
+  if (kind === 'STATEMENT') {
+    about = member.statements.find(s => s.turn === turn && s.text === text)?.aboutTurn;
+    if (about !== undefined) label = 'Statement about T' + pad(about);
   }
-  return item.kind.replaceAll('_', ' ');
+  return { label, about, conflict };
 }
 
 const sources = {

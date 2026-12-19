@@ -7,7 +7,8 @@ import {
 import type { Action, Coord, CrewId, EndReason } from '../sim/types';
 
 import type { PlayerAction } from '../sim/environment';
-import { createSources, evidenceLabel, locationRecord, sourceOf } from './dossier';
+import { createSources, locationRecord, receiptDetail, sourceOf } from './dossier';
+import { action as paperButton } from './paper';
 import { createNotebook } from './notebook';
 import { createPlan } from './plan';
 import { chart, createNavigator, type Walk, type Goal } from './navigation';
@@ -112,7 +113,7 @@ byId('export-watch').onclick = () => {
 };
 const timeline = createTimeline(() => watch, openFile);
 const notebook = createNotebook(
-  () => ({ view, seed: watch.seed, lines: watch.lines, notes: watch.notes, target: target.value }),
+  () => ({ view, seed: watch.seed, lines: watch.lines, notes: watch.notes, target: target.value, sightings: watch.sightings }),
   {
     file(id, edit) {
       openFile(id);
@@ -965,10 +966,8 @@ function openFile(id: CrewId, category: Selection = 'ALL') {
     item.dataset.kind = evidence.kind;
     item.dataset.source = sourceOf[evidence.kind];
     const weight = evidence.weight > 0 ? `+${evidence.weight}` : String(evidence.weight);
-    stamp.textContent = `T${pad(evidence.turn)} · ${weight} · ${evidenceLabel(member, evidence)}`;
-    const conflict = evidence.kind === 'CONTRADICTION' && member.contradictions.find(
-      c => c.turn === evidence.turn && evidence.text === `${c.kind}: ${c.message}`,
-    );
+    const { label, conflict, about } = receiptDetail(member, evidence);
+    stamp.textContent = `T${pad(evidence.turn)} · ${weight} · ${label}`;
     const physical = conflict && conflict.kind === 'PHYSICAL';
     if (physical) stamp.textContent = `T${pad(evidence.turn)} · ${weight} · PHYSICAL CONTRADICTION`;
     item.dataset.channel = physical || evidence.kind === 'PHYSICAL' || evidence.kind === 'TRACKS'
@@ -981,6 +980,15 @@ function openFile(id: CrewId, category: Selection = 'ALL') {
       item.append(badge);
     }
     item.append(document.createElement('br'), conflict ? conflict.message : evidence.text);
+    if (about !== undefined) {
+      const check = paperButton('Check alibis · T' + pad(about), () => {
+        file.close();
+        timeline.panel.close();
+        notebook.review(about);
+      }, 'notebook');
+      check.dataset.about = String(about);
+      item.append(check);
+    }
     records.append(item);
   }
   sources.populate(member);

@@ -350,6 +350,20 @@
   <div id="book-tools">
     <div id="book-modes" role="group" aria-label="Notebook pages"></div>
     <input type="search" id="book-search" aria-label="Search notebook" placeholder="Find a name, note or phrase" autocomplete="off" maxlength="100">
+    <span id="alibi-help">Check accounts against your own sightings.</span>
+    <div id="alibi-tools" role="group" aria-label="Filter turns in question" hidden>
+      <select id="alibi-scope" aria-label="Which turns to show">
+        <option value="statements">Accounts</option>
+        <option value="conflicts">Conflicts</option>
+        <option value="all">All turns</option>
+      </select>
+      <select id="alibi-crew" aria-label="Show turns involving this person"></select>
+      <div class="alibi-nav">
+        <button id="alibi-prev" aria-label="Previous matching turn" aria-controls="book-rows">←</button>
+        <select id="alibi-turn" aria-label="Turn in question"></select>
+        <button id="alibi-next" aria-label="Next matching turn" aria-controls="book-rows">→</button>
+      </div>
+    </div>
     <div id="book-pair" hidden>
       <select id="compare-left" aria-label="Left crew file"></select>
       <select id="compare-right" aria-label="Right crew file"></select>
@@ -448,7 +462,7 @@
       <p>Use the arrow keys or <kbd>N</kbd> north, <kbd>S</kbd> south, <kbd>E</kbd> east and <kbd>W</kbd> west. Each move takes you one square. After a blocked step, use the ↩ turn stamp to recall your last transmission.</p>
       <p>You may see crew beyond your reach. Move closer until their name appears in the target menu. Select them and press <kbd>O</kbd> to observe.</p>
       <p>Press <kbd>I</kbd> to question nearby crew. On busy turns, select “+ more” beside the reply to see the full exchange. Press <kbd>T</kbd> to compare accounts. Use Social for crew exchanges, Physical for clues and tests, or System for doors and station activity. Expand a turn for context.</p>
-      <p>Select a name to open the file or write a note. Press <kbd>J</kbd> to search records or compare two crew members turn by turn. Check suspicions with a blood test.</p>
+      <p>Select a name to open the file or write a note. Press <kbd>J</kbd> to compare files. In Alibis, check a statement against the sights and traces from the turn it describes. The dashed outline marks a claimed room. Sight records start when you start or load a watch. Check suspicions with a blood test.</p>
       <p>Press <kbd>C</kbd> to accuse someone before witnesses. They may restrain the suspect. Press <kbd>L</kbd> to release them. Failed accusations can turn the crew against you. Watch for a mutiny warning.</p>
     </article>
     <article hidden>

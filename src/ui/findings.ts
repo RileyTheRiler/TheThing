@@ -1,6 +1,6 @@
 import { getRoomNameAt } from '../sim/map';
 import { buildEvidenceReceipt, type CrewDossier, type EvidenceReceiptItem, type PlayerView } from '../sim/perception';
-import { evidenceLabel, locationRecord } from './dossier';
+import { locationRecord, receiptDetail } from './dossier';
 import type { MapReference } from './field';
 import { labels, subjects } from './timeline';
 import { pad, position, type Entry } from './watch';
@@ -18,6 +18,7 @@ export interface Finding {
   people: CrewDossier[];
   map?: MapReference;
   line?: Entry;
+  about?: number;
 }
 
 function sourceFor(line: Entry): Source | undefined {
@@ -80,20 +81,19 @@ export function findings(view: PlayerView, lines: readonly Entry[]) {
     for (const item of buildEvidenceReceipt(m)) {
       const { kind, turn, text } = item;
       const at = turns.get(turn) ?? [];
-      const conflict = kind === 'CONTRADICTION' && m.contradictions.find(
-        c => c.turn === turn && text === c.kind + ': ' + c.message,
-      );
-      const tag = conflict ? conflict.kind + ' conflict · about T' + pad(conflict.aboutTurn) : evidenceLabel(m, item);
+      const { label, conflict, about } = receiptDetail(m, item);
+      const tag = conflict ? conflict.kind + ' conflict · about T' + pad(conflict.aboutTurn) : label;
       const row = at.find(r => onTape(r, item, m));
       if (row) {
         row.tag = tag;
+        row.about = about;
         continue;
       }
       const prior = conflict && at.find(r => r.source === 'conflict' && r.text === conflict.message);
       if (prior) {
         if (!prior.people.includes(m)) prior.people.push(m);
       } else {
-        add({ turn, source: kindOf[kind], tag, people: [m], text: conflict ? conflict.message : text });
+        add({ turn, about, source: kindOf[kind], tag, people: [m], text: conflict ? conflict.message : text });
       }
     }
     // One latest fix per person. A search that came up empty stays cold.
