@@ -173,10 +173,18 @@ body:not(.split,.plain) .explore {
     & .legend { margin-block: 1px }
   }
 }
-/* On tall phones both maps keep the same inactive rows below live
-   commands. Switching from the CRT after loading should not add buttons. */
+/* A vent, hatch or station command can take a full row beside
+   a crew encounter. Share the compact CRT header in those cases.
+   The tour still has every command in its original order. */
 @media (max-width: 760px) and (min-height: 775px) {
-  body:not(:has(#tutorial[open])) main:has(.map:not(.explore)) {
+  body:not(:has(#tutorial[open])) main:has(.map:not(.explore)),
+  body:not(:has(#tutorial[open])) main:has(#target:enabled):has(#door-actions :enabled, #destination:enabled, .station-actions :enabled, #hypothermia:not(:empty)) {
+    &:has(.explore) {
+      padding-top: 2px; gap: 3px;
+      & header { gap: 2px }
+      & .map .scan { padding: 1px 3px }
+      &:has(#sample:not([hidden]), #hypothermia:not(:empty), .station-actions :enabled) #deck { height: clamp(154px,100dvh - 636px,360px) }
+    }
     & .map .deck-head { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 1px 5px; padding: 2px 4px }
     & .map .deck-head :is(#display,#overview) { grid-row: 1 / 3; padding-inline: 4px }
     & .map #field-status { grid-area: 2 / 3 / 3 / 5; font-size: 10px; line-height: 1.15 }
@@ -189,7 +197,9 @@ body:not(.split,.plain) .explore {
     & #receipt { padding-inline: 4px; font-size: 11.5px }
     & .receiver-copy :is(#turn-log,#ack) { padding-inline: 3px; font-size: 11px; margin-inline: 2px }
     & #controls { grid-column: 1 / -1; padding: 3px; gap: 4px }
-    & #console:has(#sample:not([hidden])) .receiver-copy { order: 1 }
+  }
+  body:not(:has(#tutorial[open])) main:has(.map:not(.explore)) #console:has(#sample:not([hidden])) .receiver-copy {
+    order: 1;
   }
 }
 @media (min-width: 568px) and (max-width: 760px) and (max-height: 480px) {
@@ -385,7 +395,10 @@ body:not(.split,.plain) .explore {
     @media (max-width: 567px) and (max-height: 689px), (max-height: 370px) {
       &:has(#destination:enabled, #door-actions :enabled) #console:has(#sample[hidden]) #controls { order: -1 }
     }
-    @media (min-width: 761px) {
+  }
+  @media (min-width: 761px) {
+    body:not(:has(#tutorial[open])) main:has(.station-actions :enabled, #bulletin.exposure),
+    body:not(:has(#tutorial[open])) main:has(#target:enabled):has(#door-actions :enabled, #destination:enabled, #hypothermia:not(:empty)) {
       & #controls { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 3px; padding: 3px }
       & #controls .row { width: 100%; margin: 0; gap: 3px }
       & #console:has(#sample[hidden]) { display: grid; grid-template-columns: auto minmax(0,1fr) }
@@ -427,6 +440,27 @@ body:not(.split,.plain) .explore {
       & #guidance { display: grid; grid-template-columns: 1fr minmax(20%, max-content) auto }
       & #guidance #advice { font-size: 11.5px }
     }
+  }
+}
+
+/* Keep Release in the active row for a restrained target. The disabled
+   Accuse slot remains in place for an exposed contact. */
+@media (max-width: 950px), (max-height: 480px) {
+  body:not(:has(#tutorial[open])) main:has(.map) #controls .row:nth-of-type(2):has([data-key=l]:enabled) [data-key=c]:disabled {
+    display: none;
+  }
+}
+/* Reserve the first screen for the map and commands on short phones
+   with a second travel row or a cold warning. The toolbar follows. */
+@media (max-width: 760px) and (min-height: 481px) and (max-height: 635px) {
+  body:not(:has(#tutorial[open])):not(:is([data-view=crew],[data-view=radio]))
+  main:has(#destination:enabled, #door-actions :enabled, #hypothermia:not(:empty), #select-exposed:not([hidden])) {
+    & header { display: contents }
+    & .mast { order: -6 }
+    & nav { width: 100%; order: 0 }
+    & .explore #deck { height: clamp(130px, 100dvh - 430px, 166px) }
+    & #hypothermia { padding: 4px; font-size: 12px }
+    & #grid { max-width: clamp(205px, 100dvh - 354px, 270px) }
   }
 }
 
@@ -475,8 +509,11 @@ body:not(.split,.plain) .explore {
   }
 }
 @media (min-width: 568px) and (max-width: 950px) and (max-height: 480px) {
-  body:not(:has(#tutorial[open])) main:has(#select-exposed:not([hidden]), #bulletin.exposure) {
+  body:not(:has(#tutorial[open])) main:has(#select-exposed:not([hidden]), #bulletin.exposure),
+  body:not(.guided):not(:has(#tutorial[open])) main:has(#target:enabled):has(#door-actions :enabled, #destination:enabled, #hypothermia:not(:empty)) {
     & #console:has(#sample[hidden]) #controls { order: -1 }
+    & #console:has(#sample:not([hidden])) { display: grid; grid-template-columns: minmax(0,1fr) }
+    & #console:has(#sample:not([hidden])) .receiver-copy { order: 1 }
     & #controls .row:nth-of-type(2) { display: grid; grid-template-columns: 1.24fr .92fr 1.1fr .91fr }
     & #controls .row:nth-of-type(2) > * { min-width: 44px; padding-inline: 1px; font-size: 11px }
     & #controls .row:nth-of-type(2) :is(#target, [data-key=c]) { grid-column: span 1 }
