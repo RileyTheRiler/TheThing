@@ -95,9 +95,9 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   }
   new ResizeObserver(resize).observe(canvas);
   if (ctx) Promise.all([
-    load(new URL('./quarters.png', import.meta.url)),
-    load(new URL('./plant.png', import.meta.url)),
-    load(new URL('./parkas.png', import.meta.url)),
+    load(new URL('./quarters.webp', import.meta.url)),
+    load(new URL('./plant.webp', import.meta.url)),
+    load(new URL('./parkas.webp', import.meta.url)),
   ]).then(([quarters, plant, coatsImage]) => {
     floor = buildFloor(quarters, plant);
     sprites = document.createElement('canvas');
@@ -214,7 +214,11 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   function hit(event: MouseEvent) {
     const x = event.offsetX*canvas.width/canvas.clientWidth;
     const y = event.offsetY*canvas.height/canvas.clientHeight;
-    return hits.find(h => Math.abs(h.x-x)<36 && y>h.y-72 && y<h.y+65)?.actor;
+    // The last sprite painted is the one visible on top.
+    for (let i = hits.length - 1; i >= 0; i--) {
+      const h = hits[i]!;
+      if (Math.abs(h.x - x) < 36 && y > h.y - 72 && y < h.y + 65) return h.actor;
+    }
   }
   canvas.onmousemove = event => {
     const actor = hit(event);

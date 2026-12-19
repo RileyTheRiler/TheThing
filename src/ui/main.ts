@@ -126,7 +126,7 @@ function coach() {
   if (!reviewed && (observed || questioned)) return hint('03 / Compare reports', 'Open the timeline and select a name to read their file. Reading costs no turns. Esc returns here.', 't', '[T] Timeline');
   if (tested) return hint('Take the lead', 'Move with the arrows to find another crew member. Follow Orders or switch to Hints only for occasional help.');
   if (commands.has('b')) return hint('Check a suspicion', 'Choose a nearby subject under Command input. Drawing blood starts a test and costs a turn. You can also keep investigating.', 'b', '[B] Test ' + name);
-  hint('Find the crew', 'You are @. Move one square with the arrow keys or direction buttons. Reach a crew member’s room to investigate.');
+  hint('Find the crew', 'Look for your orange parka or @ on the CRT map. Use arrows or direction buttons to reach a crew member’s room.');
 }
 
 function symbol(member: CrewDossier) {
@@ -150,7 +150,7 @@ for (const room of ROOMS) {
   sector.add(new Option(room.name, room.id));
 }
 
-sector.add(new Option('Follow @', ''), 0);
+sector.add(new Option('Follow player', ''), 0);
 sector.selectedIndex = 0;
 sector.onchange = inspect;
 grid.onclick = event => {
