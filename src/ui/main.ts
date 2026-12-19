@@ -14,6 +14,7 @@ import { projectField } from './traces';
 import { arrows as trackArrows, createFieldControls, createSchematic } from './field';
 import { createScore } from './music';
 import { createTimeline } from './timeline';
+import { createChannels, type Selection } from './channels';
 import { createTutorial } from './tutorial';
 import { start, restore, pad, position, deathDetails, type Entry } from './watch';
 
@@ -41,6 +42,11 @@ let watch = start(1982);
 let { view } = watch;
 const sector = byId('sector') as HTMLSelectElement;
 const filter = byId('filter') as HTMLSelectElement;
+const logChannels = createChannels(byId('log-channels'), log, () => drawLog());
+const records = byId('records');
+const reports = byId('reports');
+const fileChannels = createChannels(byId('file-channels'), byId('file-content'), drawFileLog);
+let fileEntries: Entry[] = [];
 const menu = byId('station-menu') as HTMLDialogElement;
 const file = byId('file') as HTMLDialogElement;
 const report = byId('report') as HTMLDialogElement;
@@ -82,7 +88,7 @@ function setGuidance(value: string) {
 }
 
 function reviewTimeline() {
-  timeline.show();
+  timeline.show(undefined, logChannels.value);
   reviewed = true;
   coach();
 }
@@ -194,7 +200,7 @@ function inspect() {
 function drawMap() {
   const visible = view.crew.filter(m => m.alive && m.inSight);
   const field = projectField(watch.environment, view);
-  deck.update(visible, view.player.pos, field);
+  deck.update(visible, view.player.pos, field, recent);
   drawSills(field);
   drawFieldControls(view);
   for (const { cell, pos, vent, furniture, doors } of cells) {
@@ -355,7 +361,9 @@ function render() {
   show('power', view.powerOn ? 'Online' : 'Offline');
   show('mood', view.crewMood);
   show('mutiny', view.mutiny);
-  byId('social').classList.toggle('highlight', view.mutiny !== 'NONE');
+  const social = byId('social');
+  social.dataset.mutiny = view.mutiny;
+  social.classList.toggle('highlight', view.mutiny !== 'NONE');
   show('level', `${view.paranoia}%`);
   (byId('fear') as HTMLMeterElement).value = view.paranoia;
 
@@ -431,6 +439,7 @@ function print(container: HTMLElement, entries: Entry[]) {
   for (const entry of entries) {
     const line = document.createElement('div');
     line.className = entry.category;
+    line.dataset.channel = entry.channel;
     if (entry.type === 'THERMAL' && entry.subjectId) line.classList.add('cold-warning');
     const stamp = document.createElement('b');
     stamp.textContent = `T${pad(entry.turn)} > `;
@@ -442,7 +451,8 @@ function print(container: HTMLElement, entries: Entry[]) {
 }
 function drawLog(offset = 0) {
   if (!offset) log.replaceChildren();
-  const entries = watch.lines.slice(offset).filter(e => !filter.selectedIndex || e.category === filter.value);
+  const entries = watch.lines.slice(offset).filter(e =>
+    logChannels.matches(e) && (!filter.selectedIndex || e.category === filter.value));
   if (entries.length) {
     log.querySelector('i')?.remove();
     print(log, entries);
@@ -451,6 +461,8 @@ function drawLog(offset = 0) {
     empty.textContent = 'No matching transmissions.';
     log.append(empty);
   }
+  const n = log.querySelector('i') ? 0 : log.childElementCount;
+  show('log-count', n + (n === 1 ? ' record' : ' records'));
 }
 filter.onchange = () => drawLog();
 
@@ -578,7 +590,10 @@ for (const tab of views) {
 // Keep public context that isn't part of the ranked receipt.
 function concerns(entry: Entry, member: CrewDossier) {
   if (entry.type === 'CONTRADICTION') return false;
-  return entry.subjectId === member.id ||
+  if (entry.type === 'OBSERVE' && entry.channel === 'PHYSICAL' && member.physicalClues.some(
+    c => c.turn === entry.turn && c.detail === entry.message,
+  )) return false;
+  return entry.subjectId === member.id || entry.partnerId === member.id ||
     (entry.type === 'ATTACK' && entry.message.startsWith(member.name + ' '));
 }
 
@@ -620,7 +635,22 @@ function drawDeathReport(id: CrewId) {
   }
 }
 
-function openFile(id: CrewId) {
+function drawFileLog() {
+  const category = fileChannels.value;
+  for (const item of records.querySelectorAll('li')) {
+    item.hidden = category !== 'ALL' && item.dataset.channel !== category;
+  }
+  records.scrollTop = 0;
+  const receipt = records.querySelector('li:not([hidden])');
+  byId('forensics').hidden = !receipt;
+  reports.replaceChildren();
+  const entries = fileEntries.filter(fileChannels.matches);
+  reports.hidden = !entries.length && !!receipt;
+  if (entries.length) print(reports, entries);
+  else if (!receipt) reports.textContent = category === 'ALL' ? 'No reports on file.' : 'No matching transmissions.';
+}
+
+function openFile(id: CrewId, category: Selection = 'ALL') {
   drawDeathReport(id);
   const member = dossier(id);
   const image = coats[id];
@@ -636,8 +666,8 @@ function openFile(id: CrewId) {
     if (test && (member.restrained || member.exposed || !member.alive)) details.push(`Blood T${pad(test.turn)} / ${test.verdict}`);
   }
   show('last', details.join(' · '));
-  const entries = watch.lines.filter(e => concerns(e, member));
-  const records = byId('records');
+  fileEntries = watch.lines.filter(e => concerns(e, member));
+  fileChannels.select(category);
   records.replaceChildren();
   for (const evidence of buildEvidenceReceipt(member)) {
     const item = document.createElement('li');
@@ -651,14 +681,12 @@ function openFile(id: CrewId) {
     if (conflict) {
       stamp.textContent = `T${pad(evidence.turn)} · ${weight} · PHYSICAL CONTRADICTION`;
     }
+    item.dataset.channel = conflict || evidence.kind === 'PHYSICAL' || evidence.kind === 'TRACKS'
+      || evidence.kind === 'BLOOD_TEST_RESULT' ? 'PHYSICAL' : 'SOCIAL';
     item.append(stamp, document.createElement('br'), conflict ? conflict.message : evidence.text);
     records.append(item);
   }
-  records.scrollTop = 0;
-  byId('forensics').hidden = !records.childElementCount;
-  const history = byId('reports');
-  history.replaceChildren();
-  if (!entries.length) history.textContent = 'No reports on file.';
+  byId('file-channels').hidden = !fileEntries.length && !records.childElementCount;
   notes.value = watch.notes.get(id)?.text ?? '';
   flag.checked = watch.notes.get(id)?.flagged ?? false;
   notes.oninput = flag.onchange = event => {
@@ -669,7 +697,7 @@ function openFile(id: CrewId) {
   trace.hidden = timeline.panel.open;
   trace.onclick = () => {
     file.close();
-    timeline.show(id);
+    timeline.show(id, fileChannels.value);
     reviewed = true;
     coach();
   };
@@ -685,7 +713,7 @@ function openFile(id: CrewId) {
   };
   file.showModal();
   file.scrollTop = 0;
-  print(history, entries);
+  drawFileLog();
 }
 
 const endings: Record<EndReason, [string, string]> = {
@@ -887,6 +915,7 @@ function initialize(nextWatch: typeof watch) {
   show('mode', modeLabel[watch.mode]);
   sector.value = '';
   filter.selectedIndex = 0;
+  logChannels.select('ALL');
   target.replaceChildren();
   destination.replaceChildren();
   byId('review').hidden = true;

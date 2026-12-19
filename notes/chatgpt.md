@@ -16,6 +16,13 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 - Never edit `src/sim/`, `tests/sim/`, `NOW.md`, `AGENTS.md`, `.github/workflows/`, `tests/e2e/`, or other roles' notes.
 - Zero-spend rule: zero paid API keys, paid media/LLM endpoints, or external runtime API calls.
 
+## Living Station UI (M12)
+- Pass only the current step's new public watch entries to the deck. Anchor tags to visible doorway ends, evidence with `visibleNow`, or the rendered crew hit boxes. Never pin an anonymous broadcast to a person.
+- Draw tags before the parkas and reserve space for names. Keep at most two tags on narrow maps or three on wider maps. Use one expiry repaint and keep reduced-motion tags still.
+- Match an `OBSERVE` to a physical clue by subject, turn and exact public detail. Use the matching dossier contradiction to distinguish physical conflicts from testimony. Keep ranked evidence in the crew file once.
+- The v10 check-in publishes one subject ID. Cross-link the second person only for the explicit two-name check-in message in `watch.ts`. If its wording changes, keep it as an ordinary social observation until a structured second ID is available.
+- For a quick check, start Normal / Classic with Incident ID 40. Wait twice for Copper's vent trace, then once more for the Rec Room check-in. Press T and compare Social and Physical under either display mode.
+
 ## Verification Before Handoff
 1. `npm run typecheck`
 2. `npm run build`

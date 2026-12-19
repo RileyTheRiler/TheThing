@@ -1,6 +1,7 @@
 import type { CrewDossier, PlayerView } from '../sim/perception';
 import type { CrewId } from '../sim/types';
 import type { Entry } from './watch';
+import { createChannels, type Selection } from './channels';
 
 interface TimelineSource {
   view: Pick<PlayerView, 'crew' | 'turn'>;
@@ -21,7 +22,7 @@ const labels: Record<NonNullable<Entry['type']>, string> = {
 // A testimony dispute may be filed under two names, even though the public
 // transmission has just one subject. Never guess a speaker from anonymous text.
 function subjects(line: Entry, crew: CrewDossier[]) {
-  return crew.filter(member => member.id === line.subjectId ||
+  return crew.filter(member => member.id === line.subjectId || member.id === line.partnerId ||
     (line.type === 'CONTRADICTION' && member.contradictions.some(
       c => c.turn === line.turn && c.message === line.message,
     )));
@@ -33,7 +34,7 @@ function matchesKind(line: Entry, kind: string) {
   return !kind || kind === line.category || kind === line.type;
 }
 
-export function createTimeline(current: () => TimelineSource, openFile: (id: CrewId) => void) {
+export function createTimeline(current: () => TimelineSource, openFile: (id: CrewId, category: Selection) => void) {
   const panel = document.querySelector<HTMLDialogElement>('#timeline')!;
   const crew = panel.querySelector<HTMLSelectElement>('#timeline-crew')!;
   const kind = panel.querySelector<HTMLSelectElement>('#timeline-kind')!;
@@ -41,21 +42,26 @@ export function createTimeline(current: () => TimelineSource, openFile: (id: Cre
   const count = panel.querySelector<HTMLElement>('#timeline-count')!;
   const stamp = panel.querySelector<HTMLElement>('#timeline-turn')!;
   const reset = panel.querySelector<HTMLButtonElement>('#timeline-reset')!;
+  const channels = createChannels(panel.querySelector('#timeline-channels')!, records, draw);
 
   function transmission(line: Entry, people: CrewDossier[]) {
     const item = document.createElement('div');
     item.className = 'transmission';
+    item.dataset.channel = line.channel;
     const heading = document.createElement('div');
     const label = document.createElement('b');
-    label.textContent = line.type === 'THERMAL' && line.subjectId ? 'Hypothermia warning'
-      : line.type ? labels[line.type] : line.category;
+    label.textContent = line.type ? labels[line.type] : line.category;
+    if (line.type === 'THERMAL' && line.subjectId) label.textContent = 'Hypothermia warning';
+    if (line.partnerId) label.textContent = 'Check-in';
+    if (line.channel === 'PHYSICAL' && line.type === 'OBSERVE') label.textContent = 'Physical clue';
+    if (line.channel === 'PHYSICAL' && line.type === 'CONTRADICTION') label.textContent = 'Physical contradiction';
     heading.append(label);
     for (const person of people) {
       const link = document.createElement('button');
       link.textContent = person.name;
       link.setAttribute('aria-haspopup', 'dialog');
       link.setAttribute('aria-controls', 'file');
-      link.onclick = () => openFile(person.id);
+      link.onclick = () => openFile(person.id, channels.value);
       heading.append(link);
     }
     item.append(heading, line.message);
@@ -74,7 +80,8 @@ export function createTimeline(current: () => TimelineSource, openFile: (id: Cre
     for (const [turn, entries] of [...turns].sort(([a], [b]) => b - a)) {
       const rows = entries.map(line => {
         const people = subjects(line, view.crew);
-        const hit = matchesKind(line, kind.value) && (!crew.value || people.some(p => p.id === crew.value));
+        const hit = channels.matches(line) && matchesKind(line, kind.value)
+          && (!crew.value || people.some(p => p.id === crew.value));
         return { line, people, hit };
       });
       if (!rows.some(row => row.hit)) continue;
@@ -113,7 +120,8 @@ export function createTimeline(current: () => TimelineSource, openFile: (id: Cre
     records.scrollTop = 0;
   }
 
-  function show(id?: CrewId) {
+  function show(id?: CrewId, category: Selection = 'ALL') {
+    channels.select(category);
     const { view } = current();
     crew.replaceChildren(new Option('All crew', ''), ...view.crew.map(m => new Option(m.name, m.id)));
     crew.value = id ?? '';
@@ -126,6 +134,7 @@ export function createTimeline(current: () => TimelineSource, openFile: (id: Cre
   crew.onchange = kind.onchange = draw;
   reset.onclick = () => {
     crew.value = kind.value = '';
+    channels.select('ALL');
     draw();
     crew.focus();
   };

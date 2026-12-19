@@ -1,7 +1,7 @@
 import type { AdversaryMode } from '../sim/adversary';
 import { DIFFICULTY_PRESETS, getEndgameReport, type DifficultyName } from '../sim/gameloop';
 import { createGame, step } from '../sim/engine';
-import { getEnvironmentView, type PlayerAction } from '../sim/environment';
+import { getEnvironmentView, type EnvironmentEvent, type PlayerAction } from '../sim/environment';
 import type { Coord, CrewId, SimState } from '../sim/types';
 import { getPlayerView, type DeathReport, type PlayerView, type PlayerLogEntry } from '../sim/perception';
 import { deserializeState, serializeState } from '../sim/save';
@@ -25,10 +25,14 @@ export function deathDetails(view: PlayerView, report: DeathReport) {
 }
 
 type Category = 'Evidence' | 'Alerts' | 'Movement' | 'Station';
+export type Channel = 'SOCIAL' | 'PHYSICAL' | 'SYSTEM';
 export interface Entry {
   turn: number;
   message: string;
   category: Category;
+  channel: Channel;
+  event?: EnvironmentEvent;
+  partnerId?: CrewId;
   type?: PlayerLogEntry['type'] | 'DOOR' | 'EVIDENCE_FOUND';
   subjectId?: CrewId;
 }
@@ -43,6 +47,40 @@ const categories: Record<PlayerLogEntry['type'], Category> = {
   DEATH: 'Alerts', GAME_END: 'Alerts', BLOOD_TEST_START: 'Station', BLOOD_TEST_HEAT: 'Station',
 };
 
+// A witnessed check-in has one subject and names both people in the public
+// report. Cross-file only that explicit pair. Unrecognized wording stays an
+// ordinary observation; neither proximity nor private trust is evidence.
+function checkInPartner(line: PlayerLogEntry, crew: PlayerView['crew']) {
+  if (line.type !== 'OBSERVE' || !line.subjectId) return;
+  const speaker = crew.find(m => m.id === line.subjectId);
+  if (!speaker) return;
+  return crew.find(m => m.id !== speaker.id && line.message.startsWith(
+    `${speaker.name} and ${m.name} trade a few quiet words (`,
+  ))?.id;
+}
+
+// The same public OBSERVE code covers conversation, observation and traces.
+// Only the matching dossier record can identify an observation as physical.
+function channelOf(entry: PlayerLogEntry, crew: PlayerView['crew']): Channel {
+  switch (entry.type) {
+    case 'OBSERVE':
+      return crew.find(m => m.id === entry.subjectId)?.physicalClues.some(
+        c => c.turn === entry.turn && c.detail === entry.message,
+      ) ? 'PHYSICAL' : 'SOCIAL';
+    case 'CONTRADICTION':
+      return crew.some(m => m.contradictions.some(
+        c => c.kind === 'PHYSICAL' && c.turn === entry.turn && c.message === entry.message,
+      )) ? 'PHYSICAL' : 'SOCIAL';
+    case 'ACCUSE': case 'INTERROGATE': case 'RESTRAIN': case 'MUTINY': case 'TELL':
+      return 'SOCIAL';
+    case 'BLOOD_TEST_START': case 'BLOOD_TEST_HEAT': case 'BLOOD_TEST_RESULT':
+    case 'ASSIMILATION': case 'ATTACK': case 'DEATH':
+      return 'PHYSICAL';
+    case 'MOVE': case 'VENT': case 'SABOTAGE': case 'REPAIR': case 'THERMAL': case 'GAME_END':
+      return 'SYSTEM';
+  }
+}
+
 export function start(seed: number, preset: DifficultyName = 'normal', adversary?: AdversaryMode) {
   const config = DIFFICULTY_PRESETS[preset];
   return createWatch(createGame(seed, { ...config, adversary: adversary ?? config.adversary }), preset);
@@ -54,8 +92,8 @@ function createWatch(state: SimState, preset: DifficultyName) {
   const selection = { target: '', exit: '' };
   const notes = new Map<CrewId, Note>();
   const lines: Entry[] = [
-    { turn: 0, category: 'Station', message: `Station link established. ${ROOMS.length} rooms / ${VENTS.length} vents.` },
-    { turn: 0, category: 'Station', message: 'Find and eliminate the Things. Select nearby crew to observe or test.' },
+    { turn: 0, category: 'Station', channel: 'SYSTEM', message: `Station link established. ${ROOMS.length} rooms / ${VENTS.length} vents.` },
+    { turn: 0, category: 'Station', channel: 'SYSTEM', message: 'Find and eliminate the Things. Select nearby crew to observe or test.' },
   ];
   function appendLog(offset: number, afterTurn: number) {
     const additions: Entry[] = [];
@@ -67,7 +105,9 @@ function createWatch(state: SimState, preset: DifficultyName) {
         message = victim.name + ' found dead';
         if (report) message += ' / ' + deathDetails(view, report).join(' · ');
       }
-      additions.push({ ...entry, message, category: categories[entry.type] });
+      const channel = channelOf(entry, view.crew);
+      const partnerId = channel === 'SOCIAL' ? checkInPartner(entry, view.crew) : undefined;
+      additions.push({ ...entry, message, category: categories[entry.type], channel, partnerId });
     }
     // Environment events have a bounded history. Use turns, not an array
     // offset, so a full buffer still delivers the newest public entries.
@@ -76,6 +116,7 @@ function createWatch(state: SimState, preset: DifficultyName) {
       const found = event.kind === 'EVIDENCE_FOUND';
       additions.push({
         turn: event.turn, type: found ? 'EVIDENCE_FOUND' : 'DOOR',
+        event, channel: found ? 'PHYSICAL' : 'SYSTEM',
         category: found ? 'Evidence' : event.kind === 'DOOR_BROKEN' ? 'Alerts' : 'Station',
         message: event.pos ? event.message + ' / ' + position(event.pos) : event.message,
       });
