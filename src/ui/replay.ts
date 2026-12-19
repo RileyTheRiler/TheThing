@@ -1,3 +1,4 @@
+import type { CrewId, SimEvent } from '../sim/types';
 import { quickFilters } from './channels';
 import { labels } from './timeline';
 import { station } from './station';
@@ -29,22 +30,30 @@ function indexArchive({ report, lines, events }: Archive) {
     add(line.turn, 'known', label, line.message, turningPoints.has(line.type)
       || line.event?.kind === 'DOOR_BROKEN' || line.event?.kind === 'DOOR_BLOCKED');
   }
+  // A pack can make several attempts against one target on the same turn.
+  // Match the final report to just the last such event in engine order.
+  // Earlier contacts remain ambushes, regardless of the attacker's name.
+  const conversions = new Map<CrewId, SimEvent>();
+  for (const event of events) {
+    const { targetId, turn } = event;
+    if (event.type !== 'ASSIMILATION' || !targetId) continue;
+    const confirmed = targetId === 'macready'
+      ? report.endReason === 'MACREADY_ASSIMILATED' && turn === report.turns
+      : report.crew.some(m => m.id === targetId && m.wasThing && m.infectedOnTurn === turn);
+    if (confirmed) conversions.set(targetId, event);
+  }
   for (const member of report.crew) {
     if (!member.wasThing || member.infectedOnTurn === null) continue;
     if (member.infectedOnTurn === 0) {
       add(0, 'truth', 'Initial identity', member.name + ' · Thing', true);
-    } else if (!events.some(e => e.type === 'ASSIMILATION' && e.targetId === member.id && e.turn === member.infectedOnTurn)) {
+    } else if (!conversions.has(member.id)) {
       add(member.infectedOnTurn, 'truth', 'Identity change', member.name + ' · Thing', true);
     }
   }
   for (const event of events) {
     const { type, turn, actorId, targetId, message } = event;
     const actor = actorId === 'macready' ? 'MacReady' : report.crew.find(m => m.id === actorId)?.name;
-    // The engine also emits ASSIMILATION for a resisted ambush. The message
-    // describes the attempt. Only the final report confirms a conversion.
-    const converted = type === 'ASSIMILATION' && (report.crew.some(m =>
-      m.id === targetId && m.wasThing && m.infectedOnTurn === turn)
-      || (targetId === 'macready' && report.endReason === 'MACREADY_ASSIMILATED' && turn === report.turns));
+    const converted = targetId && conversions.get(targetId) === event;
     const label = converted ? 'Assimilation' : type === 'SABOTAGE' ? 'Sabotage' : labels[type];
     add(turn, 'truth', actor ? label + ' / ' + actor : label, message, turningPoints.has(type));
   }
