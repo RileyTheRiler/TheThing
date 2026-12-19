@@ -59,7 +59,9 @@ function indexArchive({ report, lines, events }: Archive) {
   }
   // Environment entries are on a separate public tape, not in SimEvent[].
   for (const line of lines) {
-    if (line.event && line.type) add(line.turn, 'truth', labels[line.type], line.message, false);
+    if (line.event && line.type) {
+      add(line.turn, 'truth', labels[line.type], line.message, line.event.kind === 'DOOR_BROKEN');
+    }
   }
   const { stats } = report;
   add(report.turns, 'truth', report.outcome + ' · Score ' + report.score,
@@ -121,11 +123,23 @@ function drawFix(figure: HTMLElement, archive: Archive, turn: number, visible: b
   for (const m of contacts) box(m.pos.x + .1, m.pos.y + .1, .8, .8, 'var(--bright)');
   box(pos.x - .25, pos.y - .25, 1.5, 1.5, 'var(--bg)');
   box(pos.x, pos.y, 1, 1, '#ffae42');
+  const shared = contacts.some(m => m.pos.x === pos.x && m.pos.y === pos.y);
+  if (shared) {
+    const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    ring.setAttribute('cx', String(pos.x + .5));
+    ring.setAttribute('cy', String(pos.y + .5));
+    ring.setAttribute('r', '.95');
+    ring.setAttribute('fill', 'none');
+    ring.setAttribute('stroke', 'var(--bright)');
+    ring.setAttribute('stroke-width', '.32');
+    plot.append(ring);
+  }
   const heading = document.createElement('b');
   heading.textContent = command ?? (turn === 0 ? 'Watch opened' : 'Tape resumed');
   const player = document.createElement('span');
   player.textContent = `MacReady · ${coord(pos)} · ${hp}/${maxHp} HP`;
-  const names = contacts.map(m => m.name + ' ' + coord(m.pos));
+  const names = contacts.map(m => m.name + ' ' + coord(m.pos) +
+    (m.pos.x === pos.x && m.pos.y === pos.y ? ' (with you)' : ''));
   caption.append(heading, player, names.length ? 'In sight · ' + names.join(' / ') : 'No other crew in sight');
 }
 

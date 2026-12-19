@@ -238,7 +238,8 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     if (name) return name.sprite.actor;
     // Keep a 44 CSS pixel target on small screens. Resolve exact sprite
     // hits first so padding never steals a tap from a neighbouring coat.
-    const pad = 22 * canvas.width / canvas.clientWidth;
+    const touch = 'pointerType' in event && event.pointerType === 'touch';
+    const pad = touch ? 22 * canvas.width / canvas.clientWidth : 0;
     let closest: Plate['sprite']['actor'] | undefined;
     let distance = Infinity;
     // The last sprite painted is the one visible on top.
@@ -253,7 +254,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     }
     // A displaced name is another route to the same crew file. Pad it
     // for touch only, resolving overlaps by the nearest label centre.
-    if ('pointerType' in event && event.pointerType === 'touch') {
+    if (touch) {
       for (const plate of plates) {
         const dx = x - (plate.left + plate.right)/2, dy = y - (plate.top + plate.bottom)/2;
         if (Math.abs(dx) < pad && Math.abs(dy) < pad && dx*dx + dy*dy < distance) {

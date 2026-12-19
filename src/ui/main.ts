@@ -554,6 +554,7 @@ ack.onclick = () => {
 };
 
 function blocked(reason: string) {
+  foley?.bump();
   turnLog.hidden = ack.hidden = true;
   show('receipt', 'Blocked / ' + reason);
 }
