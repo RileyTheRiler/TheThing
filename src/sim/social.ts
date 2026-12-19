@@ -1,7 +1,8 @@
-import { getRoomNameAt, inSameRoomOrAdjacent } from './map';
+import { CREW_IDS } from './crew';
+import { getRoomIdAt, getRoomNameAt, inSameRoomOrAdjacent } from './map';
 import { computeEvidenceScore } from './perception';
 import { resolve2d6, type SeededRng } from './rng';
-import type { CrewId, CrewMember, SimState } from './types';
+import type { CrewId, CrewMember, RoomId, SimState } from './types';
 
 /**
  * Milestone 4 — social dynamics.
@@ -25,6 +26,11 @@ export interface SocialState {
   /** Turn each crew member was restrained (absent = free). */
   restrained: Partial<Record<CrewId, number>>;
   mutiny: MutinyPhase;
+  /**
+   * M12 check-ins: turn each pair last talked while sharing a room, keyed by
+   * `checkInKey` ("a|b" in CREW_IDS order). Save v10.
+   */
+  checkIns: Record<string, number>;
 }
 
 export const TRUST_DEFAULT = 50;
@@ -41,6 +47,14 @@ export const TRUST_ATTACK_WITNESSED = 25;
 export const TRUST_ATTACK_HEARD = 10;
 export const TRUST_NEGATIVE_TEST = 15;
 export const TRUST_TEST_CREDIT = 5;
+
+/** M12: a pair checks in at most once per this many turns. */
+export const CHECKIN_WINDOW = 12;
+/** M12: trust each side gains in the other per check-in (never past the cap, never for someone they already distrust). */
+export const CHECKIN_RAPPORT = 2;
+export const CHECKIN_RAPPORT_CAP = 70;
+/** M12: fraction of their disagreement about a third party that each side gives up. */
+export const CHECKIN_SWAY = 0.25;
 
 /** Deterministic starting biases, echoing the prototype's station politics. */
 const INITIAL_BIASES: readonly [CrewId, CrewId, number][] = [
@@ -67,7 +81,7 @@ export function createInitialSocial(crewIds: readonly CrewId[]): SocialState {
   for (const [a, b, v] of INITIAL_BIASES) {
     if (trust[a] && a !== b) trust[a]![b] = v;
   }
-  return { trust, restrained: {}, mutiny: 'NONE' };
+  return { trust, restrained: {}, mutiny: 'NONE', checkIns: {} };
 }
 
 const clamp = (v: number): number => Math.max(0, Math.min(100, v));
@@ -270,6 +284,8 @@ export function updateSocial(state: SimState, fromIndex: number): boolean {
     }
   }
 
+  updateCheckIns(state);
+
   // Mutiny track.
   const avg = averageTrustInPlayer(state);
   if (avg < MUTINY_TRUST && voters(state).length >= 2) {
@@ -298,4 +314,75 @@ export function updateSocial(state: SimState, fromIndex: number): boolean {
 
 export function restrainedIds(state: SimState): CrewId[] {
   return state.crewOrder.filter((id) => isRestrained(state, id));
+}
+
+// ---------------------------------------------------------------------------
+// M12: organic per-pair room check-ins (RNG-free)
+// ---------------------------------------------------------------------------
+
+/** Canonical key for a pair, ordered as in CREW_IDS. */
+export function checkInKey(a: CrewId, b: CrewId): string {
+  return CREW_IDS.indexOf(a) <= CREW_IDS.indexOf(b) ? `${a}|${b}` : `${b}|${a}`;
+}
+
+/** Crew who can sit down and talk: free voters in a room (not a corridor, not a vent). */
+function talkers(state: SimState): { m: CrewMember; room: RoomId }[] {
+  const out: { m: CrewMember; room: RoomId }[] = [];
+  for (const m of voters(state)) {
+    const room = getRoomIdAt(m.pos);
+    if (!m.inVent && room !== null) out.push({ m, room });
+  }
+  return out;
+}
+
+/**
+ * Two crew sharing a room trade news at most once per CHECKIN_WINDOW turns. Each
+ * gives up CHECKIN_SWAY of their disagreement about every third party (MacReady
+ * included), so suspicion and goodwill travel between visits instead of staying
+ * with whoever witnessed them. Trust lost by one side is gained by the other, so a
+ * check-in never moves the crew's overall opinion of anyone. They also warm to
+ * each other a little (CHECKIN_RAPPORT), unless one already distrusts the other.
+ *
+ * Hidden Things check in exactly like humans: nothing here reads `infected`.
+ * One OBSERVE event per check-in; perception shows it only if MacReady sees them.
+ */
+export function updateCheckIns(state: SimState): void {
+  const present = talkers(state);
+  for (let i = 0; i < present.length; i++) {
+    for (let j = i + 1; j < present.length; j++) {
+      const { m: a, room } = present[i]!;
+      const b = present[j]!.m;
+      if (present[j]!.room !== room) continue;
+      const key = checkInKey(a.id, b.id);
+      const last = state.social.checkIns[key];
+      if (last !== undefined && state.turn - last < CHECKIN_WINDOW) continue;
+      state.social.checkIns[key] = state.turn;
+
+      for (const subject of state.crewOrder) {
+        if (subject === a.id || subject === b.id) continue;
+        const ta = getTrust(state, a.id, subject);
+        const tb = getTrust(state, b.id, subject);
+        const shift = Math.trunc((tb - ta) * CHECKIN_SWAY);
+        if (shift === 0) continue;
+        adjustTrust(state, a.id, subject, shift);
+        adjustTrust(state, b.id, subject, -shift);
+      }
+      for (const [x, y] of [
+        [a.id, b.id],
+        [b.id, a.id],
+      ] as const) {
+        const t = getTrust(state, x, y);
+        if (t >= RESTRAIN_TRUST && t < CHECKIN_RAPPORT_CAP) {
+          adjustTrust(state, x, y, Math.min(CHECKIN_RAPPORT, CHECKIN_RAPPORT_CAP - t));
+        }
+      }
+      state.events.push({
+        turn: state.turn,
+        type: 'OBSERVE',
+        actorId: a.id,
+        targetId: b.id,
+        message: `${a.name} and ${b.name} trade a few quiet words (${getRoomNameAt(a.pos)}).`,
+      });
+    }
+  }
 }

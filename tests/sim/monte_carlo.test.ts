@@ -27,28 +27,28 @@ const MAX_AVG_TURNS = 50;
  * change here is a real balance shift: update this table (and NOW.md's baselines)
  * on purpose, in the same PR that causes it.
  */
-// Environmental Forensics: physical clues (seeing someone climb out of a vent or stand
-// alone over fresh sabotage scores +25 evidence; tracks a statement contradicts score as
-// a PHYSICAL contradiction), the fair bot detours to fresh vent/tampering/blood evidence
-// before patrolling, and locks a door on an exposed Thing when down to 1 HP. Every mode
-// moves by -1 to +9 wins per 1,000 (classic / fair 264 -> 273); baseline, forensics and
-// random move through hidden suspicion, the hive's CONTRADICTION count and accusations.
-// Previous (Environmental Simulation): baseline 257, forensics 268, fair 264, fair+social
-// 259, +rescue 256, +cautious 258, random 98, adaptive fair+social 265, easy 545, hard 113.
+// M12 check-ins: two free crew sharing a room trade news once per 12 turns, each giving
+// up a quarter of their disagreement about everyone else (RNG-free, sum-preserving) and
+// warming to each other by 2. Only social modes move, by -2 to +1 wins per 1,000:
+// fair+social 262 -> 260, +rescue 256 -> 257, +cautious 260 -> 258, easy 546 -> 547,
+// hard 115 -> 114. Non-social modes and the adaptive rows are unchanged.
+// Previous (Environmental Forensics): baseline 261, forensics 272, fair 273, fair+social
+// 262, +rescue 256, +cautious 260, random 97, adaptive baseline 296, adaptive fair+social
+// 266, easy 546, hard 115.
 const PINNED_WINS: Record<string, number> = {
   'classic / baseline': 261,
   'classic / forensics': 272,
   'classic / fair': 273,
-  'classic / fair+social': 262,
-  'classic / fair+social+rescue': 256,
-  'classic / fair+social+cautious': 260,
+  'classic / fair+social': 260,
+  'classic / fair+social+rescue': 257,
+  'classic / fair+social+cautious': 258,
   'classic / random': 97,
   'adaptive / baseline': 296,
   'adaptive / fair+social': 266,
   'adaptive / fair+social+rescue': 266,
-  'preset easy / fair+social+rescue': 546,
-  'preset normal / fair+social+rescue': 256,
-  'preset hard / fair+social+rescue': 115,
+  'preset easy / fair+social+rescue': 547,
+  'preset normal / fair+social+rescue': 257,
+  'preset hard / fair+social+rescue': 114,
 };
 
 const results: BatchStats[] = [];
