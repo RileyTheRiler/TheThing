@@ -13,6 +13,8 @@ export type RecordLine = {
   change?: string;
   prior?: { turn: number; label: string }[];
   summary?: boolean;
+  people?: CrewId[];
+  movement?: boolean;
 };
 type Frame = { known: RecordLine[]; truth: RecordLine[]; markers: Coord[] };
 
@@ -28,7 +30,7 @@ export function indexArchive({ report, lines, events }: Archive) {
   const frames = new Map<number, Frame>();
   const keys = new Set([0, report.turns]);
   function add(turn: number, side: 'known' | 'truth', label: string, text: string, key: boolean,
-    info: Pick<RecordLine, 'change' | 'summary' | 'prior'> = {}) {
+    info: Pick<RecordLine, 'change' | 'summary' | 'prior' | 'people' | 'movement'> = {}) {
     if (turn < 0 || turn > report.turns) return;
     if (key) keys.add(turn);
     if (!frames.has(turn)) frames.set(turn, { known: [], truth: [], markers: [] });
@@ -55,9 +57,9 @@ export function indexArchive({ report, lines, events }: Archive) {
   for (const member of report.crew) {
     if (!member.wasThing || member.infectedOnTurn === null) continue;
     if (member.infectedOnTurn === 0) {
-      add(0, 'truth', 'Initial identity', member.name + ' · Thing', true);
+      add(0, 'truth', 'Initial identity', member.name + ' · Thing', true, { people: [member.id] });
     } else if (!conversions.has(member.id)) {
-      add(member.infectedOnTurn, 'truth', 'Identity change', member.name + ' · Thing', true, { change: member.name });
+      add(member.infectedOnTurn, 'truth', 'Identity change', member.name + ' · Thing', true, { change: member.name, people: [member.id] });
     }
   }
   const history = new Map<CrewId, { turn: number; label: string }[]>();
@@ -71,7 +73,10 @@ export function indexArchive({ report, lines, events }: Archive) {
     // A case can point back to documented attempts and tests. No inferred
     // locations, no future entries, no same-turn attribution to a second attack.
     const prior = change && targetId ? history.get(targetId)?.filter(e => e.turn < turn) : undefined;
-    add(turn, 'truth', actor ? label + ' / ' + actor : label, message, turningPoints.has(type), { change, prior });
+    const people = [actorId, targetId].filter((id): id is CrewId => id !== undefined);
+    add(turn, 'truth', actor ? label + ' / ' + actor : label, message, turningPoints.has(type), {
+      change, prior, people, movement: type === 'MOVE',
+    });
     if (targetId && (type === 'ASSIMILATION' || type === 'BLOOD_TEST_RESULT')) {
       const records = history.get(targetId) ?? [];
       if (!records.some(entry => entry.turn === turn && entry.label === label)) records.push({ turn, label });
@@ -380,13 +385,15 @@ export function createReplay() {
     lessons.querySelector('p')!.textContent = '';
     slider.removeAttribute('aria-valuetext');
     slider.max = '0';
+    panel.querySelector('[data-close]')!.textContent = 'Back to report';
   }
   panel.onclose = () => { if (!panel.open) clear(); };
-  function show(data: Archive, focusTurn = 0) {
+  function show(data: Archive, focusTurn = 0, fromRecord = false) {
     archive = data;
     index = indexArchive(data);
     incident.textContent = 'ID ' + data.seed;
-    scope.value = 'key';
+    scope.value = index.keys.includes(focusTurn) ? 'key' : 'all';
+    panel.querySelector('[data-close]')!.textContent = fromRecord ? 'Back to record' : 'Back to report';
     layer = 'both';
     turn = focusTurn;
     setScope();

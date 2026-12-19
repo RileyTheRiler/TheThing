@@ -23,6 +23,7 @@ import { sampleChange, type SampleChange } from './sample';
 import { createInstrument } from './instrument';
 import { stillFrames, onMotionChange } from './motion';
 import { createScore } from './music';
+import { createPersonnel } from './personnel';
 import { createReplay } from './replay';
 import { course, saveTranscript } from './archive';
 import { createTimeline, labels } from './timeline';
@@ -103,6 +104,7 @@ const locate = byId('locate') as HTMLButtonElement;
 const follow = byId('return-player');
 let reference: MapReference | undefined;
 const replay = createReplay();
+const personnel = createPersonnel();
 function reconstruct(turn = 0) {
   const data = watch.reconstruction;
   if (data) replay.show(data, turn);
@@ -1065,7 +1067,13 @@ function incident() {
   fates.replaceChildren();
   for (const member of crew) {
     const row = fates.insertRow();
-    row.insertCell().textContent = member.name;
+    const history = paperButton(member.name, () => {
+      const archive = watch.reconstruction;
+      if (archive) personnel.show(archive, view.crew, member, turn => replay.show(archive, turn, true));
+    }, 'personnel');
+    history.dataset.personnel = member.id;
+    history.setAttribute('aria-label', 'Individual record for ' + member.name);
+    row.insertCell().append(history);
     row.insertCell().textContent = member.wasThing ? 'Thing' : 'Human';
     const at = member.infectedOnTurn;
     const cell = row.insertCell();
@@ -1254,6 +1262,7 @@ function initialize(nextWatch: typeof watch) {
   clearFile();
   notebook.clear();
   replay.clear();
+  personnel.clear();
   foley?.clear();
   deck.reset();
   walk = undefined;

@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/src/ui/instrument.css">
   <link rel="stylesheet" href="/src/ui/briefing.css">
   <link rel="stylesheet" href="/src/ui/library.css">
+  <link rel="stylesheet" href="/src/ui/personnel.css">
   <link rel="stylesheet" href="/src/ui/console.css">
   <link rel="stylesheet" href="/src/ui/navigation.css">
   <script type="module" src="/src/ui/main.ts"></script>
@@ -431,6 +432,7 @@
       <button id="export-watch" title="Download the declassified log without private notes">Export .txt</button>
     </div>
     <h3>Declassified crew manifest</h3>
+    <p class="manifest-help">Select a name for the individual record or a turn for the full reconstruction.</p>
     <table><thead><tr><th>Name</th><th>Identity</th><th>Infected</th><th>Fate</th></tr></thead>
       <tbody id="fates"></tbody>
     </table>
@@ -438,6 +440,27 @@
   </div>
   <footer><button data-close autofocus>Review station</button><button id="replay">Replay incident</button>
     <button id="new-watch" title="Different incident with the same settings">New watch</button></footer>
+</dialog>
+<dialog id="personnel" aria-labelledby="personnel-title">
+  <h2 id="personnel-title">Declassified record <span id="personnel-id"></span></h2>
+  <div class="personnel-head">
+    <span class="photo" id="personnel-photo" aria-hidden="true"></span>
+    <select id="personnel-crew" aria-label="Crew member" autofocus></select>
+    <select id="personnel-scope" aria-label="Record detail">
+      <option value="key">Highlights</option>
+      <option value="sight">Sightings</option>
+      <option value="all">All entries</option>
+    </select>
+    <b id="personnel-fate"></b>
+  </div>
+  <div id="personnel-paper" role="region" aria-label="Individual history" tabindex="0">
+    <div id="personnel-summary"></div>
+    <div id="personnel-lines"></div>
+  </div>
+  <footer>
+    <span id="personnel-count" role="status" aria-atomic="true"></span>
+    <button data-close>Back to report</button>
+  </footer>
 </dialog>
 <dialog id="reconstruction" aria-labelledby="reconstruction-title">
   <h2 id="reconstruction-title">Incident reconstruction <span id="recon-id"></span></h2>

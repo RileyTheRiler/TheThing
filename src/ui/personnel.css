@@ -1,0 +1,73 @@
+/* Individual records exist only inside the end-of-watch review. */
+#report .manifest-help { color: var(--dim); font-size: 13px; margin: 6px 0 9px }
+#fates [data-personnel] { text-transform: none; font-size: inherit; min-height: 30px }
+#fates [data-personnel]::after { content: none }
+#personnel[open] {
+  display: grid; width: min(94vw, 930px); max-width: 98vw; height: min(93dvh, 790px); max-height: 98dvh;
+  grid-template-rows: auto auto minmax(0,1fr) auto; overflow: hidden; font-size: 14px;
+}
+#personnel h2 { background: var(--ink); color: var(--bg); text-shadow: none }
+#personnel-id { font-size: 12px; color: inherit }
+#personnel :is(button,select) { min-width: 44px; min-height: 44px; font-size: 13px }
+#personnel :is(button,select):focus-visible { outline: 2px solid var(--bright); outline-offset: 2px }
+.personnel-head {
+  display: grid; grid-template-columns: auto minmax(0,1fr) minmax(0,1fr) minmax(0,1.5fr);
+  padding: 9px 14px; gap: 10px; align-items: center; border-bottom: 1px solid var(--dim);
+}
+#personnel-photo { width: 55px; height: 55px; border: 1px solid var(--line) }
+#personnel-fate { color: var(--bright); font-size: 13px; text-align: right }
+#personnel-paper {
+  overflow-y: auto; scrollbar-color: var(--line) var(--bg); overscroll-behavior: contain;
+  outline-offset: -3px; line-height: 1.4; overflow-wrap: anywhere;
+}
+#personnel-summary { padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--fill) }
+#personnel-summary p { color: var(--dim); font-size: 12px; margin: 5px 0 0; text-transform: none }
+.personnel-chart > div { display: grid; grid-template-columns: 9ch minmax(0,1fr) 4ch; gap: 8px; font-size: 12px; align-items: center }
+.personnel-chart span { text-align: right }
+.personnel-track {
+  position: relative; height: 10px;
+  background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 10%) var(--bg);
+}
+.personnel-track i { position: absolute; height: 100%; width: 4px; background: currentColor; transform: translateX(-50%) }
+.personnel-change { color: #ff9576 }
+.personnel-track .change { background: #ff9576; transform: translateX(-50%) rotate(45deg); width: 10px; z-index: 1 }
+.personnel-chart [data-track=actual], .personnel-actual h3 { color: #ffc296 }
+.personnel-chart [data-track=sight], .personnel-fix { color: #99eae6 }
+.personnel-entry {
+  display: grid; grid-template-columns: 72px repeat(2,minmax(0,1fr)); gap: 12px;
+  padding: 13px 14px; border-bottom: 1px dashed var(--line); text-transform: none; align-items: start;
+}
+.personnel-entry:focus-within { background: var(--fill) }
+.personnel-entry h3 { font-size: 12px }
+.personnel-entry p { margin: 6px 0 0 }
+.personnel-entry strong { color: var(--bright) }
+.personnel-entry [data-change] { border-left: 3px solid #ff9576; padding: 4px 7px; background: #ff916010 }
+.personnel-entry [data-change] strong { color: #ffc296 }
+.personnel-blank { color: var(--dim); font-size: 13px }
+.personnel-empty { padding: 20px; margin: 0; text-transform: none }
+#personnel footer { align-items: center; padding-block: 8px; font-size: 13px }
+@media (max-width: 950px), (max-height: 480px), (any-pointer: coarse) {
+  #report #fates button { min-height: 44px; min-width: 44px }
+}
+@media (max-width: 700px) {
+  #personnel[open] { width: 98vw; height: 98dvh; font-size: 13px }
+  #personnel h2 { font-size: 13px; padding: 6px 9px; letter-spacing: 0 }
+  #personnel-id { font-size: 11px }
+  #personnel :is(select,button) { font-size: 12px; padding-inline: 4px }
+  .personnel-head { grid-template-columns: auto minmax(0,1fr) minmax(0,1fr); gap: 6px; padding: 6px 8px }
+  #personnel-photo { grid-row: span 2; width: 60px; height: 60px }
+  #personnel-fate { grid-column: 2 / -1; text-align: left; font-size: 12px }
+  #personnel-summary { padding: 8px }
+  .personnel-entry { grid-template-columns: 56px minmax(0,1fr); padding: 9px; gap: 8px }
+  .personnel-entry p { margin-top: 3px }
+  .personnel-actual { grid-column: 2 }
+  #personnel footer { padding: 5px 8px; font-size: 12px }
+}
+@media (max-height: 470px) and (min-width: 550px) {
+  #personnel[open] { height: 98dvh }
+  #personnel h2 { padding-block: 4px }
+  .personnel-head { padding-block: 5px; grid-template-columns: auto minmax(0,.9fr) minmax(0,.9fr) minmax(0,1.3fr) }
+  #personnel-photo { width: 44px; height: 44px; grid-row: 1 }
+  #personnel-fate { grid-column: 4 }
+  #personnel footer { padding-block: 4px }
+}
