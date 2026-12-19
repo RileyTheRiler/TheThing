@@ -19,10 +19,17 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 ## Living Station UI (M12)
 - Use new public entries for this turn only. Anchor pulses to lit doors, visible evidence or rendered parkas. Anonymous reports stay on the radio. Never replay tags or one-shot audio on load.
 - Reserve parka, name and evidence bounds before drawing up to two narrow-screen tags or three wide. Stop drawing at 1.35 s. Reduced motion gets one still frame and one expiry repaint. Keep WebAudio opt-in.
-- A route uses `findPath`, visible tiles and `stepBlocker` for every edge. A click can spend one available step. A dashed map reference is a public record, cleared by the next command. Never draw a historical parka.
+- Check adjacent `stepBlocker` before sight. An unlocked closed door can admit one step across the sight boundary. Longer previews use `findPath` and visible, unblocked edges. Click once for one step. Reserve enlarged parka targets for touch.
 - Match physical observations by subject, turn and exact detail. Use the dossier for conflict provenance. Filter the single ranked receipt in place. Cross-file a v10 check-in only for its explicit two-name message until a second ID is supplied.
 - Keep readings in memory from the start or resume turn. Only `state.ended === true` permits the report, event archive and hive lessons. Mark missing positions unavailable. Confirm conversions against the final identity report.
 - Check Normal / Classic ID 40 at T02 (Copper) and T03 (check-in). Normal / Adaptive ID 1 with Wait ends at T36. Compare the resisted T03 ambush with T06 in reconstruction.
+
+## Living Outpost UI (M13)
+- Use one public sight list for the chart description, crew selection and live markers. A dashed tile comes from a recorded location. Clear it on the next command. Never draw a historical parka.
+- `J` opens Notebook. `Z` opens Plan. Keep map and timeline jumps turn-free. Use the shared location record, dossier receipts and stamped public lines. Clear nested views on restart. Keep private notes out of the incident transcript.
+- The sample follows the drawn subject, even after selection changes. Dock the original Heat and Apply buttons. Keep the verdict turn on every negative result.
+- Use the same opt-in mixer for independent sound and score. Stop motion on hide or reduced motion. Defer canvas work so the CRT still boots if graphics fail.
+- Check Normal / Classic 4 with Question and separately with B H H A. Test 375 × 812 and 390 × 844 in both map modes, rotate through landscape, then check Station Actions at step 11 in Wide.
 
 ## Verification Before Handoff
 - Run `npm run typecheck`, `npm run build`, `npm test` and `npm run test:e2e`. Check portrait, landscape, split, CRT and reduced motion with temporary probes outside the checkout.
