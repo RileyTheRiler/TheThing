@@ -6,7 +6,7 @@ const rooms: Record<RoomId, number> = {
   infirmary: 0, mess_hall: 1, radio_room: 2, storage: 3, sleeping_quarters: 4,
   rec_room: 5, lab: 6, kennel: 7, hangar: 8, generator: 9,
 };
-const coats: Record<CrewId, number> = {
+export const coats: Record<CrewId, number> = {
   macready: 0, childs: 1, blair: 2, copper: 3, palmer: 4, fuchs: 5, garry: 6, norris: 7,
 };
 const tile = 96;
@@ -70,6 +70,8 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   const panel = canvas.closest('section')!;
   let floor: HTMLCanvasElement | undefined;
   let sprites: HTMLCanvasElement;
+  let poses: HTMLImageElement[] = [];
+  const facing = new Map<CrewId, number>();
   let crew: Actor[] = [], before: Actor[] = [];
   let player: Coord = {x:0,y:0};
   let power = true, sector = '', angle = 0;
@@ -89,7 +91,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     if (!canvas.clientWidth) return;
     const aspect = canvas.clientWidth / canvas.clientHeight;
     canvas.width = Math.round(tile * Math.min(MAP_WIDTH, MAP_HEIGHT * aspect,
-      canvas.clientWidth < 540 ? 10 : Math.max(16, 9.5 * aspect)));
+      canvas.clientWidth < 540 ? 8 : Math.max(12, 6.6 * aspect)));
     canvas.height = Math.round(canvas.width / aspect);
     draw(1);
   }
@@ -98,7 +100,12 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     load(new URL('./quarters.webp', import.meta.url)),
     load(new URL('./plant.webp', import.meta.url)),
     load(new URL('./parkas.webp', import.meta.url)),
-  ]).then(([quarters, plant, coatsImage]) => {
+    load(new URL('./stride.webp', import.meta.url)),
+    load(new URL('./north.webp', import.meta.url)),
+    load(new URL('./south.webp', import.meta.url)),
+    load(new URL('./rest.webp', import.meta.url)),
+  ]).then(([quarters, plant, coatsImage, ...walk]) => {
+    poses = walk;
     floor = buildFloor(quarters, plant);
     sprites = document.createElement('canvas');
     sprites.width = coatsImage.width;
@@ -138,14 +145,11 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       const dx = actor.x - (prior?.x ?? actor.x), dy = actor.y - (prior?.y ?? actor.y);
       const step = Math.abs(dx)+Math.abs(dy) === 1;
       const shift = step ? 1-t : 0;
-      return {actor,x:center(actor.x-dx*shift),y:center(actor.y-dy*shift),step,left:dx<0};
+      return {actor,x:center(actor.x-dx*shift),y:center(actor.y-dy*shift),step};
     });
     const me = moving.find(m => m.actor.isPlayer);
     const cx = room ? center((room.x1+room.x2)/2) : me?.x ?? center(player.x);
-    // Show the north wall on approach, then track toward the southern rooms.
-    const py = me?.y ?? center(player.y);
-    const lead = clamp((floor.height/2-py)/tile, 2.5) * .12;
-    const cy = room ? center((room.y1+room.y2)/2) : py - h*lead;
+    const cy = room ? center((room.y1+room.y2)/2) : me?.y ?? center(player.y);
     const ox = Math.round(clamp(cx-w/2, floor.width-w)), oy = Math.round(clamp(cy-h/2, floor.height-h));
     ctx.save();
     ctx.translate(-ox,-oy);
@@ -176,6 +180,11 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       ctx.fill();
       ctx.restore();
     }
+    const shade = ctx.createRadialGradient(ox+w/2,oy+h/2,h*.32,ox+w/2,oy+h/2,Math.hypot(w,h)/2);
+    shade.addColorStop(0,'#01091400');
+    shade.addColorStop(1,document.body.classList.contains('blizzard') ? '#a4e3ff9c' : '#010914aa');
+    ctx.fillStyle = shade;
+    ctx.fillRect(ox,oy,w,h);
     hits = [];
     for (const m of moving.sort((a,b)=>a.y-b.y)) {
       const a = m.actor;
@@ -193,9 +202,25 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       }
       const n = coats[a.id], size = sprites.width/4;
       ctx.save();
-      if (a.isPlayer ? Math.cos(angle)<0 : m.left) ctx.scale(-1,1);
-      ctx.drawImage(sprites,n%4*size+90,Math.floor(n/4)*size+60,size-180,size-92,
-        -42,-76-(m.step ? 8*Math.sin(t*Math.PI) : 0),84,112);
+      const heading = facing.get(a.id) ?? 0;
+      const vertical = Math.abs(heading) === Math.PI/2;
+      const walking = m.step && t < 1;
+      // Reflect the return step. Side profiles alternate standing and extended poses.
+      const phase = walking ? Math.floor(t * 5) : 0;
+      const lift = walking ? 5 * Math.abs(Math.sin(t * Math.PI * 2)) : 0;
+      if (vertical ? phase === 3 : Math.cos(heading) < 0) ctx.scale(-1,1);
+      const resting = vertical && phase % 2 === 0;
+      const pose = resting ? poses[3] : phase % 2 ? poses[vertical ? (heading < 0 ? 1 : 2) : 0] : undefined;
+      if (pose) {
+        const unit = pose.width / 4;
+        const row = Math.floor(n/4) + (resting && heading < 0 ? 2 : 0);
+        const span = resting ? 118 : heading === Math.PI/2 ? 124 : 134;
+        ctx.drawImage(pose, n%4*unit, row*unit, unit, unit,
+          -span/2, -span*.62-lift, span, span);
+      } else {
+        ctx.drawImage(sprites,n%4*size+90,Math.floor(n/4)*size+60,size-180,size-92,
+          -42,-76-lift,84,112);
+      }
       ctx.restore();
       if (!a.isPlayer) {
         ctx.font = 'bold 21px monospace';
@@ -230,7 +255,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     if (actor) open(actor.id);
   };
   return {
-    reset() { crew = []; angle = 0; },
+    reset() { crew = []; facing.clear(); angle = 0; },
     focus(id: string) {
       sector = id;
       if (!frame) draw(1);
@@ -238,8 +263,16 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     update(living: CrewDossier[], pos: Coord, online: boolean) {
       before = crew;
       crew = living.flatMap(({id,name,pos,exposed,isPlayer}) => pos ? [{id,name,...pos,exposed,isPlayer}] : []);
-      const dx = pos.x-player.x, dy = pos.y-player.y;
-      if (before.length && (dx || dy)) angle = Math.atan2(dy,dx);
+      for (const actor of crew) {
+        const last = before.find(other => other.id === actor.id);
+        if (!last) {
+          facing.delete(actor.id);
+          continue;
+        }
+        const dx = actor.x-last.x, dy = actor.y-last.y;
+        if (Math.abs(dx)+Math.abs(dy) === 1) facing.set(actor.id, Math.atan2(dy,dx));
+      }
+      angle = facing.get('macready') ?? 0;
       player = {...pos};
       power = online;
       canvas.setAttribute('aria-label', 'Orange parka / '+getRoomNameAt(pos)+' / Arrow keys to move');
@@ -249,7 +282,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
           matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const start = performance.now();
       function animate(now: number) {
-        const t = clamp((now-start)/190,1);
+        const t = clamp((now-start)/285,1);
         draw(t);
         frame = t<1 ? requestAnimationFrame(animate) : 0;
       }

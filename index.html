@@ -43,7 +43,10 @@
   </div>
   <div class="panels">
     <section class="map">
-      <h2><button id="display" aria-controls="deck grid">Overhead</button><span id="location"></span></h2>
+      <h2 class="deck-head"><button id="display" aria-controls="deck grid">Overhead</button><span id="location"></span>
+        <span id="field-status"></span>
+        <button id="layout" aria-pressed="false">Split view</button>
+      </h2>
       <canvas id="deck" hidden role="img" aria-label="Overhead station view"></canvas>
       <div id="grid" role="img" aria-label="Outpost 31, 20 by 20"></div>
       <div class="scan"><select id="sector" aria-label="Inspect room"></select><span id="scan"></span></div>
@@ -86,7 +89,7 @@
       </section>
     </div>
   </div>
-  <section>
+  <section id="console">
     <h2>Command input <span id="prompt" role="status"></span></h2>
     <fieldset id="controls">
       <div class="row">
@@ -194,7 +197,9 @@
 <dialog id="file" aria-labelledby="file-title">
   <h2 id="file-title">Crew file <span id="identity"></span></h2>
   <div class="paper">
-    <h3 id="bio"></h3><p id="last"></p>
+    <div class="personnel"><div id="portrait" aria-hidden="true"></div>
+      <div><h3 id="bio"></h3><p id="last"></p></div>
+    </div>
     <section id="death-report" hidden aria-labelledby="death-title"></section>
     <div id="history">
       <div id="forensics" hidden><h3>Evidence receipt</h3><ol id="records" tabindex="0"></ol></div>

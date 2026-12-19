@@ -7,7 +7,7 @@ import {
 } from '../sim/map';
 import type { Action, Coord, CrewId, EndReason } from '../sim/types';
 
-import { createDeck } from './deck';
+import { createDeck, coats } from './deck';
 import { createScore } from './music';
 import { createTimeline } from './timeline';
 import { createTutorial } from './tutorial';
@@ -45,6 +45,12 @@ const notes = byId('notes') as HTMLTextAreaElement;
 const flag = input('flag');
 const pick = byId('pick') as HTMLButtonElement;
 const deck = createDeck(byId('deck') as HTMLCanvasElement, byId('display'), openFile);
+const layout = byId('layout');
+layout.onclick = () => {
+  const split = document.body.classList.toggle('split');
+  layout.setAttribute('aria-pressed', String(split));
+  layout.textContent = split ? 'Wide view' : 'Split view';
+};
 const trace = byId('trace');
 const timeline = createTimeline(() => watch, openFile);
 const guidance = byId('guidance');
@@ -306,11 +312,15 @@ function render() {
   drawHypothermia();
   const pos = view.player.pos;
   drawStation();
+  document.body.classList.toggle('blizzard', view.station.stormActive);
   drawMap();
   syncScore();
   inspect();
   drawCrew();
   show('location', `${getRoomNameAt(pos)} / ${position(pos)}`);
+  const weather = view.station.stormActive ? 'Blizzard' : 'Clear';
+  const supply = view.powerOn ? 'Power on' : 'Power off';
+  show('field-status', [`T${pad(view.turn)}`, `${view.localTemp}°C`, supply, weather].join('  /  '));
   show('turn', `Turn ${pad(view.turn)} / ${view.maxTurns}`);
   show('station', `${view.stationTemp}°C`);
   show('local', `${view.localTemp}°C`);
@@ -435,7 +445,7 @@ function dispatch(action: Action) {
     ?? (action.type === 'OBSERVE' ? 'Observation complete. Check the crew file for evidence.' : 'Turn complete.');
   show('receipt', result);
   show('last-action', result);
-  cue(recent.some(e => e.category === 'Alerts'));
+  cue(recent.some(e => e.category === 'Alerts'), action.type === 'MOVE');
   if (view.ended) incident();
 }
 
@@ -575,6 +585,8 @@ function drawDeathReport(id: CrewId) {
 function openFile(id: CrewId) {
   drawDeathReport(id);
   const member = dossier(id);
+  const image = coats[id];
+  byId('portrait').style.backgroundPosition = `${image%4 * 100/3}% ${Math.floor(image/4)*100}%`;
   show('identity', member.name);
   show('bio', member.role);
   const details = [status(member), whereabouts(member)];
@@ -707,11 +719,29 @@ enabled.onchange = () => toggleMusic(enabled.checked);
 volume.oninput = mixMusic;
 document.addEventListener('visibilitychange', mixMusic);
 
-function cue(alert: boolean) {
+function cue(alert: boolean, footstep = false) {
   if (!input('sound').checked || !audio) return;
+  const now = audio.currentTime;
+  if (footstep && !alert) {
+    // Low boot impact with a short second contact on steel.
+    for (const delay of [0, .14]) {
+      const at = now + delay;
+      const boot = audio.createOscillator();
+      const level = audio.createGain();
+      boot.type = 'triangle';
+      boot.frequency.setValueAtTime(185, at);
+      boot.frequency.exponentialRampToValueAtTime(48, at + .10);
+      level.gain.setValueAtTime(.0001, at);
+      level.gain.linearRampToValueAtTime(.095, at + .007);
+      level.gain.exponentialRampToValueAtTime(.0001, at + .12);
+      boot.connect(level).connect(audio.destination);
+      boot.start(at);
+      boot.stop(at+.13);
+    }
+    return;
+  }
   const tone = audio.createOscillator();
   const gain = audio.createGain();
-  const now = audio.currentTime;
   tone.frequency.value = alert ? 158 : 740;
   tone.type = 'triangle';
   gain.gain.setValueAtTime(0.045, now);

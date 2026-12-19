@@ -546,3 +546,60 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   #display { min-height: 44px; min-width: 44px }
 }
 .explore + .readouts table { height: calc(100% - 36px) }
+
+/* Field view keeps the same controls and readings as the terminal. */
+.personnel { display:flex; align-items:center; gap:16px; margin-bottom:14px }
+#portrait {
+  flex: 0 0 clamp(76px, 23vw, 128px); aspect-ratio:1;
+  background: url('./faces.webp') 0 0 / 400% 200%;
+  border: 1px solid var(--line); box-shadow: inset 0 0 15px #00142180;
+}
+#layout, #field-status { display:none }
+.deck-head { gap:10px; flex-wrap:wrap }
+#field-status { white-space:pre-wrap; font-size:12px }
+.explore { position:relative }
+.emergency #field-status, .blizzard #field-status { color:#ffb483 }
+@media (min-width: 761px) {
+  .explore #layout { display:inline-block; font-size:12px }
+  body:not(.split) main:has(.explore) {
+    width:min(98%, 1680px);
+    gap:6px;
+    padding:6px 0;
+    grid-template-columns:100%;
+  }
+  body:not(.split) .panels:has(.explore) { display:contents }
+  body:not(.split) .explore + .readouts { order:2; grid-template: auto 1fr / 2fr 3fr }
+  body:not(.split) .explore + .readouts .roster { grid-column:2; grid-row:1 / 3 }
+  main:has(.explore) > .radio { order:3 }
+  main:has(.explore) > form { order:4 }
+  body:not(.split) .explore #field-status { display:block; margin-left:auto }
+  body:not(.split) .explore .deck-head {
+    padding:5px 10px; justify-content:flex-start; background:#071719;
+  }
+  body:not(.split) .explore #deck {
+    flex:none; min-height:0; max-height:none; aspect-ratio:auto;
+    height:clamp(330px, calc(100dvh - 276px), 78dvh);
+  }
+  body:not(.split) .explore .scan { padding:3px 10px; min-height:34px }
+  body:not(.split) main:has(.explore) header { font-size:11px; line-height:1.1 }
+  body:not(.split) main:has(.explore) h1 { font-size:21px }
+  body:not(.split) main:has(.explore) header svg { width:65px }
+  body:not(.split) main:has(.explore) #controls { display:flex; gap:6px; flex-wrap:wrap; padding:6px }
+  body:not(.split) main:has(.explore) #controls .row { margin:0; flex:auto; gap:5px }
+  body:not(.split) main:has(.explore) #controls :is(button,select) { font-size:13px; padding:6px }
+  body:not(.split) main:has(.explore) #controls .directions { flex-basis:auto; gap:4px }
+  body:not(.split):not(:has(#tutorial[open])) main:has(.explore) #controls .row > :disabled { display:none }
+  body:not(.split) main:has(.explore) #controls .row:not(:has(:enabled)) { flex:0; margin:0 }
+  body:not(.split) main:has(.explore) .map { border-color:#436364 }
+}
+@media (max-width:760px) {
+  .explore .deck-head { justify-content:space-between; padding:3px 7px }
+  .explore #field-status { display:block; flex-basis:100%; text-align:left; font-size:11px }
+  .explore .deck-head { row-gap:2px }
+  body:not(:has(#tutorial[open])):not(.guided) main:has(.explore) .readouts > :first-child { order:0 }
+  .explore #deck { aspect-ratio:1.1 }
+}
+@media (min-width: 360px) and (max-width: 760px) {
+  main:has(.explore) nav { display:flex; gap:4px }
+  main:has(.explore) nav button { font-size:11px; padding:2px; white-space:normal }
+}
