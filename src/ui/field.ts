@@ -3,6 +3,7 @@ import { directionToward, getRoomNameAt, tileIndex } from '../sim/map';
 import type { PlayerView } from '../sim/perception';
 import type { Coord, Direction } from '../sim/types';
 import { station } from './station';
+import { action } from './paper';
 import { quickFilters } from './channels';
 import { pad, position, type Entry } from './watch';
 import type { Field } from './traces';
@@ -15,7 +16,7 @@ const obstacles = {
 
 // findPath also serves NPCs that can deal with locks. Check every edge
 // against the player's step helper, including the near face of a dark wall.
-export function routeTo(field: Field, from: Coord, to: Coord) {
+export function routeTo(field: Pick<Field, 'lit' | 'doors' | 'ended'>, from: Coord, to: Coord) {
   if (field.ended || (from.x === to.x && from.y === to.y)) return;
   const blocked = (reason: string) => ({ to, reason, path: [], dir: null });
   const adjacent = Math.abs(from.x-to.x) + Math.abs(from.y-to.y) === 1;
@@ -51,6 +52,19 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = '') {
 export interface MapReference { pos: Coord; label: string }
 type Locate = (reference: MapReference) => void;
 type Discover = (id: number) => void;
+export const printAge = (age: number) => !age ? 'Just now' : age + (age === 1 ? ' turn ago' : ' turns ago');
+
+// A trace can be refreshed in place after the first discovery. Its
+// map stamp and the dated public transmission can have different turns.
+export function discovery(lines: readonly Entry[], item: PlayerView['evidence'][number], discover: Discover) {
+  const found = lines.find(line => line.event?.evidenceId === item.id);
+  const stamp = (found && item.turn > found.turn ? 'Updated T' : 'Trace T') + pad(item.turn);
+  if (!found) return { stamp };
+  const link = action('Found T' + pad(found.turn) + ' · Timeline', () => discover(item.id), 'timeline');
+  link.dataset.discovery = String(item.id);
+  return { stamp, link };
+}
+
 function fieldReport(discover: Discover, locate: Locate) {
   const button = document.querySelector<HTMLButtonElement>('#traces')!;
   const panel = document.querySelector<HTMLDialogElement>('#field-report')!;
@@ -94,22 +108,14 @@ function fieldReport(discover: Discover, locate: Locate) {
       const row = node('p');
       const state = item.visibleNow ? 'In sight' : 'Remembered';
       const kind = item.kind.replaceAll('_', ' ').toLowerCase();
-      row.append(node('b', kind + ' · ' + position(item)), node('span', state), node('br'), item.detail);
-      const found = lines.find(line => line.event?.evidenceId === item.id);
+      const { stamp, link } = discovery(lines, item, id => { panel.close(); discover(id); });
+      row.append(node('b', kind + ' · ' + position(item)), node('span', state), node('br'));
+      if (item.visibleNow) row.append(node('strong', stamp), ' · ');
+      row.append(item.detail);
       const tools = node('span');
       tools.className = 'trace-tools';
       tools.append(mapButton(item, `${state} · ${kind} T${pad(item.turn)}`, 'evidence'));
-      if (found) {
-        const link = node('button', 'Timeline · T' + pad(found.turn));
-        link.dataset.discovery = String(item.id);
-        link.setAttribute('aria-haspopup', 'dialog');
-        link.setAttribute('aria-controls', 'timeline');
-        link.onclick = () => {
-          panel.close();
-          discover(item.id);
-        };
-        tools.append(link);
-      }
+      if (link) tools.append(link);
       row.append(tools);
       body.append(row);
     }
@@ -119,7 +125,7 @@ function fieldReport(discover: Discover, locate: Locate) {
     const tracks = env.tracks.filter(print => filter === 'all' || print.mine === (filter === 'mine'));
     if (!tracks.length) body.append(node('p', 'No prints in sight.'));
     for (const print of tracks.reverse()) {
-      const age = print.age ? print.age + (print.age === 1 ? ' turn ago' : ' turns ago') : 'Just now';
+      const age = printAge(print.age);
       const row = node('div');
       row.className = 'tread';
       const tread = arrows[print.dir] + ' ' + print.tread;

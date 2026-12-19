@@ -14,6 +14,7 @@ import { createNotebook } from './notebook';
 import { createPlan } from './plan';
 import { chart, createNavigator, type Walk, type Goal } from './navigation';
 import { createDeck } from './deck';
+import { createSurvey } from './survey';
 import { portrait } from './cast';
 import { station } from './station';
 import { projectField } from './traces';
@@ -84,7 +85,7 @@ const notes = byId('notes') as HTMLTextAreaElement;
 const flag = input('flag');
 const pick = byId('pick') as HTMLButtonElement;
 const deck = createDeck(byId('deck') as HTMLCanvasElement, byId('display'), openFile, key => buttons.get(key)?.click(),
-  blocked);
+  blocked, pos => survey.show(pos));
 const layout = byId('layout');
 const canSplit = matchMedia('(min-width: 761px) and (min-height: 481px)');
 let split = false;
@@ -275,11 +276,16 @@ const plan = createPlan(() => ({
   },
 });
 
+const survey = createSurvey(
+  () => ({ view, lines: watch.lines, visible: watch.environment.visibleTiles }),
+  { file: openFile, discover: reviewTimeline, locate: locateRecord, symbol },
+);
 const drawSills = createSchematic(grid);
 const drawFieldControls = createFieldControls(controls, dispatch, reviewTimeline, locateRecord);
 
 function locateRecord(record: MapReference) {
   notebook.close();
+  survey.leave();
   if (document.body.dataset.view) views[0]!.click();
   sector.value = '';
   reference = record;
@@ -298,6 +304,7 @@ sector.onchange = inspect;
 grid.onclick = event => {
   const item = cells.find(({ cell }) => cell === event.target);
   if (!item) return;
+  if (event.shiftKey) return survey.show(item.pos);
   reference = undefined;
   sector.value = getRoomIdAt(item.pos) ?? '';
   inspect();
@@ -820,6 +827,10 @@ document.addEventListener('keydown', event => {
     byId('menu').click();
     return;
   }
+  if (event.key.toLowerCase() === 'd') {
+    survey.show();
+    return;
+  }
   if (event.key.toLowerCase() === 'z') {
     plan.show();
     return;
@@ -1029,6 +1040,7 @@ function openFile(id: CrewId, category: Selection = 'ALL') {
     file.close();
     timeline.panel.close();
     notebook.close();
+    survey.leave();
     if (document.body.dataset.view) views[0]!.click();
     target.focus();
   };
@@ -1263,6 +1275,7 @@ function initialize(nextWatch: typeof watch) {
   notebook.clear();
   replay.clear();
   personnel.clear();
+  survey.leave();
   foley?.clear();
   deck.reset();
   walk = undefined;

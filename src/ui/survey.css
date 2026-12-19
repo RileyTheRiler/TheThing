@@ -1,0 +1,77 @@
+/* Magnified local CRT. An empty hatched square never has a button or label from the floor. */
+#survey[open] {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden;
+  width: min(96vw, 730px); max-width: 98vw; max-height: 98dvh;
+  --sill-OPEN: #a3ffc9; --sill-CLOSED: #ffbc6f; --sill-LOCKED: #ff8671; --sill-BROKEN: #b9c5de;
+  --square: clamp(44px, 10dvh, 63px);
+}
+#survey button, #field-report #survey-open { min-width: 44px; min-height: 44px; font-size: 13px }
+#survey-title, #survey button { overflow-wrap: anywhere }
+#survey-turn { color: var(--dim) }
+.survey-body {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; padding: 12px;
+}
+#survey-chart {
+  display: grid; gap: 2px; align-self: center; justify-self: center; background: var(--bg);
+}
+#survey-chart [role=row] { display: grid; grid-template-columns: repeat(5,var(--square)); gap: 2px }
+#survey-chart [role=gridcell] {
+  background: repeating-linear-gradient(135deg, transparent 0 4px, var(--fill) 4px 6px); height: var(--square);
+}
+#survey-chart button {
+  width: 100%; height: 100%; padding: 0; font-size: 18px; line-height: 1; color: var(--ink); background: var(--fill);
+  border: 1px solid var(--line); display: flex; flex-direction: column; justify-content: center; align-items: center;
+}
+#survey-chart button[data-contact=you] { color: #ffaf6c }
+#survey-chart button[data-contact=crew] { color: var(--bright) }
+#survey-chart button b { color: inherit }
+#survey-chart button span { font-size: 15px; color: #93e4ed }
+#survey-chart [aria-selected] button { background: var(--ink); color: var(--bg); text-shadow: none }
+#survey-chart [aria-selected] button span { color: inherit }
+#survey-chart button:is(:hover,:focus-visible) { outline: 2px dashed var(--bright); outline-offset: -5px }
+#survey-chart [aria-selected] button:focus-visible { outline-color: var(--bg) }
+#survey-card { display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; min-height: 0 }
+#survey-range, #survey-key { color: var(--dim); font-size: 13px; padding: 5px 10px }
+#survey-range { border-bottom: 1px dashed var(--line) }
+#survey-key { border-top: 1px dashed var(--line) }
+#survey-card:has(.survey-clue, .survey-print ~ .survey-print) #survey-key { display: none }
+#survey-title { padding: 6px 10px; background: var(--fill); border-left: 3px solid var(--ink); font-size: 15px }
+#survey-details {
+  display: flex; flex-direction: column; gap: 9px; padding: 10px; font-size: 14px;
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-color: var(--line) var(--bg);
+  outline-offset: -2px; text-transform: none; overflow-wrap: anywhere;
+}
+#survey-details > * { flex: none }
+#survey-details button { text-align: left; font-size: 13px }
+#survey-details p { margin: 0 }
+#survey-details strong { color: var(--bright) }
+.survey-clue, .survey-print { padding-top: 8px; border-top: 1px dashed var(--line) }
+.survey-clue button { margin-top: 6px }
+#survey footer { gap: 6px; align-items: center }
+#survey-tip { color: var(--dim); font-size: 12px; flex: 1; text-align: center }
+@media (max-width: 670px) and (min-height: 461px), (max-width: 459px) {
+  #survey[open] { height: min(96dvh, 650px); --square: clamp(44px, min(13.5vw, 7.4dvh), 60px) }
+  .survey-body { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); gap: 10px; padding: 10px }
+  #survey-tip { display: none }
+  #survey footer button { flex: 1; padding-inline: 4px }
+}
+@media (max-height: 680px) {
+  #survey-key { display: none }
+}
+@media (max-height: 480px), (max-width: 370px) {
+  #survey-range { padding: 3px 8px; font-size: 12px }
+  #survey[open] { width: 98vw; --square: 44px }
+  #survey h2, #survey-title, #survey-details, #survey button:not([data-tile]) { font-size: 12px }
+  #survey h2, #survey footer, #survey-title, #survey-details { padding: 5px 8px }
+  #survey h2, #survey footer { padding-block: 3px }
+  #survey-chart, #survey-chart [role=row] { gap: 1px }
+  .survey-body { padding: 3px 7px; gap: 6px }
+  #survey-details { gap: 6px }
+  #survey-tip { font-size: 10px }
+}
+@media (max-width: 459px) and (max-height: 435px) {
+  #survey-chart [role=row] { grid-template-columns: repeat(3,var(--square)) }
+  #survey-chart [role=row]:is(:first-child,:last-child),
+  #survey-chart [role=gridcell]:is(:first-child,:last-child) { display: none }
+  #survey-map, #survey-home, #survey footer button { padding-inline: 3px }
+}

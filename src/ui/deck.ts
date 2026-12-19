@@ -1,5 +1,5 @@
 import type { CrewDossier } from '../sim/perception';
-import { getRoomNameAt } from '../sim/map';
+import { getRoomNameAt, inBounds, tileIndex } from '../sim/map';
 import type { Coord, CrewId } from '../sim/types';
 import { buildFloor, center, station, tile } from './station';
 import type { Field } from './traces';
@@ -49,7 +49,7 @@ function deckContext(canvas: HTMLCanvasElement) {
 }
 
 export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open: (id: CrewId) => void,
-  move: (key: string) => void, bump: (reason: string) => void) {
+  move: (key: string) => void, bump: (reason: string) => void, inspect: (pos: Coord) => void) {
   const ctx = deckContext(canvas);
   const panel = canvas.closest('section')!;
   // One neighbouring tile plus space for the tallest stride above it.
@@ -333,6 +333,17 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     };
   }
   canvas.onmousemove = event => {
+    if (event.shiftKey) {
+      const changed = hover || route;
+      clearHover();
+      if (changed) repaint();
+      const pos = locate(event);
+      if (progress === 1 && inBounds(pos) && field.lit.has(tileIndex(pos))) {
+        canvas.style.cursor = 'help';
+        readout.textContent = position(pos) + ' / Inspect · no turn';
+      }
+      return;
+    }
     const actor = hit(event);
     canvas.title = actor?.name ?? '';
     if (hover !== actor?.id) {
@@ -348,7 +359,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     const old = route;
     route = !actor && progress === 1 && matchMedia('(any-hover:hover)').matches
       ? routeTo(field, player, to) : undefined;
-    if (!old && !route) return;
+    if (!old && !route && !readout.textContent) return;
     readout.classList.toggle('blocked', !!route?.reason);
     if (route) {
       canvas.style.cursor = route.dir ? 'crosshair' : 'not-allowed';
@@ -363,11 +374,18 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     repaint();
   };
   canvas.onclick = event => {
-    const actor = hit(event);
-    if (actor) return open(actor.id);
-    // Only a displayed preview can spend a turn. Touch taps still inspect crew.
-    if (!route || event.pointerType === 'touch') return;
     const to = locate(event);
+    if (!event.shiftKey) {
+      const actor = hit(event);
+      if (actor) return open(actor.id);
+    }
+    // Direct touch never walks. Do not pick a moving background mid-stride.
+    if (event.shiftKey || event.pointerType === 'touch' || event.pointerType === 'pen') {
+      if (progress === 1) inspect(to);
+      return;
+    }
+    // Only a displayed preview can spend a turn.
+    if (!route) return;
     if (route.to.x !== to.x || route.to.y !== to.y) return;
     if (route.dir) move(route.dir.toLowerCase());
     else bump(route.reason);
