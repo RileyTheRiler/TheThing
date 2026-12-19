@@ -228,6 +228,18 @@ body { min-height: 100vh }
 #receipt { padding: 5px 12px; font-size: 14px; text-transform: none; border-top: 1px dashed var(--line); color: var(--bright) }
 #filter { margin-right: auto }
 .Alerts { color: var(--bright); font-weight: bold }
+#hypothermia:empty { display: none }
+#hypothermia, #death-report, .cold-warning {
+  overflow-wrap: anywhere;
+  border-left: 3px solid var(--bright);
+  background: var(--fill);
+  color: var(--bright);
+  padding: 6px 10px;
+}
+#hypothermia { font-weight: bold }
+#hypothermia.lethal { background: var(--bright); color: var(--bg); text-shadow: none }
+#death-report { margin-bottom: 12px }
+#death-title { text-transform: uppercase }
 .Alerts::before { content: '! ' }
 .Evidence { border-left: 2px solid var(--ink); padding-left: 6px }
 .paper { padding: 18px; text-transform: none; line-height: 1.45 }
@@ -288,7 +300,7 @@ body.plain::after { display: none }
   .views [aria-pressed=true] { background: var(--ink); color: var(--bg) }
   .panels, .readouts { display: contents }
   main > header { order: -6 }
-  .receiver { order: -5 }
+  .receiver, #hypothermia { order: -5 }
   .readouts > :first-child { order: -4 }
   .views { order: -3 }
   .radio, .roster, .map { order: -2 }

@@ -47,7 +47,8 @@ export function createTimeline(current: () => TimelineSource, openFile: (id: Cre
     item.className = 'transmission';
     const heading = document.createElement('div');
     const label = document.createElement('b');
-    label.textContent = line.type ? labels[line.type] : line.category;
+    label.textContent = line.type === 'THERMAL' && line.subjectId ? 'Hypothermia warning'
+      : line.type ? labels[line.type] : line.category;
     heading.append(label);
     for (const person of people) {
       const link = document.createElement('button');

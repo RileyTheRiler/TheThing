@@ -1,10 +1,27 @@
 import type { AdversaryMode } from '../sim/adversary';
 import { DIFFICULTY_PRESETS, getEndgameReport, type DifficultyName } from '../sim/gameloop';
 import { createGame, step } from '../sim/engine';
-import type { Action, CrewId, SimState } from '../sim/types';
-import { getPlayerView, type PlayerLogEntry } from '../sim/perception';
+import type { Action, Coord, CrewId, SimState } from '../sim/types';
+import { getPlayerView, type DeathReport, type PlayerView, type PlayerLogEntry } from '../sim/perception';
 import { deserializeState, serializeState } from '../sim/save';
 import { ROOMS, VENTS } from '../sim/map';
+
+export const pad = (n: number) => String(n).padStart(2, '0');
+export const position = ({ x, y }: Coord) => `${pad(x)},${pad(y)}`;
+
+export function deathDetails(view: PlayerView, report: DeathReport) {
+  const name = (id: CrewId) => view.crew.find(member => member.id === id)!.name;
+  const { location, method, discovererId } = report;
+  const lines = [
+    discovererId ? method + ' / Discovered by ' + name(discovererId) : method.replaceAll('_', ' '),
+    'Body at ' + location.roomName + ' (' + position(location.pos) + ')',
+  ];
+  if (report.witnessed) {
+    if (report.witnesses.length) lines.push('Witnesses: ' + report.witnesses.map(name).join(', '));
+    if (report.cause) lines.push('Cause: ' + report.cause);
+  }
+  return lines;
+}
 
 type Category = 'Evidence' | 'Alerts' | 'Movement' | 'Station';
 export interface Entry {
@@ -40,7 +57,14 @@ function createWatch(state: SimState, preset: DifficultyName) {
   ];
   function appendLog(offset: number) {
     for (const entry of view.log.slice(offset)) {
-      lines.push({ ...entry, category: categories[entry.type] });
+      let message = entry.message;
+      if (entry.type === 'DEATH' && entry.subjectId) {
+        const victim = view.crew.find(member => member.id === entry.subjectId)!;
+        const report = view.deathReports.find(r => r.victimId === victim.id && r.turn === entry.turn);
+        message = victim.name + ' found dead';
+        if (report) message += ' / ' + deathDetails(view, report).join(' · ');
+      }
+      lines.push({ ...entry, message, category: categories[entry.type] });
     }
   }
   appendLog(0);

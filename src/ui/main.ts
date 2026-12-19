@@ -9,7 +9,7 @@ import type { Action, Coord, CrewId, EndReason } from '../sim/types';
 
 import { createTimeline } from './timeline';
 import { createTutorial } from './tutorial';
-import { start, restore, type Entry } from './watch';
+import { start, restore, pad, position, deathDetails, type Entry } from './watch';
 
 const byId = (id: string) => document.getElementById(id)!;
 function show(id: string, value: string) {
@@ -31,8 +31,6 @@ const log = byId('log');
 const form = document.querySelector('form')!;
 const buttons = new Map<string, HTMLButtonElement>();
 const grid = byId('grid');
-const pad = (n: number) => String(n).padStart(2, '0');
-const position = ({ x, y }: Coord) => `${pad(x)},${pad(y)}`;
 let watch = start(1982);
 let { view } = watch;
 const sector = byId('sector') as HTMLSelectElement;
@@ -278,7 +276,29 @@ function bindActions() {
   for (const [key, button] of buttons) button.disabled = !commands.has(key);
 }
 
+function drawHypothermia() {
+  const { active, nextStrikeTurn, lethalForPlayer } = view.hypothermia;
+  const banner = byId('hypothermia');
+  banner.classList.toggle('lethal', active && lethalForPlayer);
+  if (!active || view.ended) {
+    banner.replaceChildren();
+    return;
+  }
+  const parts = ['Hypothermia'];
+  if (nextStrikeTurn !== null) {
+    const remaining = nextStrikeTurn - view.turn;
+    parts.push(`Next strike in ${remaining} ${remaining === 1 ? 'turn' : 'turns'} (T${pad(nextStrikeTurn)})`);
+  }
+  if (lethalForPlayer) parts.push('Next strike lethal for MacReady');
+  const warned = view.log.flatMap(line =>
+    line.turn === view.turn && line.type === 'THERMAL' && line.subjectId
+      ? [dossier(line.subjectId).name] : []);
+  if (warned.length) parts.push('Warnings: ' + warned.join(', '));
+  banner.textContent = parts.join(' / ');
+}
+
 function render() {
+  drawHypothermia();
   const pos = view.player.pos;
   drawStation();
   drawMap();
@@ -367,6 +387,7 @@ function print(container: HTMLElement, entries: Entry[]) {
   for (const entry of entries) {
     const line = document.createElement('div');
     line.className = entry.category;
+    if (entry.type === 'THERMAL' && entry.subjectId) line.classList.add('cold-warning');
     const stamp = document.createElement('b');
     stamp.textContent = `T${pad(entry.turn)} > `;
     line.append(stamp, entry.message);
@@ -526,7 +547,26 @@ function evidenceLabel(member: CrewDossier, item: EvidenceReceiptItem) {
   return item.kind.replaceAll('_', ' ');
 }
 
+function drawDeathReport(id: CrewId) {
+  const death = view.deathReports.find(report => report.victimId === id);
+  const panel = byId('death-report');
+  panel.replaceChildren();
+  panel.hidden = !death;
+  if (!death) return;
+
+  const title = document.createElement('h3');
+  title.id = 'death-title';
+  title.textContent = `Death report / T${pad(death.turn)}`;
+  panel.append(title);
+  for (const text of deathDetails(view, death)) {
+    const line = document.createElement('div');
+    line.textContent = text;
+    panel.append(line);
+  }
+}
+
 function openFile(id: CrewId) {
+  drawDeathReport(id);
   const member = dossier(id);
   show('identity', member.name);
   show('bio', member.role);
