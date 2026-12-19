@@ -55,10 +55,20 @@ function cameraOrigin(center: number, span: number, length: number, points: numb
   return Math.round(Math.min(high, Math.max(low, center - span/2)));
 }
 
-function load(url: URL) {
+// Keep synchronous decoder failures on the same fallback path as failed
+// requests. The CRT must finish booting even if an image cannot be read.
+async function load(url: URL) {
   const image = new Image();
+  if (typeof image.decode !== 'function') {
+    return new Promise<HTMLImageElement>((resolve, reject) => {
+      image.onload = () => resolve(image);
+      image.onerror = reject;
+      image.src = url.href;
+    });
+  }
   image.src = url.href;
-  return image.decode().then(() => image);
+  await image.decode();
+  return image;
 }
 
 // The CRT, plan and controls remain playable without the canvas renderer.
@@ -84,7 +94,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
   canvas.style.setProperty('--camera-aspect', String(maxColumns / rows));
   let floor: HTMLCanvasElement | undefined;
   let sprites: HTMLCanvasElement;
-  let poses: HTMLImageElement[] = [];
+  const poses: HTMLImageElement[] = [];
   const facing = new Map<CrewId, number>();
   const previousHeading = new Map<CrewId, number>();
   let crew: Actor[] = [], before: Actor[] = [];
@@ -172,12 +182,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     load(new URL('./quarters.webp', import.meta.url)),
     load(new URL('./plant.webp', import.meta.url)),
     load(new URL('./parkas.webp', import.meta.url)),
-    load(new URL('./stride.webp', import.meta.url)),
-    load(new URL('./north.webp', import.meta.url)),
-    load(new URL('./south.webp', import.meta.url)),
-    load(new URL('./rest.webp', import.meta.url)),
-  ]).then(([quarters, plant, coatsImage, ...walk]) => {
-    poses = walk;
+  ]).then(([quarters, plant, coatsImage]) => {
     floor = buildFloor(quarters, plant);
     sprites = document.createElement('canvas');
     sprites.width = coatsImage.width;
@@ -217,6 +222,21 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     });
     canvas.addEventListener('contextrestored', () => { toggle.hidden = false; });
   }).catch(() => display(false));
+
+  // Paint from the base parkas while alternate poses arrive. A slow stride
+  // sheet must not hold the whole station on the CRT. Only the resting
+  // sheet can change an idle frame.
+  if (ctx) [
+    new URL('./stride.webp', import.meta.url),
+    new URL('./north.webp', import.meta.url),
+    new URL('./south.webp', import.meta.url),
+    new URL('./rest.webp', import.meta.url),
+  ].forEach((url, i) => {
+    load(url).then(image => {
+      poses[i] = image;
+      if (i === 3 && !canvas.hidden && !document.hidden) repaint();
+    }, () => { /* paintCoat falls back to the base atlas. */ });
+  });
 
   function draw(t: number) {
     if (!ctx || !floor || canvas.hidden) return;
