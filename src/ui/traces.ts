@@ -53,9 +53,9 @@ const symbols = new Map(Object.entries(glyphs).map(([kind, path]) => [kind, new 
 
 // Small tags sit near the corners so a print, a vent and a person can coexist.
 // An outline is a remembered location, never a report of current activity.
-function tag(ctx: CanvasRenderingContext2D, item: EvidenceView, slot: number) {
+function tag(ctx: CanvasRenderingContext2D, item: EvidenceView, x: number, y: number) {
   ctx.save();
-  ctx.translate(center(item.x) + (slot%2 ? -26 : 26), center(item.y) - 26 + Math.floor(slot/2)*28);
+  ctx.translate(x, y);
   ctx.rotate(Math.PI/4);
   ctx.fillStyle = '#07121d';
   ctx.fillRect(-12,-12,24,24);
@@ -96,8 +96,10 @@ export function projectField(env: EnvironmentView, player: PlayerView) {
   }
 
   // Show one tag per kind on a tile. The report keeps every discovery.
-  const tags = [...clues.values()].map(items =>
-    [...new Map(items.map(item => [item.kind, item])).values()]);
+  const tags = [...clues.values()].flatMap(items =>
+    [...new Map(items.map(item => [item.kind, item])).values()].map((item, i) => ({
+      item, x: center(item.x) + (i%2 ? -26 : 26), y: center(item.y) - 26 + Math.floor(i/2)*28,
+    })));
   function draw(ctx: CanvasRenderingContext2D) {
     ctx.save();
     ctx.fillStyle = '#010916c7';
@@ -110,10 +112,11 @@ export function projectField(env: EnvironmentView, player: PlayerView) {
     // The view is oldest first. Show the most recent tread on an overlapping tile;
     // the field report retains all visible impressions and their directions.
     for (const mark of tracks.values()) print(ctx, mark);
-    for (const items of tags) items.forEach((item, i) => tag(ctx, item, i));
+    for (const { item, x, y } of tags) tag(ctx, item, x, y);
     ctx.restore();
   }
-  return { view, vision, lit, clues, tracks, draw };
+  return { view, vision, lit, clues, tracks, tags, draw, doors: player.doors, ended: player.ended,
+    restrained: new Set(player.crew.filter(m => m.inSight && m.restrained).map(m => m.id)) };
 }
 
 export type Field = ReturnType<typeof projectField>;

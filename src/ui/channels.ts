@@ -9,6 +9,24 @@ const descriptions: Record<Selection, string> = {
   SYSTEM: 'Doors, travel, repairs and station alerts',
 };
 
+// Keep the native select as the source of truth wherever one is present.
+export function quickFilters(group: HTMLElement, records: HTMLElement,
+  labels: Record<string, string>, choose: (value: string) => void) {
+  const buttons = Object.entries(labels).map(([value, label]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.filter = value;
+    button.textContent = label;
+    button.setAttribute('aria-controls', records.id);
+    button.onclick = () => choose(value);
+    group.append(button);
+    return button;
+  });
+  return (value: string) => {
+    for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.filter === value));
+  };
+}
+
 // Each log keeps its own selection. Selecting a category never dispatches a turn.
 export function createChannels(group: HTMLElement, records: HTMLElement, refresh: () => void) {
   let selected: Selection = 'ALL';

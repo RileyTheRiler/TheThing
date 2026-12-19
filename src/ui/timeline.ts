@@ -1,7 +1,7 @@
 import type { CrewDossier, PlayerView } from '../sim/perception';
 import type { CrewId } from '../sim/types';
 import type { Entry } from './watch';
-import { createChannels, type Selection } from './channels';
+import { createChannels, quickFilters, type Selection } from './channels';
 
 interface TimelineSource {
   view: Pick<PlayerView, 'crew' | 'turn'>;
@@ -10,7 +10,7 @@ interface TimelineSource {
 
 // Event codes also cover failed attempts. A survivor who fights off an
 // ambush gets an ASSIMILATION event in the public log.
-const labels: Record<NonNullable<Entry['type']>, string> = {
+export const labels: Record<NonNullable<Entry['type']>, string> = {
   MOVE: 'Movement', VENT: 'Vent', OBSERVE: 'Observation', INTERROGATE: 'Questioning',
   BLOOD_TEST_START: 'Blood sample', BLOOD_TEST_HEAT: 'Wire heat', BLOOD_TEST_RESULT: 'Blood result',
   ATTACK: 'Combat', ASSIMILATION: 'Ambush', DEATH: 'Death', SABOTAGE: 'Station alert',
@@ -29,6 +29,8 @@ function subjects(line: Entry, crew: CrewDossier[]) {
 }
 
 function matchesKind(line: Entry, kind: string) {
+  if (kind === 'social-alerts') return line.channel === 'SOCIAL' || line.category === 'Alerts';
+  if (kind === 'physical-doors') return line.channel === 'PHYSICAL' || line.type === 'DOOR';
   if (kind === 'blood') return line.type?.startsWith('BLOOD_TEST_');
   if (kind === 'Station') return !line.type || ['REPAIR', 'SABOTAGE', 'THERMAL', 'DOOR'].includes(line.type);
   return !kind || kind === line.category || kind === line.type;
@@ -44,10 +46,19 @@ export function createTimeline(current: () => TimelineSource, openFile: (id: Cre
   const reset = panel.querySelector<HTMLButtonElement>('#timeline-reset')!;
   const channels = createChannels(panel.querySelector('#timeline-channels')!, records, draw);
 
+  const syncKind = quickFilters(panel.querySelector('#timeline-kinds')!, records, {
+    '': 'All', Evidence: 'Evidence', 'social-alerts': 'Social / Alerts',
+    'physical-doors': 'Physical / Doors', blood: 'Blood test',
+  }, value => {
+    kind.value = value;
+    draw();
+  });
+
   function transmission(line: Entry, people: CrewDossier[]) {
     const item = document.createElement('div');
     item.className = 'transmission';
     item.dataset.channel = line.channel;
+    if (line.event?.evidenceId !== undefined) item.dataset.discovery = String(line.event.evidenceId);
     const heading = document.createElement('div');
     const label = document.createElement('b');
     label.textContent = line.type ? labels[line.type] : line.category;
@@ -69,6 +80,7 @@ export function createTimeline(current: () => TimelineSource, openFile: (id: Cre
   }
 
   function draw() {
+    syncKind(kind.value);
     const { view, lines } = current();
     const turns = new Map<number, Entry[]>();
     for (const line of lines) {
@@ -120,16 +132,25 @@ export function createTimeline(current: () => TimelineSource, openFile: (id: Cre
     records.scrollTop = 0;
   }
 
-  function show(id?: CrewId, category: Selection = 'ALL') {
+  function show(id?: CrewId, category: Selection = 'ALL', link?: number | 'latest') {
     channels.select(category);
     const { view } = current();
     crew.replaceChildren(new Option('All crew', ''), ...view.crew.map(m => new Option(m.name, m.id)));
     crew.value = id ?? '';
-    kind.value = '';
+    kind.value = typeof link === 'number' ? 'EVIDENCE_FOUND' : '';
     stamp.textContent = `Turn ${String(view.turn).padStart(2, '0')}`;
     draw();
     panel.showModal();
     panel.scrollTop = 0;
+    if (link !== undefined) {
+      const row = records.querySelector<HTMLElement>(link === 'latest'
+        ? '.timeline-turn h3' : `[data-discovery="${link}"]`);
+      if (row) {
+        row.tabIndex = -1;
+        row.focus();
+        row.scrollIntoView({ block: 'nearest' });
+      }
+    }
   }
   crew.onchange = kind.onchange = draw;
   reset.onclick = () => {
