@@ -3,6 +3,7 @@ import {
   computeEvidenceScore,
   SOLO_RESTRAIN_EVIDENCE,
   accuse,
+  checkInKey,
   averageTrustInPlayer,
   chooseFairBotAction,
   createGame,
@@ -25,7 +26,11 @@ import {
   type SimState,
 } from '../../src/sim';
 
-/** MacReady in the Rec Room with `nearby`; everyone else parked in Storage. Nobody infected. */
+/**
+ * MacReady in the Rec Room with `nearby`; everyone else parked in Storage. Nobody infected.
+ * Every pair has just checked in, so the exact trust deltas below are not blurred by
+ * M12 check-ins (covered in checkins.test.ts).
+ */
 function staged(nearby: CrewId[]): SimState {
   const state = createGame(1982, { maxTurns: 500 });
   const c = getRoomCenter('rec_room');
@@ -38,6 +43,7 @@ function staged(nearby: CrewId[]): SimState {
     else if (nearby.includes(id)) m.pos = { x: c.x + offset++, y: c.y };
     else m.pos = { x: 17, y: 2 };
   }
+  for (const a of CREW_IDS) for (const b of CREW_IDS) if (a !== b) state.social.checkIns[checkInKey(a, b)] = state.turn;
   return state;
 }
 

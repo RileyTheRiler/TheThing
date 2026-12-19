@@ -25,7 +25,7 @@ import {
   type PerceptionState,
   type PlayerLogEntry,
 } from './perception';
-import { createInitialSocial, type MutinyPhase, type SocialState } from './social';
+import { checkInKey, createInitialSocial, type MutinyPhase, type SocialState } from './social';
 import { createHiveMemory, MAX_ALIBI_DISCIPLINE, type AdversaryMode, type HiveMemory } from './adversary';
 import { createStation, FUEL_TANK_MAX, type RadioStatus, type StationState } from './station';
 import type { EndDetail } from './gameloop';
@@ -72,8 +72,10 @@ export const SAVE_SCHEMA_ID = 'the-sick-rose/sim-state';
  *   standing on what is now furniture can still step off it).
  * - v9 (Environmental Forensics): adds `forensics.physical` (physical clues MacReady
  *   tied to crew) and the PHYSICAL contradiction kind. Older saves start with no clues.
+ * - v10 (M12 check-ins): adds `social.checkIns` (turn each pair last talked). Older
+ *   saves start with nobody having checked in, so every pair may talk right away.
  */
-export const SAVE_SCHEMA_VERSION = 9;
+export const SAVE_SCHEMA_VERSION = 10;
 export const OLDEST_SUPPORTED_SAVE_VERSION = 1;
 
 export interface SaveEnvelope {
@@ -449,7 +451,7 @@ function readState(v: unknown, path: string, version: number): SimState {
     perceiveTurn(state, 0, true);
   }
   if (version >= 3) {
-    state.social = readSocial(o.social, `${path}.social`);
+    state.social = readSocial(o.social, `${path}.social`, version);
     if ((state.social.mutiny === 'MUTINY') !== (state.endReason === 'MACREADY_RESTRAINED')) {
       throw new SaveValidationError(`${path}.social.mutiny`, 'MUTINY must match endReason MACREADY_RESTRAINED');
     }
@@ -558,7 +560,23 @@ function readHive(v: unknown, path: string): HiveMemory {
 
 const MUTINY_PHASES: readonly MutinyPhase[] = ['NONE', 'WARNING', 'MUTINY'];
 
-function readSocial(v: unknown, path: string): SocialState {
+function readCheckIns(v: unknown, path: string): Record<string, number> {
+  const o = obj(v, path);
+  const out: Record<string, number> = {};
+  for (const key of Object.keys(o)) {
+    const parts = key.split('|');
+    if (parts.length !== 2) throw new SaveValidationError(`${path}.${key}`, 'check-in key must be "a|b"');
+    const a = crewId(parts[0], `${path}.${key}`);
+    const b = crewId(parts[1], `${path}.${key}`);
+    if (a === b || checkInKey(a, b) !== key) {
+      throw new SaveValidationError(`${path}.${key}`, 'check-in key must name two crew in crew order');
+    }
+    out[key] = int(o[key], `${path}.${key}`, 0);
+  }
+  return out;
+}
+
+function readSocial(v: unknown, path: string, version: number): SocialState {
   const o = obj(v, path);
   const trustRaw = obj(o.trust, `${path}.trust`);
   const trust = {} as SocialState['trust'];
@@ -576,6 +594,7 @@ function readSocial(v: unknown, path: string): SocialState {
     trust,
     restrained: readCrewKeyed(o.restrained, `${path}.restrained`, (x, p) => int(x, p, 0)),
     mutiny: oneOf(o.mutiny, MUTINY_PHASES, `${path}.mutiny`),
+    checkIns: version >= 10 ? readCheckIns(o.checkIns, `${path}.checkIns`) : {},
   };
 }
 

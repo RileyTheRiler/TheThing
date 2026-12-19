@@ -57,6 +57,7 @@ function downgrade(state: SimState, version: number): string {
   const env = JSON.parse(serializeState(state)) as Env;
   env.version = version;
   const st = env.state;
+  if (version < 10 && st.social) delete st.social.checkIns;
   if (version < 9) {
     delete st.forensics.physical;
     st.forensics.contradictions = st.forensics.contradictions.filter((c: { kind: string }) => c.kind !== 'PHYSICAL');
@@ -96,7 +97,7 @@ function preV9Forensics(s: SimState): SimState['forensics'] {
   };
 }
 
-describe('Save migration v1–v8 → v9', () => {
+describe('Save migration v1–v9 → v10', () => {
   // Turn 40 is past the first storm change (turn 14–24) for every seed.
   const original = midGame(40);
 
@@ -106,7 +107,7 @@ describe('Save migration v1–v8 → v9', () => {
     expect(original.station.stormChangeTurn).toBeGreaterThan(40);
   });
 
-  for (const version of [1, 2, 3, 4, 5, 6, 7, 8]) {
+  for (const version of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
     describe(`v${version}`, () => {
       const json = downgrade(original, version);
 
@@ -117,7 +118,7 @@ describe('Save migration v1–v8 → v9', () => {
           expect(migrated[key]).toEqual(original[key]);
         }
         // Pre-v9: forensics load whole, with no physical clues yet.
-        expect(migrated.forensics).toEqual(preV9Forensics(original));
+        expect(migrated.forensics).toEqual(version >= 9 ? original.forensics : preV9Forensics(original));
         // Older layers survive; newer ones get their defaults.
         if (version >= 2) {
           expect({ ...migrated.perception, readings: null, deathReports: null }).toEqual({
@@ -129,7 +130,7 @@ describe('Save migration v1–v8 → v9', () => {
           expect(migrated.perception.bloodResults).toEqual(original.perception.bloodResults);
           expect(migrated.perception.knownDead).toEqual(original.perception.knownDead);
         }
-        expect(migrated.social).toEqual(version >= 3 ? original.social : createInitialSocial(CREW_IDS));
+        expect(migrated.social).toEqual(version >= 3 ? { ...original.social, checkIns: {} } : createInitialSocial(CREW_IDS));
         expect(migrated.adversary).toEqual(version >= 4 ? original.adversary : createHiveMemory('classic'));
         if (version < 6) expect(migrated.endDetail).toBeNull();
         if (version < 6) expect(migrated.station.rescueEta).toBeNull();
@@ -168,11 +169,11 @@ describe('Save migration v1–v8 → v9', () => {
         }
       });
 
-      it('re-saves as v9, round-trips exactly, and plays on deterministically to an ending', () => {
+      it('re-saves as v10, round-trips exactly, and plays on deterministically to an ending', () => {
         const migrated = deserializeState(json);
         const resaved = serializeState(migrated);
         expect(JSON.parse(resaved).version).toBe(SAVE_SCHEMA_VERSION);
-        expect(SAVE_SCHEMA_VERSION).toBe(9);
+        expect(SAVE_SCHEMA_VERSION).toBe(10);
         expect(deserializeState(resaved)).toEqual(migrated);
 
         const a = playOut(deserializeState(json));
@@ -218,8 +219,28 @@ describe('Save migration v1–v8 → v9', () => {
     );
   });
 
-  it('rejects versions outside v1–v9', () => {
-    for (const version of [0, 10]) {
+  it('the v10 fixture round-trips its check-ins exactly', () => {
+    expect(Object.keys(original.social.checkIns).length).toBeGreaterThan(0);
+    expect(deserializeState(serializeState(original)).social.checkIns).toEqual(original.social.checkIns);
+  });
+
+  it('v10 requires social.checkIns and rejects corrupted pair keys', () => {
+    const good = JSON.parse(serializeState(original)) as Env;
+    const bad = (mutate: (st: Record<string, any>) => void): string => {
+      const env = structuredClone(good);
+      mutate(env.state);
+      return rejectPath(JSON.stringify(env));
+    };
+    expect(bad((st) => delete st.social.checkIns)).toBe('$.state.social.checkIns');
+    expect(bad((st) => (st.social.checkIns = { 'blair|childs': 3 }))).toBe('$.state.social.checkIns.blair|childs');
+    expect(bad((st) => (st.social.checkIns = { 'childs|childs': 3 }))).toBe('$.state.social.checkIns.childs|childs');
+    expect(bad((st) => (st.social.checkIns = { 'childs|windows': 3 }))).toBe('$.state.social.checkIns.childs|windows');
+    expect(bad((st) => (st.social.checkIns = { childs: 3 }))).toBe('$.state.social.checkIns.childs');
+    expect(bad((st) => (st.social.checkIns = { 'childs|blair': -1 }))).toBe('$.state.social.checkIns.childs|blair');
+  });
+
+  it('rejects versions outside v1–v10', () => {
+    for (const version of [0, 11]) {
       const env = JSON.parse(serializeState(original)) as Env;
       env.version = version;
       expect(rejectPath(JSON.stringify(env))).toContain('version');

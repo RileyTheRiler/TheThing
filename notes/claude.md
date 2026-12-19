@@ -5,7 +5,7 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 ## Hard Constraints
 - `src/sim/` must remain 100% headless TypeScript (`tsc -p tsconfig.sim.json --noEmit` enforces zero DOM/browser imports) and deterministic via `SeededRng` only.
 - `PlayerView` (`src/sim/perception.ts`) must stay strictly spoiler-free: never leak `isInfected`, assimilation internals, or hidden adversary state.
-- Any persisted state change requires bumping the save schema version in `src/sim/save.ts` and preserving clean migrations from v1 through the latest version (currently **v9**: v8 added `environment`, v9 added `forensics.physical`).
+- Any persisted state change requires bumping the save schema version in `src/sim/save.ts` and preserving clean migrations from v1 through the latest version (currently **v10**: v8 added `environment`, v9 added `forensics.physical`, v10 added `social.checkIns`).
 - Whenever a simulation change shifts Monte Carlo win rates, update `PINNED_WINS` in `tests/sim/monte_carlo.test.ts` and flag the new numbers in your handoff so Antigravity updates the baseline table in `NOW.md`.
 - Delete scratch folders (e.g., `tests/sim/_tmp/`) before committing.
 - Zero-spend rule: never add paid API keys, paid LLM/media endpoints, or network calls.
@@ -17,11 +17,16 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 - Clue weight 40 let the random bot solo-restrain the last Thing early and stall to TURN_LIMIT; keep VENT_EXIT/TAMPERING_SCENE below `SOLO_RESTRAIN_EVIDENCE - EVIDENCE_UNTESTED_BASE` (now 25).
 - New events reuse existing types (clues are `OBSERVE`, physical contradictions are `CONTRADICTION`) so the UI's exhaustive records still compile. Door tactics go through `chooseFairBotStep` (returns `PlayerAction`); `chooseFairBotAction` still returns `Action`.
 
+## M12 Room Check-ins (save v10)
+- `updateCheckIns` (`social.ts`, called from `updateSocial`) lets two free voters in the same room (not corridor/vent/ropes) talk once per `CHECKIN_WINDOW` (12) turns, keyed `checkInKey` in CREW_IDS order. RNG-free and never reads `infected`.
+- Each side gives up `CHECKIN_SWAY` (1/4, truncated) of their disagreement about every third party, MacReady included, so it is sum-preserving: it spreads suspicion without changing the crew's overall opinion or the mutiny average. Rapport +2, only at trust >= RESTRAIN_TRUST, capped at 70.
+- Emits one `OBSERVE` event (actor/target = the pair); perception shows it only when MacReady sees them. Tests that pin exact trust deltas must pre-fill `checkIns` (see `staged` in social.test.ts).
+- Balance: social modes only, -2 to +1 wins per 1,000. MacReady never checks in.
+
 ## Verification Before Handoff
 1. `npm run typecheck`
 2. `npm test`
 3. `node scripts/check-zero-spend.mjs`
 
 ## Backlog Ideas (Adapted from Studio GameKit)
-- **Organic per-pair room check-ins (`social.ts`):** Track once-per-day/window pair check-ins when two crew share a room so observations/rumors spread organically between visits without spamming trust deltas, persisting cleanly in the save schema.
-- **Scripted group summon ("Rec Room / Blood Test Gathering"):** Optional high-tension action that calls living crew toward a focal room (e.g., Rec Room or Lab) for a group blood test or council, with clear compliance/refusal signals feeding suspicion.
+- **Scripted group summon ("Rec Room / Blood Test Gathering"):** Optional high-tension action that calls living crew toward a focal room (e.g., Rec Room or Lab) for a group blood test or council, with clear compliance/refusal signals feeding suspicion. Needs a new `Action` type, so it must land together with Codex's update to the exhaustive Record over `Action['type']` in `src/ui/main.ts`.
