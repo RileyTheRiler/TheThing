@@ -19,7 +19,8 @@ function outage({ view, commands, selected }: Desk) {
     const drums = fuelDrums?.value === 0 ? 'No drums at T' + pad(fuelDrums.turn) + '.' : '[Z] Find Storage.';
     return 'Tank empty at T' + pad(fuel.turn) + '. ' + drums;
   }
-  return selected?.exposed ? '[Z] Generator.' : '[Z] Find the Generator and check the tank.';
+  if (selected?.exposed || commands.has('k') || commands.has('p')) return '[Z] Generator.';
+  return '[Z] Find the Generator and check the tank.';
 }
 
 export function bulletin(desk: Desk) {
@@ -40,11 +41,12 @@ export function bulletin(desk: Desk) {
     if (can('a')) tasks.push(wire + ' / [A] Apply wire now.');
     if (can('h')) tasks.push(wire + ' / [H] Heat wire. Stay in range.');
   }
+  if (!view.powerOn && !selected?.exposed) tasks.push('Station ' + view.stationTemp + '°C.');
   if (can('u')) tasks.push('[U] Refuel the generator.');
   if (can('f')) tasks.push('[F] Collect a fuel drum.');
   if (!view.powerOn) {
-    const status = selected?.exposed ? '' : view.stationTemp + '°C. ';
-    tasks.push((status + outage(desk)).trim());
+    const advice = outage(desk);
+    if (advice) tasks.push(advice);
   }
   if (can('p')) tasks.push('[P] Repair the radio.');
   if (can('k')) tasks.push('[K] Call rescue. Restrain all Things before landing.');
