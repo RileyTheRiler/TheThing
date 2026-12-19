@@ -4,6 +4,7 @@ import type { Coord, CrewId } from '../sim/types';
 import { center, tile } from './station';
 import type { Field } from './traces';
 import type { Entry } from './watch';
+import type { Box } from './nameplates';
 
 interface Signal {
   label: string;
@@ -62,15 +63,14 @@ export function signalsFor(entries: readonly Entry[], field: Field, ink = '#88fa
 }
 
 type Sprite = Coord & { actor: { id: CrewId } };
-type Box = { left: number; top: number; right: number; bottom: number };
 
 // Use the renderer's actual sprite offsets and the camera's pixel coordinates.
 // Reserve both the parka and its nameplate before trying a space above or below.
-export function paintSignals(ctx: CanvasRenderingContext2D, signals: Signal[], sprites: Sprite[],
+export function paintSignals(ctx: CanvasRenderingContext2D, signals: Signal[], sprites: Sprite[], reserved: Box[],
   ox: number, oy: number, scale: number, opacity: number, pulse: number) {
   const { width, height } = ctx.canvas;
-  // Include the longest exposed nameplate and the lift of a walking coat.
-  const busy: Box[] = sprites.map(s => ({ left: s.x-60, right: s.x+60, top: s.y-88, bottom: s.y+68 }));
+  const busy: Box[] = sprites.map(s => ({ left: s.x-46, right: s.x+46, top: s.y-88, bottom: s.y+39 }));
+  busy.push(...reserved);
   const unit = Math.max(1, scale);
   const h = Math.ceil(22*unit);
   const cap = width / scale < 540 ? 2 : 3;

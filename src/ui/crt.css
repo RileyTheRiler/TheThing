@@ -796,6 +796,7 @@ body:has(#tutorial[open]) #expand-readings { display: none }
 /* Keep the latest reply and the next action together, including on phones. */
 #vitals { white-space: nowrap; font-size: 12px; border-left: 1px solid var(--line); padding-left: 8px }
 #vitals.wounded { color: #ffb483 }
+#target:enabled { border-left: 3px solid var(--ink); color: var(--bright) }
 #controls [data-key=x]:enabled { border-color: #ff927f; color: #ffb4a4 }
 #controls [data-key=x]:enabled:is(:hover, :focus-visible) { background: #ffb4a4; color: #220905 }
 @media (min-width: 1051px) {

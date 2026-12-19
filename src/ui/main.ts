@@ -428,6 +428,7 @@ function dossier(id: CrewId) {
 
 function guideAction() {
   const selected = view.crew.find(m => m.id === target.value);
+  deck.select(target.value);
   bindActions();
   coach();
   const test = view.bloodTest;
@@ -628,6 +629,7 @@ document.addEventListener('keydown', event => {
 byId('theme').onclick = () => {
   const amber = document.body.classList.toggle('amber');
   byId('theme').setAttribute('aria-pressed', String(amber));
+  deck.select(target.value);
 };
 
 const views = document.querySelectorAll<HTMLButtonElement>('[data-view]');

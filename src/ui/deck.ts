@@ -4,6 +4,7 @@ import type { Coord, CrewId } from '../sim/types';
 import { buildFloor, center, station, tile } from './station';
 import type { Field } from './traces';
 import { paintSignals, signalsFor } from './activity';
+import { nameplates, paintNames, type Plate } from './nameplates';
 import { routeTo, arrows } from './field';
 import { position, type Entry } from './watch';
 
@@ -31,6 +32,9 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   let player: Coord = {x:0,y:0};
   let field: Field;
   let sector = '', angle = 0;
+  const phosphor = () => getComputedStyle(canvas).getPropertyValue('--ink').trim();
+  let ink = phosphor(), target = '';
+  let plates: Plate[] = [];
   let frame = 0, scale = 1, progress = 1;
   let signals: ReturnType<typeof signalsFor> = [];
   const readout = document.getElementById('route-readout')!;
@@ -169,7 +173,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     }
     if (route?.dir) {
       ctx.save();
-      ctx.strokeStyle = getComputedStyle(canvas).getPropertyValue('--ink').trim();
+      ctx.strokeStyle = ink;
       ctx.lineWidth = Math.max(4, 4*scale);
       ctx.lineCap = 'round';
       ctx.setLineDash([1, 15]);
@@ -183,7 +187,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     if (route) {
       ctx.save();
       ctx.translate(center(route.to.x), center(route.to.y));
-      ctx.strokeStyle = route.dir ? getComputedStyle(canvas).getPropertyValue('--ink').trim() : '#ff9474';
+      ctx.strokeStyle = route.dir ? ink : '#ff9474';
       ctx.lineWidth = Math.max(3, 2*scale);
       ctx.beginPath();
       for (let i=0; i<4; i++) {
@@ -208,11 +212,16 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       const offset = (group.indexOf(a)-(group.length-1)/2)*Math.min(46,100/group.length);
       return { x: m.x+offset-ox, y: m.y-oy, actor: a, step: m.step };
     });
+    const markers = field.tags.map(({ x, y }) => ({
+      left: x-ox-17, top: y-oy-17, right: x-ox+17, bottom: y-oy+17,
+    }));
+    plates = nameplates(ctx, hits, scale, target, markers);
     if (signals.length && t > .55) {
       const age = still ? 0 : clamp((performance.now()-signalStart)/1350, 1);
       const fade = Math.min(1, (1-age)*3);
-      paintSignals(ctx, signals, hits, ox, oy, scale, fade*(t-.55)/.45, age);
+      paintSignals(ctx, signals, hits, [...plates, ...markers], ox, oy, scale, fade*(t-.55)/.45, age);
     }
+    paintNames(ctx, plates, ink);
     for (const { x, y, actor: a, step } of hits) {
       ctx.save();
       ctx.translate(x,y);
@@ -223,7 +232,6 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
         ctx.strokeStyle = '#ffcb65'; ctx.stroke();
       }
       const n = coats[a.id], size = sprites.width/4;
-      ctx.save();
       const heading = facing.get(a.id) ?? 0;
       const vertical = Math.abs(heading) === Math.PI/2;
       const walking = step && t < 1;
@@ -244,35 +252,37 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
           -42,-76-lift,84,112);
       }
       ctx.restore();
-      if (!a.isPlayer) {
-        ctx.font = 'bold 21px monospace';
-        ctx.textAlign = 'center';
-        const label = (a.exposed ? '! ' : '')+a.name;
-        const width = ctx.measureText(label).width+12;
-        ctx.fillStyle = '#04101de6';
-        ctx.fillRect(-width/2,39,width,26);
-        ctx.fillStyle = a.exposed ? '#ff8872' : '#dcf7fc';
-        ctx.fillText(label,0,59);
-      }
-      ctx.restore();
     }
   }
   function hit(event: MouseEvent) {
     const x = event.offsetX*canvas.width/canvas.clientWidth;
     const y = event.offsetY*canvas.height/canvas.clientHeight;
+    const name = plates.find(b => x >= b.left && x < b.right && y >= b.top && y < b.bottom);
+    if (name) return name.sprite.actor;
     // Keep a 44 CSS pixel target on small screens. Resolve exact sprite
     // hits first so padding never steals a tap from a neighbouring coat.
     const pad = 22 * canvas.width / canvas.clientWidth;
-    let closest: Actor | undefined;
+    let closest: Plate['sprite']['actor'] | undefined;
     let distance = Infinity;
     // The last sprite painted is the one visible on top.
     for (let i = hits.length - 1; i >= 0; i--) {
       const h = hits[i]!;
       const dx = Math.abs(h.x - x), dy = y - h.y;
-      if (dx < 36 && dy > -72 && dy < 65) return h.actor;
-      if (dx < pad && Math.abs(dy) < Math.max(pad, 65) && dx*dx + dy*dy < distance) {
+      if (dx < 36 && dy > -72 && dy < 38) return h.actor;
+      if (dx < pad && Math.abs(dy) < Math.max(pad, 38) && dx*dx + dy*dy < distance) {
         closest = h.actor;
         distance = dx*dx + dy*dy;
+      }
+    }
+    // A displaced name is another route to the same crew file. Pad it
+    // for touch only, resolving overlaps by the nearest label centre.
+    if ('pointerType' in event && event.pointerType === 'touch') {
+      for (const plate of plates) {
+        const dx = x - (plate.left + plate.right)/2, dy = y - (plate.top + plate.bottom)/2;
+        if (Math.abs(dx) < pad && Math.abs(dy) < pad && dx*dx + dy*dy < distance) {
+          closest = plate.sprite.actor;
+          distance = dx*dx + dy*dy;
+        }
       }
     }
     return closest;
@@ -320,7 +330,14 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     else bump(route.reason);
   };
   return {
-    reset() { clearSignals(); crew = []; facing.clear(); angle = 0; },
+    reset() { clearSignals(); plates = []; crew = []; facing.clear(); angle = 0; },
+    select(id: string) {
+      const color = phosphor();
+      if (target === id && ink === color) return;
+      target = id;
+      ink = color;
+      if (!frame) draw(1);
+    },
     focus(id: string) {
       if (sector === id) return;
       clearHover();
@@ -331,6 +348,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       field = snapshot;
       clearHover();
       hits = [];
+      plates = [];
       before = crew;
       crew = living.flatMap(({id,name,pos,exposed,isPlayer}) => pos ? [{id,name,...pos,exposed,isPlayer}] : []);
       for (const actor of crew) {
@@ -349,7 +367,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       frame = 0;
       clearSignals();
       if (canvas.hidden || !canvas.clientWidth) return;
-      if (fresh.length) signals = signalsFor(fresh, field, getComputedStyle(canvas).getPropertyValue('--ink').trim());
+      if (fresh.length) signals = signalsFor(fresh, field, ink);
       // Static for reduced motion. Otherwise share the short walk loop, then
       // stop repainting entirely once the signal has faded.
       still = document.body.classList.contains('plain') || matchMedia('(prefers-reduced-motion: reduce)').matches;
