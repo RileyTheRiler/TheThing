@@ -1,0 +1,112 @@
+import type { PlayerView } from '../sim/perception';
+import { createFoley, createOutput } from './audio';
+import { createScore } from './music';
+
+type Foley = ReturnType<typeof createFoley>;
+
+// Keep a single device for both channels. Only the checkboxes can request
+// a new one. Never restore permission from settings or a recorded watch.
+export function createMixer(current: () => PlayerView) {
+  const input = (id: string) => document.getElementById(id) as HTMLInputElement;
+  const sound = input('sound');
+  const music = input('soundtrack');
+  const volume = input('volume');
+  const status = document.getElementById('audio-status')!;
+  let ctx: AudioContext | undefined;
+  let output: AudioNode | undefined;
+  let score: ReturnType<typeof createScore> | undefined;
+  let foley: Foley | undefined;
+  let timer: number | undefined;
+  let leaving = false;
+  const wanted = () => !leaving && !document.hidden && volume.valueAsNumber > 0 && (sound.checked || music.checked);
+  const live = () => ctx?.state === 'running' && wanted();
+
+  function message(text: string) {
+    status.hidden = !text;
+    status.textContent = text;
+  }
+  music.checked = sound.checked = false;
+  sound.disabled = music.disabled = volume.disabled = !window.AudioContext;
+  if (!window.AudioContext) message('Audio unavailable in this browser.');
+
+  function lost() {
+    clearTimeout(timer);
+    music.checked = sound.checked = false;
+    if (ctx) {
+      ctx.onstatechange = null;
+      score?.update(false, 0);
+      if (ctx.state !== 'closed') void ctx.close().catch(() => {});
+    }
+    ctx = output = score = foley = undefined;
+    message('Audio stopped. Switch a channel on to retry.');
+  }
+
+  function sync() {
+    const view = current();
+    foley?.update(sound.checked && live(), volume.valueAsNumber / 100, view);
+    score?.setScene(view.ended ? 'closed' : !view.powerOn ? 'outage' :
+      view.bloodTest.phase !== 'IDLE' ? 'test' : 'watch');
+  }
+  function mix() {
+    if (!ctx) return;
+    if (ctx.state === 'closed') return lost();
+    sync();
+    score?.update(music.checked && live(), volume.valueAsNumber / 100);
+    message(wanted() && !live() ? 'Audio paused. Switch a channel off and on to retry.' : '');
+  }
+
+  function reconcile() {
+    const device = ctx;
+    if (!device) return;
+    clearTimeout(timer);
+    mix();
+    if (device !== ctx) return;
+    if (wanted()) {
+      // The page may have returned from a phone call or the back/forward
+      // cache. A rejected request on an old device must not mute a retry.
+      void device.resume().catch(() => { if (ctx === device && wanted()) lost(); });
+    } else {
+      // Allow the wind and room fades to finish on the audio clock before
+      // freezing it. This also keeps short mute/unmute cycles click-free.
+      timer = window.setTimeout(() => {
+        if (ctx === device && !wanted() && device.state === 'running') {
+          void device.suspend().catch(() => {});
+        }
+      }, 560);
+    }
+  }
+
+  sound.onchange = music.onchange = event => {
+    try {
+      if ((event.target as HTMLInputElement).checked) {
+        if (!ctx) {
+          ctx = new AudioContext();
+          ctx.onstatechange = mix;
+        }
+        output ??= createOutput(ctx);
+        if (sound.checked) foley ??= createFoley(ctx, output);
+        if (music.checked) score ??= createScore(ctx, output);
+      }
+      reconcile();
+      if (event.target === sound && sound.checked) foley?.relay();
+    } catch {
+      lost();
+    }
+  };
+  volume.oninput = () => {
+    document.getElementById('gain-readout')!.textContent = volume.value + '%';
+    reconcile();
+  };
+  document.addEventListener('visibilitychange', reconcile);
+  window.addEventListener('pagehide', () => { leaving = true; reconcile(); });
+  window.addEventListener('pageshow', () => { leaving = false; reconcile(); });
+
+  const relay = () => foley?.relay();
+  document.getElementById('display')!.addEventListener('click', relay);
+  return {
+    sync, relay,
+    clear: () => foley?.clear(),
+    bump: () => foley?.bump(),
+    turn: (...args: Parameters<Foley['turn']>) => foley?.turn(...args),
+  };
+}

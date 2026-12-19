@@ -22,11 +22,10 @@ import { portrait } from './cast';
 import { station } from './station';
 import { projectField } from './traces';
 import { arrows as trackArrows, createFieldControls, createSchematic, type MapReference } from './field';
-import { createFoley, createOutput } from './audio';
+import { createMixer } from './mixer';
 import { sampleChange, type SampleChange } from './sample';
 import { createInstrument } from './instrument';
 import { stillFrames, onMotionChange } from './motion';
-import { createScore } from './music';
 import { createPersonnel } from './personnel';
 import { createReplay } from './replay';
 import { course, saveTranscript } from './archive';
@@ -507,7 +506,7 @@ function render(change?: SampleChange) {
   available = getAvailableActions(view);
   if (walk) walk = walk.arrived ? undefined : chart(view, available, walk.goal);
   drawMap();
-  syncScore();
+  mixer.sync();
   drawCrew();
   show('location', `${getRoomNameAt(pos)} / ${position(pos)}`);
   show('vitals', `HP ${view.player.hp}/${view.player.maxHp}`);
@@ -647,7 +646,7 @@ ack.onclick = () => {
   if (document.activeElement === ack) byId('receipt').focus({ preventScroll: true });
   ack.textContent = 'Filed';
   ack.disabled = true;
-  foley?.relay();
+  mixer.relay();
 };
 
 const recall = byId('recall');
@@ -659,7 +658,7 @@ function transmission(message: string) {
 }
 
 function blocked(reason: string) {
-  foley?.bump();
+  mixer.bump();
   // A bump is not a new transmission. Hold the first receipt through
   // repeated blocked steps, including its acknowledgement state.
   if (recall.hidden) {
@@ -731,7 +730,7 @@ function dispatch(action: PlayerAction, label?: string) {
   ack.hidden = view.ended || !priority || priority.category === 'Station';
   ack.disabled = false;
   ack.textContent = 'Ack';
-  foley?.turn(recent, action.type, before.powerOn, view, sample);
+  mixer.turn(recent, action.type, before.powerOn, view, sample);
   if (view.ended) incident();
   else if (keyboard && (document.activeElement === document.body ||
     (document.activeElement === focused && (focused.disabled || !focused.getClientRects().length)))) {
@@ -1096,68 +1095,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-close]'
   button.onclick = () => button.closest('dialog')!.close();
 }
 
-let audio: AudioContext | undefined;
-let output: AudioNode;
-let score: ReturnType<typeof createScore> | undefined;
-let foley: ReturnType<typeof createFoley> | undefined;
-const sound = input('sound');
-const enabled = input('soundtrack');
-const volume = input('volume');
-enabled.checked = sound.checked = false;
-sound.disabled = enabled.disabled = volume.disabled = !window.AudioContext;
-
-function syncScore() {
-  mixFoley();
-  score?.setScene(view.ended ? 'closed' : !view.powerOn ? 'outage' :
-    view.bloodTest.phase !== 'IDLE' ? 'test' : 'watch');
-}
-function mixMusic() {
-  score?.update(enabled.checked && !document.hidden, volume.valueAsNumber / 100);
-}
-function mixFoley() {
-  foley?.update(sound.checked && !document.hidden, volume.valueAsNumber / 100, view);
-}
-function mix() {
-  mixFoley();
-  mixMusic();
-}
-function enableAudio() {
-  // Called only from a user gesture. A denied device must never block play.
-  try {
-    audio ??= new AudioContext();
-    output ??= createOutput(audio);
-    void audio.resume().catch(mute);
-    return audio;
-  } catch {
-    mute();
-  }
-}
-function mute() {
-  enabled.checked = sound.checked = false;
-  mix();
-}
-enabled.onchange = () => {
-  if (enabled.checked) {
-    const ctx = enableAudio();
-    if (ctx) score ??= createScore(ctx, output);
-    syncScore();
-  }
-  mixMusic();
-};
-sound.onchange = () => {
-  if (sound.checked) {
-    const ctx = enableAudio();
-    if (ctx) foley ??= createFoley(ctx, output);
-  }
-  mixFoley();
-  if (sound.checked) foley?.relay();
-};
-volume.oninput = () => {
-  show('gain-readout', volume.value + '%');
-  mix();
-};
-document.addEventListener('visibilitychange', mix);
-byId('display').addEventListener('click', () => foley?.relay());
+const mixer = createMixer(() => view);
 
 let previous: ReturnType<typeof start> | undefined;
 function rememberSelection() {
@@ -1245,7 +1183,7 @@ function initialize(nextWatch: typeof watch) {
   replay.clear();
   personnel.clear();
   survey.leave();
-  foley?.clear();
+  mixer.clear();
   deck.reset();
   walk = undefined;
   view = watch.view;
@@ -1368,7 +1306,7 @@ if (!tutorial.panel.open && !stillFrames()) {
     clearInterval(timer);
     events.abort();
     boot.hidden = true;
-    if (frame < frames.length) foley?.relay();
+    if (frame < frames.length) mixer.relay();
   };
   const timer = setInterval(() => {
     const line = frames[++frame];
