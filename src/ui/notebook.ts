@@ -270,7 +270,7 @@ export function createNotebook(current: () => Pages, links: Links) {
     modes.querySelector('[data-filter=notes]')!.textContent = 'Notes';
   }
   panel.onclose = () => { if (!panel.open) clear(); };
-  function show() {
+  function show(focus?: { turn: number; source: keyof typeof sources }) {
     const { view, seed, lines, target } = current();
     records = findings(view, lines);
     const times = [...new Set(records.map(r => r.turn))].sort((a,b) => b-a);
@@ -287,6 +287,10 @@ export function createNotebook(current: () => Pages, links: Links) {
     get('book-stamp').textContent = 'ID ' + seed + ' / T' + pad(view.turn);
     mode = 'records';
     noteQuery = recordQuery = search.value = source.value = '';
+    if (focus && records.some(r => r.turn === focus.turn && r.source === focus.source)) {
+      turn.value = String(focus.turn);
+      source.value = focus.source;
+    }
     oldest = flagged = refresh = false;
     draw();
     panel.showModal();

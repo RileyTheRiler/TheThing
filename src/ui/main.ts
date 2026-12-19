@@ -24,6 +24,7 @@ import { course, saveTranscript } from './archive';
 import { createTimeline } from './timeline';
 import { createChannels, type Selection } from './channels';
 import { createTutorial } from './tutorial';
+import { bulletin, lesson } from './orders';
 import { start, restore, pad, position, deathDetails, type Entry } from './watch';
 
 const byId = (id: string) => document.getElementById(id)!;
@@ -112,7 +113,7 @@ const notebook = createNotebook(
     flag: (id, value) => updateNote(id, watch.notes.get(id)?.text ?? '', value),
   },
 );
-byId('journal').onclick = notebook.show;
+byId('journal').onclick = () => notebook.show();
 const guidance = byId('guidance');
 const mode = byId('guidance-mode') as HTMLSelectElement;
 const tryAction = byId('try-action');
@@ -161,41 +162,32 @@ function coach() {
     && view.bloodTest.phase === 'IDLE';
   document.body.classList.toggle('introductory', introductory);
   expandReadings.hidden = !introductory;
-  guidance.hidden = true;
+  guidance.hidden = tryAction.hidden = true;
+  tryAction.onclick = null;
   if (mode.value === 'off' || view.ended) return;
-  const name = target.selectedOptions[0]?.textContent;
   const tested = view.log.some(line => line.type === 'BLOOD_TEST_RESULT');
   show('end-guidance', guided && tested ? 'Hints only' : 'Hide hints');
-  function hint(title: string, detail: string, key?: string, label?: string) {
-    show('lesson', title);
-    show('advice', detail);
-    guidance.hidden = false;
-    tryAction.hidden = !key || !guided;
-    tryAction.textContent = label ?? '';
-    tryAction.onclick = () => {
-      if (key === 't') reviewTimeline();
-      else if (key && commands.has(key)) buttons.get(key)?.click();
-    };
-  }
-  const has = (type: Entry['type']) => recent.some(line => line.type === type);
-  if (!view.powerOn) return hint('Power failure', 'Check Orders for the route to the Generator. Bring fuel from Storage if the tank is empty.');
-  if (commands.has('a')) return hint('Wire ready', 'Apply the wire to the sample before it cools. A clean result only clears someone for this moment.', 'a', '[A] Apply wire');
-  if (commands.has('h')) return hint('Heat the sample wire', 'Stay close to the subject. Heat the wire until the meter reads READY, then apply it.', 'h', '[H] Heat wire');
-  if (has('BLOOD_TEST_RESULT')) return hint('Test result', 'A negative result only clears someone for this moment. Use the arrows to find another crew member, or check the timeline.', 't', '[T] Review log');
-  if (has('CONTRADICTION')) return hint('Conflicting accounts', 'Compare the statement with earlier sightings. A contradiction alone does not prove infection.', 't', '[T] Compare reports');
-  if (view.station.rescueEta !== null) return hint('Rescue inbound', 'Watch the arrival time. Blizzards can delay rescue. Restrain every surviving Thing before landing.');
-  if (commands.has('k')) return hint('Before calling rescue', 'Calling commits you to extraction. Check the crew and plan how to contain exposed Things before landing.');
-  if (commands.has('u') || commands.has('f') || commands.has('p')) return hint('Station duty', 'Bring fuel from Storage to the Generator. A working radio lets you call for rescue.');
-  if (commands.has('x') && view.crew.find(m => m.id === target.value)?.exposed)
-    return hint('Exposed threat', 'Check Orders for your options. An exposed Thing may attack. Review the evidence before spending another turn.', 't', '[T] Review log');
-  if (has('TELL')) return hint('A clue', 'Check the crew file for details. Compare what you noticed with other reports before making an accusation.', 't', '[T] Timeline');
-  if (!guided) return;
-  if (!observed && commands.has('o')) return hint('01 / Observe', 'Watch ' + name + ' for clues. This takes one turn. Read the result before acting again.', 'o', '[O] Observe ' + name);
-  if (!questioned && commands.has('i')) return hint('02 / Question', 'Ask ' + name + ' where they were. Compare the answer with what you saw.', 'i', '[I] Question ' + name);
-  if (!reviewed && (observed || questioned)) return hint('03 / Compare reports', 'Open the timeline and select a name to read their file. Reading costs no turns. Esc returns here.', 't', '[T] Timeline');
-  if (tested) return hint('Take the lead', 'Move with the arrows to find another crew member. Follow Orders or switch to Hints only for occasional help.');
-  if (commands.has('b')) return hint('Check a suspicion', 'Choose a nearby subject under Command input. Drawing blood starts a test and costs a turn. You can also keep investigating.', 'b', '[B] Test ' + name);
-  hint('Find the crew', 'Look for your orange parka or @ on the CRT map. Use arrows or direction buttons to reach a crew member’s room.');
+  const selected = view.crew.find(m => m.id === target.value);
+  const next = lesson({ view, selected, commands }, { guided, tested, recent, observed, questioned, reviewed });
+  if (!next) return;
+  const { title, detail, key, label } = next;
+  guidance.hidden = false;
+  show('lesson', title);
+  show('advice', detail);
+  const reference = key === 't' || key === 'j' || key === 'z';
+  tryAction.hidden = !guided || !key || (!reference && !commands.has(key));
+  tryAction.textContent = label ?? '';
+  show('lesson-cost', tryAction.hidden ? '' : reference ? 'No turn' : '1 turn');
+  tryAction.onclick = () => {
+    if (tryAction.hidden) return;
+    if (key === 't') reviewTimeline('latest');
+    else if (key === 'j') {
+      const conflict = recent.find(e => e.type === 'CONTRADICTION');
+      notebook.show(conflict && { turn: conflict.turn, source: 'conflict' });
+    }
+    else if (key === 'z') plan.show();
+    else if (key && commands.has(key)) buttons.get(key)?.click();
+  };
 }
 
 function symbol(member: CrewDossier) {
@@ -501,7 +493,6 @@ function guideAction() {
   deck.select(target.value);
   bindActions();
   coach();
-  const test = view.bloodTest;
   const person = selected?.name;
   contactFile.hidden = !selected;
   contactFile.title = selected ? 'Open ' + selected.name + ' file · no turn' : '';
@@ -510,37 +501,10 @@ function guideAction() {
   if (selected) portrait(contactFile, selected.id);
   const restraint = selected?.restrained ? ' / Restrained' : '';
   show('prompt', view.endReason?.replaceAll('_', ' ') ?? (target.value ? 'In range / ' + person + restraint : 'No crew in range'));
-  show('signal', view.ended ? 'Watch closed' : !view.powerOn ? 'Power failure' :
-    test.phase !== 'IDLE' ? 'Blood test' : 'Night watch');
-  const tasks: string[] = [];
-  if (commands.has('u')) tasks.push('[U] Refuel the generator.');
-  if (commands.has('f')) tasks.push('[F] Collect a fuel drum for the generator.');
-  if (commands.has('p')) tasks.push('[P] Repair the radio.');
-  if (commands.has('k')) tasks.push('[K] Call rescue. Restrain all Things before landing.');
-  if (!view.powerOn) tasks.push(`${view.stationTemp}°C. ${buttons.get('r')!.disabled ? 'Reach Generator (SE).' : '[R] Attempt restart.'}`);
-  if (test.targetId) {
-    const wire = `${dossier(test.targetId).name} / ${test.wireTemp}°C`;
-    if (commands.has('a')) tasks.push(wire + ' / [A] Apply wire now.');
-    if (commands.has('h')) tasks.push(wire + ' / [H] Heat wire. Stay in range.');
-  }
-
-  const question = commands.has('i') && '[I] Question';
-  if (selected?.exposed && test.phase === 'IDLE') {
-    const choices = [commands.has('x') && '[X] Attack', question];
-    tasks.unshift(`${person} exposed / ${choices.filter(Boolean).join(' or ')}.`);
-  } else if (!tasks.length && selected?.restrained) {
-    tasks.push(`[B] Test ${person} or [L] release them.`);
-  } else if (!tasks.length && selected) {
-    const choices = [
-      commands.has('o') && `[O] Observe ${person}`,
-      question,
-      commands.has('b') && '[B] Draw blood',
-    ];
-    tasks.push(choices.filter(Boolean).join(' / ') + '.');
-  } else if (!tasks.length) {
-    tasks.push(destination.value ? 'On vent. Choose an exit and jump [V].' : 'Enter a crew member’s room or move beside them to investigate.');
-  }
-  show('orders', view.ended ? 'Review the log or replay this incident.' : tasks.join(' '));
+  const { signal, orders } = bulletin({ view, selected, commands });
+  show('signal', signal);
+  show('orders', orders);
+  byId('bulletin').classList.toggle('exposure', !!selected?.exposed && !view.ended);
   document.body.classList.toggle('emergency', !view.powerOn);
 }
 target.onchange = destination.onchange = guideAction;
@@ -1130,7 +1094,7 @@ function initialize(nextWatch: typeof watch) {
   turnLog.hidden = ack.hidden = true;
   turnLog.title = turnLog.textContent = '';
   turnLog.removeAttribute('aria-label');
-  for (const id of ['last-action', 'lesson', 'advice', 'try-action']) show(id, '');
+  for (const id of ['last-action', 'lesson', 'lesson-cost', 'advice', 'try-action']) show(id, '');
   tryAction.onclick = null;
   observed = view.turn > 0;
   questioned = view.log.some(line => line.type === 'INTERROGATE');

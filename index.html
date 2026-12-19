@@ -52,10 +52,10 @@
   <section id="guidance" hidden aria-label="Field guidance">
     <div aria-live="polite">
       <p id="last-action"></p>
-      <h3 id="lesson"></h3>
+      <div class="lesson-head"><h3 id="lesson"></h3><b id="lesson-cost"></b></div>
       <p id="advice"></p>
     </div>
-    <button id="try-action"></button>
+    <button id="try-action" aria-describedby="lesson-cost"></button>
     <button id="end-guidance">Hide hints</button>
   </section>
   <div class="views" role="group" aria-label="Station views">

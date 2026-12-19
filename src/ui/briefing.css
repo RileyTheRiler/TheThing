@@ -150,3 +150,19 @@
 @media (max-height: 314px), (max-height: 480px) and (max-width: 475px) {
   #tutorial .call-sign { display: none }
 }
+
+/* Separate the actual cost of a guided action from the turn-free references. */
+.lesson-head { display: flex; align-items: baseline; gap: 10px }
+#lesson-cost { color: var(--ink); font-size: 12px; letter-spacing: .06em; white-space: nowrap }
+#lesson-cost:not(:empty) { border-left: 1px solid var(--dim); padding-left: 10px }
+#bulletin.exposure { border-color: #ff9c83 }
+#bulletin.exposure #signal { background: #471c15; color: #ffb7a6 }
+#guidance :is(#try-action,#end-guidance) { min-height: 44px }
+#try-action:is(:hover,:focus-visible) { background: var(--ink) }
+@media (max-width: 760px) {
+  #guidance { padding: 8px }
+  #guidance #last-action { margin-bottom: 5px }
+  #guidance p { font-size: 13px }
+  #guidance :is(#try-action,#end-guidance) { padding-inline: 5px; font-size: 12px }
+  .lesson-head { justify-content: space-between }
+}
