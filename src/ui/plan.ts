@@ -238,12 +238,13 @@ export function createPlan(current: () => Snapshot, { locate, inspectRoom, setRo
 
   // The inset is optional and static between turns. No polling or extra
   // frame loop, even with a full crew and a long evidence list.
+  function drawInset(svg: SVGSVGElement) {
+    const data = current();
+    plot(svg, { ...diagram(data), path: data.walk?.path });
+  }
   function update() {
     inset.hidden = !pinned;
-    if (pinned) {
-      const data = current();
-      plot(small, { ...diagram(data), path: data.walk?.path });
-    }
+    if (pinned) drawInset(small);
     else small.replaceChildren();
   }
   zone.onchange = () => select(selected());
@@ -284,5 +285,5 @@ export function createPlan(current: () => Snapshot, { locate, inspectRoom, setRo
     overview.focus({ preventScroll: true });
     show();
   };
-  return { show, update };
+  return { show, update, drawInset };
 }

@@ -10,6 +10,7 @@ import type { PlayerAction } from '../sim/environment';
 import { createSources, locationRecord, receiptDetail, sourceOf } from './dossier';
 import { action as paperButton } from './paper';
 import { createLibrary } from './library';
+import { createManual } from './manual';
 import { createNotebook } from './notebook';
 import { createNotes } from './notes';
 import { createPlan } from './plan';
@@ -758,30 +759,7 @@ for (const button of controls.querySelectorAll<HTMLButtonElement>('button[data-k
   };
 }
 
-const guide = byId('guide') as HTMLDialogElement;
-const manual = guide.querySelector('div')!;
-const pages = [...guide.querySelectorAll('article')];
-const back = byId('back') as HTMLButtonElement;
-const next = byId('next');
-let page = 0;
-
-function showPage(index: number) {
-  page = index;
-  pages.forEach((article, i) => { article.hidden = i !== page; });
-  show('page', `${page + 1} / ${pages.length}`);
-  if (page === 0 && document.activeElement === back) next.focus({ preventScroll: true });
-  back.disabled = page === 0;
-  next.textContent = page === pages.length - 1 ? 'Done' : 'Next →';
-  manual.scrollTop = 0;
-}
-
-byId('help').onclick = () => {
-  showPage(0);
-  guide.showModal();
-};
-back.onclick = () => showPage(page - 1);
-next.onclick = () => page === pages.length - 1 ? guide.close() : showPage(page + 1);
-byId('close-guide').onclick = () => guide.close();
+const manualKey = createManual(desk, plan.drawInset);
 
 document.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
@@ -802,19 +780,7 @@ document.addEventListener('keydown', event => {
     return;
   }
   // Modal keyboard input must never reach a turn command or restart the game.
-  if (guide.open) {
-    if (event.key === 'PageUp' || event.key === 'PageDown') {
-      event.preventDefault();
-      manual.scrollBy(0, manual.clientHeight * (event.key === 'PageDown' ? .9 : -.9));
-    }
-    if (event.key === 'ArrowLeft') back.click();
-    if (event.key === 'ArrowRight') next.click();
-    if (event.key === '?') {
-      event.preventDefault();
-      guide.close();
-    }
-    return;
-  }
+  if (manualKey(event)) return;
   if (!setup.open && event.target === adaptive && event.key.toLowerCase() === 'g') {
     form.requestSubmit();
     return;

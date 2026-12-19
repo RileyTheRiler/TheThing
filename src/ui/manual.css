@@ -1,0 +1,69 @@
+/* The index and the native menu address the same six printed sections. */
+#guide[open] {
+  width: min(96vw, 958px); height: min(94dvh, 730px);
+  grid-template-columns: 216px minmax(0, 1fr);
+}
+#guide-title, #guide footer { grid-column: 1 / -1 }
+#manual-index {
+  display: flex; flex-direction: column; padding: 12px; gap: 12px;
+  border-right: 1px solid var(--line); container-type: size;
+}
+#manual-section { display: none }
+#manual-contents { display: grid; gap: 6px }
+#manual-contents button {
+  display: flex; gap: 8px; align-items: center; text-align: left;
+  font-size: 13px; font-weight: bold; letter-spacing: .02em; padding: 6px;
+}
+#manual-contents [aria-pressed=true] { background: var(--ink); color: var(--bg); border-color: var(--ink) }
+#manual-position { margin: auto 0 0; font-size: 12px; text-align: center; line-height: 1.5 }
+#manual-position figcaption { margin-top: 8px }
+#manual-position b { color: #ffae42 }
+@container (max-height: 552px) {
+  #manual-position { display: none }
+}
+#manual-now {
+  display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; row-gap: 4px;
+  background: #092226; color: #affff0; border-bottom: 1px dashed #65aaa9;
+  padding: 10px 18px; font-size: 13px; line-height: 1.45;
+}
+#manual-now > span { flex: 1 1 70% }
+#manual-now .manual-ready { flex: 1 0 100%; font-size: 12px }
+.manual-ready kbd { margin-left: .05em; color: #fff0c0; white-space: nowrap }
+#guide article { padding: 15px 18px; line-height: 1.42; font-size: 15px }
+#guide article h3 { font-size: 17px; color: var(--bright); margin-bottom: 8px; letter-spacing: .04em }
+#guide article p { margin: 8px 0 12px }
+#guide dl { grid-template-columns: minmax(112px, auto) minmax(0,1fr); gap: 0 12px; margin: 0 }
+#guide dt, #guide dd { padding-block: 7px }
+#guide dt { text-transform: uppercase; font-size: 14px }
+#guide .manual-rule { border-left: 3px solid var(--ink); background: var(--fill); padding: 9px 12px; margin: 12px 0 0 }
+#guide .manual-rule + dl { margin-top: 9px }
+#guide .manual-rule + p { margin-bottom: 0 }
+#guide [data-chapter="Shortcuts"] dl { font-size: 14px }
+#guide [data-chapter="Shortcuts"] :is(dt,dd) { padding-block: 5px }
+@media (max-width: 819px), (max-height: 499px) {
+  #guide[open] { grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto minmax(0,1fr) auto }
+  #manual-index {
+    container-type: normal; flex-direction: row; border: 0; padding: 6px 10px;
+    overflow: hidden; flex-wrap: nowrap; align-items: center;
+  }
+  #manual-position, #manual-contents { display: none }
+  #manual-section { display: block; font-size: 14px; width: 100%; min-height: 44px; min-width: 0 }
+  #manual-now { padding: 7px 10px; font-size: 12px }
+  #guide article { padding: 12px; font-size: 14px }
+  #guide article h3 { font-size: 15px }
+  #guide :is(dt,dd) { font-size: 13px; padding-block: 5px }
+  #guide [data-chapter="Shortcuts"] :is(dt,dd) { padding-block: 3px }
+  #guide .manual-rule { margin-top: 8px; padding: 7px 9px }
+  #guide dl { grid-template-columns: minmax(85px, 28%) minmax(0,1fr); gap: 0 8px }
+  #guide footer { padding: 6px }
+}
+@media (max-width: 500px), (max-height: 499px) {
+  #guide[open] { width: 98vw; max-width: 98vw; height: 97dvh; max-height: 97dvh }
+  #guide footer button { font-size: 12px; padding-inline: 6px }
+  #manual-index { padding: 4px 6px }
+  #manual-now { padding: 6px 10px }
+}
+@media (max-width: 359px) {
+  #guide article { padding: 10px; font-size: 13px }
+  #guide :is(dt,dd) { font-size: 12px }
+}
