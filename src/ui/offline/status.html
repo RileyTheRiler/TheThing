@@ -1,0 +1,19 @@
+<div id="flightStatus" role="status" style="background:#10271e;color:#deffe0;font:14px/1.5 system-ui;text-align:center;padding:4px;position:relative;z-index:5">M13 · Saving for offline play…</div>
+<script>
+(async () => {
+  const label = document.querySelector('#flightStatus');
+  if (!location.hostname) {
+    label.textContent = 'M13 · Local copy';
+    return;
+  }
+  try {
+    await navigator.serviceWorker.register('/sw.js', {updateViaCache:'none'});
+    await navigator.serviceWorker.ready;
+    const saved = await caches.match('/');
+    if (!saved || !(await saved.text()).includes('id="notebook"')) throw Error();
+    label.textContent = 'M13 · Ready offline' + (navigator.standalone || matchMedia('(display-mode: standalone)').matches ? '' : ' · iPad: Share → Add to Home Screen, then open the icon while online');
+  } catch {
+    label.textContent = 'M13 · Offline setup incomplete. Reload in Safari while online.';
+  }
+})();
+</script>
