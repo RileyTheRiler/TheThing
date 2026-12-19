@@ -23,9 +23,26 @@ const artwork: Record<RoomId, { cell: number; depth: number; seam?: number }> = 
   generator: { cell: 9, depth: 162 },
 };
 
+// Keep every lamp, window and moving part registered to its slice of the
+// atlas, even when a doorway cuts the north bench into two separate runs.
+export const banks = station.rooms.flatMap(room => {
+  const { depth, seam } = artwork[room.id];
+  const runs: { x: number; width: number }[] = [];
+  for (const item of station.furniture.filter(f => f.roomId === room.id).sort((a, b) => a.x-b.x)) {
+    const last = runs.at(-1);
+    if (last && last.x + last.width === item.x) last.width++;
+    else runs.push({ x: item.x, width: 1 });
+  }
+  const cut = (j: number) => runs.length === 2 && j === 1 && seam ? seam : Math.round(512*j/runs.length);
+  return runs.map((run, i) => ({
+    room, start: cut(i), end: cut(i+1), depth,
+    left: run.x * tile, top: room.y1 * tile, width: run.width * tile,
+  }));
+});
+
 function paintRooms(ctx: Brush, quarters: HTMLImageElement, plant: HTMLImageElement) {
   for (const room of station.rooms) {
-    const { cell, depth, seam } = artwork[room.id];
+    const { cell, depth } = artwork[room.id];
     const atlas = cell < 6 ? quarters : plant;
     const sx = cell % 3 * 512, sy = Math.floor(cell % 6 / 3) * 512;
     const x = room.x1 * tile, y = room.y1 * tile;
@@ -43,25 +60,37 @@ function paintRooms(ctx: Brush, quarters: HTMLImageElement, plant: HTMLImageElem
     }
     ctx.restore();
 
-    const runs: { x: number; width: number }[] = [];
-    for (const item of station.furniture.filter(f => f.roomId === room.id).sort((a,b) => a.x-b.x)) {
-      const last = runs.at(-1);
-      if (last && last.x + last.width === item.x) last.width++;
-      else runs.push({ x: item.x, width: 1 });
-    }
-    // Fit each bank of props only to the blocked cells. Walkable gaps remain
-    // clear from the sill all the way through to the room floor.
-    runs.forEach((run, i) => {
-      const cut = (j: number) => runs.length === 2 && j === 1 && seam ? seam : Math.round(512*j/runs.length);
-      const start = cut(i), end = cut(i+1);
-      const left = run.x * tile, w = run.width * tile;
+    // A painted bay designation lies flat on the deck below the first bench.
+    const label = room.id === 'sleeping_quarters' ? 'QUARTERS' : room.name.toUpperCase();
+    ctx.save();
+    ctx.translate(x+19, y+tile+42);
+    ctx.scale(1, .82);
+    ctx.font = 'bold 26px monospace';
+    ctx.fillStyle = '#04101dd9';
+    ctx.fillText(label, 1, 2);
+    ctx.fillStyle = '#bfd5d991';
+    ctx.fillText(label, 0, 0);
+    ctx.fillRect(0, 6, 28, 3);
+    ctx.fillRect(32, 6, 8, 3);
+    ctx.restore();
+
+    for (const { start, end, left, width: w } of banks.filter(bank => bank.room === room)) {
       ctx.drawImage(atlas, sx + start, sy + 5, end-start, depth-5, left, y + 4, w, tile - 4);
       const shadow = ctx.createLinearGradient(0, y+tile, 0, y+tile+18);
-      shadow.addColorStop(0, '#000916c9');
+      shadow.addColorStop(0, '#000916e0');
       shadow.addColorStop(1, '#00091600');
       ctx.fillStyle = shadow;
       ctx.fillRect(left, y + tile, w, 18);
-    });
+      // A foot rail ends exactly where walkable floor begins.
+      ctx.fillStyle = '#172532';
+      ctx.fillRect(left, y+tile-4, w, 6);
+      ctx.fillStyle = '#7d92a1';
+      ctx.fillRect(left, y+tile-4, w, 1);
+      for (const side of [left+4, left+w-17]) {
+        ctx.fillStyle = '#edb363';
+        ctx.fillRect(side, y+tile-5, 13, 4);
+      }
+    }
   }
 }
 
@@ -86,6 +115,12 @@ function wall(ctx: Brush, length: number) {
     ctx.fillRect(x-4, -8, 9, 14);
     ctx.fillStyle = '#668598';
     ctx.fillRect(x-2, -5, 4, 4);
+    ctx.fillStyle = '#061423';
+    ctx.fillRect(x+5, -4, tile-10, 4);
+    ctx.fillStyle = '#44748a';
+    ctx.fillRect(x+5, -3, tile-10, 1);
+    ctx.fillStyle = '#90a4b1';
+    for (const i of [14, tile-17]) ctx.fillRect(x+i, -6, 3, 7);
   }
 }
 
@@ -96,7 +131,23 @@ export function buildFloor(quarters: HTMLImageElement, plant: HTMLImageElement) 
   const ctx = floor.getContext('2d')!;
   for (let y = 0; y < floor.height; y += 4 * tile) {
     for (let x = 0; x < floor.width; x += 4 * tile) {
-      ctx.drawImage(plant, 1040, 528, 480, 480, x, y, tile*4, tile*4);
+      // Use the plain steel cell in the concourse. Repeating a snow bank
+      // there reads as a line of footprints, particularly in a blackout.
+      ctx.drawImage(plant, 528, 528, 480, 480, x, y, tile*4, tile*4);
+    }
+  }
+  // Bolted service panels distinguish the corridors from room flooring.
+  for (let y = 0; y < floor.height; y += tile) {
+    for (let x = 0; x < floor.width; x += tile) {
+      ctx.strokeStyle = '#04182ac4';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x+1, y+1, tile-2, tile-2);
+      ctx.strokeStyle = '#7096a951';
+      ctx.strokeRect(x+3, y+3, tile-6, tile-6);
+      ctx.fillStyle = '#8eb5bb95';
+      for (const dx of [8,tile-11]) {
+        for (const dy of [8,tile-11]) ctx.fillRect(x+dx, y+dy, 3, 3);
+      }
     }
   }
   paintRooms(ctx, quarters, plant);
@@ -122,6 +173,8 @@ export function buildFloor(quarters: HTMLImageElement, plant: HTMLImageElement) 
   }
   for (const { coord } of station.vents) {
     const x = center(coord.x), y = center(coord.y);
+    ctx.fillStyle = '#091e2b';
+    ctx.fillRect(x-33,y-21,66,42);
     ctx.fillStyle = '#05111c';
     ctx.fillRect(x-30,y-18,60,36);
     ctx.strokeStyle = '#81c3ce';
@@ -131,6 +184,10 @@ export function buildFloor(quarters: HTMLImageElement, plant: HTMLImageElement) 
     for (let i=-23;i<28;i+=8) ctx.fillRect(x+i,y-15,3,30);
     ctx.fillStyle = '#a1ffef';
     ctx.fillRect(x+14,y+10,11,4);
+    for (const side of [-1, 1]) {
+      ctx.fillRect(x+side*27-1,y-15,3,3);
+      ctx.fillRect(x+side*27-1,y+12,3,3);
+    }
   }
   return floor;
 }

@@ -10,6 +10,7 @@ interface Signal {
   label: string;
   color: string;
   anchor: Coord | CrewId;
+  partner?: CrewId;
 }
 
 const amber = '#ffbf54', red = '#ff887b', ice = '#a1ffef';
@@ -49,7 +50,7 @@ export function signalsFor(entries: readonly Entry[], field: Field, ink = '#88fa
       } else if (type === 'OBSERVE' && line.channel === 'PHYSICAL' && !signals.has(subjectId)) {
         signals.set(subjectId, { anchor: subjectId, label: 'TRACE', color: ice });
       } else if (type === 'OBSERVE' && !signals.has(subjectId)) {
-        signals.set(subjectId, { anchor: subjectId, label: line.partnerId ? 'CHECK-IN' : 'OBSERVED', color: ink });
+        signals.set(subjectId, { anchor: subjectId, partner: line.partnerId, label: line.partnerId ? 'CHECK-IN' : 'OBSERVED', color: ink });
       } else if (type === 'ACCUSE' || type === 'REPAIR' || type === 'SABOTAGE') {
         signals.set(subjectId, {
           anchor: subjectId, label: type === 'ACCUSE' ? 'ACCUSED' : type,
@@ -80,7 +81,7 @@ export function paintSignals(ctx: CanvasRenderingContext2D, signals: Signal[], s
   ctx.textBaseline = 'middle';
   ctx.globalAlpha = opacity;
   let count = 0;
-  for (const { anchor, label, color } of signals) {
+  for (const { anchor, partner, label, color } of signals) {
     const point = typeof anchor === 'string' ? sprites.find(s => s.actor.id === anchor)
       : { x: center(anchor.x)-ox, y: center(anchor.y)-oy };
     if (!point || point.x < 0 || point.x >= width || point.y < 0 || point.y >= height) continue;
@@ -96,6 +97,19 @@ export function paintSignals(ctx: CanvasRenderingContext2D, signals: Signal[], s
     ctx.ellipse(point.x, point.y + (crew ? 26 : 0), radius, radius*(crew ? .44 : .78), 0, 0, 2*Math.PI);
     ctx.stroke();
     ctx.restore();
+    const other = partner && sprites.find(s => s.actor.id === partner);
+    if (other) {
+      // A matching pulse on the second visible coat, never a vector towards
+      // an unseen speaker or a guessed conversation based on proximity.
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.globalAlpha *= .8 - .45*pulse;
+      ctx.lineWidth = 2*unit;
+      ctx.beginPath();
+      ctx.ellipse(other.x, other.y+26, radius, radius*.44, 0, 0, 2*Math.PI);
+      ctx.stroke();
+      ctx.restore();
+    }
     const w = Math.ceil(ctx.measureText(label).width + 19*unit);
     // A new clue can be directly under one or more crew. Clear their coats
     // just as for a conversation, without attributing the clue to anyone.

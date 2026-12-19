@@ -90,7 +90,7 @@ export function start(seed: number, preset: DifficultyName = 'normal', adversary
 function reading(view: PlayerView, command?: string) {
   const { pos, hp, maxHp } = view.player;
   return {
-    command, pos, hp, maxHp,
+    command, pos, hp, maxHp, doors: view.doors, visits: view.roomVisits,
     contacts: view.crew.flatMap(m => !m.isPlayer && m.inSight && m.pos ? [{ name: m.name, pos: m.pos }] : []),
     stamp: [
       getRoomNameAt(pos), position(pos), view.localTemp + '°C',
@@ -99,6 +99,8 @@ function reading(view: PlayerView, command?: string) {
     ].join(' · '),
   };
 }
+
+export type WatchFix = ReturnType<typeof reading>;
 
 function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMode) {
   let view = getPlayerView(state);
@@ -170,7 +172,7 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
       const report = getEndgameReport(state);
       const { mode, testsSeen, vaporLearned, alibiDiscipline } = state.adversary;
       return {
-        report, readings, lines, seed: state.seed,
+        report, readings, lines, seed: state.seed, preset, mode,
         events: state.events.map(event => ({ ...event })),
         lessons: mode === 'adaptive' ? { testsSeen, vaporLearned, alibiDiscipline } : null,
       };

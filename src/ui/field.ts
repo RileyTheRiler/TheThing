@@ -8,6 +8,7 @@ import { pad, position, type Entry } from './watch';
 import type { Field } from './traces';
 
 export const arrows: Record<Direction, string> = { N: '↑', S: '↓', W: '←', E: '→' };
+const bearings: Record<Direction, string> = { N: 'north', S: 'south', E: 'east', W: 'west' };
 const obstacles = {
   WALL: 'Wall', FURNITURE: 'Furniture', LOCKED: 'Locked door', OUT_OF_BOUNDS: 'Exterior wall',
 };
@@ -190,6 +191,7 @@ export function createFieldControls(controls: HTMLFieldSetElement, dispatch: (ac
       const dir = button.dataset.key!.toUpperCase() as Direction;
       const obstruction = stepBlocker(view.doors, view.player.pos, dir);
       button.title = obstruction ? obstacles[obstruction] : '';
+      button.setAttribute('aria-label', 'Move ' + bearings[dir] + (obstruction ? ', blocked by ' + obstacles[obstruction] : ''));
     }
   };
 }
