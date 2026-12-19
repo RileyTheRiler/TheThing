@@ -57,7 +57,7 @@ test.describe('Overhead pixel-art renderer & graphical UI', () => {
         .map((r) => r.name)
         .filter((n) => /\.webp(\?|$)/i.test(n)),
     );
-    expect(webpAssets.length).toBeGreaterThanOrEqual(3);
+    expect(webpAssets.length).toBeGreaterThanOrEqual(7);
 
     // Toggle Overhead -> CRT map and verify all 10 rooms, 12 vents, 400 cells, and 8 crew remain intact.
     await page.locator('#display').click();
@@ -321,5 +321,108 @@ test.describe('Overhead pixel-art renderer & graphical UI', () => {
     await expect(page.locator('#deck')).toBeHidden();
     await page.locator('.views button[data-view="map"]').click();
     await expect(page.locator('#deck')).toBeVisible();
+  });
+
+  test('supports wide/split HUD, directional walking & footsteps, all 8 crew portraits, and blizzard shading', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await waitForOverhead(page);
+
+    // Wide view is default on desktop, showing #field-status and #layout ("Split view").
+    const layoutBtn = page.locator('#layout');
+    const fieldStatus = page.locator('#field-status');
+    await expect(page.locator('body')).not.toHaveClass(/\bsplit\b/);
+    await expect(layoutBtn).toBeVisible();
+    await expect(layoutBtn).toHaveText('Split view');
+    await expect(layoutBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(fieldStatus).toBeVisible();
+    await expect(fieldStatus).toContainText(/T00.*Power on.*Clear/);
+
+    // Toggle to Split view and verify layout switches cleanly, then return to Wide view.
+    await layoutBtn.click();
+    await expect(page.locator('body')).toHaveClass(/\bsplit\b/);
+    await expect(layoutBtn).toHaveText('Wide view');
+    await expect(layoutBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(fieldStatus).toBeHidden();
+    await layoutBtn.click();
+    await expect(page.locator('body')).not.toHaveClass(/\bsplit\b/);
+    await expect(layoutBtn).toHaveText('Split view');
+
+    // Enable audio cues to exercise footstep synth during directional movement.
+    await page.locator('#menu').click();
+    await page.locator('#sound').check();
+    await page.keyboard.press('Escape');
+
+    // Move South, North, West, East — directional facing produces distinct canvas frames on the same tile.
+    await page.locator('button[data-key="s"]').click();
+    await page.waitForTimeout(320);
+    await page.locator('button[data-key="n"]').click();
+    await page.waitForTimeout(320);
+    const northHash = await canvasHash(page);
+
+    await page.locator('button[data-key="w"]').click();
+    await page.waitForTimeout(320);
+    await page.locator('button[data-key="e"]').click();
+    await page.waitForTimeout(320);
+    const eastHash = await canvasHash(page);
+    expect(eastHash).not.toBe(northHash);
+
+    // Verify all 8 crew files render unique square portraits from the 4x2 faces.webp atlas.
+    const crewIds = ['macready', 'childs', 'blair', 'copper', 'palmer', 'fuchs', 'garry', 'norris'] as const;
+    const positions = new Set<string>();
+    for (const id of crewIds) {
+      await page.locator(`#crew-${id}`).click();
+      await expect(page.locator('#file')).toBeVisible();
+      const portrait = await page.evaluate(() => {
+        const el = document.getElementById('portrait')!;
+        const r = el.getBoundingClientRect();
+        return {
+          w: Math.round(r.width),
+          h: Math.round(r.height),
+          bgPos: el.style.backgroundPosition,
+          hasWebp: getComputedStyle(el).backgroundImage.includes('.webp'),
+        };
+      });
+      expect(portrait.w).toBeGreaterThanOrEqual(72);
+      expect(Math.abs(portrait.w - portrait.h)).toBeLessThanOrEqual(2);
+      expect(portrait.hasWebp).toBe(true);
+      positions.add(portrait.bgPos);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#file')).toBeHidden();
+    }
+    expect(positions.size).toBe(8);
+
+    // Blizzard state toggles body.blizzard, updates #field-status, and shifts corner vignette shading.
+    const cornerBlue = () =>
+      page.evaluate(() => {
+        const c = document.getElementById('deck') as HTMLCanvasElement;
+        const d = c.getContext('2d')!.getImageData(0, 0, 24, 24).data;
+        let sum = 0;
+        for (let i = 0; i < d.length; i += 4) sum += d[i + 2]!;
+        return sum / (d.length / 4);
+      });
+    const clearState = createGame(1982);
+    clearState.station.stormActive = false;
+    await loadStateIntoBrowser(page, clearState);
+    await expect(page.locator('body')).not.toHaveClass(/\bblizzard\b/);
+    const clearCornerB = await cornerBlue();
+
+    const stormState = createGame(1982);
+    stormState.station.stormActive = true;
+    await loadStateIntoBrowser(page, stormState);
+    await expect(page.locator('body')).toHaveClass(/\bblizzard\b/);
+    await expect(fieldStatus).toContainText('Blizzard');
+    const stormCornerB = await cornerBlue();
+    expect(stormCornerB).toBeGreaterThan(clearCornerB + 10);
+
+    expect(errors).toEqual([]);
   });
 });
