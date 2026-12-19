@@ -32,6 +32,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   let player: Coord = {x:0,y:0};
   let field: Field;
   let sector = '', angle = 0;
+  let reference: Coord | undefined;
   const phosphor = () => getComputedStyle(canvas).getPropertyValue('--ink').trim();
   let ink = phosphor(), target = '';
   let plates: Plate[] = [];
@@ -137,8 +138,8 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       return {actor,x:center(actor.x-dx*shift),y:center(actor.y-dy*shift),step};
     });
     const me = moving.find(m => m.actor.isPlayer);
-    const cx = room ? center((room.x1+room.x2)/2) : me?.x ?? center(player.x);
-    const cy = room ? center((room.y1+room.y2)/2) : me?.y ?? center(player.y);
+    const cx = reference ? center(reference.x) : room ? center((room.x1+room.x2)/2) : me?.x ?? center(player.x);
+    const cy = reference ? center(reference.y) : room ? center((room.y1+room.y2)/2) : me?.y ?? center(player.y);
     ox = Math.round(clamp(cx-w/2, floor.width-w));
     oy = Math.round(clamp(cy-h/2, floor.height-h));
     ctx.save();
@@ -184,6 +185,15 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       ctx.restore();
     }
     field.draw(ctx);
+    if (reference) {
+      // A record marks a tile. Only the live sight list can place a coat.
+      ctx.save();
+      ctx.strokeStyle = '#a1ffef';
+      ctx.lineWidth = 2 * Math.max(1, scale);
+      ctx.setLineDash([12, 6]);
+      ctx.strokeRect(reference.x*tile+3, reference.y*tile+3, tile-6, tile-6);
+      ctx.restore();
+    }
     if (route) {
       ctx.save();
       ctx.translate(center(route.to.x), center(route.to.y));
@@ -338,10 +348,11 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       ink = color;
       if (!frame) draw(1);
     },
-    focus(id: string) {
-      if (sector === id) return;
+    focus(id: string, point?: Coord) {
+      if (sector === id && point === reference) return;
       clearHover();
       sector = id;
+      reference = point;
       if (!frame) draw(1);
     },
     update(living: CrewDossier[], pos: Coord, snapshot: Field, fresh: readonly Entry[]) {

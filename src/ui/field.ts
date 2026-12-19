@@ -43,8 +43,10 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = '') {
   return item;
 }
 
+export interface MapReference { pos: Coord; label: string }
+type Locate = (reference: MapReference) => void;
 type Discover = (id: number) => void;
-function fieldReport(discover: Discover) {
+function fieldReport(discover: Discover, locate: Locate) {
   const button = document.querySelector<HTMLButtonElement>('#traces')!;
   const panel = document.querySelector<HTMLDialogElement>('#field-report')!;
   const body = panel.querySelector<HTMLElement>('.paper')!;
@@ -69,6 +71,17 @@ function fieldReport(discover: Discover) {
     if (filter !== 'evidence') drawTracks(filter);
     if (filter === 'all') drawKey();
   }
+  function mapButton(pos: Coord, label: string, kind: 'evidence' | 'track') {
+    const button = node('button', 'Map');
+    button.dataset.locate = kind;
+    button.setAttribute('aria-label', 'Show on map · ' + label + ' · ' + position(pos));
+    button.setAttribute('aria-controls', 'deck grid');
+    button.onclick = () => {
+      panel.close();
+      locate({ pos, label });
+    };
+    return button;
+  }
   function drawEvidence() {
     body.append(node('h3', 'Physical evidence'));
     if (!env.evidence.length) body.append(node('p', 'No physical evidence found.'));
@@ -78,6 +91,9 @@ function fieldReport(discover: Discover) {
       const kind = item.kind.replaceAll('_', ' ').toLowerCase();
       row.append(node('b', kind + ' · ' + position(item)), node('span', state), node('br'), item.detail);
       const found = lines.find(line => line.event?.evidenceId === item.id);
+      const tools = node('span');
+      tools.className = 'trace-tools';
+      tools.append(mapButton(item, `${state} · ${kind} T${pad(item.turn)}`, 'evidence'));
       if (found) {
         const link = node('button', 'Timeline · T' + pad(found.turn));
         link.dataset.discovery = String(item.id);
@@ -87,8 +103,9 @@ function fieldReport(discover: Discover) {
           panel.close();
           discover(item.id);
         };
-        row.append(link);
+        tools.append(link);
       }
+      row.append(tools);
       body.append(row);
     }
   }
@@ -100,8 +117,11 @@ function fieldReport(discover: Discover) {
       const age = print.age ? print.age + (print.age === 1 ? ' turn ago' : ' turns ago') : 'Just now';
       const row = node('div');
       row.className = 'tread';
-      row.append(node('b', position(print) + ' ' + arrows[print.dir] + ' ' + print.tread),
-        node('span', print.mine ? 'Yours' : 'Unknown'), node('span', getRoomNameAt(print)), node('span', age));
+      const tread = arrows[print.dir] + ' ' + print.tread;
+      const owner = print.mine ? 'Yours' : 'Unknown';
+      row.append(node('b', position(print) + ' ' + tread), node('span', owner),
+        node('span', getRoomNameAt(print)), node('span', age),
+        mapButton(print, `${owner} · ${tread} · ${age}`, 'track'));
       body.append(row);
     }
   }
@@ -128,8 +148,9 @@ function fieldReport(discover: Discover) {
 
 // This panel never synthesizes a command from a door's state. Each button
 // dispatches the exact option the simulation supplied for this turn.
-export function createFieldControls(controls: HTMLFieldSetElement, dispatch: (action: DoorAction, label: string) => void, discover: Discover) {
-  const report = fieldReport(discover);
+export function createFieldControls(controls: HTMLFieldSetElement, dispatch: (action: DoorAction, label: string) => void,
+  discover: Discover, locate: Locate) {
+  const report = fieldReport(discover, locate);
   const doors = controls.querySelector<HTMLElement>('#door-actions')!;
   const movement = controls.querySelectorAll<HTMLButtonElement>('.directions button');
 

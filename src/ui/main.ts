@@ -12,7 +12,7 @@ import { createSources, sourceOf } from './dossier';
 import { createDeck, coats } from './deck';
 import { station } from './station';
 import { projectField } from './traces';
-import { arrows as trackArrows, createFieldControls, createSchematic } from './field';
+import { arrows as trackArrows, createFieldControls, createSchematic, type MapReference } from './field';
 import { createFoley } from './audio';
 import { createScore } from './music';
 import { createReplay } from './replay';
@@ -78,6 +78,9 @@ layout.onclick = () => {
   layout.textContent = split ? 'Wide view' : 'Split view';
 };
 const trace = byId('trace');
+const locate = byId('locate') as HTMLButtonElement;
+const follow = byId('return-player');
+let reference: MapReference | undefined;
 const replay = createReplay();
 byId('reconstruct').onclick = () => {
   const data = watch.reconstruction;
@@ -195,20 +198,46 @@ const drawFieldControls = createFieldControls(controls, dispatch, id => {
   timeline.show(undefined, 'ALL', id);
   reviewed = true;
   coach();
-});
+}, locateRecord);
+
+function locateRecord(record: MapReference) {
+  if (document.body.dataset.view) views[0]!.click();
+  sector.value = '';
+  reference = record;
+  inspect();
+  follow.focus({ preventScroll: true });
+  grid.closest('section')!.scrollIntoView({ block: 'nearest' });
+}
+follow.onclick = () => {
+  reference = undefined;
+  sector.value = '';
+  inspect();
+  (byId('display').hidden ? sector : byId('display')).focus({ preventScroll: true });
+};
 sector.add(new Option('Follow player', ''), 0);
 sector.selectedIndex = 0;
 sector.onchange = inspect;
 grid.onclick = event => {
   const item = cells.find(({ cell }) => cell === event.target);
   if (!item) return;
+  reference = undefined;
   sector.value = getRoomIdAt(item.pos) ?? '';
   inspect();
 };
 function inspect() {
-  deck.focus(sector.value);
+  deck.focus(sector.value, reference?.pos);
   const pos = view.player.pos;
-  const room = ROOMS.find(r => r.id === (sector.value || view.player.room));
+  const selected = reference ? getRoomIdAt(reference.pos) : sector.value || view.player.room;
+  const room = ROOMS.find(r => r.id === selected);
+  follow.hidden = !reference && !sector.value;
+  grid.querySelector('.map-pin')?.classList.remove('map-pin');
+  sector.hidden = byId('scan').hidden = !!reference;
+  byId('map-reference').hidden = !reference;
+  if (reference) {
+    const { pos, label } = reference;
+    cells[tileIndex(pos)]?.cell.classList.add('map-pin');
+    show('map-reference', label + ' / ' + (room?.name ?? 'Corridor') + ' · ' + position(pos));
+  } else show('map-reference', '');
   const local = !room || room.id === view.player.room;
   const visit = room && view.roomVisits[room.id];
   const inside = (p: Coord) => room ? getRoomIdAt(p) === room.id : position(p) === position(pos);
@@ -528,6 +557,7 @@ function dispatch(action: PlayerAction, label?: string) {
   const wasOn = view.powerOn;
   const offset = watch.lines.length;
   view = watch.advance(action, label);
+  reference = undefined;
   if (action.type === 'MOVE' || action.type === 'VENT_MOVE' || action.type === 'DOOR') sector.value = '';
   recent = watch.lines.slice(offset);
   observed ||= action.type === 'OBSERVE';
@@ -701,6 +731,7 @@ function drawDeathReport(id: CrewId) {
     line.textContent = text;
     panel.append(line);
   }
+  return death;
 }
 
 function drawFileLog() {
@@ -732,11 +763,14 @@ function clearFile() {
   flag.checked = false;
   notes.oninput = flag.onchange = pick.onclick = trace.onclick = null;
   pick.textContent = 'Select target';
+  locate.onclick = null;
+  locate.hidden = true;
+  locate.textContent = 'Show on map';
 }
 file.onclose = clearFile;
 
 function openFile(id: CrewId, category: Selection = 'ALL') {
-  drawDeathReport(id);
+  const death = drawDeathReport(id);
   const member = dossier(id);
   const image = coats[id];
   byId('portrait').style.backgroundPosition = `${image%4 * 100/3}% ${Math.floor(image/4)*100}%`;
@@ -751,6 +785,21 @@ function openFile(id: CrewId, category: Selection = 'ALL') {
     if (test && (member.restrained || member.exposed || !member.alive)) details.push(`Blood T${pad(test.turn)} / ${test.verdict}`);
   }
   show('last', details.join(' · '));
+  const seen = member.lastSeen;
+  const record = death ? { pos: death.location.pos, label: 'Death report T' + pad(death.turn) }
+    : member.inSight && member.pos ? { pos: member.pos, label: 'In sight T' + pad(view.turn) }
+    : seen ? { pos: seen.pos, label: 'Last seen T' + pad(seen.turn) + (seen.searched ? ' · Trail cold' : '') }
+    : undefined;
+  locate.hidden = member.isPlayer || !record;
+  locate.onclick = null;
+  if (record && !member.isPlayer) {
+    locate.textContent = 'Map · ' + record.label;
+    locate.onclick = () => {
+      file.close();
+      timeline.panel.close();
+      locateRecord({ pos: record.pos, label: member.name + ' · ' + record.label });
+    };
+  }
   fileEntries = watch.lines.filter(e => concerns(e, member));
   fileChannels.select(category);
   records.replaceChildren();
@@ -1007,6 +1056,7 @@ function initialize(nextWatch: typeof watch) {
   }
   adaptive.checked = watch.mode === 'adaptive';
   show('mode', modeLabel[watch.mode]);
+  reference = undefined;
   sector.value = '';
   filter.selectedIndex = 0;
   logChannels.select('ALL');

@@ -32,7 +32,7 @@ export const STEPS: Step[] = [
     title: 'Room scan',
     target: '.scan',
     view: 'map',
-    text: 'Choose a room here to check its last visit, visible crew and vents without spending a turn. Choose Follow player to return to your position. Traces shows fading footprints and evidence. Hollow markers show remembered locations.',
+    text: 'Choose a room to see visits, visible crew and vents. Map in a crew file or Traces marks a recorded tile. Last seen is a past sighting. An empty diamond is remembered evidence. Select ↩ You to return. Reading costs no turns.',
   },
   {
     title: 'Telemetry',
