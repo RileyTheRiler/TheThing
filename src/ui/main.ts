@@ -16,7 +16,8 @@ import { portrait } from './cast';
 import { station } from './station';
 import { projectField } from './traces';
 import { arrows as trackArrows, createFieldControls, createSchematic, type MapReference } from './field';
-import { createFoley } from './audio';
+import { createFoley, createOutput } from './audio';
+import { sampleChange } from './sample';
 import { createScore } from './music';
 import { createReplay } from './replay';
 import { createTimeline } from './timeline';
@@ -598,7 +599,7 @@ controls.addEventListener('pointerdown', event => {
 
 function dispatch(action: PlayerAction, label?: string) {
   if (view.ended) return;
-  const wasOn = view.powerOn;
+  const before = view;
   const offset = watch.lines.length;
   view = watch.advance(action, label);
   reference = undefined;
@@ -627,7 +628,7 @@ function dispatch(action: PlayerAction, label?: string) {
   ack.hidden = view.ended || !priority || priority.category === 'Station';
   ack.disabled = false;
   ack.textContent = 'Ack';
-  foley?.turn(recent, action.type === 'MOVE', wasOn, view.powerOn);
+  foley?.turn(recent, action.type, before.powerOn, view, sampleChange(before, view, recent));
   if (view.ended) incident();
 }
 
@@ -956,6 +957,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-close]'
 }
 
 let audio: AudioContext | undefined;
+let output: AudioNode;
 let score: ReturnType<typeof createScore> | undefined;
 let foley: ReturnType<typeof createFoley> | undefined;
 const sound = input('sound');
@@ -972,8 +974,7 @@ function mixMusic() {
   score?.update(enabled.checked && !document.hidden, volume.valueAsNumber / 100);
 }
 function mixFoley() {
-  foley?.update(sound.checked && !document.hidden, volume.valueAsNumber / 100,
-    !view.ended && view.station.stormActive);
+  foley?.update(sound.checked && !document.hidden, volume.valueAsNumber / 100, view);
 }
 function mix() {
   mixFoley();
@@ -983,6 +984,7 @@ function enableAudio() {
   // Called only from a user gesture. A denied device must never block play.
   try {
     audio ??= new AudioContext();
+    output ??= createOutput(audio);
     void audio.resume().catch(mute);
     return audio;
   } catch {
@@ -996,7 +998,7 @@ function mute() {
 enabled.onchange = () => {
   if (enabled.checked) {
     const ctx = enableAudio();
-    if (ctx) score ??= createScore(ctx);
+    if (ctx) score ??= createScore(ctx, output);
     syncScore();
   }
   mixMusic();
@@ -1004,12 +1006,15 @@ enabled.onchange = () => {
 sound.onchange = () => {
   if (sound.checked) {
     const ctx = enableAudio();
-    if (ctx) foley ??= createFoley(ctx);
+    if (ctx) foley ??= createFoley(ctx, output);
   }
   mixFoley();
   if (sound.checked) foley?.relay();
 };
-volume.oninput = mix;
+volume.oninput = () => {
+  show('gain-readout', volume.value + '%');
+  mix();
+};
 document.addEventListener('visibilitychange', mix);
 byId('display').addEventListener('click', () => foley?.relay());
 input('plain').onchange = () => document.body.classList.toggle('plain', input('plain').checked);
@@ -1084,6 +1089,7 @@ function initialize(nextWatch: typeof watch) {
   clearFile();
   notebook.clear();
   replay.clear();
+  foley?.clear();
   deck.reset();
   view = watch.view;
   seed.value = '';

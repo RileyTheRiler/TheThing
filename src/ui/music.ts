@@ -12,10 +12,11 @@ const phrases = [
 const eighth = 30 / 64;
 export type Scene = 'watch' | 'test' | 'outage' | 'closed';
 
-export function createScore(ctx: AudioContext) {
+export function createScore(ctx: BaseAudioContext, output: AudioNode) {
+  const playing = new Set<OscillatorNode>();
   const master = ctx.createGain();
   master.gain.value = 0;
-  master.connect(ctx.destination);
+  master.connect(output);
   // A dark, dotted-eighth tape echo for the high notes.
   const delay = ctx.createDelay();
   delay.delayTime.value = eighth * 1.5;
@@ -42,6 +43,11 @@ export function createScore(ctx: AudioContext) {
     env.gain.exponentialRampToValueAtTime(.00001, at + attack + decay);
     osc.connect(env).connect(stereo).connect(master);
     if (echo) stereo.connect(delay);
+    playing.add(osc);
+    osc.onended = () => {
+      stereo.disconnect();
+      playing.delete(osc);
+    };
     osc.start(at);
     osc.stop(at + attack + decay);
   }
@@ -95,13 +101,18 @@ export function createScore(ctx: AudioContext) {
   return {
     setScene(value: Scene) { scene = value; },
     update(enabled: boolean, volume: number) {
-      master.gain.setTargetAtTime(enabled ? volume : 0, ctx.currentTime, .025);
-      if (enabled && timer === undefined) {
+      const audible = enabled && volume > 0;
+      master.gain.setTargetAtTime(audible ? volume : 0, ctx.currentTime, .014);
+      if (audible && timer === undefined) {
         schedule();
         timer = window.setInterval(schedule, 80);
-      } else if (!enabled && timer !== undefined) {
+      } else if (!audible && timer !== undefined) {
         clearInterval(timer);
         timer = undefined;
+        // Do not keep synthesizing long chords behind a muted or hidden tab.
+        for (const osc of playing) osc.stop(ctx.currentTime + .085);
+        playing.clear();
+        next = 0;
       }
     },
   };

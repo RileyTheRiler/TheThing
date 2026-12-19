@@ -684,7 +684,15 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   #tutorial footer button { padding-inline: 5px; font-size: 12px }
 }
 
-#volume { width: 8em; accent-color: var(--ink) }
+.sound-mix {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 0 16px;
+  margin-bottom: 14px; border-block: 1px dashed var(--line); font-size: 14px;
+}
+.sound-mix label { display: flex; align-items: center; min-height: 44px; gap: 6px; cursor: pointer }
+.sound-mix label:has(#volume) { grid-column: 1 / -1 }
+.sound-mix label:focus-within { color: var(--bright) }
+#gain-readout { min-width: 4ch; text-align: right }
+#volume { width: 0; flex: 1; min-width: 44px; accent-color: var(--ink); cursor: pointer }
 .map.explore #grid, .map.explore .legend { display: none }
 #deck { width: 100%; aspect-ratio: 13/8; background: #061729; image-rendering: pixelated }
 #display { font-size: 12px; padding: 3px 9px }
