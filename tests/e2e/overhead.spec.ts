@@ -51,6 +51,14 @@ test.describe('Overhead pixel-art renderer & graphical UI', () => {
     expect(canvasStats.height).toBeGreaterThan(300);
     expect(canvasStats.paintedRatio).toBeGreaterThan(0.8);
 
+    const webpAssets = await page.evaluate(() =>
+      performance
+        .getEntriesByType('resource')
+        .map((r) => r.name)
+        .filter((n) => /\.webp(\?|$)/i.test(n)),
+    );
+    expect(webpAssets.length).toBeGreaterThanOrEqual(3);
+
     // Toggle Overhead -> CRT map and verify all 10 rooms, 12 vents, 400 cells, and 8 crew remain intact.
     await page.locator('#display').click();
     await expect(page.locator('#deck')).toBeHidden();
@@ -278,12 +286,17 @@ test.describe('Overhead pixel-art renderer & graphical UI', () => {
       const metrics = await page.evaluate(() => {
         const c = document.getElementById('deck') as HTMLCanvasElement;
         const r = c.getBoundingClientRect();
+        const scan = document.querySelector('.scan')!.getBoundingClientRect();
+        const disp = document.getElementById('display')!.getBoundingClientRect();
         return {
           overflowX: document.documentElement.scrollWidth > window.innerWidth,
           width: Math.round(r.width),
           height: Math.round(r.height),
           canvasWidth: c.width,
           canvasHeight: c.height,
+          gapToScan: Math.round(scan.top - r.bottom),
+          displayWidth: Math.round(disp.width),
+          displayHeight: Math.round(disp.height),
         };
       });
       expect(metrics.overflowX).toBe(false);
@@ -291,6 +304,15 @@ test.describe('Overhead pixel-art renderer & graphical UI', () => {
       expect(metrics.height).toBeGreaterThan(200);
       expect(metrics.canvasWidth).toBeGreaterThan(0);
       expect(metrics.canvasHeight).toBeGreaterThan(0);
+      if (viewport.width === 820) {
+        // Tablet deck flexes cleanly to fill the panel height above .scan.
+        expect(metrics.gapToScan).toBeLessThanOrEqual(8);
+      }
+      if (viewport.width === 390) {
+        // Mobile CRT/Overhead toggle meets 44px touch target sizing.
+        expect(metrics.displayWidth).toBeGreaterThanOrEqual(44);
+        expect(metrics.displayHeight).toBeGreaterThanOrEqual(44);
+      }
     }
 
     // On mobile, switching views hides/shows the map panel cleanly without horizontal overflow.
