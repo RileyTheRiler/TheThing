@@ -7,6 +7,8 @@ import {
 import type { Action, Coord, CrewId, CrewMember, Direction, EndReason } from '../sim/types';
 
 import { start, restore, interviews, type Entry } from './watch';
+import { createScore } from './music';
+import { createDeck } from './deck';
 
 const byId = (id: string) => document.getElementById(id)!;
 function show(id: string, value: string) {
@@ -33,6 +35,7 @@ const input = (id: string) => byId(id) as HTMLInputElement;
 const notes = byId('notes') as HTMLTextAreaElement;
 const flag = input('flag');
 const pick = byId('pick') as HTMLButtonElement;
+const deck = createDeck(byId('deck') as HTMLCanvasElement, byId('display'), openFile);
 
 function symbol(member: CrewMember) {
   if (member.isPlayer) return '@';
@@ -65,6 +68,7 @@ grid.onclick = event => {
   inspect();
 };
 function inspect() {
+  deck.focus(sector.value);
   const pos = state.crew.macready.pos;
   const room = ROOMS.find(r => r.id === (sector.value || getRoomIdAt(pos)));
   const point = room ? { x: room.x1, y: room.y1 } : pos;
@@ -126,6 +130,7 @@ function render() {
   const pos = state.crew.macready.pos;
   const living = getLivingCrew(state);
   drawMap(living);
+  deck.update(living, state.crew.macready.pos, state.powerOn);
   inspect();
   drawCrew(living);
   show('location', `${getRoomNameAt(pos)} / ${position(pos)}`);
@@ -177,6 +182,7 @@ function guideAction() {
   if (exposed && test.phase === 'IDLE') tasks.unshift(`${person} exposed / [X] Attack.`);
   show('orders', state.ended ? 'Review the log or replay this seed.' : tasks.join(' '));
   document.body.classList.toggle('emergency', !state.powerOn);
+  syncScore();
   byId('phase').classList.toggle('ready', test.phase === 'READY');
 }
 target.onchange = guideAction;
@@ -212,6 +218,7 @@ function dispatch(action: Action) {
   if (state.ended) return;
   const offset = watch.lines.length;
   watch.advance(action);
+  if (action.type === 'MOVE' || action.type === 'VENT_MOVE') sector.value = '';
   drawLog(offset);
   render();
   const fresh = watch.lines.slice(offset);
@@ -301,6 +308,11 @@ document.addEventListener('keydown', event => {
   }
   if (event.target instanceof HTMLSelectElement && event.key.startsWith('Arrow')) return;
   const key = arrows[event.key] ?? event.key.toLowerCase();
+  if (key === 'p') {
+    event.preventDefault();
+    music.click();
+    return;
+  }
   if (key === 'g') form.requestSubmit();
   else if (buttons.has(key)) {
     event.preventDefault();
@@ -383,6 +395,36 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-close]'
 }
 
 let audio: AudioContext | undefined;
+let score: ReturnType<typeof createScore> | undefined;
+const music = byId('music') as HTMLButtonElement;
+const enabled = input('score');
+const volume = input('volume');
+music.disabled = enabled.disabled = volume.disabled = !window.AudioContext;
+
+function syncScore() {
+  score?.setScene(state.ended ? 'closed' : !state.powerOn ? 'outage' :
+    state.bloodTest.phase !== 'IDLE' ? 'test' : 'watch');
+}
+function mixMusic() {
+  score?.update(enabled.checked && !document.hidden, volume.valueAsNumber / 100);
+}
+function toggleMusic(on: boolean) {
+  if (on) {
+    audio ??= new AudioContext();
+    void audio.resume();
+    score ??= createScore(audio);
+    syncScore();
+  }
+  enabled.checked = on;
+  music.setAttribute('aria-pressed', String(on));
+  music.textContent = on ? 'Music on' : 'Music off';
+  mixMusic();
+}
+music.onclick = () => toggleMusic(!enabled.checked);
+enabled.onchange = () => toggleMusic(enabled.checked);
+volume.oninput = mixMusic;
+document.addEventListener('visibilitychange', mixMusic);
+
 function cue(alert: boolean) {
   if (!input('sound').checked || !audio) return;
   const tone = audio.createOscillator();
@@ -467,6 +509,7 @@ function initialize(nextWatch: typeof watch) {
     byId('undo').hidden = !previous;
   }
   watch = nextWatch;
+  deck.reset();
   state = watch.state;
   seed.value = String(state.seed);
   sector.value = '';

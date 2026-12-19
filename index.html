@@ -18,6 +18,7 @@
     <nav aria-label="Terminal">
       <button id="menu" aria-haspopup="dialog"><kbd>M</kbd> Station</button>
       <button id="help" aria-haspopup="dialog" aria-controls="guide"><kbd>?</kbd> Walkthrough</button>
+      <button id="music" aria-label="Music" aria-pressed="false" aria-keyshortcuts="P" title="Toggle music (P)">Music off</button>
       <button id="theme" aria-label="Toggle amber phosphor" aria-pressed="false">Green / Amber</button>
     </nav>
   </header>
@@ -32,7 +33,8 @@
   </div>
   <div class="panels">
     <section class="map">
-      <h2>Station map <span id="location"></span></h2>
+      <h2><button id="display" aria-controls="deck grid" aria-pressed="false">Overhead</button><span id="location"></span></h2>
+      <canvas id="deck" hidden role="img" aria-label="Overhead station view"></canvas>
       <div id="grid" role="img" aria-label="Outpost 31, 20 by 20"></div>
       <div class="scan"><select id="sector" aria-label="Inspect room"></select><span id="scan"></span></div>
       <div class="legend"><span><b>@</b> You</span><span><b>A–Z</b> Crew</span><span><b>!</b> Exposed</span><span><b class="vent">+</b> Vent</span></div>
@@ -110,6 +112,8 @@
     <h3>Receiver</h3>
     <p><label><input type="checkbox" id="plain"> Clear screen / reduce motion</label></p>
     <label><input type="checkbox" id="sound"> Audio cues</label>
+    <label><input type="checkbox" id="score"> Music [P]</label>
+    <label>Volume <input type="range" id="volume" aria-label="Music volume" min="0" max="100" value="55"></label>
   </div>
   <footer><button id="brief">Field manual</button><button data-close autofocus>Resume</button></footer>
 </dialog>
@@ -134,7 +138,7 @@
   <div aria-live="polite" aria-atomic="true">
     <article>
       <h3>Read the station map</h3>
-      <p>You’re MacReady <b>@</b>. Find and eliminate the Things before the outpost freezes or time runs out.</p>
+        <p>You’re MacReady in orange. Use arrows to move and tap crew for files. Room edges and furnishings are scenery. Switch to the CRT map for all positions. You’re <b>@</b> there.</p>
       <p>Letters mark living crew. Match them to the manifest. <b>Ch</b> and <b>Co</b> distinguish Childs and Copper. Only an exposed Thing gets a <b>!</b>.</p>
       <p>Each action costs a turn. You can read this manual, change the display or select a target for free.</p>
     </article>
@@ -174,6 +178,7 @@
         <dt>B / H / A</dt><dd>Start test / heat / apply</dd>
         <dt>R / .</dt><dd>Repair / wait</dd>
         <dt>M</dt><dd>Briefing, save, load, display and audio</dd>
+        <dt>P</dt><dd>Music on/off · adjust volume in Station</dd>
         <dt>G</dt><dd>Restart with the entered seed</dd>
         <dt>? / Esc</dt><dd>Open / close manual</dd>
       </dl>

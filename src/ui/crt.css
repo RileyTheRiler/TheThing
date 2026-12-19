@@ -41,6 +41,12 @@ svg { width: 84px }
 h1 { margin: 0; font-size: 28px; letter-spacing: .12em; color: var(--bright) }
 nav { margin-left: auto; display: flex; gap: 8px }
 #help { background: var(--fill) }
+#music { min-width: 11ch; white-space: nowrap }
+#music[aria-pressed=true] { box-shadow: inset 0 -3px var(--bright) }
+#volume { width: 8em; vertical-align: middle; accent-color: var(--ink) }
+@media (max-width: 460px) {
+  nav { display: grid; grid-template-columns: 1fr 1fr; gap: 4px }
+}
 #help:hover, #help:focus-visible { background: var(--ink) }
 dialog {
   width: min(94%, 570px);
@@ -293,3 +299,22 @@ body.plain::after { display: none }
 #boot { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 10px; background: var(--fill); font-size: 13px }
 #undo { width: 100%; margin-top: 8px }
 #dispatch { color: var(--bright) }
+
+.map.explore #grid, .map.explore .legend { display: none }
+#deck { width: 100%; aspect-ratio: 13/8; background: #061729; image-rendering: pixelated }
+#display { font-size: 12px; padding: 3px 9px }
+.explore .scan { margin-top: auto }
+@media (min-width: 951px) {
+  main:has(.explore) { width: min(1440px, 97%) }
+  .panels:has(.explore) { grid-template-columns: 1fr max(405px, 33%) }
+  .explore #deck { flex: 1; min-height: 410px; max-height: 62vh; min-width: 0 }
+}
+@media (max-width: 950px) {
+  #deck { aspect-ratio: 1; }
+}
+@media (max-width: 760px) {
+  body[data-view=map] main:has(.explore) > section:has(#controls),
+  body:not([data-view]) main:has(.explore) > section:has(#controls) { order: -1 }
+  #deck { aspect-ratio: 1.25 }
+}
+.explore + .readouts table { height: calc(100% - 36px) }
