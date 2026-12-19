@@ -15,66 +15,67 @@ interface Step {
 export const STEPS: Step[] = [
   {
     title: 'Welcome to Outpost 31',
-    text: 'You’re MacReady. Something is copying the crew. Find and eliminate the imitations before the station freezes. Try one action at a time with guidance, or take a tour of the terminal without spending a turn.',
+    view: 'map',
+    text: 'You’re MacReady, in orange. Something is copying the crew. Use blood tests to identify the imitations. Eliminate them before the outpost freezes.',
   },
   {
     title: 'Orders',
     target: '#bulletin',
-    text: 'The orders line suggests your next useful action, with its key in [brackets]. When you are unsure what to do, read this first.',
+    text: 'Orders list useful commands for the current situation. The letters in brackets are keyboard shortcuts. Reading takes no time.',
   },
   {
     title: 'Station map',
     target: '.map',
     view: 'map',
-    text: 'You wear orange. Tap a crew member to open their file. Floor grates mark vents. Switch to CRT map to see all ten rooms. There, @ marks you, letters mark visible crew and + marks vents. A ! means an exposed Thing.',
+    text: 'You wear orange. Tap crew to see files. Plan [Z] lists rooms and sightings. On CRT, @ marks you, letters mark visible crew, + marks vents, and ! marks an exposed Thing.',
   },
   {
     title: 'Room scan',
     target: '.scan',
     view: 'map',
-    text: 'Choose a room to see visits, visible crew and vents. Map in a crew file or Traces marks a recorded tile. Last seen is a past sighting. An empty diamond is remembered evidence. Select ↩ You to return. Reading costs no turns.',
+    text: 'Inspect a room or follow a recorded tile from a crew file or Traces. An empty diamond marks remembered evidence. Select ↩ You to return. Scanning costs no turns.',
   },
   {
     title: 'Telemetry',
     target: '.readouts > section:first-child',
     view: 'map',
-    text: 'The turn counter, station and local temperature, and generator power. Fuel, drums and radio show the last reading you took in person, with the turn it was read. Weather warns of blizzards and Rescue shows the helicopter ETA.',
+    text: 'Check the turn, heat and power. Fuel, drums and radio readings carry the turn you visited. Check Weather for blizzards and Rescue for the helicopter ETA.',
   },
   {
     title: 'Paranoia and crew mood',
     target: '#crew-trust',
     view: 'map',
-    text: 'Check the crew strip above the map. Watch their mood and the paranoia reading. An amber mutiny warning means the crew may soon tie you up.',
+    text: 'Check crew mood and paranoia here. A mutiny warning means the crew may soon tie you up.',
   },
   {
     title: 'Crew manifest',
     target: '.roster',
     view: 'crew',
-    text: 'Everyone at the station. Evidence is a 0 to 100 score: higher means more cause for concern. Status shows blood test verdicts and restraints. Select a name to open their file, read evidence and keep private notes.',
+    text: 'Check last sightings, test results and restraints. A higher evidence score means more cause for concern. Select a name to read the file or add a private note.',
   },
   {
     title: 'Blood test',
     target: '.readouts > section:last-child',
     view: 'map',
-    text: 'The only sure test. Draw blood from a nearby crew member [B], heat the copper wire [H] until it reads READY, then apply it [A]. A clean result only clears someone for that moment.',
+    text: 'Draw blood [B] from nearby crew. Heat the wire [H] until READY, then apply it [A]. Check the sample name. A clean result only clears someone for that moment.',
   },
   {
     title: 'Moving',
     target: '#controls > .row:nth-of-type(1)',
     view: 'map',
-    text: 'Move with arrows or N, S, E, W. With a mouse, point at visible floor and click for one step. Use nearby door controls to unlock red locks. On a vent, choose an exit and jump [V]. Wait [.]. Each action costs one turn.',
+    text: 'Use arrows or N, S, E, W. Click visible floor for one step. Unlock red locks with the nearby door controls. On a vent, choose an exit and jump [V]. Wait [.]. Each action costs one turn.',
   },
   {
     title: 'Investigating',
     target: '#controls > .row:nth-of-type(2)',
     view: 'map',
-    text: 'Pick a nearby crew member in the target menu, then Observe [O], Question [I], Accuse [C] before witnesses, Release [L], Attack [X] or run the blood test. Buttons light up only when the action is possible.',
+    text: 'Choose nearby crew, then Observe [O], Question [I], Accuse [C], Release [L], Attack [X] or draw blood [B]. Only available actions light up.',
   },
   {
     title: 'Keeping the station alive',
     target: '#controls > .row:nth-of-type(3)',
     view: 'map',
-    text: 'Fetch fuel [F] in Storage and refuel [U] at the Generator. Repair the generator [R] after a blackout. In the Radio Room repair the radio [P] or call rescue [K]. Calling is final: restrain every Thing before the helicopter lands.',
+    text: 'Fetch fuel [F] in Storage. Refuel [U] or restart [R] at the Generator. In the Radio Room repair [P] or call rescue [K]. If you call, restrain all Things before landing.',
   },
   {
     title: 'Last result',
@@ -85,7 +86,7 @@ export const STEPS: Step[] = [
     title: 'Event log and timeline',
     target: '.radio',
     view: 'radio',
-    text: 'Use Social for check-ins and accusations, Physical for traces and tests, or System for station events. Open Timeline [T] or View in timeline from a crew file to compare turns.',
+    text: 'Filter exchanges, traces or station events. Timeline [T] shows the full turn. Notebook [J] compares two crew files side by side. Reading costs no turns.',
   },
   {
     title: 'New game',
@@ -95,11 +96,11 @@ export const STEPS: Step[] = [
   {
     title: 'Terminal menu',
     target: 'header nav',
-    text: 'Station [M] holds the briefing, save and load, display and audio, and the tutorial switch. Manual [?] opens the field manual. Notebook [J] compares records and notes. Amber changes the phosphor. Tutorial replays this tour.',
+    text: 'Station [M] holds the briefing, save and load, sound and guidance. Manual [?] lists commands. Amber changes the phosphor. Tutorial repeats this tour.',
   },
   {
     title: 'How to play',
-    text: 'Get close to crew, observe and question them, and compare their stories. Confirm suspicions with blood tests, then restrain or kill what you expose. Keep the generator fueled so the outpost doesn’t freeze. Change field guidance at any time in Station [M].',
+    text: 'Start with someone nearby. Observe, question and compare accounts before you draw blood. Check Orders after each action. You can change guidance in Station [M].',
   },
 ];
 
@@ -190,6 +191,7 @@ export function createTutorial(startGuidance: () => void) {
     held?.classList.add('tutorial-target');
 
     panel.dataset.step = String(index + 1);
+    panel.style.setProperty('--progress', (index + 1) / STEPS.length * 100 + '%');
     title.textContent = step.title;
     text.textContent = step.text;
     count.textContent = `${index + 1} / ${STEPS.length}`;
@@ -211,7 +213,8 @@ export function createTutorial(startGuidance: () => void) {
   next.onclick = () => (index === STEPS.length - 1 ? panel.close() : go(index + 1));
   document.getElementById('tutorial-skip')!.onclick = () => panel.close();
   panel.addEventListener('keydown', event => {
-    if (event.target instanceof HTMLInputElement) return;
+    if (event.target instanceof HTMLInputElement || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') event.preventDefault();
     if (event.key === 'ArrowRight') next.click();
     else if (event.key === 'ArrowLeft' && !back.disabled) back.click();
   });
@@ -229,6 +232,7 @@ export function createTutorial(startGuidance: () => void) {
     for (const open of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) open.close();
     if (preference === null) setEnabled(false);
     panel.showModal();
+    scrollTo(0, 0);
     go(0);
     start.focus();
   }

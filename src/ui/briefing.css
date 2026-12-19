@@ -1,0 +1,152 @@
+/* Shift briefing and the field manual have one scrolling paper surface.
+   Resume remains visible even after tabbing through the last setting. */
+:is(#guide,#station-menu)[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr) auto;
+  overflow: hidden;
+  width: min(95%, 640px);
+  max-height: min(94dvh, 850px);
+}
+#station-menu[open] { width: min(96%, 902px) }
+#guide > div, #station-menu > .paper {
+  overflow: auto; scrollbar-color: var(--line) var(--bg); overscroll-behavior: contain;
+  outline-offset: -3px; overflow-wrap: anywhere;
+}
+#guide[open] { height: min(94dvh, 640px) }
+#guide article { min-height: 0 }
+#guide p { margin: 12px 0 }
+#guide dt, #guide dd { padding-block: 2px; border-bottom: 1px dashed var(--line) }
+#station-menu .paper { padding: 0; display: grid; grid-template-columns: 42% 58%; font-size: 14px }
+#station-menu .switches { border-right: 1px solid var(--line); padding: 14px }
+#station-menu .briefing { padding: 18px 22px }
+#station-menu h3 {
+  letter-spacing: .08em; font-size: 14px; line-height: 1.35; color: var(--bright);
+}
+#station-menu p { margin: 8px 0 12px }
+#station-menu .dispatch { color: var(--bright); border-left: 3px solid var(--ink); padding: 7px 12px; background: var(--fill) }
+#station-menu .briefing h3:not(:first-child) { margin-top: 15px; border-top: 1px dashed var(--line); padding-top: 12px }
+#watch-reading { display: block; margin: 3px 0 12px; font-size: 13px; text-transform: uppercase; color: var(--dim) }
+#station-menu .switches section { border: 0 }
+#station-menu .switches h3 { background: var(--fill); padding: 5px 8px; margin-bottom: 4px }
+#station-menu .switches p:not(#slot) { color: var(--dim); font-size: 13px; line-height: 1.4 }
+#slot { color: var(--bright); margin-block: 10px }
+#station-menu .switches label { display: flex; align-items: center; min-height: 44px; gap: 6px; cursor: pointer }
+#station-menu .switches input { cursor: pointer }
+#station-menu .sound-mix { font-size: inherit; margin-bottom: 14px }
+#guidance-mode { margin-left: auto }
+#station-menu :is(#undo,#tutorial-replay) { width: 100% }
+#undo { margin-top: 8px }
+#station-menu :is(button,select,#volume), #guide button { min-height: 44px }
+#station-menu footer { padding-block: 8px }
+@media (max-width: 795px) {
+  #station-menu[open] { width: min(96%, 535px) }
+  #station-menu .paper { display: block }
+  #station-menu .switches { border: 0; border-bottom: 1px dashed var(--line) }
+  #station-menu :is(.switches,.briefing) { padding: 12px }
+  #watch-title span { font-size: 11px }
+}
+@media (max-width: 359px) {
+  #station-menu .paper { font-size: 13px }
+  #station-menu :is(.switches,.briefing) { padding: 8px }
+  #watch-title span { font-size: 10px }
+  #guide article { font-size: 13px }
+}
+
+/* The live station serves as the opening image. Use the same mountain
+   stamp and phosphor as the header. Never fit an entire tour over the map. */
+#tutorial .coach h2 {
+  position: relative; padding: 9px 14px; border-bottom: 0; background: var(--fill);
+}
+#tutorial .coach h2::after {
+  content: ""; position: absolute; bottom: 0; left: 0; height: 2px; width: var(--progress);
+  background: var(--ink);
+}
+#tutorial-title { text-align: left; color: var(--bright); font-weight: bold }
+#tutorial-step { color: var(--ink); white-space: nowrap }
+#tutorial .tutorial-auto {
+  display: flex; align-items: center; min-height: 44px; gap: 6px; cursor: pointer;
+  padding: 5px 12px; text-transform: none;
+}
+#tutorial-auto { margin: 0; accent-color: var(--bright); cursor: pointer }
+#tutorial button { min-height: 44px; padding-inline: 12px }
+#tutorial:not(.centered) :is(.tutorial-auto,.duty-slip,.call-sign),
+#tutorial:not([data-step="1"]) :is(.call-sign,.duty-slip),
+#tutorial[data-step="1"] #tutorial-back { display: none }
+#tutorial .coach p { padding: 14px 16px }
+#tutorial footer { padding: 10px 12px }
+#tutorial[data-step="1"] .coach {
+  width: min(94vw, 496px); box-shadow: 0 12px 50px #000c, 0 0 34px var(--fill);
+}
+.call-sign {
+  display: flex; align-items: center; gap: 14px; padding: 23px 19px 0;
+  color: var(--ink);
+}
+.call-sign svg { width: 20%; max-width: 80px; color: var(--ink) }
+.call-sign strong {
+  display: block; letter-spacing: .09em; font-size: clamp(22px, 6.8vw, 33px);
+  line-height: 1.2; white-space: nowrap;
+}
+.call-sign span { letter-spacing: .15em; font-size: 12px; color: var(--dim) }
+#tutorial[data-step="1"] .coach p { font-size: 16px; padding: 18px 20px }
+.duty-slip {
+  display: grid; grid-template-columns: 1fr auto; gap: 6px;
+  margin: 0 20px 19px; padding: 10px 0; font-size: 13px; border-block: 1px dashed var(--line);
+}
+.duty-slip b { color: #ffae54; grid-column: 1 / -1; letter-spacing: .05em }
+.duty-slip span { text-transform: none }
+#tutorial #guided-start { width: calc(100% - 40px); margin: 0 20px; min-height: 48px; letter-spacing: .06em }
+#tutorial #guided-start:is(:hover,:focus-visible) { background: var(--ink); outline-offset: 2px }
+#tutorial.centered .tutorial-auto { margin-inline: 20px; padding-left: 0 }
+#tutorial[data-step="1"] footer { margin-inline: 20px; padding: 0 0 18px; border: 0 }
+#tutorial[data-step="1"] footer > * { flex: 1 }
+#tutorial[data-step="1"] #tutorial-next { width: 100% }
+@media (min-width: 970px) and (min-height: 561px) {
+  body:not(.split) main:has(.explore) ~ #tutorial[data-step="1"] {
+    background: radial-gradient(ellipse 42vw 44vh at 55% 49%, transparent, #0001 30%, #000a 80%, #000e);
+  }
+  body:not(.split) main:has(.explore) ~ #tutorial[data-step="1"] .coach {
+    translate: 0 -50%; left: max(2vw, 50% - 780px); width: min(39vw, 456px);
+  }
+}
+@media (max-width: 969px) and (min-height: 530px) and (orientation: portrait) {
+  body:not(.split) main:has(.explore) ~ #tutorial[data-step="1"] {
+    background: radial-gradient(ellipse 68vw 24vh at 50% min(86%,555px), transparent, #0002 45%, #000e);
+  }
+  body:not(.split) main:has(.explore) ~ #tutorial[data-step="1"] .coach {
+    top: clamp(8px, 8dvh - 37px, 25px); translate: -50% 0;
+  }
+}
+@media (max-width: 760px), (max-height: 600px) {
+  #tutorial .coach h2 { padding: 8px 10px }
+  #tutorial .coach p { font-size: 14px; line-height: 1.4; padding: 12px }
+  #tutorial[data-step="1"] .coach p { font-size: 14px; padding: 12px 14px }
+  #tutorial footer { padding: 6px }
+  #tutorial button { font-size: 12px; padding-inline: 6px }
+  #tutorial[data-step="1"] footer { margin-inline: 14px; padding-bottom: 12px }
+  #tutorial #guided-start { width: calc(100% - 28px); margin-inline: 14px }
+  #tutorial.centered .tutorial-auto { margin-inline: 14px }
+  .duty-slip { font-size: 12px; margin: 0 14px 14px }
+  .call-sign { padding: 16px 14px 0; gap: 10px }
+  .call-sign span { font-size: 11px; letter-spacing: .08em }
+}
+@media (max-width: 359px) {
+  .duty-slip { font-size: 11px; gap: 4px }
+  #tutorial .tutorial-auto { font-size: 12px }
+  #tutorial .coach h2 { padding-inline: 7px }
+  #tutorial footer, #tutorial footer > span { gap: 4px }
+}
+@media (max-height: 480px) {
+  #tutorial .duty-slip { display: none }
+  #tutorial .coach p, #tutorial[data-step="1"] .coach p { font-size: 13px; line-height: 1.3; padding: 8px 12px }
+  #tutorial .coach h2 { padding: 5px 10px }
+  #tutorial footer { padding-block: 4px }
+  #tutorial[data-step="1"] footer { padding-bottom: 7px }
+  #tutorial #guided-start { min-height: 44px }
+  #tutorial .call-sign { padding: 6px 12px 0 }
+  #tutorial .call-sign svg { width: 50px }
+  #tutorial .call-sign strong { font-size: 21px }
+  #tutorial .call-sign > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 12px }
+}
+@media (max-height: 314px), (max-height: 480px) and (max-width: 475px) {
+  #tutorial .call-sign { display: none }
+}

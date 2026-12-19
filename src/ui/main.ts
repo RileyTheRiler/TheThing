@@ -649,6 +649,7 @@ for (const button of controls.querySelectorAll<HTMLButtonElement>('button[data-k
 }
 
 const guide = byId('guide') as HTMLDialogElement;
+const manual = guide.querySelector('div')!;
 const pages = [...guide.querySelectorAll('article')];
 const back = byId('back') as HTMLButtonElement;
 const next = byId('next');
@@ -660,7 +661,7 @@ function showPage(index: number) {
   show('page', `${page + 1} / ${pages.length}`);
   back.disabled = page === 0;
   next.textContent = page === pages.length - 1 ? 'Done' : 'Next →';
-  guide.scrollTop = 0;
+  manual.scrollTop = 0;
 }
 
 byId('help').onclick = () => {
@@ -676,6 +677,10 @@ document.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || event.isComposing) return;
   // Modal keyboard input must never reach a turn command or restart the game.
   if (guide.open) {
+    if (event.key === 'PageUp' || event.key === 'PageDown') {
+      event.preventDefault();
+      manual.scrollBy(0, manual.clientHeight * (event.key === 'PageDown' ? .9 : -.9));
+    }
     if (event.key === 'ArrowLeft') back.click();
     if (event.key === 'ArrowRight') next.click();
     if (event.key === '?') {
@@ -1070,7 +1075,9 @@ function checkTape() {
 }
 byId('menu').onclick = () => {
   checkTape();
+  show('watch-reading', 'ID ' + watch.seed + ' · T' + pad(view.turn) + ' · ' + getRoomNameAt(view.player.pos));
   menu.showModal();
+  menu.querySelector('.paper')!.scrollTop = 0;
 };
 byId('brief').onclick = () => {
   menu.close();
