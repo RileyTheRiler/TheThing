@@ -282,3 +282,48 @@ export function paintDoor(ctx: Brush, door: DoorView) {
   }
   ctx.restore();
 }
+
+// A narrow section of the outer wall above the walkable deck keeps coats
+// legible at a boundary. It has no tile, sight, marker or movement data.
+export const rim = { top: 50, side: 26, bottom: 22 };
+
+export function drawRim(ctx: Brush, ox: number, oy: number, w: number, h: number) {
+  const right = ox + ctx.canvas.width, bottom = oy + ctx.canvas.height;
+  if (ox >= 0 && oy >= 0 && right <= w && bottom <= h) return;
+  ctx.save();
+  ctx.fillStyle = '#020812';
+  ctx.fillRect(ox, oy, ctx.canvas.width, ctx.canvas.height);
+
+  // In local coordinates the rail follows the x axis, with the deck below.
+  function rail(x: number, y: number, angle: number, length: number) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.fillStyle = '#071523';
+    ctx.fillRect(0, -36, length, 36);
+    ctx.fillStyle = '#172f41';
+    ctx.fillRect(0, -13, length, 10);
+    ctx.fillStyle = '#4d6874';
+    ctx.fillRect(0, -14, length, 2);
+    ctx.fillStyle = '#081321';
+    ctx.fillRect(0, -4, length, 4);
+    for (let j = 0; j < length; j += tile) {
+      ctx.fillStyle = '#102436';
+      ctx.fillRect(j+2, -33, tile-4, 14);
+      ctx.fillStyle = '#245066';
+      ctx.fillRect(j+3, -33, tile-6, 2);
+      ctx.fillStyle = '#132432';
+      ctx.fillRect(j+13, -16, 18, 13);
+      ctx.fillStyle = '#78939a';
+      ctx.fillRect(j+20, -12, 4, 4);
+      ctx.fillStyle = '#28495b';
+      for (let k = 0; k < 3; k++) ctx.fillRect(j+58+k*7, -29, 4, 7);
+    }
+    ctx.restore();
+  }
+  if (oy < 0) rail(0, 0, 0, w);
+  if (right > w) rail(w, 0, Math.PI/2, h);
+  if (bottom > h) rail(w, h, Math.PI, w);
+  if (ox < 0) rail(0, h, -Math.PI/2, h);
+  ctx.restore();
+}

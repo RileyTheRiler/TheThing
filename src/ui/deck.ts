@@ -1,7 +1,7 @@
 import type { CrewDossier } from '../sim/perception';
 import { getRoomNameAt, inBounds, tileIndex } from '../sim/map';
 import type { Coord, CrewId } from '../sim/types';
-import { buildFloor, center, station, tile } from './station';
+import { buildFloor, center, drawRim, rim, station, tile } from './station';
 import type { Field } from './traces';
 import { stillFrames, onMotionChange } from './motion';
 import { paintLight, paintWeather } from './atmosphere';
@@ -14,26 +14,45 @@ import { paintCoat, positionCast, type Actor, type Sprite } from './cast';
 
 const clamp = (v: number, max: number) => Math.max(0, Math.min(v, max));
 
-// A contact two tiles away can lose their head or feet on a short
-// display. Shift just enough to fit, retaining the player and adjacent
-// parkas. A remote reference never steers the live camera.
+// Use the public sight list only. A short viewport sometimes needs a
+// wider shot to fit two reachable contacts at opposite ends of a room.
+// Keep that shot stable when changing targets. Never zoom for a memory.
+const minRows = 3.9;
+function rowsFor(crew: Actor[]) {
+  const rows = crew.filter(a => a.isPlayer || a.inReach).map(a => a.y);
+  // Reserve room above a hood and one step below MacReady.
+  return rows.length ? Math.max(minRows, Math.max(...rows) - Math.min(...rows) + 2) : minRows;
+}
+
 type Moving = ReturnType<typeof positionCast>[number];
 function frameContact(moving: Moving[], me: Moving, target: string, w: number, h: number) {
   const selected = moving.find(s => s.actor.id === target);
   const focus = selected?.actor.exposed ? selected
     : moving.find(s => s.actor.exposed && s.actor.inReach) ?? selected;
   if (!focus) return { x: me.cx, y: me.cy };
-  const group = moving.filter(s => s === focus ||
-    (Math.abs(s.cx-me.cx) <= tile && Math.abs(s.cy-me.cy) <= tile));
-  const fit = (center: number, span: number, start: number, end: number) => {
-    const low = Math.max(center+tile, end) - span/2;
-    const high = Math.min(center-tile, start) + span/2;
-    return low <= high ? Math.min(high, Math.max(low, center)) : center;
-  };
-  return {
-    x: fit(me.cx, w, Math.min(...group.map(s => s.x-44)), Math.max(...group.map(s => s.x+44))),
-    y: fit(me.cy, h, Math.min(...group.map(s => s.y-82)), Math.max(...group.map(s => s.y+48))),
-  };
+  const close = moving.filter(s => Math.abs(s.cx-me.cx) <= tile && Math.abs(s.cy-me.cy) <= tile);
+  const group = moving.filter(s => s.actor.inReach || close.includes(s));
+  const priority = [...close, focus];
+  function fit(center: number, span: number, key: 'x' | 'y', head: number, foot: number) {
+    // During a stride or resize a whole group may briefly span more
+    // than the shot. Keep the player, neighbours and priority contact.
+    for (const cast of [group, priority]) {
+      const points = cast.map(s => s[key]);
+      const low = Math.max(center+tile, Math.max(...points)+foot) - span/2;
+      const high = Math.min(center-tile, Math.min(...points)-head) + span/2;
+      if (low <= high) return Math.min(high, Math.max(low, center));
+    }
+    return center;
+  }
+  return { x: fit(me.cx, w, 'x', 46, 46), y: fit(me.cy, h, 'y', 84, 48) };
+}
+
+// At a world edge the coat can overhang its own tile. Let just that
+// part of the camera cross the boundary, never the pointer or a route.
+function cameraOrigin(center: number, span: number, length: number, points: number[], start: number, end: number) {
+  const low = Math.min(0, Math.min(...points) - tile/2 - start);
+  const high = Math.max(length, Math.max(...points) + tile/2 + end) - span;
+  return Math.round(Math.min(high, Math.max(low, center - span/2)));
 }
 
 function load(url: URL) {
@@ -60,10 +79,9 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
   const { open, move, bump, inspect } = controls;
   const ctx = deckContext(canvas);
   const panel = canvas.closest('section')!;
-  // One neighbouring tile plus space for the tallest stride above it.
-  // Leave a column at each edge for the camera to pan between rooms.
-  const minRows = 3.9, maxColumns = station.width - 2;
-  canvas.style.setProperty('--camera-aspect', String(maxColumns / minRows));
+  const maxColumns = station.width - 2;
+  let rows = minRows;
+  canvas.style.setProperty('--camera-aspect', String(maxColumns / rows));
   let floor: HTMLCanvasElement | undefined;
   let sprites: HTMLCanvasElement;
   let poses: HTMLImageElement[] = [];
@@ -133,14 +151,21 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     else stop();
   }
 
+  function measure() {
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    if (!width || !height) return false;
+    const aspect = width / height;
+    const columns = width < 540 ? Math.max(8, rows * aspect) : Math.max(12, 6.6 * aspect, rows * aspect);
+    const w = Math.round(tile * Math.min(columns, maxColumns, (station.height-2) * aspect));
+    const h = Math.round(w / aspect);
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    scale = w / width;
+    return true;
+  }
   function resize() {
     clearHover();
-    if (!canvas.clientWidth || !canvas.clientHeight) return stop();
-    const aspect = canvas.clientWidth / canvas.clientHeight;
-    const columns = canvas.clientWidth < 540 ? Math.max(8, minRows * aspect) : Math.max(12, 6.6 * aspect);
-    canvas.width = Math.round(tile * Math.min(columns, maxColumns, (station.height-2) * aspect));
-    canvas.height = Math.round(canvas.width / aspect);
-    scale = canvas.width / canvas.clientWidth;
+    if (!measure()) return stop();
     draw(frame ? progress : 1);
   }
   if (ctx) Promise.all([
@@ -203,10 +228,11 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     const focus = !reference && !room && me ? frameContact(moving, me, target, w, h) : undefined;
     const cx = reference ? center(reference.x) : room ? center((room.x1+room.x2)/2) : focus?.x ?? center(player.x);
     const cy = reference ? center(reference.y) : room ? center((room.y1+room.y2)/2) : focus?.y ?? center(player.y);
-    ox = Math.round(clamp(cx-w/2, floor.width-w));
-    oy = Math.round(clamp(cy-h/2, floor.height-h));
+    ox = cameraOrigin(cx, w, floor.width, moving.map(s => s.cx), rim.side, rim.side);
+    oy = cameraOrigin(cy, h, floor.height, moving.map(s => s.cy), rim.top, rim.bottom);
     ctx.save();
     ctx.translate(-ox,-oy);
+    drawRim(ctx, ox, oy, floor.width, floor.height);
     ctx.drawImage(floor,0,0);
     const beamHeading = (t < .12 ? previousHeading.get('macready') : undefined) ?? angle;
     paintLight(ctx, field, ox, oy, floor, me, beamHeading, settling, switched);
@@ -368,7 +394,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       return;
     }
     const old = route;
-    route = !actor && progress === 1 && matchMedia('(any-hover:hover)').matches
+    route = !actor && inBounds(to) && progress === 1 && matchMedia('(any-hover:hover)').matches
       ? routeTo(field, player, to) : undefined;
     if (!old && !route && !readout.textContent) return;
     readout.classList.toggle('blocked', !!route?.reason);
@@ -390,6 +416,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       const actor = hit(event);
       if (actor) return open(actor.id);
     }
+    if (!inBounds(to)) return;
     // Direct touch never walks. Do not pick a moving background mid-stride.
     if (event.shiftKey || event.pointerType === 'touch' || event.pointerType === 'pen') {
       if (progress === 1) inspect(to);
@@ -433,6 +460,12 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       previousHeading.clear();
       crew = living.flatMap(({id, name, pos, exposed, inReach, isPlayer, hp, maxHp, restrained}) =>
         pos ? [{id, name, ...pos, exposed, inReach, isPlayer, hp, maxHp, restrained}] : []);
+      const required = rowsFor(crew);
+      if (rows !== required) {
+        rows = required;
+        canvas.style.setProperty('--camera-aspect', String(maxColumns / rows));
+        if (!canvas.hidden) measure();
+      }
       for (const actor of crew) {
         const last = before.find(other => other.id === actor.id);
         if (!last) {
