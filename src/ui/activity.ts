@@ -2,6 +2,7 @@ import type { EnvironmentEventKind } from '../sim/environment';
 import { tileIndex } from '../sim/map';
 import type { Coord, CrewId } from '../sim/types';
 import { center, tile } from './station';
+import type { Camera } from './camera';
 import type { Field } from './traces';
 import type { Entry, Injury } from './watch';
 import type { Box } from './nameplates';
@@ -78,8 +79,8 @@ type Sprite = Coord & { actor: { id: CrewId } };
 // Use the renderer's actual sprite offsets and the camera's pixel coordinates.
 // Reserve both the parka and its nameplate before trying a space above or below.
 export function paintSignals(ctx: CanvasRenderingContext2D, signals: Signal[], sprites: Sprite[], reserved: Box[],
-  ox: number, oy: number, scale: number, opacity: number, pulse: number) {
-  const { width, height } = ctx.canvas;
+  camera: Camera, scale: number, opacity: number, pulse: number) {
+  const { x: ox, y: oy, width, height } = camera;
   const busy: Box[] = sprites.map(s => ({ left: s.x-46, right: s.x+46, top: s.y-88, bottom: s.y+39 }));
   busy.push(...reserved);
   const unit = Math.max(1, scale);

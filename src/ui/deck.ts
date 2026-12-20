@@ -1,7 +1,8 @@
 import type { CrewDossier } from '../sim/perception';
 import { doorBetween, inBounds, tileIndex } from '../sim/map';
 import type { Coord, CrewId } from '../sim/types';
-import { buildFloor, center, drawRim, rim, station, tile } from './station';
+import { buildFloor, center, drawRim, station, tile } from './station';
+import { frameCast, minRows, pan, rowsFor, type Camera } from './camera';
 import type { Field } from './traces';
 import { stillFrames, onMotionChange, strideTime } from './motion';
 import { paintLight, paintWeather } from './atmosphere';
@@ -13,61 +14,6 @@ import { position, type Entry, type Injury } from './watch';
 import { paintCoat, positionCast, type Actor, type Sprite } from './cast';
 
 const clamp = (v: number, max: number) => Math.max(0, Math.min(v, max));
-
-// Use the public sight list only. A short viewport sometimes needs a
-// wider shot to fit two reachable contacts at opposite ends of a room.
-// Keep that shot stable when changing targets. Never zoom for a memory.
-const minRows = 3.9;
-function rowsFor(crew: Actor[]) {
-  const me = crew.find(a => a.isPlayer);
-  if (!me) return minRows;
-  const nearby = crew.filter(a => a.inReach || (Math.abs(a.x-me.x) <= 1 && Math.abs(a.y-me.y) <= 1));
-  // Allow space above a hood and below a parka. Widen only for
-  // compact groups straddling the player, never for a distant sighting.
-  const span = (group: Actor[]) => {
-    const rows = group.map(a => a.y);
-    return Math.max(...rows) - Math.min(...rows);
-  };
-  const required = Math.max(minRows, span(nearby) + 2);
-  const spanAll = span(crew);
-  return spanAll <= 5 && crew.some(a => a.y < me.y) && crew.some(a => a.y > me.y)
-    ? Math.max(required, spanAll + 1.5) : required;
-}
-
-type Moving = ReturnType<typeof positionCast>[number];
-function frameContact(moving: Moving[], me: Moving, target: string, w: number, h: number) {
-  const selected = moving.find(s => s.actor.id === target);
-  const focus = selected?.actor.exposed ? selected
-    : moving.find(s => s.actor.exposed && s.actor.inReach) ?? selected;
-  const close = moving.filter(s => Math.abs(s.cx-me.cx) <= tile && Math.abs(s.cy-me.cy) <= tile);
-  const group = moving.filter(s => s.actor.inReach || close.includes(s));
-  const priority = focus ? [...close, focus] : close;
-  function fit(center: number, span: number, key: 'x' | 'y', head: number, foot: number) {
-    // During a stride or resize a whole group may briefly span more
-    // than the shot. Keep the player, neighbours and priority contact.
-    for (const cast of [moving, group, priority]) {
-      // The back row on a crowded tile sits higher but wears smaller
-      // coats. Frame its tile centre so a whole room still fits.
-      const points = cast.map(s => key === 'x' ? s.x : Math.max(s.cy, s.y));
-      const low = Math.max(center+tile, Math.max(...points)+foot) - span/2;
-      const high = Math.min(center-tile, Math.min(...points)-head) + span/2;
-      if (low > high) continue;
-      const shift = Math.min(high, Math.max(low, center));
-      // Limit panning for a distant sighting. Preserve a step on the other side.
-      if (cast !== moving || Math.abs(shift-center) <= tile*1.5) return shift;
-    }
-    return center;
-  }
-  return { x: fit(me.cx, w, 'x', 46, 46), y: fit(me.cy, h, 'y', 84, 48) };
-}
-
-// At a world edge the coat can overhang its own tile. Let just that
-// part of the camera cross the boundary, never the pointer or a route.
-function cameraOrigin(center: number, span: number, length: number, points: number[], start: number, end: number) {
-  const low = Math.min(0, Math.min(...points) - tile/2 - start);
-  const high = Math.max(length, Math.max(...points) + tile/2 + end) - span;
-  return Math.round(Math.min(high, Math.max(low, center - span/2)));
-}
 
 // Keep synchronous decoder failures on the same fallback path as failed
 // requests. The CRT must finish booting even if an image cannot be read.
@@ -125,14 +71,16 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
   let hover: CrewId | undefined;
   let mouse: Coord | undefined;
   let parked: Coord | undefined;
-  let frame = 0, scale = 1, progress = 1;
+  let frame = 0, progress = 1;
   let striding = false;
   let sill: { id: string; direction: number } | undefined;
   let signals: ReturnType<typeof signalsFor> = [];
   const readout = document.getElementById('route-readout')!;
   let route: ReturnType<typeof routeTo>;
   let pressed: { route: typeof route; to: Coord; inspect: boolean } | undefined;
-  let ox = 0, oy = 0, hoverFrame = 0;
+  let hoverFrame = 0;
+  let camera: Camera = { x: 0, y: 0, width: 0, height: 0 };
+  let travel: { from: Camera; end: ReturnType<typeof positionCast> } | undefined;
   let signalStart = 0, still = false;
   let expiry = 0;
   let settling = 1, switched = false;
@@ -200,7 +148,6 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     const h = Math.round(w / aspect);
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
-    scale = w / width;
     return true;
   }
   function resize() {
@@ -269,28 +216,31 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
   });
 
   function draw(t: number) {
-    if (!ctx || !floor || canvas.hidden) return;
+    if (!ctx || !floor || canvas.hidden || !canvas.clientWidth || !canvas.clientHeight) return;
     progress = t;
     const {width:w,height:h} = canvas;
     const room = station.rooms.find(r => r.id === sector);
     const moving = positionCast(crew, before, t, striding);
     const me = moving.find(m => m.actor.isPlayer);
-    const focus = !reference && !room && me ? frameContact(moving, me, target, w, h) : undefined;
-    const cx = reference ? center(reference.x) : room ? center((room.x1+room.x2)/2) : focus?.x ?? center(player.x);
-    const cy = reference ? center(reference.y) : room ? center((room.y1+room.y2)/2) : focus?.y ?? center(player.y);
-    ox = cameraOrigin(cx, w, floor.width, moving.map(s => s.cx), rim.side, rim.side);
-    oy = cameraOrigin(cy, h, floor.height, moving.map(s => s.cy), rim.top, rim.bottom);
+    const pin = reference ?? (room ? { x: (room.x1+room.x2)/2, y: (room.y1+room.y2)/2 } : undefined);
+    const move = t < 1 && me?.step && !pin ? travel : undefined;
+    const goal = frameCast(move?.end ?? moving, player, target, pin, canvas, floor);
+    camera = move ? pan(move.from, goal, striding ? t : t*t*(3-2*t)) : goal;
+    const { x: ox, y: oy } = camera;
+    const scale = camera.width / canvas.clientWidth;
+    ctx.save();
+    ctx.scale(w/camera.width, h/camera.height);
     ctx.save();
     ctx.translate(-ox,-oy);
-    drawRim(ctx, ox, oy, floor.width, floor.height);
+    drawRim(ctx, camera, floor.width, floor.height);
     ctx.drawImage(floor,0,0);
     const beamHeading = (t < .12 ? previousHeading.get('macready') : undefined) ?? angle;
-    paintLight(ctx, field, ox, oy, floor, me, beamHeading, settling, switched);
+    paintLight(ctx, field, camera, floor, me, beamHeading, settling, switched);
     ctx.fillStyle = '#010916c7';
     ctx.fill(field.fog, 'evenodd');
     ctx.save();
     ctx.translate(ox, oy);
-    paintWeather(ctx, field, settling);
+    paintWeather(ctx, camera, field, settling);
     ctx.restore();
     if (route?.dir) {
       ctx.save();
@@ -344,12 +294,12 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       const x = center(coord.x)-ox, y = center(coord.y)-oy;
       markers.push({ left: x-30, right: x+30, top: y-18, bottom: y+18 });
     }
-    const follow = focus && me && t === 1 ? { x: me.cx-ox, y: me.cy-oy } : undefined;
-    plates = nameplates(ctx, hits, scale, target, markers, follow);
+    const follow = !pin && me && t === 1 ? { x: me.cx-ox, y: me.cy-oy } : undefined;
+    plates = nameplates(ctx, camera, hits, scale, target, markers, follow);
     if (signals.length && t > .55) {
       const age = still ? 0 : clamp((performance.now()-signalStart)/1350, 1);
       const fade = Math.min(1, (1-age)*3);
-      paintSignals(ctx, signals, hits, [...plates, ...markers], ox, oy, scale, fade*(t-.55)/.45, age);
+      paintSignals(ctx, signals, hits, [...plates, ...markers], camera, scale, fade*(t-.55)/.45, age);
     }
     paintNames(ctx, plates, ink, hover);
     for (const sprite of hits) {
@@ -384,16 +334,17 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       ctx.fill();
       ctx.restore();
     }
+    ctx.restore();
   }
   function hit(event: Aim) {
-    const x = event.offsetX*canvas.width/canvas.clientWidth;
-    const y = event.offsetY*canvas.height/canvas.clientHeight;
+    const x = event.offsetX*camera.width/canvas.clientWidth;
+    const y = event.offsetY*camera.height/canvas.clientHeight;
     const name = plates.find(b => x >= b.left && x < b.right && y >= b.top && y < b.bottom);
     if (name) return name.sprite.actor;
     // Keep a 44 CSS pixel target on small screens. Resolve exact sprite
     // hits first so padding never steals a tap from a neighbouring coat.
     const touch = 'pointerType' in event && event.pointerType === 'touch';
-    const pad = touch ? 22 * canvas.width / canvas.clientWidth : 0;
+    const pad = touch ? 22 * camera.width / canvas.clientWidth : 0;
     let closest: Plate['sprite']['actor'] | undefined;
     let distance = Infinity;
     // The last sprite painted is the one visible on top.
@@ -402,8 +353,8 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       const dx = Math.abs(h.x - x), dy = y - h.y;
       if (dx < 33*h.size && dy > -72*h.size && dy < 38*h.size) return h.actor;
       // Never pad an off-screen coat into a tappable empty floor tile.
-      if (h.x+33*h.size < 0 || h.x-33*h.size >= canvas.width ||
-          h.y+38*h.size < 0 || h.y-72*h.size >= canvas.height) continue;
+      if (h.x+33*h.size < 0 || h.x-33*h.size >= camera.width ||
+          h.y+38*h.size < 0 || h.y-72*h.size >= camera.height) continue;
       if (dx < pad && Math.abs(dy) < Math.max(pad, 38) && dx*dx + dy*dy < distance) {
         closest = h.actor;
         distance = dx*dx + dy*dy;
@@ -413,7 +364,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     // for touch only, resolving overlaps by the nearest label centre.
     if (touch) {
       for (const plate of plates) {
-        const center = touchCenter(plate, canvas, pad);
+        const center = touchCenter(plate, camera, pad);
         const dx = x - center.x, dy = y - center.y;
         if (Math.abs(dx) < pad && Math.abs(dy) < pad && dx*dx + dy*dy < distance) {
           closest = plate.sprite.actor;
@@ -425,8 +376,8 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
   }
   function locate(event: Aim) {
     return {
-      x: Math.floor((ox + event.offsetX*scale)/tile),
-      y: Math.floor((oy + event.offsetY*canvas.height/canvas.clientHeight)/tile),
+      x: Math.floor((camera.x + event.offsetX*camera.width/canvas.clientWidth)/tile),
+      y: Math.floor((camera.y + event.offsetY*camera.height/canvas.clientHeight)/tile),
     };
   }
   function preview(event: Aim) {
@@ -573,6 +524,8 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       previousHeading.clear();
       crew = living.flatMap(({id, name, pos, exposed, inReach, isPlayer, hp, maxHp, restrained}) =>
         pos ? [{id, name, ...pos, exposed, inReach, isPlayer, hp, maxHp, restrained}] : []);
+      travel = before.length && !sector && !reference && camera.width && camera.height && !canvas.hidden
+        ? { from: camera, end: positionCast(crew, [], 1) } : undefined;
       const required = rowsFor(crew);
       if (rows !== required) {
         rows = required;

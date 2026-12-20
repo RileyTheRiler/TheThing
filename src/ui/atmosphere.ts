@@ -1,3 +1,4 @@
+import type { Camera, Extent } from './camera';
 import type { Coord, RoomId } from '../sim/types';
 import { tileIndex } from '../sim/map';
 import { banks, center, passage, station, tile } from './station';
@@ -150,9 +151,9 @@ function makeBeam() {
 }
 let lens: HTMLCanvasElement | undefined;
 
-export function paintLight(ctx: Brush, field: Field, ox: number, oy: number,
+export function paintLight(ctx: Brush, field: Field, camera: Camera,
   floor: HTMLCanvasElement, me: Coord | undefined, heading: number, progress: number, switched: boolean) {
-  const { width, height } = ctx.canvas;
+  const { x: ox, y: oy, width, height } = camera;
   const on = field.view.powerOn;
   // On a power transition settle once into the new exposure. Never strobe.
   const fade = switched ? (1-progress)**2 : 0;
@@ -213,8 +214,7 @@ export function paintLight(ctx: Brush, field: Field, ox: number, oy: number,
 
 // Frost collects at the edge of the glass, never on a tile or a person.
 // The local thermometer controls its extent. No exposure forecast is inferred.
-export function paintWeather(ctx: Brush, field: Field, progress: number) {
-  const { width: w, height: h } = ctx.canvas;
+export function paintWeather(ctx: Brush, { width: w, height: h }: Extent, field: Field, progress: number) {
   const cold = Math.min(1, Math.max(0, -field.localTemp / 40));
   const storm = field.storm;
   ctx.save();

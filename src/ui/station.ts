@@ -1,3 +1,4 @@
+import type { Camera } from './camera';
 import { getStationLayout, type DoorState, type DoorView } from '../sim/environment';
 import type { WallSegment } from '../sim/map';
 import { serviceDeck } from './passage';
@@ -310,12 +311,12 @@ export function paintDoor(ctx: Brush, door: DoorView, angle = 0) {
 // legible at a boundary. It has no tile, sight, marker or movement data.
 export const rim = { top: 50, side: 26, bottom: 22 };
 
-export function drawRim(ctx: Brush, ox: number, oy: number, w: number, h: number) {
-  const right = ox + ctx.canvas.width, bottom = oy + ctx.canvas.height;
+export function drawRim(ctx: Brush, { x: ox, y: oy, width, height }: Camera, w: number, h: number) {
+  const right = ox + width, bottom = oy + height;
   if (ox >= 0 && oy >= 0 && right <= w && bottom <= h) return;
   ctx.save();
   ctx.fillStyle = '#020812';
-  ctx.fillRect(ox, oy, ctx.canvas.width, ctx.canvas.height);
+  ctx.fillRect(ox, oy, width, height);
 
   // In local coordinates the rail follows the x axis, with the deck below.
   function rail(x: number, y: number, angle: number, length: number) {

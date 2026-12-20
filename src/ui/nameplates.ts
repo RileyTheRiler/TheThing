@@ -1,3 +1,4 @@
+import type { Extent } from './camera';
 import type { Sprite } from './cast';
 import { tile } from './station';
 
@@ -6,7 +7,7 @@ export type Plate = Box & { sprite: Sprite; text: string; selected: boolean; edg
 
 // Use the same centre for label placement and picking. At an edge,
 // pad towards the inside to preserve a full 44 CSS pixel target.
-export function touchCenter(box: Box, canvas: HTMLCanvasElement, pad: number) {
+export function touchCenter(box: Box, canvas: Extent, pad: number) {
   return {
     x: Math.max(pad, Math.min(canvas.width-pad, (box.left+box.right)/2)),
     y: Math.max(pad, Math.min(canvas.height-pad, (box.top+box.bottom)/2)),
@@ -20,9 +21,9 @@ function label(actor: Sprite['actor']) {
 
 // Work in actual canvas positions, including the offsets of people on one
 // tile. The same rectangles drive drawing, callout clearance and file picking.
-export function nameplates(ctx: CanvasRenderingContext2D, sprites: Sprite[], scale: number,
+export function nameplates(ctx: CanvasRenderingContext2D, frame: Extent, sprites: Sprite[], scale: number,
   target: string, markers: Box[], follow?: { x: number; y: number }) {
-  const { width, height } = ctx.canvas;
+  const { width, height } = frame;
   const size = Math.max(21, Math.round(10.5 * scale));
   const h = size + 6;
   const busy: Box[] = sprites.map(({ x, y }) => ({ left: x-36, right: x+36, top: y-76, bottom: y+36 }));
@@ -87,7 +88,7 @@ export function nameplates(ctx: CanvasRenderingContext2D, sprites: Sprite[], sca
     );
     const pad = 22*scale;
     const gap = Math.max(3*scale, 6);
-    const centers = plates.map(p => touchCenter(p, ctx.canvas, pad));
+    const centers = plates.map(p => touchCenter(p, frame, pad));
     for (const sprite of distant) {
       const { x, y, actor } = sprite;
       const dx = x < 0 ? -1 : x >= width ? 1 : 0;
@@ -109,7 +110,7 @@ export function nameplates(ctx: CanvasRenderingContext2D, sprites: Sprite[], sca
           const right = left+w, bottom = top+h;
           if (left < 4 || top < 4 || right > width-4 || bottom > height-4 || overlaps(left, top, right, bottom)) continue;
           const tag = { left, top, right, bottom, sprite, text, edge: true, selected: false };
-          const point = touchCenter(tag, ctx.canvas, pad);
+          const point = touchCenter(tag, frame, pad);
           if (centers.some(p => Math.abs(point.x-p.x) < 2*pad && Math.abs(point.y-p.y) < 2*pad)) continue;
           if (sprites.some(s => s !== sprite && Math.abs(s.x-point.x) < pad+33*s.size &&
             s.y+38*s.size > point.y-pad && s.y-72*s.size < point.y+pad)) continue;
