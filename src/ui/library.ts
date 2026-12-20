@@ -136,7 +136,8 @@ function createLibrary({ current, record, load }: Options) {
     name.parentElement!.hidden = !store;
     confirm.classList.toggle('caution', raw !== null && task !== 'load');
     confirm.hidden = false;
-    confirm.textContent = label;
+    // Keep the destination visible when a keyboard covers the heading.
+    confirm.textContent = label + ' ' + reel;
     back.textContent = 'Cancel';
     tray.hidden = true;
     choice.hidden = false;

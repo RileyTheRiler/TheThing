@@ -99,6 +99,18 @@ export function createDisplay(redraw: () => void) {
     layout.textContent = split ? 'Wide view' : 'Split view';
   }
 
+  // The keyboard can resize the viewport after focus. Reveal the
+  // current field again above the dialog footer. Never move focus.
+  function revealEditor() {
+    if (window.visualViewport && window.visualViewport.scale !== 1) return;
+    const field = document.activeElement;
+    if (field?.matches('#notes, #seed, #tape-name, #book-search')) {
+      field.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+  window.addEventListener('resize', revealEditor);
+  window.visualViewport?.addEventListener('resize', revealEditor);
+
   syncLayout();
   phosphor();
   layout.onclick = () => { split = !split; syncLayout(); store(); };

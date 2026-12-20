@@ -60,8 +60,10 @@
   #file-notes { padding: 6px }
   #file-notes #notes { height: 30dvh }
 }
+@media (max-width: 950px), (pointer: coarse), (max-height: 480px) {
+  #file-notes #notes { font-size: 16px; min-height: 44px }
+}
 @media (max-width: 640px), (max-height: 480px) {
-  #file-notes #notes { font-size: 16px }
   #file #receipt-heading { font-size: 13px; letter-spacing: .03em }
   #file footer { gap: 4px }
   #file footer button, #citation footer button { font-size: 12px; padding: 4px }

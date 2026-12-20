@@ -698,7 +698,10 @@ body:has(#tutorial[open]) #expand-readings { display: none }
 #incident-options summary { cursor: pointer; padding: 8px; color: var(--bright) }
 #incident-options label, #id-help { display: block; padding: 4px 8px }
 #id-help { color: var(--dim) }
-#seed { width: 14ch }
+#seed { width: 14ch; scroll-margin-block: 4px }
+@media (max-width: 950px), (pointer: coarse) {
+  #watch-form #seed { font-size: 16px }
+}
 #tutorial .coach { max-height: calc(100dvh - 16px); overflow-y: auto }
 @media (max-height: 480px) {
   #tutorial:not(.centered) .coach { max-height: 62dvh; width: min(96vw, 640px) }

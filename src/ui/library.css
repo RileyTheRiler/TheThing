@@ -45,6 +45,7 @@
 #tape-subject { padding: 10px; border-left: 3px solid var(--ink); background: var(--fill); color: var(--bright) }
 #tape-choice label { display: flex; align-items: center; gap: 10px; margin-top: 16px }
 #library #tape-name { flex: 1; font-size: 16px; padding: 6px 10px; text-transform: none }
+#tape-name { scroll-margin-block: 4px }
 #tape-name::placeholder { color: var(--dim) }
 #library footer { align-items: center; gap: 10px; padding: 10px 12px }
 #tape-status { margin-right: auto; text-transform: none; font-size: 13px }
@@ -74,4 +75,8 @@
   #library footer button { padding-inline: 4px; min-width: 68px }
   .tape-text p { font-size: 12px }
   .tape-spine { width: 60px }
+}
+@media (max-height: 220px) {
+  #library[open] { grid-template-rows: auto minmax(0,1fr) auto }
+  #library .tape-now { display: none }
 }
