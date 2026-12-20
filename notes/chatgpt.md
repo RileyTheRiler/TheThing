@@ -33,11 +33,12 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 - Check Normal / Classic 4 with Question and separately with B H H A. Test 375 × 812 and 390 × 844 in both map modes, rotate through landscape, then check Station Actions at step 11 in Wide.
 
 ## Field operations UI (M14)
-- `Z` opens the route plan. `D` inspects a lit tile. Highlight only a currently offered command. Preview an offered step through a closed door without disclosing unseen contacts. Refresh hover after motion. Press and release must still agree.
+- `Z` opens the route plan. `D` inspects a lit tile. Highlight only an offered command. Preview one step through a closed door without disclosing unseen contacts. After a turn recheck the mouse position and discard the old press. Shift at either end means inspection. A held command must keep its original action.
 - A known vent or blood stain can refresh out of sight. Stamp a remembered mark only with a recorded sighting. Check Classic 7 via the east corridor vent at T02 and the Radio Room at T03.
 - Separate the turn described from the turn filed. Alibis checks the former, Timeline the latter. Sightings are end-of-turn readings. Evidence weights measure concern. Copying a receipt to notes changes no records.
 - Keep Tab and native controls usable with game shortcuts off. Share one step readout between the maps, commands and current tile.
-- Recheck the displayed tape before replacing or loading it. Keep quick save separate from A–C. Clear all views on a watch change. Never persist audio opt-in.
+- Recheck a tape before replacing or loading it. Keep quick save separate from A–C. Clear views on a watch change. Save lesson flags in `ui.progress`. A quiet turn or room check-in cannot complete Observe. Never persist audio opt-in.
+- Link a door operator only from the public event’s `actorId`. Give each public discovery, blocked door and breach the same Key Turns status in both replay layers. Private events stay on the declassified track.
 - Keep orders, positions and sightings in memory from start or resume. Capture the subject’s public file before the order. Compare it with the outcome only at debrief. Show public ETA changes even on quiet turns. Label a loaded ETA “On tape”. Connect only consecutive recorded walking steps.
 - Keep reachable crew in frame. Place offscreen names only from current sight in follow mode. Check Classic 721 T15 at 320 px, Classic 4 after three Questions and Easy Classic 41 at the radio in a storm.
 

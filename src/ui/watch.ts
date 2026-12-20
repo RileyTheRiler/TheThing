@@ -183,6 +183,7 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
   // these readings start afresh when the player resumes a tape.
   const traceSightings = new Map<number, number>();
   const selection = { target: '', exit: '' };
+  const progress = { observed: false, questioned: false, reviewed: false };
   const notes = new Map<CrewId, Note>();
   const lines: Entry[] = [
     { turn: 0, category: 'Station', channel: 'SYSTEM', message: `Station link established. ${ROOMS.length} rooms / ${VENTS.length} vents.` },
@@ -228,6 +229,8 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
     step(state, action);
     view = getPlayerView(state);
     environment = getEnvironmentView(state);
+    progress.observed ||= action.type === 'OBSERVE';
+    progress.questioned ||= action.type === 'INTERROGATE';
     readings.set(view.turn, reading(view, label, previous, action));
     appendLog(offset, previous.turn);
     return view;
@@ -236,7 +239,7 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
   function tape() {
     // Keep UI annotations outside the simulation payload in the same atomic write.
     const envelope = JSON.parse(serializeState(state));
-    return JSON.stringify({ ...envelope, ui: { preset, selection, notes: [...notes] } });
+    return JSON.stringify({ ...envelope, ui: { preset, selection, progress, notes: [...notes] } });
   }
   return {
     seed: state.seed, mode, preset,
@@ -272,7 +275,7 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
         lessons: mode === 'adaptive' ? { testsSeen, vaporLearned, alibiDiscipline } : null,
       };
     },
-    selection, advance, lines, notes, tape,
+    selection, progress, advance, lines, notes, tape,
   };
 }
 
@@ -284,6 +287,11 @@ export function restore(raw: string) {
   if (typeof preset !== 'string' || !Object.hasOwn(DIFFICULTY_PRESETS, preset)) throw Error();
   // Legacy tapes store the setup switch only in the simulation envelope.
   const watch = createWatch(state, preset as DifficultyName, isAdaptive(state) ? 'adaptive' : 'classic');
+  // On older tapes a public interrogation confirms a question. OBSERVE
+  // also covers check-ins and traces, so only trust an explicit lesson flag.
+  watch.progress.observed = ui?.progress?.observed === true;
+  watch.progress.questioned = ui?.progress?.questioned === true || watch.view.log.some(line => line.type === 'INTERROGATE');
+  watch.progress.reviewed = ui?.progress?.reviewed === true;
   if (ui === undefined) return watch;
   if (typeof ui.selection.target !== 'string' || typeof ui.selection.exit !== 'string' ||
       !Array.isArray(ui.notes)) throw Error();

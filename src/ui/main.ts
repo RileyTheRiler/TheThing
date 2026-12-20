@@ -139,9 +139,6 @@ expandReadings.onclick = () => {
   coach();
 };
 const guidanceKey = 'rose.guidance.v1';
-let observed = false;
-let questioned = false;
-let reviewed = false;
 let recent: Entry[] = [];
 try {
   mode.value = localStorage.getItem(guidanceKey) ?? 'off';
@@ -156,7 +153,7 @@ function setGuidance(value: string) {
 function reviewTimeline(link?: number | 'latest' | { turn: number }) {
   // A direct link must work even when the radio is on another channel.
   timeline.show(undefined, link === undefined ? logChannels.value : 'ALL', link);
-  reviewed = true;
+  watch.progress.reviewed = true;
   coach();
 }
 byId('ledger').onclick = () => reviewTimeline();
@@ -182,7 +179,7 @@ function coach() {
   if (mode.value === 'off' || view.ended) return;
   const tested = view.log.some(line => line.type === 'BLOOD_TEST_RESULT');
   show('end-guidance', guided && tested ? 'Hints only' : 'Hide hints');
-  const next = lesson(desk(), { guided, tested, recent, observed, questioned, reviewed });
+  const next = lesson(desk(), { guided, tested, recent, ...watch.progress });
   if (!next) return;
   const { title, detail, key, label } = next;
   guidance.hidden = false;
@@ -710,8 +707,6 @@ function dispatch(action: PlayerAction, label?: string) {
   reference = undefined;
   if (action.type === 'MOVE' || action.type === 'VENT_MOVE' || action.type === 'DOOR') sector.value = '';
   recent = watch.lines.slice(offset);
-  observed ||= action.type === 'OBSERVE';
-  questioned ||= action.type === 'INTERROGATE';
   drawLog(offset);
   const sample = sampleChange(before, view, recent);
   render(sample);
@@ -1007,7 +1002,7 @@ function openFile(id: CrewId, category: Selection = 'ALL') {
   trace.onclick = () => {
     file.close();
     timeline.show(id, fileChannels.value);
-    reviewed = true;
+    watch.progress.reviewed = true;
     coach();
   };
   pick.disabled = view.ended || ![...target.options].some(option => option.value === id);
@@ -1179,9 +1174,6 @@ function initialize(nextWatch: typeof watch) {
   delete turnLog.dataset.extra;
   for (const id of ['last-action', 'lesson', 'lesson-cost', 'advice', 'try-action']) show(id, '');
   tryAction.onclick = null;
-  observed = view.turn > 0;
-  questioned = view.log.some(line => line.type === 'INTERROGATE');
-  reviewed = false;
   difficulty.value = watch.preset;
   show('preset', watch.preset);
   for (const id of ['verdict', 'rescue-verdict', 'dispatch', 'summary', 'score', 'results', 'watch-course', 'fates', 'highlights']) {
