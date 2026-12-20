@@ -27,6 +27,8 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
   const button = document.querySelector<HTMLButtonElement>('#walk')!;
   const caption = document.getElementById('walk-notice')!;
   const map = document.getElementById('overview')!;
+  const deck = document.getElementById('deck')!;
+  const grid = document.getElementById('grid')!;
   const main = document.querySelector('main')!;
   let run: Gesture | undefined;
   let timer: number | undefined;
@@ -83,8 +85,16 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
       !document.querySelector('dialog[open]') && !!map.getClientRects().length;
   }
 
+  function mapVisible() {
+    const rect = (deck.hidden ? grid : deck).getBoundingClientRect();
+    const middle = (rect.top + rect.bottom) / 2;
+    const visible = window.visualViewport;
+    const top = visible?.offsetTop ?? 0;
+    return rect.height > 0 && middle > top && middle < top + (visible?.height ?? innerHeight);
+  }
+
   function step(first: boolean) {
-    if (!run || !ready()) return stop();
+    if (!run || !ready() || !mapVisible()) return stop();
     const { view, route, available } = read();
     const dir = run.kind === 'route' ? route?.next?.dir : run.dir;
     if (!dir) return stop();
@@ -116,9 +126,15 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
   }
 
   function start(gesture: Gesture) {
-    if (!ready() || run) return;
+    if (!ready() || run) return false;
+    // A keyboard shortcut can start below the map. Bring it back once,
+    // then let a deliberate scroll away interrupt the next step.
+    if (gesture.kind !== 'pointer' && (!mapVisible() || map.getBoundingClientRect().top < 0)) {
+      map.closest('h2')!.scrollIntoView({ block: 'start' });
+    }
     run = gesture;
     step(true);
+    return true;
   }
 
   guardCommandPress(button, () => read().route);
@@ -127,7 +143,9 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
     if (!button.hidden && !button.disabled) start({ kind: 'route' });
   };
 
-  const input = bindWalking(ready, () => run, start, () => stop('Stopped'), () => stop());
+  // Never scroll a held button away from a finger. Outside the chart's
+  // viewport, a press remains the ordinary single step on release.
+  const input = bindWalking(() => ready() && mapVisible(), () => run, start, () => stop('Stopped'), () => stop());
   function reset() {
     input.cancelPress();
     stop();

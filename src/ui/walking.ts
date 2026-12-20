@@ -28,8 +28,8 @@ export function walkTimer(delay: number, fire: () => void, expire: () => void) {
 // A tap still uses the original native click. Only a deliberate hold takes
 // ownership of the pointer, including the click generated on release.
 // Ignore a consumed key through keyup, never the next fresh press.
-export function bindWalking(ready: () => boolean, active: () => Gesture | undefined,
-  start: (gesture: Gesture) => void, interrupt: () => void, release: () => void) {
+export function bindWalking(pointerReady: () => boolean, active: () => Gesture | undefined,
+  start: (gesture: Gesture) => boolean, interrupt: () => void, release: () => void) {
   type Press = Extract<Gesture, { kind: 'pointer' }>;
   let press: Press | undefined;
   let delay: number | undefined;
@@ -66,7 +66,7 @@ export function bindWalking(ready: () => boolean, active: () => Gesture | undefi
     }
     const button = e.target;
     if (!e.isPrimary || e.button !== 0 || !(button instanceof HTMLButtonElement)
-      || !button.matches('.directions button:enabled') || !ready()) return;
+      || !button.matches('.directions button:enabled') || !pointerReady()) return;
     const pending: Press = { kind: 'pointer', id: e.pointerId, button,
       dir: button.dataset.key!.toUpperCase() as Direction };
     press = pending;
@@ -74,7 +74,7 @@ export function bindWalking(ready: () => boolean, active: () => Gesture | undefi
     delay = walkTimer(holdTime, () => {
       if (press !== pending) return;
       cancelPress();
-      if (ready() && !button.disabled) start(pending);
+      if (pointerReady() && !button.disabled) start(pending);
     }, cancel);
   }, true);
   window.addEventListener('pointermove', e => {
@@ -138,9 +138,7 @@ export function bindWalking(ready: () => boolean, active: () => Gesture | undefi
   return {
     cancelPress,
     hold(e: KeyboardEvent, dir: Direction) {
-      if (!ready()) return false;
-      start({ kind: 'key', key: keyId(e), dir });
-      return true;
+      return start({ kind: 'key', key: keyId(e), dir });
     },
   };
 }
