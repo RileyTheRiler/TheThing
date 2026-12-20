@@ -4,6 +4,35 @@ const control = document.getElementById('game-keys') as HTMLInputElement;
 
 export const gameKeys = () => control.checked;
 
+// A native button fires on pointer release or Space up. Another command
+// can replace its binding while held. Compare the offered action itself,
+// never a label or a target that could belong to a different watch.
+export function guardCommandPress<T>(button: HTMLElement, binding: () => T) {
+  let pointer: { action: T } | undefined;
+  button.addEventListener('pointerdown', event => {
+    if (event.isPrimary && event.button === 0) pointer = { action: binding() };
+  });
+  button.addEventListener('pointercancel', () => { pointer = undefined; });
+  button.addEventListener('click', event => {
+    // Keyboard, assistive activation and shortcut .click() are independent.
+    if (!event.detail || !pointer) return;
+    const { action } = pointer;
+    pointer = undefined;
+    if (action !== binding()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
+
+  let space: T;
+  button.addEventListener('keydown', event => {
+    if (event.key === ' ' && !event.repeat) space = binding();
+  });
+  button.addEventListener('keyup', event => {
+    if (event.key === ' ' && space !== binding()) event.preventDefault();
+  });
+}
+
 // Only apply to authored shortcut copy, never to a report or a player's words.
 export function keyHints(text: string) {
   return gameKeys() ? text : text.replace(/\[[A-Z.?]\] /g, '').replace(/ \[[A-Z.?]\]/g, '');

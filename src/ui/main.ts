@@ -19,7 +19,7 @@ import { createPlan } from './plan';
 import { chart, createNavigator, type Walk, type Goal } from './navigation';
 import { createDeck } from './deck';
 import { createDisplay } from './display';
-import { bindGameKeys, gameKeys, keyHints } from './keys';
+import { bindGameKeys, gameKeys, guardCommandPress, keyHints } from './keys';
 import { createSurvey } from './survey';
 import { portrait } from './cast';
 import { station } from './station';
@@ -131,6 +131,7 @@ byId('journal').onclick = () => notebook.show();
 const guidance = byId('guidance');
 const mode = byId('guidance-mode') as HTMLSelectElement;
 const tryAction = byId('try-action');
+guardCommandPress(tryAction, () => tryAction.onclick);
 const expandReadings = byId('expand-readings');
 let expanded = false;
 expandReadings.onclick = () => {
@@ -758,6 +759,7 @@ const arrows: Record<string, string> = { ArrowUp: 'n', ArrowDown: 's', ArrowRigh
 for (const button of controls.querySelectorAll<HTMLButtonElement>('button[data-key]')) {
   const key = button.dataset.key!;
   buttons.set(key, button);
+  guardCommandPress(button, () => commands.get(key));
   const arrow = Object.keys(arrows).find(a => arrows[a] === key);
   button.setAttribute('aria-keyshortcuts', (arrow ? arrow + ' ' : '') + key.toUpperCase());
   if (!button.closest('.directions')) {
