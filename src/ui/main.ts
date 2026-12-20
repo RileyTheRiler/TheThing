@@ -30,6 +30,7 @@ import { sampleChange, type SampleChange } from './sample';
 import { createInstrument } from './instrument';
 import { stillFrames, onMotionChange } from './motion';
 import { createPersonnel } from './personnel';
+import { showCrewOrders } from './orderfile';
 import { createReplay } from './replay';
 import { course, saveTranscript, showFlight } from './archive';
 import { createTimeline, labels } from './timeline';
@@ -1024,6 +1025,12 @@ function incident() {
   show('watch-course', course(data));
   showFlight(data, reconstruct);
   const { endReason, endDetail, stats, crew } = result;
+  function openRecord(id: CrewId, orders = false) {
+    const archive = watch.reconstruction;
+    const member = archive?.report.crew.find(m => m.id === id);
+    if (archive && member) personnel.show(archive, view.crew, member, turn => replay.show(archive, turn, true), orders);
+  }
+  showCrewOrders(data, id => openRecord(id, true));
   const [title, message] = endings[endReason];
   show('verdict', title);
   show('rescue-verdict', endDetail ? ` · ${endDetail.replaceAll('_', ' ')}` : '');
@@ -1039,10 +1046,7 @@ function incident() {
   fates.replaceChildren();
   for (const member of crew) {
     const row = fates.insertRow();
-    const history = paperButton(member.name, () => {
-      const archive = watch.reconstruction;
-      if (archive) personnel.show(archive, view.crew, member, turn => replay.show(archive, turn, true));
-    }, 'personnel');
+    const history = paperButton(member.name, () => openRecord(member.id), 'personnel');
     history.dataset.personnel = member.id;
     history.setAttribute('aria-label', 'Individual record for ' + member.name);
     row.insertCell().append(history);
@@ -1139,6 +1143,7 @@ function initialize(nextWatch: typeof watch) {
   notebook.clear();
   replay.clear();
   showFlight(null, reconstruct);
+  showCrewOrders(null);
   personnel.clear();
   survey.leave();
   mixer.clear();

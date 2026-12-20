@@ -81,9 +81,19 @@
 #recon-marks [data-revised]::before {
   content: ''; position: absolute; top: 0; left: -2px; width: 7px; height: 2px; background: var(--bright);
 }
-#flight-record {
+:is(#flight-record,#crew-orders) {
   margin: 0 0 14px; font-size: 13px; border: 1px solid var(--line); background: var(--fill);
 }
-#flight-record summary { padding: 13px 9px; min-height: 44px; color: var(--bright); cursor: pointer }
-#flight-record div { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,222px),1fr)); gap: 5px; padding: 0 6px 6px }
-#flight-record button { text-align: left; min-height: 44px; font-size: 12px; padding-inline: 7px }
+:is(#flight-record,#crew-orders) summary { padding: 13px 9px; min-height: 44px; color: var(--bright); cursor: pointer }
+:is(#flight-record,#crew-orders) div { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,222px),1fr)); gap: 5px; padding: 0 6px 6px }
+:is(#flight-record,#crew-orders) button { text-align: left; min-height: 44px; font-size: 12px; padding-inline: 7px }
+
+#crew-orders p { margin: 0 10px 10px; text-transform: none }
+#crew-orders div { grid-template-columns: repeat(auto-fit,minmax(min(100%,140px),1fr)) }
+.before-order {
+  display: grid; gap: 5px; padding: 7px 9px; margin: 6px 0;
+  color: var(--ink); background: var(--bg); border-left: 2px solid var(--ink);
+  font-size: 13px; text-transform: none; line-height: 1.4; overflow-wrap: anywhere;
+}
+.before-order strong { color: var(--bright) }
+.personnel-entry .personnel-order { color: #adf3ff; font-weight: bold }

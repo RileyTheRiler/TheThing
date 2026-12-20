@@ -2,6 +2,7 @@ import { getRoomIdAt } from '../sim/map';
 import { hiveNote, indexArchive, type Archive } from './replay';
 import { pad, position } from './watch';
 import { action, el } from './paper';
+import { fileLines } from './orderfile';
 
 export function course({ readings, report }: Archive) {
   const turns = [...readings.keys()];
@@ -72,6 +73,7 @@ export function saveTranscript(data: Archive) {
     if (reading) {
       text.push(reading.stamp, (reading.command ?? (turn === 0 ? 'Watch opened' : 'Tape resumed')) +
         ' · ' + reading.hp + '/' + reading.maxHp + ' HP');
+      if (reading.file) text.push(...fileLines(reading.file).map(line => '  ' + line));
       if (!reading.command && reading.rescue) text.push('  On tape · Rescue ' + reading.rescue.text);
       if (reading.changes.length) text.push('  Same turn · ' + reading.changes.join(' · '));
       text.push(reading.contacts.length ? '  In sight' : '  No other crew in sight');

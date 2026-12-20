@@ -1,6 +1,6 @@
 import { station } from './station';
 import type { CrewDossier, EvidenceReceiptKind, EvidenceReceiptItem, PlayerView } from '../sim/perception';
-import { pad, position, sectorName } from './watch';
+import { pad, position, receiptOrigin, sectorName } from './watch';
 
 // The dossier, notebook and map must agree on the age and source of a fix.
 export function locationRecord(view: PlayerView, member: CrewDossier) {
@@ -11,31 +11,19 @@ export function locationRecord(view: PlayerView, member: CrewDossier) {
   if (seen) return { pos: seen.pos, turn: seen.turn, label: 'Last seen T' + pad(seen.turn) + (seen.searched ? ' · Trail cold' : '') };
 }
 
-// Match each receipt to the exact dossier entry. A check-in, a trace
-// and an interview may all be filed on the same turn.
-export function receiptDetail(member: CrewDossier, { kind, turn, text }: EvidenceReceiptItem) {
+export function receiptDetail(member: CrewDossier, item: EvidenceReceiptItem) {
+  const { kind, turn, text } = item;
+  const { about, clue, conflict } = receiptOrigin(member, item);
   let label = kind.replaceAll('_', ' ');
-  let about: number | undefined;
-  const conflict = kind === 'CONTRADICTION' ? member.contradictions.find(
-    c => c.turn === turn && text === c.kind + ': ' + c.message,
-  ) : undefined;
-  if (conflict) about = conflict.aboutTurn;
-  if (kind === 'PHYSICAL' || kind === 'TRACKS') {
-    const clue = member.physicalClues.find(c => c.turn === turn && c.detail === text);
-    if (clue) {
-      const place = station.rooms.find(room => room.id === clue.placedRoom)?.name ?? 'Corridor';
-      about = clue.placedTurn;
-      label = `${kind} / ${clue.kind.replaceAll('_', ' ')} · ${place} T${pad(about)}`;
-    }
+  if (clue) {
+    const place = station.rooms.find(room => room.id === clue.placedRoom)?.name ?? 'Corridor';
+    label = `${kind} / ${clue.kind.replaceAll('_', ' ')} · ${place} T${pad(clue.placedTurn)}`;
   }
   if (kind === 'TELL') {
     const tell = member.tells.find(t => t.turn === turn && t.detail === text);
     if (tell) label = tell.kind.replaceAll('_', ' ');
   }
-  if (kind === 'STATEMENT') {
-    about = member.statements.find(s => s.turn === turn && s.text === text)?.aboutTurn;
-    if (about !== undefined) label = 'Statement about T' + pad(about);
-  }
+  if (kind === 'STATEMENT' && about !== undefined) label = 'Statement about T' + pad(about);
   return { label, about, conflict };
 }
 

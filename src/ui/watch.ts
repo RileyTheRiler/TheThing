@@ -3,7 +3,7 @@ import { DIFFICULTY_PRESETS, getEndgameReport, type DifficultyName } from '../si
 import { createGame, step } from '../sim/engine';
 import { getEnvironmentView, type EnvironmentEvent, type PlayerAction } from '../sim/environment';
 import type { Coord, CrewId, SimState } from '../sim/types';
-import { getPlayerView, type DeathReport, type PlayerView, type PlayerLogEntry } from '../sim/perception';
+import { buildEvidenceReceipt, getPlayerView, type CrewDossier, type DeathReport, type EvidenceReceiptItem, type PlayerView, type PlayerLogEntry } from '../sim/perception';
 import { deserializeState, serializeState } from '../sim/save';
 import { getRoomIdAt, getRoomNameAt, ROOMS, VENTS } from '../sim/map';
 
@@ -112,7 +112,42 @@ function changes(before: PlayerView, after: PlayerView, rescue?: string) {
   return list;
 }
 
-function reading(view: PlayerView, command?: string, previous?: PlayerView, kind?: PlayerAction['type']) {
+// Match exact public receipts. A report may describe an earlier turn.
+// Keep this distinction the same in live files and in the order history.
+export function receiptOrigin(member: CrewDossier, { kind, turn, text }: EvidenceReceiptItem) {
+  const conflict = kind === 'CONTRADICTION' ? member.contradictions.find(
+    c => c.turn === turn && text === c.kind + ': ' + c.message,
+  ) : undefined;
+  const clue = kind === 'PHYSICAL' || kind === 'TRACKS' ? member.physicalClues.find(
+    c => c.turn === turn && c.detail === text,
+  ) : undefined;
+  const claim = kind === 'STATEMENT' ? member.statements.find(
+    s => s.turn === turn && s.text === text,
+  ) : undefined;
+  return { conflict, clue, about: conflict?.aboutTurn ?? clue?.placedTurn ?? claim?.aboutTurn };
+}
+
+// Snapshot what the player could read before issuing a crew order.
+// The current target can change while a different sample is on the wire.
+// No scoring, private annotations or end-of-watch data enter this record.
+function orderFile(view: PlayerView, action: PlayerAction) {
+  const subject = 'targetId' in action ? action.targetId :
+    action.type === 'BLOOD_TEST_HEAT' || action.type === 'BLOOD_TEST_APPLY' ? view.bloodTest.targetId : null;
+  if (!subject) return;
+  const member = view.crew.find(m => m.id === subject);
+  if (!member) return;
+  const { id, name, evidenceScore, exposed, restrained, bloodTest } = member;
+  const filed = buildEvidenceReceipt(member).sort((a, b) => b.turn - a.turn);
+  return {
+    id, name, turn: view.turn, evidenceScore, exposed, restrained, bloodTest,
+    // Keep ties, including two different sources filed on the same turn.
+    latest: filed.filter(row => row.turn === filed[0]?.turn).map(item => ({
+      turn: item.turn, kind: item.kind, text: item.text, about: receiptOrigin(member, item).about,
+    })),
+  };
+}
+
+function reading(view: PlayerView, command?: string, previous?: PlayerView, action?: PlayerAction) {
   const { pos, hp, maxHp } = view.player;
   // An ETA can move without a new transmission. Keep the first reading
   // after a load separate from a change witnessed during this session.
@@ -122,7 +157,8 @@ function reading(view: PlayerView, command?: string, previous?: PlayerView, kind
     text: 'ETA ' + (prior != null ? 'T' + pad(prior) + ' → ' : '') + 'T' + pad(eta),
   } : undefined;
   return {
-    command, kind, pos, hp, maxHp, doors: view.doors, visits: view.roomVisits, rescue,
+    command, kind: action?.type, pos, hp, maxHp, doors: view.doors, visits: view.roomVisits, rescue,
+    file: command && previous && action ? orderFile(previous, action) : undefined,
     changes: previous ? changes(previous, view, rescue?.text) : [],
     contacts: view.crew.flatMap(m => !m.isPlayer && m.inSight && m.pos ? [{ id: m.id, name: m.name, pos: m.pos }] : []),
     stamp: [
@@ -184,7 +220,7 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
     step(state, action);
     view = getPlayerView(state);
     environment = getEnvironmentView(state);
-    readings.set(view.turn, reading(view, label, previous, action.type));
+    readings.set(view.turn, reading(view, label, previous, action));
     appendLog(offset, previous.turn);
     return view;
   }

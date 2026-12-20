@@ -71,3 +71,15 @@
   #personnel-fate { grid-column: 4 }
   #personnel footer { padding-block: 4px }
 }
+
+/* Share the heading row with the turn link. Let long statements use
+   the full paper width below it on narrow phones. */
+@media (max-width: 700px) {
+  .personnel-entry:has(.before-order) {
+    grid-template-columns: minmax(0,1fr);
+    & > button { grid-area: 1 / 1; width: 56px; z-index: 1 }
+    & .personnel-known { grid-area: 1 / 1 }
+    & .personnel-known h3 { display: flex; align-items: center; min-height: 44px; padding-left: 66px }
+    & .personnel-actual { grid-column: 1 }
+  }
+}

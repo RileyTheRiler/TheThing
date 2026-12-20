@@ -1,6 +1,7 @@
 import { manhattan, tileIndex } from '../sim/map';
 import type { Coord } from '../sim/types';
 import { action, el } from './paper';
+import { beforeOrder } from './orderfile';
 import { pad, type WatchFix } from './watch';
 
 // The recorder knows the public order, not its effect. Keep simultaneous
@@ -10,6 +11,7 @@ export function showOrder(panel: HTMLElement, reading?: WatchFix) {
   const row = el('div', '', 'recon-order');
   if (reading.command) row.append(el('b', 'Order / ' + reading.command));
   else if (reading.rescue) row.append(el('b', 'On tape · Rescue ' + reading.rescue.text));
+  if (reading.file) row.append(beforeOrder(reading.file));
   if (reading.changes.length) row.append('Same turn · ' + reading.changes.join(' · '));
   panel.querySelector('h3')!.after(row);
 }

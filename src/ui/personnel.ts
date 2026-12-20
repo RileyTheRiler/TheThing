@@ -4,12 +4,14 @@ import { portrait } from './cast';
 import { action, el } from './paper';
 import { indexArchive, type Archive, type RecordLine } from './replay';
 import { labels, subjects } from './timeline';
-import { pad, position, sectorName } from './watch';
+import { beforeOrder } from './orderfile';
+import { pad, position, sectorName, type WatchFix } from './watch';
 
 type Row = Pick<RecordLine, 'label' | 'text' | 'change' | 'movement'>;
 interface Moment {
   turn: number;
   seen?: string;
+  order?: WatchFix;
   known: Row[];
   actual: Row[];
 }
@@ -28,6 +30,7 @@ function record(archive: Archive, frames: ReturnType<typeof indexArchive>['frame
   }
   for (const [turn, reading] of archive.readings) {
     const contact = reading.contacts.find(m => m.id === member.id);
+    if (reading.file?.id === member.id) at(turn).order = reading;
     if (contact) at(turn).seen = sectorName(contact.pos) + ' · ' + position(contact.pos);
   }
   for (const line of archive.lines) {
@@ -99,11 +102,12 @@ export function createPersonnel() {
   const count = get('count');
   const photo = get('photo');
 
-  function show(archive: Archive, crew: CrewDossier[], selected: CrewFate, jump: (turn: number) => void) {
+  function show(archive: Archive, crew: CrewDossier[], selected: CrewFate,
+    jump: (turn: number) => void, orders = false) {
     const members = archive.report.crew;
     person.replaceChildren(...members.map(m => new Option(m.name, m.id)));
     person.value = selected.id;
-    scope.value = 'key';
+    scope.value = orders ? 'orders' : 'key';
     get('id').textContent = 'ID ' + archive.seed;
     const start = archive.readings.keys().next().value ?? archive.report.turns;
     const { frames } = indexArchive(archive);
@@ -114,11 +118,14 @@ export function createPersonnel() {
       const all = record(archive, frames, crew, member);
       summary.replaceChildren(...chart(all, start, archive.report.turns, member));
       const visible = all.filter(t => t.seen);
-      const included = scope.value === 'all' ? all : scope.value === 'sight' ? visible :
+      const byOrder = scope.value === 'orders';
+      if (byOrder) summary.append(el('p', 'Concern is the evidence score on file. Each order shows the most recent filings before you acted.'));
+      const included = byOrder ? all.filter(t => t.order) :
+        scope.value === 'all' ? all : scope.value === 'sight' ? visible :
         all.filter(t => t.known.length || t.actual.some(r => !r.movement) || t === visible[0] || t === visible.at(-1));
       const rows = document.createDocumentFragment();
       for (const frame of included) {
-        const { turn, known, actual, seen } = frame;
+        const { turn, known, actual, seen, order } = frame;
         const item = el('div', '', 'personnel-entry');
         item.dataset.turn = String(turn);
         const review = action(stamp(turn) + ' ↗', () => jump(turn), 'reconstruction');
@@ -126,7 +133,12 @@ export function createPersonnel() {
         item.append(review);
         const publicLog = column('What you knew', known, false);
         if (seen) publicLog.querySelector('h3')!.after(el('p', '● In sight / ' + seen, 'personnel-fix'));
-        if (!seen && !known.length) {
+        if (order?.file) {
+          const issued = el('p', 'Order / ' + order.command, 'personnel-order');
+          publicLog.querySelector('h3')!.after(issued);
+          if (byOrder) issued.before(beforeOrder(order.file));
+        }
+        if (!order && !seen && !known.length) {
           publicLog.append(el('p', turn < start ? 'No named report. Position unavailable.' : 'No named report or sighting.', 'personnel-blank'));
         }
         const truth = column('Declassified', actual, true);
@@ -134,7 +146,8 @@ export function createPersonnel() {
         item.append(publicLog, truth);
         rows.append(item);
       }
-      if (!included.length) rows.append(el('p', scope.value === 'sight' ? 'No sightings on this part of the tape.'
+      if (!included.length) rows.append(el('p', byOrder ? 'No orders for this person on the recorded part of the watch.'
+        : scope.value === 'sight' ? 'No sightings on this part of the tape.'
         : scope.value === 'key' && all.length ? 'Only routine movement. Select All entries to review it.'
         : 'No individual entries on file.', 'personnel-empty'));
       count.textContent = member.name + ' / ' + included.length + (included.length === 1 ? ' turn' : ' turns');
@@ -149,6 +162,7 @@ export function createPersonnel() {
   function clear() {
     person.onchange = scope.onchange = null;
     person.replaceChildren();
+    scope.value = 'key';
     for (const el of [summary, list, count, get('id'), get('fate')]) el.replaceChildren();
     photo.style.removeProperty('background-position');
   }
