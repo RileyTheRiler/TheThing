@@ -31,6 +31,47 @@ async function load(url: URL) {
   return image;
 }
 
+// The CRT is interactive while the art decodes. Keep the same layout
+// under a held press through the native click or cancellation, then remove
+// these boot-only listeners. Never replay a press or synthesize a click.
+function protectFirstPress() {
+  const events = new AbortController();
+  const options = { capture: true, signal: events.signal };
+  let held: number | undefined;
+  let clickWait: number | undefined;
+  let ready: (() => void) | undefined;
+  function show() {
+    if (!ready || held !== undefined) return;
+    events.abort();
+    ready();
+    ready = undefined;
+  }
+  function release() {
+    window.clearTimeout(clickWait);
+    held = clickWait = undefined;
+    if (ready) window.setTimeout(show, 0);
+  }
+  window.addEventListener('pointerdown', e => {
+    if (!e.isPrimary) return;
+    window.clearTimeout(clickWait);
+    clickWait = undefined;
+    held = e.pointerId;
+  }, options);
+  // A touch click can be targeted in a later task than pointerup.
+  // Wait for that click, with a fallback for a drag that has none.
+  window.addEventListener('pointerup', e => {
+    if (e.pointerId === held) clickWait = window.setTimeout(release, 400);
+  }, options);
+  window.addEventListener('click', () => { if (clickWait !== undefined) release(); }, options);
+  window.addEventListener('pointercancel', e => { if (e.pointerId === held) release(); }, options);
+  window.addEventListener('blur', release, { signal: events.signal });
+  window.addEventListener('pagehide', release, { signal: events.signal });
+  return (reveal: () => void) => {
+    ready = reveal;
+    show();
+  };
+}
+
 // The CRT, plan and controls remain playable without the canvas renderer.
 function deckContext(canvas: HTMLCanvasElement) {
   if (typeof Path2D !== 'function' || typeof ResizeObserver !== 'function') return null;
@@ -129,7 +170,13 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     else draw(1);
   });
   let hits: Sprite[] = [];
-  toggle.hidden = true;
+  // Reserve the display button's slot before the first paint. If the
+  // renderer fails, return the space to the permanent CRT fallback.
+  toggle.hidden = !ctx;
+  if (ctx) {
+    toggle.style.visibility = 'hidden';
+    toggle.textContent = controls.display.overhead ? 'CRT map' : 'Overhead';
+  }
   function display(active: boolean) {
     panel.classList.toggle('explore', active);
     canvas.hidden = !active;
@@ -155,7 +202,8 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     if (!measure()) return stop();
     draw(frame ? progress : 1);
   }
-  if (ctx) Promise.all([
+  const reveal = ctx && protectFirstPress();
+  if (ctx && reveal) Promise.all([
     load(new URL('./quarters.webp', import.meta.url)),
     load(new URL('./plant.webp', import.meta.url)),
     load(new URL('./parkas.webp', import.meta.url)),
@@ -186,19 +234,25 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       visit(i-4*sprites.width); visit(i+4*sprites.width);
     }
     sprite.putImageData(pixels,0,0);
-    display(controls.display.overhead);
     new ResizeObserver(resize).observe(canvas);
-    toggle.onclick = () => {
-      display(canvas.hidden);
-      controls.display.setOverhead(!canvas.hidden);
-    };
-    toggle.hidden = false;
+    reveal(() => {
+      display(controls.display.overhead);
+      toggle.onclick = () => {
+        display(canvas.hidden);
+        controls.display.setOverhead(!canvas.hidden);
+      };
+      toggle.style.visibility = '';
+    });
     canvas.addEventListener('contextlost', () => {
       toggle.hidden = true;
       display(false);
     });
     canvas.addEventListener('contextrestored', () => { toggle.hidden = false; });
-  }).catch(() => display(false));
+  }).catch(() => reveal(() => {
+    toggle.hidden = true;
+    toggle.style.visibility = '';
+    display(false);
+  }));
 
   // Paint from the base parkas while alternate poses arrive. A slow stride
   // sheet must not hold the whole station on the CRT. Only the resting
