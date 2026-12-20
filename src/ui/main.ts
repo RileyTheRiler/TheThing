@@ -498,7 +498,7 @@ const stride = createStride(() => ({
 }), ({ action, label }) => {
   dispatch(action, label, true);
   return recent;
-});
+}, turn => reviewTimeline({ turn }));
 function bindActions() {
   commands.clear();
   for (const { action } of available) {

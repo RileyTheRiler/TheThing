@@ -558,6 +558,9 @@ body.contrast #grid :is(.fog.vent, .fog.clue, .sill.fog) { opacity: .75 }
 .turn-order strong { color: var(--bright) }
 .turn-changes, .turn-quiet { flex-basis: 100% }
 .turn-changes { color: var(--ink); border-top: 1px solid var(--line); padding-top: 3px }
+.turn-sightings { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px }
+.turn-sightings button { font-size: 12px; color: #b5f8ee; border-color: #81c3ce; background: #092025; padding: 4px }
+.turn-sightings button:is(:hover,:focus-visible) { color: #04171a; background: #b5f8ee }
 .timeline-turn summary { cursor: pointer; color: var(--dim); padding: 7px 0 }
 .timeline-turn summary:hover { color: var(--bright) }
 .timeline-turn details, .transmission + .transmission { margin-top: 10px }

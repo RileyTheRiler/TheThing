@@ -3,7 +3,7 @@ import { doorBetween, getRoomIdAt, stepCoord, tileIndex } from '../sim/map';
 import type { CrewDossier, PlayerView } from '../sim/perception';
 import type { Direction } from '../sim/types';
 import { labels } from './timeline';
-import { pad, position, type Entry } from './watch';
+import { contactChange, pad, position, type Entry } from './watch';
 
 // A caution can describe only the near sill and contacts in current sight.
 // Even a single visible parka cannot establish that the room is otherwise empty.
@@ -23,11 +23,10 @@ function firstContact(before: PlayerView, now: PlayerView) {
   const seen: CrewDossier[] = [];
   let close: CrewDossier | undefined;
   for (const m of now.crew) {
-    if (m.isPlayer || !m.alive || !m.inSight || !m.pos) continue;
-    const old = before.crew.find(who => who.id === m.id);
-    if (m.exposed && (!old?.inSight || !old.exposed)) return m.name + ' exposed';
-    if (!old?.inSight) seen.push(m);
-    else if (m.inReach && !old.inReach) close ??= m;
+    const change = contactChange(before, m);
+    if (change === 'exposed') return m.name + ' exposed';
+    if (change === 'in sight') seen.push(m);
+    else if (change === 'in reach') close ??= m;
   }
   if (seen.length) return seen[0]!.name + (seen.length === 1 ? ' in sight' : ' + ' + (seen.length - 1) + ' in sight');
   if (close) return close.name + ' in reach';

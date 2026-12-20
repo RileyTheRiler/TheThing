@@ -1,7 +1,7 @@
 import type { CrewDossier, PlayerView } from '../sim/perception';
 import type { CrewId } from '../sim/types';
 import { position, sectorName, type Entry, type start } from './watch';
-import { el } from './paper';
+import { action, el } from './paper';
 import { createChannels, quickFilters, type Selection } from './channels';
 
 interface TimelineSource {
@@ -115,6 +115,20 @@ export function createTimeline(current: () => TimelineSource, openFile: (id: Cre
         strip.append(el('strong', 'Command / ' + order.command),
           el('span', 'End / ' + sectorName(order.pos) + ' · ' + position(order.pos)));
         if (order.changes.length) strip.append(el('span', order.changes.join(' · '), 'turn-changes'));
+        // Sightings are readings beside the command. Do not count them as
+        // transmissions, assign them a channel or use them as filter hits.
+        const seen = order.contacts.filter(m => m.change);
+        if (seen.length) {
+          const links = el('div', '', 'turn-sightings');
+          for (const { id, name, pos, change } of seen) {
+            const text = name + ' ' + change + ' · ' + position(pos);
+            const link = action(text, () => openFile(id, 'ALL'), 'file');
+            link.title = 'Open current file · no turn';
+            link.setAttribute('aria-label', text + ' · ' + title.textContent + ' · ' + link.title);
+            links.append(link);
+          }
+          strip.append(links);
+        }
         if (!rows.length) strip.append(el('span', 'No transmissions.', 'turn-quiet'));
         events.append(strip);
       }

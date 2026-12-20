@@ -64,6 +64,15 @@ body:has(#walking:checked) .directions button {
 }
 .walking #walk { color: #210c05; background: #ffb79b; border-color: #ffdacb }
 #walk-notice { flex: 1; min-width: 0; color: var(--bright); font-weight: bold; text-wrap: pretty }
+#walk-review {
+  width: 100%; color: #b5f8ee; background: #092025; border-color: #81c3ce;
+  font: inherit; line-height: 1.15; padding: 2px 3px; white-space: normal; text-wrap: pretty;
+}
+#walk-review::after { content: '\00a0↗' }
+#walk-review:is(:hover, :focus-visible) { color: #04171a; background: #b5f8ee }
+@media (max-width: 760px), (max-height: 480px), (any-pointer: coarse) {
+  #walk-review { min-height: 44px }
+}
 #walk-notice:empty,
 .scan:has(#walk-notice:not(:empty)) :is(#scan,#bearing),
 .scan:has(#route-readout:not(:empty)) #walk-notice,

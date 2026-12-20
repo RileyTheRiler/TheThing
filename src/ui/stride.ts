@@ -5,6 +5,7 @@ import { arrows, obstacles } from './field';
 import { strideTime } from './motion';
 import { guardCommandPress } from './keys';
 import type { Walk } from './navigation';
+import { action } from './paper';
 import { notice, threshold } from './notice';
 import { bindWalking, holdTime, walkTimer, type Gesture } from './walking';
 import { pad, type Entry } from './watch';
@@ -19,7 +20,8 @@ interface Reading {
 
 // One timeout, one current public MOVE option. There is never a queue of
 // steps to drain or a timer to catch up with after a slow frame.
-export function createStride(read: () => Reading, send: (option: ActionOption) => readonly Entry[]) {
+export function createStride(read: () => Reading, send: (option: ActionOption) => readonly Entry[],
+  review: (turn: number) => void) {
   const enabled = document.querySelector<HTMLInputElement>('#walking')!;
   const pauseDoors = document.querySelector<HTMLInputElement>('#pause-doors')!;
   const button = document.querySelector<HTMLButtonElement>('#walk')!;
@@ -29,6 +31,7 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
   let run: Gesture | undefined;
   let timer: number | undefined;
   let reason = '';
+  let report = false;
   let starting = false;
 
   function display() {
@@ -51,16 +54,25 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
     const label = visible && !active ? reason || warning : '';
     caption.classList.toggle('paused', reason === 'Stopped');
     const line = label ? 'T' + pad(view.turn) + ' · ' + label : '';
-    if (caption.textContent !== line) caption.textContent = line;
+    if (line && report) {
+      if (caption.firstElementChild?.textContent !== line) {
+        const link = action(line, () => review(view.turn), 'timeline');
+        link.id = 'walk-review';
+        link.title = 'Review this turn in Timeline · no turn';
+        link.setAttribute('aria-label', line + ' · ' + link.title);
+        caption.replaceChildren(link);
+      }
+    } else if (caption.textContent !== line || caption.childElementCount) caption.textContent = line;
     document.body.classList.toggle('walking', !!active);
     if (active) main.setAttribute('aria-busy', 'true');
     else main.removeAttribute('aria-busy');
   }
 
-  function stop(message = '') {
+  function stop(message = '', recorded = false) {
     window.clearTimeout(timer);
     run = undefined;
     reason = message;
+    report = recorded;
     display();
   }
   function ready() {
@@ -83,12 +95,13 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
     // only once the player keeps holding through the initial delay.
     starting = first && run.kind === 'key';
     reason = '';
+    report = false;
     display();
     const fresh = send(offered);
     const after = read();
     if (!run || after.view.ended || after.view.turn === view.turn) return stop();
     const change = notice(view, after.view, after.field, fresh);
-    if (change) return stop((after.route?.arrived ? 'Here · ' : '') + change);
+    if (change) return stop((after.route?.arrived ? 'Here · ' : '') + change, true);
     if (after.route?.arrived || after.route?.duct?.exit) return stop();
     const onward = run.kind === 'route' ? after.route?.next?.dir : run.dir;
     if (!onward) return stop('Route lost');

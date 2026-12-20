@@ -110,6 +110,17 @@ export function visibleInjuries(before: PlayerView, after: PlayerView): Injury[]
   }).sort((a, b) => Number(b.isPlayer) - Number(a.isPlayer));
 }
 
+// Share the actual sight change between the stop caption and the order
+// record. A name reappearing after a gap is a sighting, never an arrival
+// from an inferred room or a new message from the crew.
+export function contactChange(before: PlayerView, m: CrewDossier) {
+  if (m.isPlayer || !m.alive || !m.inSight || !m.pos) return;
+  const old = before.crew.find(who => who.id === m.id);
+  if (m.exposed && (!old?.inSight || !old.exposed)) return 'exposed';
+  if (!old?.inSight) return 'in sight';
+  if (m.inReach && !old.inReach) return 'in reach';
+}
+
 // Compare public readings before and after an issued order. These are
 // simultaneous changes, not a claim that the order caused them.
 function changes(before: PlayerView, after: PlayerView, injuries: Injury[], rescue?: string) {
@@ -181,7 +192,9 @@ function reading(view: PlayerView, command?: string, previous?: PlayerView, acti
     command, kind: action?.type, pos, hp, maxHp, doors: view.doors, visits: view.roomVisits, rescue,
     file: command && previous && action ? orderFile(previous, action) : undefined,
     injuries, changes: previous ? changes(previous, view, injuries, rescue?.text) : [],
-    contacts: view.crew.flatMap(m => !m.isPlayer && m.inSight && m.pos ? [{ id: m.id, name: m.name, pos: m.pos }] : []),
+    contacts: view.crew.flatMap(m => !m.isPlayer && m.inSight && m.pos ? [{
+      id: m.id, name: m.name, pos: m.pos, change: previous && contactChange(previous, m),
+    }] : []),
     stamp: [
       sectorName(pos), position(pos), view.localTemp + '°C',
       view.powerOn ? 'Power on' : 'Power off', view.station.stormActive ? 'Blizzard' : 'Clear',
@@ -278,9 +291,9 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
       return Array.from(readings, ([turn, { pos, contacts, doors }]) => ({ turn, pos, contacts, doors }));
     },
     commandLog() {
-      const orders = new Map<number, { command: string; pos: Coord; changes: string[] }>();
-      for (const [turn, { command, pos, changes }] of readings) {
-        if (command) orders.set(turn, { command, pos, changes });
+      const orders = new Map<number, Pick<WatchFix, 'pos' | 'changes' | 'contacts'> & { command: string }>();
+      for (const [turn, { command, pos, changes, contacts }] of readings) {
+        if (command) orders.set(turn, { command, pos, changes, contacts });
       }
       return orders;
     },
