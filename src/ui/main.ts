@@ -545,7 +545,6 @@ function render(change?: SampleChange) {
   available = getAvailableActions(view);
   if (walk) walk = walk.arrived ? undefined : chart(view, available, walk.goal);
   drawMap();
-  mixer.sync();
   manifest.draw(view, crewLabel);
   show('location', `${getRoomNameAt(pos)} / ${position(pos)}`);
   show('vitals', `HP ${view.player.hp}/${view.player.maxHp}`);
@@ -842,7 +841,7 @@ function dispatch(action: PlayerAction, label?: string, walking = false) {
   ack.hidden = view.ended || !priority || priority.category === 'Station';
   ack.disabled = false;
   ack.textContent = 'Ack';
-  mixer.turn(recent, action.type, before.powerOn, view, sample);
+  mixer.turn(before, recent, action.type, view, sample);
   if (view.ended) incident();
   else if (keyboard && (document.activeElement === document.body ||
     (document.activeElement === focused && (focused.disabled || !focused.getClientRects().length)))) {
@@ -1296,11 +1295,11 @@ function initialize(nextWatch: typeof watch) {
   showCrewOrders(null);
   personnel.clear();
   survey.leave();
-  mixer.clear();
   deck.reset();
   walk = undefined;
   stayedAtGrate = false;
   view = watch.view;
+  mixer.reset();
   seed.value = '';
   advanced.open = false;
   expanded = false;

@@ -1,5 +1,9 @@
 import type { PlayerView } from '../sim/perception';
+import type { PlayerAction } from '../sim/environment';
+import type { SampleChange } from './sample';
+import type { Entry } from './watch';
 import { createFoley, createOutput } from './audio';
+import { accent, visibleThreat, type Accent } from './pursuit';
 import { createScore } from './music';
 
 type Foley = ReturnType<typeof createFoley>;
@@ -41,11 +45,12 @@ export function createMixer(current: () => PlayerView) {
     message('Audio stopped. Switch a channel on to retry.');
   }
 
-  function sync() {
+  let cue: Accent | undefined;
+  function sync(signal?: Accent) {
     const view = current();
     foley?.update(sound.checked && live(), volume.valueAsNumber / 100, view);
-    score?.setScene(view.ended ? 'closed' : !view.powerOn ? 'outage' :
-      view.bloodTest.phase !== 'IDLE' ? 'test' : 'watch');
+    score?.setScene(view.ended ? 'closed' : cue === 'danger' || visibleThreat(view) ? 'danger' :
+      !view.powerOn ? 'outage' : view.bloodTest.phase !== 'IDLE' ? 'test' : 'watch', signal);
   }
   function mix() {
     if (!ctx) return;
@@ -104,9 +109,19 @@ export function createMixer(current: () => PlayerView) {
   const relay = () => foley?.relay();
   document.getElementById('display')!.addEventListener('click', relay);
   return {
-    sync, relay,
-    clear: () => foley?.clear(),
+    relay,
+    reset() {
+      cue = undefined;
+      foley?.clear();
+      score?.clear();
+      mix();
+    },
     bump: () => foley?.bump(),
-    turn: (...args: Parameters<Foley['turn']>) => foley?.turn(...args),
+    turn(before: PlayerView, lines: Entry[], action: PlayerAction['type'], now: PlayerView, sample?: SampleChange) {
+      cue = accent(before, now, lines, sample);
+      sync(cue);
+      foley?.turn(lines, action, before.powerOn, now, sample);
+      return cue;
+    },
   };
 }

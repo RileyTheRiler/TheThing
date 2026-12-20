@@ -1,3 +1,5 @@
+import { beat, playCall, pursuit, type Accent, type Voice } from './pursuit';
+
 /** Whiteout, 64 BPM. Each voicing lasts two bars. Pitches are MIDI notes. */
 const changes = [
   [38, 53, 57, 64], [34, 53, 57, 62], [38, 52, 57, 65], [39, 51, 58, 62],
@@ -10,46 +12,74 @@ const phrases = [
   [[0, 70], [6, 69], [7, 64], [12, 61]],
 ] as const;
 const eighth = 30 / 64;
-export type Scene = 'watch' | 'test' | 'outage' | 'closed';
+export type Scene = 'watch' | 'danger' | 'test' | 'outage' | 'closed';
 
 export function createScore(ctx: BaseAudioContext, output: AudioNode) {
-  const playing = new Set<OscillatorNode>();
+  const playing = new Map<OscillatorNode, { bus: GainNode; env: GainNode }>();
+  const bed = ctx.createGain();
+  const rhythm = ctx.createGain();
+  const signal = ctx.createGain();
   const master = ctx.createGain();
   master.gain.value = 0;
   master.connect(output);
+  bed.connect(master);
+  rhythm.connect(master);
+  signal.connect(master);
   // A dark, dotted-eighth tape echo for the high notes.
-  const delay = ctx.createDelay();
-  delay.delayTime.value = eighth * 1.5;
+  let delay: DelayNode | undefined;
   const feedback = ctx.createGain();
   feedback.gain.value = .37;
   const filter = ctx.createBiquadFilter();
   filter.frequency.value = 1250;
-  delay.connect(filter).connect(feedback);
-  feedback.connect(delay);
-  feedback.connect(master);
+  function echoLine() {
+    if (!delay) {
+      delay = ctx.createDelay();
+      delay.delayTime.value = eighth * 1.5;
+      delay.connect(filter).connect(feedback);
+      feedback.connect(delay);
+      feedback.connect(bed);
+    }
+    return delay;
+  }
 
-  function note(at: number, pitch: number, level: number, attack: number, decay: number,
-                pan = 0, cents = 0, echo = false, wave: OscillatorType = 'sine') {
-    const osc = ctx.createOscillator();
-    const env = ctx.createGain();
-    const stereo = ctx.createStereoPanner();
-    osc.type = wave;
-    osc.frequency.value = 440 * 2 ** ((pitch - 69) / 12);
-    osc.detune.setValueAtTime(cents, at);
-    osc.detune.linearRampToValueAtTime(-cents * .6, at + attack + decay);
-    stereo.pan.value = pan;
-    env.gain.setValueAtTime(0, at);
-    env.gain.linearRampToValueAtTime(level, at + attack);
-    env.gain.exponentialRampToValueAtTime(.00001, at + attack + decay);
-    osc.connect(env).connect(stereo).connect(master);
-    if (echo) stereo.connect(delay);
-    playing.add(osc);
-    osc.onended = () => {
-      stereo.disconnect();
-      playing.delete(osc);
+  function voice(bus: GainNode): Voice {
+    return (at, pitch, level, attack, decay, pan = 0, cents = 0, echo = false, wave = 'sine') => {
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      const stereo = ctx.createStereoPanner();
+      osc.type = wave;
+      osc.frequency.value = 440 * 2 ** ((pitch - 69) / 12);
+      osc.detune.setValueAtTime(cents, at);
+      osc.detune.linearRampToValueAtTime(-cents * .6, at + attack + decay);
+      stereo.pan.value = pan;
+      env.gain.setValueAtTime(0, at);
+      env.gain.linearRampToValueAtTime(level, at + attack);
+      env.gain.exponentialRampToValueAtTime(.00001, at + attack + decay);
+      osc.connect(env).connect(stereo).connect(bus);
+      if (echo) stereo.connect(echoLine());
+      playing.set(osc, { bus, env });
+      osc.onended = () => {
+        stereo.disconnect();
+        playing.delete(osc);
+      };
+      osc.start(at);
+      osc.stop(at + attack + decay);
     };
-    osc.start(at);
-    osc.stop(at + attack + decay);
+  }
+  const note = voice(bed), synth = voice(rhythm), chime = voice(signal);
+  function kick(at: number) {
+    const drum = ctx.createOscillator();
+    const env = ctx.createGain();
+    drum.frequency.setValueAtTime(172, at);
+    drum.frequency.exponentialRampToValueAtTime(48, at + .095);
+    env.gain.setValueAtTime(0, at);
+    env.gain.linearRampToValueAtTime(.246, at + .004);
+    env.gain.exponentialRampToValueAtTime(.00001, at + .34);
+    drum.connect(env).connect(rhythm);
+    playing.set(drum, { bus: rhythm, env });
+    drum.onended = () => { env.disconnect(); playing.delete(drum); };
+    drum.start(at);
+    drum.stop(at + .34);
   }
 
   let scene: Scene = 'watch';
@@ -90,29 +120,89 @@ export function createScore(ctx: BaseAudioContext, output: AudioNode) {
   let step = 0;
   let next = 0;
   let timer: number | undefined;
+  let lastCall = -Infinity;
   function schedule() {
-    // The audio clock sets note times. Skip missed time after a browser stall.
-    if (next < ctx.currentTime) next = ctx.currentTime + .03;
+    // Only the music runs on wall time. A stalled page never catches up.
+    if (next < ctx.currentTime) next = ctx.currentTime + .025;
     while (next < ctx.currentTime + .22) {
-      play(step++, next);
-      next += eighth;
+      if (scene === 'danger') pursuit(synth, kick, step++, next);
+      else play(step++, next);
+      next += scene === 'danger' ? beat : eighth;
     }
   }
+
+  function retire(bus?: GainNode) {
+    const now = ctx.currentTime;
+    for (const [source, layer] of playing) {
+      if (bus && layer.bus !== bus) continue;
+      const level = layer.env.gain;
+      if (level.cancelAndHoldAtTime) level.cancelAndHoldAtTime(now);
+      else level.cancelScheduledValues(now);
+      level.setTargetAtTime(0, now, .006);
+      source.stop(now + .04);
+      playing.delete(source);
+    }
+  }
+
+  function fade(node: GainNode, level: number, time: number) {
+    node.gain.setTargetAtTime(level, ctx.currentTime, time);
+  }
+
+  function setScene(value: Scene, call?: Accent) {
+    const fighting = value === 'danger';
+    const entered = fighting && scene !== 'danger';
+    const change = entered || (!fighting && scene === 'danger') || (value === 'closed') !== (scene === 'closed');
+    scene = value;
+    if (timer === undefined) return;
+    if (change) {
+      // The new downbeat lands immediately, independent of the ambient bar.
+      fade(bed, fighting ? .06 : 1, fighting ? .042 : .26);
+      fade(rhythm, fighting ? 1 : 0, .014);
+      if (!fighting) retire(rhythm);
+      step = 0;
+      next = ctx.currentTime + .024;
+      schedule();
+    }
+    const now = ctx.currentTime;
+    if (entered) call = 'danger';
+    // Sustain the piece through successive hits. Do not retrigger its
+    // opening phrase for every swing or stack a clue under a louder cue.
+    if (!call || (fighting && !entered && call !== 'clear')) return;
+    if (value !== 'closed' && !entered && now - lastCall < (call === 'evidence' ? 1.4 : .35)) return;
+    if (entered || value === 'closed') {
+      retire(signal);
+    }
+    playCall(chime, call, now + (entered || value === 'closed' ? .062 : .016));
+    lastCall = now;
+  }
+
+  function clear() {
+    clearInterval(timer);
+    timer = undefined;
+    fade(master, 0, .012);
+    retire();
+    if (delay) {
+      delay.disconnect();
+      filter.disconnect();
+      feedback.disconnect();
+      delay = undefined;
+    }
+    lastCall = -Infinity;
+    step = next = 0;
+  }
   return {
-    setScene(value: Scene) { scene = value; },
+    setScene, clear,
     update(enabled: boolean, volume: number) {
-      const audible = enabled && volume > 0;
-      master.gain.setTargetAtTime(audible ? volume : 0, ctx.currentTime, .014);
-      if (audible && timer === undefined) {
+      if (!enabled || volume <= 0) {
+        if (timer !== undefined) clear();
+        return;
+      }
+      fade(master, volume, .014);
+      if (timer === undefined) {
+        fade(bed, scene === 'danger' ? .06 : 1, .014);
+        fade(rhythm, scene === 'danger' ? 1 : 0, .014);
         schedule();
         timer = window.setInterval(schedule, 80);
-      } else if (!audible && timer !== undefined) {
-        clearInterval(timer);
-        timer = undefined;
-        // Do not keep synthesizing long chords behind a muted or hidden tab.
-        for (const osc of playing) osc.stop(ctx.currentTime + .085);
-        playing.clear();
-        next = 0;
       }
     },
   };
