@@ -1,11 +1,14 @@
 // Guided on-screen tour. Pure view layer: it only reads layout, never the simulation.
 
+import { gameKeys, keyHints } from './keys';
+
 export const TUTORIAL_KEY = 'rose.tutorial.v1';
 
 type View = 'map' | 'crew' | 'radio';
 interface Step {
   title: string;
   text: string;
+  buttonsOnly?: string;
   /** CSS selector of the element to spotlight. Omit for a centered card. */
   target?: string;
   /** Narrow screens show one panel at a time: switch to the one holding the target. */
@@ -20,6 +23,7 @@ export const STEPS: Step[] = [
   },
   {
     title: 'Orders',
+    buttonsOnly: 'Orders list useful commands. Game shortcuts are off. Use the buttons or turn shortcuts on in Station. Reading takes no time.',
     target: '#bulletin',
     text: 'Orders list useful commands for the current situation. The letters in brackets are keyboard shortcuts. Reading takes no time.',
   },
@@ -61,6 +65,7 @@ export const STEPS: Step[] = [
   },
   {
     title: 'Moving',
+    buttonsOnly: 'Use the compass buttons. Click visible floor for one step. Unlock red locks with the nearby door controls. On a vent, choose an exit and jump. Each action costs one turn.',
     target: '#controls > .row:nth-of-type(1)',
     view: 'map',
     text: 'Use arrows or N, S, E, W. Click visible floor for one step. Unlock red locks with the nearby door controls. On a vent, choose an exit and jump [V]. Wait [.]. Each action costs one turn.',
@@ -194,7 +199,7 @@ export function createTutorial(startGuidance: () => void) {
     panel.dataset.step = String(index + 1);
     panel.style.setProperty('--progress', (index + 1) / STEPS.length * 100 + '%');
     title.textContent = step.title;
-    text.textContent = step.text;
+    text.textContent = !gameKeys() && step.buttonsOnly ? step.buttonsOnly : keyHints(step.text);
     count.textContent = `${index + 1} / ${STEPS.length}`;
     back.disabled = index === 0;
     start.hidden = index !== 0 && index !== STEPS.length - 1;

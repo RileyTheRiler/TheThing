@@ -3,6 +3,7 @@ import { getRoomNameAt, VENT_BY_ID } from '../sim/map';
 import type { CrewDossier, PlayerView } from '../sim/perception';
 import type { Action } from '../sim/types';
 import { action, el } from './paper';
+import { gameKeys } from './keys';
 import { pad, position, sectorName } from './watch';
 
 interface Reference {
@@ -80,7 +81,8 @@ export function createManual(current: () => Reference, inset: (svg: SVGSVGElemen
     else {
       now.append(el('span', instrument(desk, i)));
       const keys = [...(section.dataset.keys ?? desk.commands.keys())].filter(k => desk.commands.has(k));
-      if (keys.length) {
+      if (!gameKeys()) now.append(el('span', 'Game shortcuts off · Station', 'manual-ready'));
+      else if (keys.length) {
         const ready = el('span', 'Ready on return', 'manual-ready');
         for (const key of keys) ready.append(' ', el('kbd', key.toUpperCase()));
         now.append(ready);

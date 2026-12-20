@@ -21,6 +21,7 @@
   <script type="module" src="/src/ui/main.ts"></script>
 </head>
 <body>
+<a id="jump-controls" href="#controls">Skip to turn controls</a>
 <main>
   <header>
     <svg viewBox="0 0 84 44" aria-hidden="true" fill="currentColor">
@@ -163,7 +164,7 @@
         <button id="turn-log" hidden aria-haspopup="dialog" aria-controls="timeline"></button>
         <button id="ack" hidden aria-label="Acknowledge receiver bulletin" title="Acknowledge bulletin · no turn">Ack</button>
       </div>
-      <fieldset id="controls" aria-label="Turn commands" aria-describedby="prompt">
+      <fieldset id="controls" tabindex="-1" aria-label="Turn commands" aria-describedby="prompt">
         <div class="row">
           <div class="directions">
             <button data-key="n">↑ N</button><button data-key="s">↓ S</button>
@@ -241,6 +242,8 @@
         <label>Contrast <select id="contrast">
           <option value="auto">System</option><option value="regular">Standard</option><option value="high">High</option>
         </select></label>
+        <label><input type="checkbox" id="game-keys" checked aria-describedby="keys-help"> Game shortcuts</label>
+        <p id="keys-help">Turn off to play with Tab and buttons. Arrow keys scroll outside dialogs.</p>
         <div class="sound-mix">
           <label><input type="checkbox" id="sound"> Cues &amp; ambience</label>
           <label><input type="checkbox" id="soundtrack"> Music</label>
@@ -249,8 +252,8 @@
           </label>
         </div>
         <p id="audio-status" role="status" hidden></p>
-        <label><input type="checkbox" id="remember-display" aria-describedby="display-status"> Remember display &amp; volume</label>
-        <p id="display-status" role="status">Keeps color, map, layout, motion, contrast and volume here. Sound starts off.</p>
+        <label><input type="checkbox" id="remember-display" aria-describedby="display-status"> Remember display, keys &amp; volume</label>
+        <p id="display-status" role="status">Keeps display, shortcuts and volume here. Sound starts off.</p>
       </section>
       <section>
         <h3>Tutorial</h3>
@@ -642,6 +645,7 @@
     </article>
     <article hidden data-chapter="Shortcuts">
       <h3>Keyboard shortcuts</h3>
+      <p>Switch game shortcuts on or off in Station. Press Tab on entry to skip to the turn controls. Select a button with Enter or Space.</p>
       <dl>
         <dt>Arrows / N S E W</dt><dd>Move one square</dd>
         <dt>V</dt><dd>Jump to the selected vent</dd>

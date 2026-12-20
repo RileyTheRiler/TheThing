@@ -19,6 +19,7 @@ import { createPlan } from './plan';
 import { chart, createNavigator, type Walk, type Goal } from './navigation';
 import { createDeck } from './deck';
 import { createDisplay } from './display';
+import { bindGameKeys, gameKeys, keyHints } from './keys';
 import { createSurvey } from './survey';
 import { portrait } from './cast';
 import { station } from './station';
@@ -187,7 +188,7 @@ function coach() {
   show('advice', detail);
   const reference = key === 't' || key === 'j' || key === 'z';
   tryAction.hidden = !guided || !key || (!reference && !commands.has(key));
-  tryAction.textContent = label ?? '';
+  tryAction.textContent = keyHints(label ?? '');
   show('lesson-cost', tryAction.hidden ? '' : reference ? 'No turn' : '1 turn');
   tryAction.onclick = () => {
     if (tryAction.hidden) return;
@@ -595,7 +596,7 @@ function guideAction() {
   }
   const { signal, orders } = bulletin({ view, selected, other, commands }, watch.revisedEta);
   show('signal', signal);
-  show('orders', orders);
+  show('orders', keyHints(orders));
   byId('bulletin').classList.toggle('exposure', !!selected?.exposed && !view.ended);
   document.body.classList.toggle('emergency', !view.powerOn);
 }
@@ -642,11 +643,15 @@ ack.onclick = () => {
 };
 
 const recall = byId('recall');
-function transmission(message: string) {
+let latestReply: string | undefined;
+function transmission(message?: string) {
+  latestReply = message;
   recall.hidden = true;
   recall.textContent = '';
   recall.onclick = null;
-  show('receipt', message);
+  show('receipt', message ?? (gameKeys()
+    ? 'Link established / [M] Mission briefing & local tape · [?] Field manual'
+    : 'Link established / Station · Mission briefing & local tape / Field manual'));
 }
 
 function blocked(reason: string) {
@@ -654,12 +659,11 @@ function blocked(reason: string) {
   // A bump is not a new transmission. Hold the first receipt through
   // repeated blocked steps, including its acknowledgement state.
   if (recall.hidden) {
-    const last = byId('receipt').textContent!;
     const more = !turnLog.hidden, acknowledge = !ack.hidden;
     recall.hidden = false;
     recall.textContent = '↩ T' + pad(view.turn);
     recall.onclick = () => {
-      transmission(last);
+      transmission(latestReply);
       turnLog.hidden = !more;
       ack.hidden = !acknowledge;
       byId('receipt').focus({ preventScroll: true });
@@ -751,6 +755,10 @@ for (const button of controls.querySelectorAll<HTMLButtonElement>('button[data-k
   };
 }
 
+bindGameKeys(() => {
+  guideAction();
+  if (latestReply === undefined && recall.hidden) transmission();
+});
 const manualKey = createManual(desk, plan.drawInset);
 
 document.addEventListener('keydown', event => {
@@ -766,13 +774,13 @@ document.addEventListener('keydown', event => {
     if (Object.hasOwn(arrows, event.key)) return;
   }
   if (event.repeat) {
-    if (Object.hasOwn(arrows, event.key) && !document.querySelector('dialog[open]') &&
+    if (gameKeys() && Object.hasOwn(arrows, event.key) && !document.querySelector('dialog[open]') &&
         !(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement ||
           event.target instanceof HTMLTextAreaElement)) event.preventDefault();
     return;
   }
   // Modal keyboard input must never reach a turn command or restart the game.
-  if (manualKey(event)) return;
+  if (manualKey(event) || !gameKeys()) return;
   if (!setup.open && event.target === adaptive && event.key.toLowerCase() === 'g') {
     form.requestSubmit();
     return;
@@ -819,6 +827,15 @@ document.addEventListener('keydown', event => {
 });
 
 const views = document.querySelectorAll<HTMLButtonElement>('[data-view]');
+byId('jump-controls').onclick = event => {
+  event.preventDefault();
+  if (document.body.dataset.view) views[0]!.click();
+  // Focus the group so pressing Enter again cannot spend a turn.
+  controls.focus({ preventScroll: true });
+  // Keep the map in view if the first row is already visible. The
+  // fieldset can also contain several rows of inactive station controls.
+  controls.querySelector('.directions')!.scrollIntoView({ block: 'nearest' });
+};
 for (const tab of views) {
   tab.onclick = () => {
     document.body.dataset.view = tab.dataset.view;
@@ -1156,7 +1173,7 @@ function initialize(nextWatch: typeof watch) {
   destination.replaceChildren();
   byId('review').hidden = true;
   show('session', `Incident ID ${watch.seed}`);
-  transmission(view.turn ? 'Watch restored. Review the log for recent events.' : 'Link established / [M] Mission briefing & local tape · [?] Field manual');
+  transmission(view.turn ? 'Watch restored. Review the log for recent events.' : undefined);
   drawLog();
   render();
   for (const [select, value] of [[target, watch.selection.target], [destination, watch.selection.exit]] as const) {

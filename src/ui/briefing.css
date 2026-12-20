@@ -228,3 +228,15 @@
   #watch-setup #id-help { display: none }
   #setup-paper p { margin-top: 7px; font-size: 12px }
 }
+
+/* Reach the command group without tabbing through the eight crew files. */
+#jump-controls {
+  position: fixed; z-index: 8; top: 6px; left: 6px; padding: 0 16px;
+  display: flex; align-items: center; min-height: 44px;
+  background: var(--ink); color: var(--bg); font-weight: bold;
+  transform: translateY(-150%);
+}
+#jump-controls:focus { transform: none }
+#controls:focus-visible { outline-offset: -2px }
+.shortcuts-off :is(main, .briefing, #survey-open, #watch-form) kbd { display: none }
+#station-menu #keys-help { margin-top: 0 }
