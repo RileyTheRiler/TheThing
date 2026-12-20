@@ -55,11 +55,20 @@ type Locate = (reference: MapReference) => void;
 type Discover = (id: number) => void;
 export const printAge = (age: number) => !age ? 'Just now' : age + (age === 1 ? ' turn ago' : ' turns ago');
 
+// Share one date between Traces, Plan, accessible names and fixed map
+// marks. A discovery record is not a substitute for a missing sighting.
+export function traceDate(item: PlayerView['evidence'][number], sightings: ReadonlyMap<number, number>) {
+  if (item.visibleNow) return 'T' + pad(item.turn);
+  const last = sightings.get(item.id);
+  return last === undefined ? '' : 'Last seen T' + pad(last);
+}
+
 // A trace can be refreshed in place after the first discovery. Its
 // map stamp and the dated public transmission can have different turns.
 export function discovery(lines: readonly Entry[], item: PlayerView['evidence'][number], discover: Discover) {
   const found = lines.find(line => line.event?.evidenceId === item.id);
-  const stamp = (found && item.turn > found.turn ? 'Updated T' : 'Trace T') + pad(item.turn);
+  const stamp = item.visibleNow
+    ? (found && item.turn > found.turn ? 'Updated T' : 'Trace T') + pad(item.turn) : '';
   if (!found) return { stamp };
   const link = action('Found T' + pad(found.turn) + ' · Timeline', () => discover(item.id), 'timeline');
   link.dataset.discovery = String(item.id);
@@ -80,6 +89,7 @@ function fieldReport(discover: Discover, locate: Locate) {
 
   let env: PlayerView;
   let lines: readonly Entry[];
+  let sightings: ReadonlyMap<number, number>;
   const sync = quickFilters(panel.querySelector('#trace-filters')!, body, {
     all: 'All', evidence: 'Evidence', unknown: 'Unknown tracks', mine: 'Your tracks',
   }, draw);
@@ -109,13 +119,17 @@ function fieldReport(discover: Discover, locate: Locate) {
       const row = node('p');
       const state = item.visibleNow ? 'In sight' : 'Remembered';
       const kind = item.kind.replaceAll('_', ' ').toLowerCase();
-      const { stamp, link } = discovery(lines, item, id => { panel.close(); discover(id); });
+      // Like Tile Detail, keep this list under Timeline. Escape returns to
+      // the exact filtered entry, even when several clues share a tile.
+      const { stamp, link } = discovery(lines, item, discover);
       row.append(node('b', kind + ' · ' + position(item)), node('span', state), node('br'));
-      if (item.visibleNow) row.append(node('strong', stamp), ' · ');
+      const date = traceDate(item, sightings);
+      if (date) row.append(node('strong', stamp || date), ' · ');
       row.append(item.detail);
       const tools = node('span');
       tools.className = 'trace-tools';
-      tools.append(mapButton(item, `${state} · ${kind} T${pad(item.turn)}`, 'evidence'));
+      const label = [state, kind, date].filter(Boolean).join(' · ');
+      tools.append(mapButton(item, label, 'evidence'));
       if (link) tools.append(link);
       row.append(tools);
       body.append(row);
@@ -143,8 +157,9 @@ function fieldReport(discover: Discover, locate: Locate) {
       node('p', 'Amber stripes mark closed doors. Walk through one or open it to see beyond. Green lights mark an open door. Unlock a red padlock before crossing. A broken door stays open.'));
   }
 
-  return (view: PlayerView, entries: readonly Entry[]) => {
+  return (view: PlayerView, entries: readonly Entry[], seen: ReadonlyMap<number, number>) => {
     env = view;
+    sightings = seen;
     lines = entries;
     const count = env.tracks.length + env.evidence.length;
     button.textContent = count ? 'Traces · ' + count : 'Traces';
@@ -166,8 +181,9 @@ export function createFieldControls(controls: HTMLFieldSetElement, dispatch: (ac
   const doors = controls.querySelector<HTMLElement>('#door-actions')!;
   const movement = controls.querySelectorAll<HTMLButtonElement>('.directions button');
 
-  return (view: PlayerView, lines: readonly Entry[], actions: readonly ActionOption[]) => {
-    report(view, lines);
+  return (view: PlayerView, lines: readonly Entry[], actions: readonly ActionOption[],
+    sightings: ReadonlyMap<number, number>) => {
+    report(view, lines, sightings);
     const active = document.activeElement;
     const focused = active instanceof HTMLButtonElement && doors.contains(active) ? active.dataset.door : undefined;
     doors.replaceChildren();

@@ -6,7 +6,7 @@ import { plot } from './diagram';
 import { chart, sectorOf, type Goal, type Walk } from './navigation';
 import type { ActionOption } from '../sim/gameloop';
 import { locationRecord } from './dossier';
-import { arrows, type MapReference } from './field';
+import { arrows, traceDate, type MapReference } from './field';
 import { station } from './station';
 import { codes } from './passage';
 import { pad, position } from './watch';
@@ -14,6 +14,7 @@ import { pad, position } from './watch';
 interface Snapshot {
   view: PlayerView;
   visible: EnvironmentView['visibleTiles'];
+  traceSightings: ReadonlyMap<number, number>;
   exits: VentNode[];
   selectedExit: string;
   available: ActionOption[];
@@ -208,8 +209,12 @@ export function createPlan(current: () => Snapshot, { locate, inspectRoom, setRo
     if (clues.length) {
       block('Known traces');
       for (const c of clues) {
-        const name = c.kind.replaceAll('_', ' ') + ' T' + pad(c.turn);
-        mark(name, c.visibleNow ? 'In sight' : 'Recorded', c, name).className = 'trace-key';
+        const kind = c.kind.replaceAll('_', ' ');
+        const date = traceDate(c, data.traceSightings);
+        const name = c.visibleNow ? kind + ' ' + date : kind;
+        const status = c.visibleNow ? 'In sight' : date || 'Recorded';
+        const label = c.visibleNow ? name : kind + ' · ' + status;
+        mark(name, status, c, label).className = 'trace-key';
       }
     }
     listDoors(false);

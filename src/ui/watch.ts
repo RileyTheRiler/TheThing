@@ -178,6 +178,10 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
   // A tape may resume mid-watch. Record only public end-of-turn readings
   // actually available in this session, never interpolate missing positions.
   const readings = new Map([[view.turn, reading(view)]]);
+  // A known vent or stain can refresh beyond sight. Keep the last turn
+  // we actually saw its tile, never the unseen refresh. Like positions,
+  // these readings start afresh when the player resumes a tape.
+  const traceSightings = new Map<number, number>();
   const selection = { target: '', exit: '' };
   const notes = new Map<CrewId, Note>();
   const lines: Entry[] = [
@@ -185,6 +189,9 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
     { turn: 0, category: 'Station', channel: 'SYSTEM', message: 'Find and eliminate the Things. Select nearby crew to observe or test.' },
   ];
   function appendLog(offset: number, afterTurn: number) {
+    for (const item of view.evidence) {
+      if (item.visibleNow) traceSightings.set(item.id, view.turn);
+    }
     const additions: Entry[] = [];
     for (const entry of view.log.slice(offset)) {
       let message = entry.message;
@@ -234,6 +241,7 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
     seed: state.seed, mode, preset,
     get view() { return view; },
     get environment() { return environment; },
+    get traceSightings(): ReadonlyMap<number, number> { return traceSightings; },
     get revisedEta() {
       const rescue = readings.get(view.turn)?.rescue;
       return rescue?.revised ? rescue.text : undefined;

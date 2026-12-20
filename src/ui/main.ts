@@ -253,7 +253,8 @@ function setRoute(goal?: Goal) {
   focusMap(byId('overview'));
 }
 const plan = createPlan(() => ({
-  view, available, walk, visible: watch.environment.visibleTiles, selectedExit: destination.value,
+  view, available, walk, traceSightings: watch.traceSightings,
+  visible: watch.environment.visibleTiles, selectedExit: destination.value,
   exits: available.flatMap(({ action }) => action.type === 'VENT_MOVE' ? [VENT_BY_ID[action.destVentId]!] : []),
 }), {
   locate: locateRecord, setRoute,
@@ -375,7 +376,7 @@ function drawMap() {
   const field = projectField(watch.environment, view);
   deck.update(visible, view.player.pos, field, recent);
   drawSills(field);
-  directions = drawFieldControls(view, watch.lines, available);
+  directions = drawFieldControls(view, watch.lines, available, watch.traceSightings);
   show('step-reading', directions);
   nameMap();
   // Keep the CRT current even behind the overhead view. Compose a whole

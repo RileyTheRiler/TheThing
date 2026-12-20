@@ -34,6 +34,7 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 
 ## Field operations UI (M14)
 - `Z` opens the route plan. `D` inspects a lit tile. Highlight only a currently offered command. Preview an offered step through a closed door without disclosing unseen contacts. Refresh hover after motion. Press and release must still agree.
+- A known vent or blood stain can refresh out of sight. Stamp a remembered mark only with a recorded sighting. Check Classic 7 via the east corridor vent at T02 and the Radio Room at T03.
 - Separate the turn described from the turn filed. Alibis checks the former, Timeline the latter. Sightings are end-of-turn readings. Evidence weights measure concern. Copying a receipt to notes changes no records.
 - Keep Tab and native controls usable with game shortcuts off. Share one step readout between the maps, commands and current tile.
 - Recheck the displayed tape before replacing or loading it. Keep quick save separate from A–C. Clear all views on a watch change. Never persist audio opt-in.
