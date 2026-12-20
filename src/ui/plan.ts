@@ -54,6 +54,7 @@ export function createPlan(current: () => Snapshot, { locate, inspectRoom, setRo
   const locateRoom = get<HTMLButtonElement>('plan-locate');
   const set = get<HTMLButtonElement>('plan-set');
   const route = get('plan-course');
+  const alternate = get<HTMLButtonElement>('plan-compare');
   const depart = get<HTMLButtonElement>('plan-walk');
   let pinned = false;
   const overview = document.getElementById('overview')!;
@@ -76,35 +77,52 @@ export function createPlan(current: () => Snapshot, { locate, inspectRoom, setRo
   zone.add(new Option('Corridors', ''));
   const selected = () => (zone.value || null) as RoomId | null;
 
-  function select(room: RoomId | null) {
+  function select(room: RoomId | null, byVent?: boolean) {
     const data = current();
     const { view, exits, available, walk } = data;
-    const active = walk && !walk.arrived && sectorOf(walk.goal) === room;
-    const course = active ? walk : room && chart(view, available, { room });
+    const marked = walk && !walk.arrived && sectorOf(walk.goal) === room ? walk : undefined;
+    const foot = marked && !marked.duct ? marked : room && chart(view, available, { room });
+    // Never exchange a particular tile or a dated sighting for a room.
+    const via = room && foot && !foot.arrived && 'room' in foot.goal
+      ? (marked?.duct ? marked : chart(view, available, { room, viaVent: true })) : undefined;
+    const course = (byVent ?? !!marked?.duct) && via ? via : foot;
     const preview = course && !course.arrived ? course : undefined;
+    const active = preview === marked;
     route.hidden = !preview;
     const frame = diagram(data);
-    plot(board, { ...frame, path: preview?.path });
-    set.onclick = depart.onclick = null;
-    depart.hidden = !data.walking || !preview;
+    plot(board, { ...frame, path: preview?.path, duct: preview?.duct?.points });
+    set.onclick = depart.onclick = alternate.onclick = null;
+    alternate.hidden = !via;
+    depart.hidden = !data.walking || !preview || !!preview.duct?.exit;
     depart.disabled = !preview?.next || !!preview.next.unlock;
     get('plan-cost').textContent = depart.hidden || depart.disabled ? 'Planning · no turn' : 'Walk · 1 turn per step';
     if (preview) {
-      const via = preview.doors[0];
-      const point = preview.path[preview.path.length - 1]!;
-      const heading = (active ? 'Route' : 'On foot') + ' · ' + preview.distance;
-      const info = 'pos' in preview.goal ? 'Fixed tile ' + position(point)
-        : via ? 'Via ' + via.name.replace(/ door$/, '') + ' · ' + view.doors[via.id] : 'Entry ' + position(point);
+      const door = preview.doors[0];
+      const { duct, goal } = preview;
+      const exit = duct?.exit;
+      const distance = (course: Walk) => [course.path.length ? course.distance : '', course.duct?.distance]
+        .filter(Boolean).join(' + ');
+      const heading = (duct ? 'Vent' : active ? 'Route' : 'On foot') + ' · ' + distance(preview);
+      const info = duct ? (exit ? 'Exit ' + position(exit.coord) : 'Grate ' + position(duct.entrance.coord)) + ' · Snags possible'
+        : 'pos' in goal ? 'Fixed tile ' + position(goal.pos)
+          : door ? 'Via ' + door.name.replace(/ door$/, '') + ' · ' + view.doors[door.id]
+            : 'Entry ' + position(preview.path[preview.path.length - 1]!);
       get('plan-range').textContent = heading;
       get('plan-via').textContent = info;
-      set.textContent = active ? 'Clear route' : 'Set route';
+      if (foot && via) {
+        alternate.textContent = (duct ? 'On foot ↗\n' + distance(foot) : 'Via vent ↗\n' + distance(via));
+        alternate.onclick = () => select(room, !duct);
+      }
+      set.textContent = active ? 'Clear route' : exit ? 'Set exit ' + position(exit.coord) : duct ? 'Mark vent' : 'Set route';
+      depart.textContent = duct ? 'Walk to vent' : 'Walk';
       depart.onclick = () => {
         panel.close();
-        setRoute(preview.goal, true);
+        setRoute(goal, true);
       };
       set.onclick = () => {
         panel.close();
-        setRoute(active ? undefined : preview.goal);
+        setRoute(active ? undefined : goal);
+        if (!active && exit) selectExit(exit.id);
       };
     }
     zone.value = room ?? '';
@@ -115,7 +133,7 @@ export function createPlan(current: () => Snapshot, { locate, inspectRoom, setRo
     get('plan-status').textContent = zone.selectedOptions[0]!.text + ' / ' + status;
     locateRoom.disabled = !room;
     // Keep room codes clear of the route endpoint and public contacts.
-    const points = [frame.player, ...frame.contacts, ...frame.past, ...frame.traces, ...frame.exits, ...(preview?.path ?? [])];
+    const points = [frame.player, ...frame.contacts, ...frame.past, ...frame.traces, ...frame.exits, ...(preview?.path ?? []), ...(preview?.duct?.points ?? [])];
     for (const r of station.rooms) {
       const button = roomButtons.get(r.id)!;
       button.setAttribute('aria-pressed', String(r.id === room));
@@ -254,7 +272,7 @@ export function createPlan(current: () => Snapshot, { locate, inspectRoom, setRo
   // frame loop, even with a full crew and a long evidence list.
   function drawInset(svg: SVGSVGElement) {
     const data = current();
-    plot(svg, { ...diagram(data), path: data.walk?.path });
+    plot(svg, { ...diagram(data), path: data.walk?.path, duct: data.walk?.duct?.points });
   }
   function update() {
     inset.hidden = !pinned;
@@ -279,7 +297,9 @@ export function createPlan(current: () => Snapshot, { locate, inspectRoom, setRo
   panel.onclose = () => {
     if (panel.open) return;
     board.replaceChildren();
-    route.hidden = depart.hidden = true;
+    route.hidden = depart.hidden = alternate.hidden = true;
+    alternate.onclick = null;
+    alternate.textContent = '';
     depart.onclick = null;
     set.onclick = null;
     get('plan-range').textContent = get('plan-via').textContent = '';

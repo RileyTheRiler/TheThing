@@ -87,9 +87,9 @@ body:has(#walking:checked) .directions button {
   #walk, #plan-walk { min-height: 44px; min-width: 52px; font-size: 12px }
 }
 @media (max-width: 440px), (max-height: 480px), (min-width: 761px) and (max-width: 1050px) {
-  .scan:has(#walk:not([hidden])) { gap: 3px; padding-inline: 2px }
-  .scan:has(#walk:not([hidden])) :is(#bearing,#walk-notice,#traces,#clear-route) { font-size: 11px }
-  .scan:has(#walk:not([hidden])) #traces { padding-inline: 3px; width: 13ch }
+  .scan:has(:is(#walk,#vent-pick):not([hidden])) { gap: 3px; padding-inline: 2px }
+  .scan:has(:is(#walk,#vent-pick):not([hidden])) :is(#bearing,#walk-notice,#traces,#clear-route) { font-size: 11px }
+  .scan:has(:is(#walk,#vent-pick):not([hidden])) #traces { padding-inline: 3px; width: 13ch }
 }
 #plan-course:has(#plan-walk:not([hidden])) { display: grid; grid-template-columns: minmax(0,1fr) auto auto }
 @media (max-width: 650px), (max-height: 480px) {
@@ -101,3 +101,21 @@ body:has(#walking:checked) .directions button {
   #plan-course:has(#plan-walk:not([hidden])) #plan-via { display: inline }
   #plan-course:has(#plan-walk:not([hidden])) #plan-via::before { content: ' / ' }
 }
+
+/* A static chain of grates is distinct from an approach on foot.
+   Only the current connected exit can be selected in the console. */
+.diagram .duct-course { stroke: #97eeff; stroke-width: .19; stroke-dasharray: .7 .14 .14 .14 }
+.diagram .duct-stop { stroke: #97eeff; stroke-width: .17; fill: #102a3c }
+#plan-compare, #vent-pick {
+  color: #97eeff; border: 1px solid #6fcedf; background: #04171a;
+  font-size: 12px; min-height: 44px;
+}
+.plan-options { display: flex; gap: 3px; align-items: stretch }
+.plan-options #plan-status { flex: 1; display: flex; align-items: center }
+#plan-compare { flex: 0 0 48%; padding: 2px 4px; white-space: pre-line; line-height: 1.15 }
+@media (max-width: 359px), (max-height: 355px) {
+  #station-plan .plan-options :is(#plan-status,#plan-compare) { font-size: 11px; padding: 2px 4px }
+  #station-plan #plan-panel { gap: 4px }
+}
+#vent-pick { flex: none; white-space: pre-line; min-width: 52px; padding: 2px 4px; line-height: 1.2 }
+:is(#plan-compare, #vent-pick):is(:hover,:focus-visible) { color: #04171a; background: #97eeff }

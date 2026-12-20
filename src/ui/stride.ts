@@ -89,7 +89,7 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
     if (!run || after.view.ended || after.view.turn === view.turn) return stop();
     const change = notice(view, after.view, after.field, fresh);
     if (change) return stop((after.route?.arrived ? 'Here · ' : '') + change);
-    if (after.route?.arrived) return stop();
+    if (after.route?.arrived || after.route?.duct?.exit) return stop();
     const onward = run.kind === 'route' ? after.route?.next?.dir : run.dir;
     if (!onward) return stop('Route lost');
     const obstacle = stepBlocker(after.view.doors, after.view.player.pos, onward);

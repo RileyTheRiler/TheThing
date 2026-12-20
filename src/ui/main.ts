@@ -246,13 +246,17 @@ function focusMap(control = follow) {
 }
 
 let walk: Walk | undefined;
-const navigation = createNavigator(setRoute);
+let stayedAtGrate = false;
+const navigation = createNavigator(setRoute, selectExit);
+guardCommandPress(byId('vent-pick'), () => walk);
 function setRoute(goal?: Goal, depart = false) {
   stride.reset();
+  exchange.clear();
   if (document.body.dataset.view) views[0]!.click();
   walk = goal && chart(view, available, goal);
   sector.value = '';
   reference = undefined;
+  guideAction();
   inspect();
   plan.update();
   focusMap(byId('overview'));
@@ -271,18 +275,19 @@ const plan = createPlan(() => ({
     inspect();
     focusMap();
   },
-  selectExit(id) {
-    if (![...destination.options].some(option => option.value === id)) return;
-    if (document.body.dataset.view) views[0]!.click();
-    reference = undefined;
-    sector.value = '';
-    destination.value = id;
-    guideAction();
-    inspect();
-    focusMap(byId('overview'));
-    destination.scrollIntoView({ block: 'nearest' });
-  },
+  selectExit,
 });
+function selectExit(id: string) {
+  if (![...destination.options].some(option => option.value === id)) return;
+  if (document.body.dataset.view) views[0]!.click();
+  reference = undefined;
+  sector.value = '';
+  destination.value = id;
+  guideAction();
+  inspect();
+  focusMap(byId('overview'));
+  destination.scrollIntoView({ block: 'nearest' });
+}
 
 let directions = '';
 const survey = createSurvey(
@@ -609,6 +614,25 @@ selectExposed.onclick = () => {
   target.scrollIntoView({ block: 'nearest' });
 };
 
+function routeAdvice() {
+  if (view.ended || !walk || walk.arrived || !('room' in walk.goal)) return;
+  const exit = walk.duct?.exit;
+  if (exit) {
+    if (exit.id !== destination.value) {
+      const current = VENT_BY_ID[destination.value];
+      return 'Set ' + position(exit.coord) + ' for ' + walk.name +
+        (current ? '. Jump set to ' + position(current.coord) + '.' : '.');
+    }
+    const foot = stayedAtGrate && chart(view, available, { room: walk.goal.room });
+    if (foot) return 'Still at grate. [Z] On foot · ' + foot.distance + '.';
+    return '[V] Jump to ' + position(exit.coord) + ' toward ' + walk.name + '. Snags cost a turn.';
+  }
+  if (walk.next?.unlock) return 'Unlock the marked door to continue to ' + walk.name + '.';
+  if (!walk.next) return;
+  const next = walk.duct ? 'grate ' + position(walk.duct.entrance.coord) : walk.name;
+  return 'Route to ' + next + ' · ' + walk.distance + '. [Z] Review route.';
+}
+
 function guideAction() {
   const { selected, other } = desk();
   deck.select(target.value);
@@ -629,13 +653,17 @@ function guideAction() {
   if (target.options.length > 1 && selected?.inSight && selected.pos) {
     cells[tileIndex(selected.pos)]?.cell.classList.add('current-target');
   }
-  const { signal, orders } = bulletin({ view, selected, other, commands }, watch.revisedEta);
+  const { signal, orders } = bulletin({ view, selected, other, commands }, watch.revisedEta, routeAdvice());
   show('signal', signal);
   show('orders', keyHints(orders));
   byId('bulletin').classList.toggle('exposure', !!selected?.exposed && !view.ended);
   document.body.classList.toggle('emergency', !view.powerOn);
 }
-target.onchange = destination.onchange = guideAction;
+target.onchange = guideAction;
+destination.onchange = () => {
+  guideAction();
+  if (walk?.duct) inspect();
+};
 
 function print(container: HTMLElement, entries: Entry[]) {
   const fragment = document.createDocumentFragment();
@@ -727,6 +755,7 @@ function dispatch(action: PlayerAction, label?: string, walking = false) {
   const command = action.type === 'VENT_MOVE'
     ? 'Vent to ' + getRoomNameAt(VENT_BY_ID[action.destVentId]!.coord) : label;
   view = watch.advance(action, command);
+  stayedAtGrate = action.type === 'VENT_MOVE' && tileIndex(before.player.pos) === tileIndex(view.player.pos);
   reference = undefined;
   if (action.type === 'MOVE' || action.type === 'VENT_MOVE' || action.type === 'DOOR') sector.value = '';
   recent = watch.lines.slice(offset);
@@ -1204,6 +1233,7 @@ function initialize(nextWatch: typeof watch) {
   mixer.clear();
   deck.reset();
   walk = undefined;
+  stayedAtGrate = false;
   view = watch.view;
   seed.value = '';
   advanced.open = false;

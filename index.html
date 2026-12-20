@@ -97,6 +97,7 @@
         <span id="walk-notice" role="status" aria-atomic="true"></span>
         <button id="exchange" hidden aria-haspopup="dialog"></button>
         <button id="walk" hidden aria-keyshortcuts="Y" aria-describedby="bearing walk-notice">Walk</button>
+        <button id="vent-pick" hidden aria-controls="destination" aria-describedby="bearing"></button>
         <button id="clear-route" hidden aria-label="Clear walking route">Clear</button>
         <button id="traces" aria-haspopup="dialog" aria-controls="field-report">Traces</button>
       </div>
@@ -429,7 +430,10 @@
         <button id="plan-locate">On map</button>
       </div>
       <div id="plan-report" role="region" aria-label="Sector report" tabindex="0">
-        <div id="plan-status" role="status"></div>
+        <div class="plan-options">
+          <div id="plan-status" role="status"></div>
+          <button id="plan-compare" hidden aria-controls="plan-course plan-board" title="Compare routes · no turn"></button>
+        </div>
         <div id="plan-course" hidden>
           <div aria-live="polite"><b id="plan-range"></b><span id="plan-via"></span></div>
           <button id="plan-set" aria-describedby="plan-range plan-via">Set route</button>
@@ -631,6 +635,7 @@
       <p>Find a floor grate on the overhead map. A boxed <b>+</b> marks a vent on the CRT. A dashed box remains if someone stands on it.</p>
       <dl>
         <dt>Find</dt><dd>From your starting square, step south once with <kbd>S</kbd>. The vent menu now lists connected exits.</dd>
+        <dt>Compare</dt><dd>Choose a room in Plan. Select Via vent to trace the connections from a nearby grate. Walk ends at the grate. Set each exit and jump by hand. On foot brings back the walking chart.</dd>
         <dt>Choose</dt><dd>Open Plan with <kbd>Z</kbd>. Follow the blue links from your position. Set exit selects the destination without spending a turn.</dd>
         <dt><kbd>V</kbd> Jump</dt><dd>Check the selected exit before you jump. Read the receiver on arrival.</dd>
       </dl>

@@ -15,6 +15,7 @@ interface Diagram {
   nearby?: Set<string>;
   exits?: readonly Coord[];
   path?: readonly Coord[];
+  duct?: readonly Coord[];
   course?: { trail: Coord[][]; stops: Coord[] };
 }
 
@@ -80,6 +81,13 @@ export function floor(svg: SVGSVGElement, data: Diagram) {
     for (const dest of data.exits) {
       out.append(shape('path', 'duct-link', { d: 'M' + center(data.player) + 'L' + center(dest) }));
       out.append(shape('circle', 'duct-exit', { cx: dest.x+.5, cy: dest.y+.5, r: .53 }));
+    }
+  }
+  if (data.duct?.length) {
+    const d = 'M' + data.duct.map(center).join('L');
+    out.append(shape('path', 'walk-base', { d }), shape('path', 'duct-course', { d }));
+    for (const point of data.duct) {
+      out.append(shape('circle', 'duct-stop', { cx: point.x+.5, cy: point.y+.5, r: .5 }));
     }
   }
   for (const v of vents) {

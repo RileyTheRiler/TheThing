@@ -24,7 +24,7 @@ function outage({ view, commands, selected, other }: Desk) {
   return '[Z] Find the Generator and check the tank.';
 }
 
-export function bulletin(desk: Desk, revisedEta?: string) {
+export function bulletin(desk: Desk, revisedEta?: string, route?: string) {
   const { view, commands, selected, other } = desk;
   if (view.ended) return { signal: 'Watch closed', orders: 'Review the log or replay this incident.' };
   const can = (key: string) => commands.has(key);
@@ -52,12 +52,14 @@ export function bulletin(desk: Desk, revisedEta?: string) {
   }
   if (can('p')) tasks.push('[P] Repair the radio.');
   if (can('k')) tasks.push('[K] Call rescue (final). Restrain all Things by landing.');
+  if (!tasks.length && route && can('v')) tasks.push(route);
   if (!tasks.length && selected) {
     const choices = selected.restrained
       ? [can('b') && '[B] Test ' + person, can('l') && '[L] Release', question]
       : [can('o') && '[O] Observe ' + person, question, can('b') && '[B] Draw blood'];
     if (choices.some(Boolean)) tasks.push(choices.filter(Boolean).join(' / ') + '.');
   }
+  if (!tasks.length && route) tasks.push(route);
   if (!tasks.length) tasks.push(can('v') ? 'On vent. Choose an exit and jump [V].'
     : '[Z] Check last sightings. Move close to a crew member to investigate.');
   if (revisedEta) tasks.unshift('Rescue ' + revisedEta + '.');
