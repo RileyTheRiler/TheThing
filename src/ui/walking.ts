@@ -30,7 +30,8 @@ export function walkTimer(delay: number, fire: () => void, expire: () => void) {
 // Ignore a consumed key through keyup, never the next fresh press.
 export function bindWalking(pointerReady: () => boolean, active: () => Gesture | undefined,
   start: (gesture: Gesture) => boolean, interrupt: () => void, release: () => void) {
-  type Press = Extract<Gesture, { kind: 'pointer' }>;
+  type Finger = Extract<Gesture, { kind: 'pointer' }>;
+  type Press = Finger | { kind: 'stick'; id: number; button: HTMLButtonElement };
   let press: Press | undefined;
   let delay: number | undefined;
   const consumed = new Set<number>();
@@ -55,6 +56,27 @@ export function bindWalking(pointerReady: () => boolean, active: () => Gesture |
     return e.clientX < r.left || e.clientY < r.top || e.clientX >= r.right || e.clientY >= r.bottom;
   }
 
+  // A press on the centre of the field pad is inert until it has a
+  // deliberate direction. Read the current thumb position, never a queue
+  // of earlier swipes. Returning to centre ends this particular gesture.
+  function steer(e: PointerEvent, p: Press) {
+    const b = p.button.getBoundingClientRect();
+    const x = e.clientX - b.left - b.width/2, y = e.clientY - b.top - b.height/2;
+    const dx = Math.abs(x), dy = Math.abs(y);
+    if (!pointerReady() || p.button.hidden || Math.max(dx,dy) > b.width*2.15) return cancel();
+    if (Math.max(dx,dy) < b.width * (press ? .64 : .34)) {
+      if (!press) release();
+      return;
+    }
+    if (Math.max(dx,dy) < Math.min(dx,dy)*1.12) return;
+    const dir = dx > dy ? (x > 0 ? 'E' : 'W') : (y > 0 ? 'S' : 'N');
+    p.button.dataset.steer = dir;
+    if (p.kind === 'stick') {
+      cancelPress();
+      if (!start({ kind: 'pointer', dir, id: p.id, button: p.button })) delete p.button.dataset.steer;
+    } else p.dir = dir;
+  }
+
   window.addEventListener('pointerdown', e => {
     released = undefined;
     consumed.delete(e.pointerId);
@@ -66,12 +88,16 @@ export function bindWalking(pointerReady: () => boolean, active: () => Gesture |
     }
     const button = e.target;
     if (!e.isPrimary || e.button !== 0 || !(button instanceof HTMLButtonElement)
-      || !button.matches('.directions button:enabled') || !pointerReady()) return;
-    const pending: Press = { kind: 'pointer', id: e.pointerId, button,
+      || !button.matches('.directions button:enabled, #field-stick') || !pointerReady()) return;
+    if (button.hasPointerCapture(e.pointerId) || e.isTrusted) button.setPointerCapture(e.pointerId);
+    if (button.id === 'field-stick') {
+      press = { kind: 'stick', id: e.pointerId, button };
+      return;
+    }
+    const pending: Finger = { kind: 'pointer', id: e.pointerId, button,
       dir: button.dataset.key!.toUpperCase() as Direction };
     press = pending;
-    if (button.hasPointerCapture(e.pointerId) || e.isTrusted) button.setPointerCapture(e.pointerId);
-    delay = walkTimer(holdTime, () => {
+    delay = walkTimer(button.closest('#field-steer') ? strideTime : holdTime, () => {
       if (press !== pending) return;
       cancelPress();
       if (pointerReady() && !button.disabled) start(pending);
@@ -79,7 +105,9 @@ export function bindWalking(pointerReady: () => boolean, active: () => Gesture |
   }, true);
   window.addEventListener('pointermove', e => {
     const p = held();
-    if (p?.id === e.pointerId && outside(e, p.button)) cancel();
+    if (p?.id !== e.pointerId) return;
+    if (p.button.id === 'field-stick') steer(e, p);
+    else if (outside(e, p.button)) cancel();
   }, true);
   window.addEventListener('pointerup', e => {
     const p = held();

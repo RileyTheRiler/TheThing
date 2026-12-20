@@ -29,6 +29,7 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
   const map = document.getElementById('overview')!;
   const fieldScreen = document.getElementById('field-watch')!;
   const mapControl = () => fieldScreen.hidden ? map : document.getElementById('field-menu')!;
+  const stick = document.getElementById('field-stick')!;
   const deck = document.getElementById('deck')!;
   const grid = document.getElementById('grid')!;
   const main = document.querySelector('main')!;
@@ -42,6 +43,7 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
   function display() {
     const { view, route, following } = read();
     const active = run && !starting;
+    if (!active && stick.dataset.steer) delete stick.dataset.steer;
     const visible = following && enabled.checked && !view.ended;
     const next = route?.next;
     const warning = next && !next.unlock && threshold(view, next.dir, pauseDoors.checked);
@@ -103,6 +105,12 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
     const { view, route, available } = read();
     const dir = run.kind === 'route' ? route?.next?.dir : run.dir;
     if (!dir) return stop();
+    // A thumb can turn after the previous stride checked its forward
+    // path. Re-read the new threshold before committing that step.
+    if (run.kind === 'pointer' && run.button === stick) {
+      const warning = threshold(view, dir, pauseDoors.checked);
+      if (warning) return stop(arrows[dir] + ' ' + warning + ' · Tap an arrow to cross.');
+    }
     const block = stepBlocker(view.doors, view.player.pos, dir);
     if (block) return stop(obstacles[block]);
     const offered = available.find(({ action }) => action.type === 'MOVE' && action.dir === dir);
@@ -110,7 +118,7 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
 
     // A quick key tap is the usual immediate step. Show the Stop button
     // only once the player keeps holding through the initial delay.
-    starting = first && run.kind === 'key';
+    starting = first && run.kind === 'key' && fieldScreen.hidden;
     reason = '';
     report = false;
     display();

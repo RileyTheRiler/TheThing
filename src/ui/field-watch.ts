@@ -31,6 +31,7 @@ export function createFieldWatch(controls: FieldControls) {
   const change = button('field-switch');
   const walk = check('walking');
   const menu = button('field-menu');
+  const stick = button('field-stick');
   const active = () => !root.hidden;
   let previous: boolean | undefined;
   let last: Caption | undefined;
@@ -81,6 +82,7 @@ export function createFieldWatch(controls: FieldControls) {
     alert.hidden = view.ended || !urgent || inspecting;
     write(alert, urgent ? urgent + ' · ' + view.localTemp + '°C' : '');
     back.hidden = !inspecting;
+    stick.hidden = !data.walking || inspecting || view.ended;
     label(act, view.ended ? 'Watch report' : danger ? 'Face danger' : view.bloodTest.targetId ? 'Check wire'
       : near.length === 1 ? 'Talk to ' + near[0]!.name : near.length ? 'Talk' : 'Crew');
     label(look, view.ended ? 'Timeline' : 'Look around');
@@ -116,6 +118,11 @@ export function createFieldWatch(controls: FieldControls) {
     if (near.length === 1) return people.talk(near[0]!.id);
     people.crew(!near.length);
   }
+  stick.onclick = () => sheet.show({ kind: 'movement', title: 'Drag to steer',
+    message: 'Hold the centre and slide toward an arrow to walk. Slide around the pad to turn. Lift to stop.',
+    tip: 'Tap an arrow for a single step, or tap lit floor to walk there. A new sighting or alert stops the walk.',
+    choices: [link('map', 'Back to map', sheet.close, undefined, 'primary'), link('go', 'Choose a room', routes.travel)],
+  });
   act.onclick = nearby;
   look.onclick = () => read().view.ended ? button('ledger').click() : routes.here();
   go.onclick = () => read().view.ended ? button('replay').click() : routes.travel();

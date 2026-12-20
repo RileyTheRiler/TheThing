@@ -69,7 +69,7 @@ export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => v
       choices: [
         link('walk', 'Movement', () => show({ kind: 'guide', tag: 'Field guide', title: 'Getting around', back: basics,
           message: read().walking
-            ? 'Tap lit floor or hold an arrow. Choose Go to for longer walks. Sightings and alerts interrupt the walk. Tap anywhere to stop.'
+            ? 'Drag the centre of the pad, hold an arrow, or tap lit floor. Choose Go to for longer walks. Sightings and alerts interrupt the walk. Tap anywhere to stop.'
             : 'Tap an arrow to take a step. Turn on Continuous walk in Station to walk to a destination.',
           tip: 'An unlocked door can swing shut behind you. You can choose to stop at every closed door in Station.',
           choices: [link('station', 'Station', station)] })),

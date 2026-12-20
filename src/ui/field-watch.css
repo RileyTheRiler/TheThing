@@ -553,3 +553,40 @@ body.in-field main { display: none !important }
 @media (forced-colors: active) {
   #field-stage > #field-air { display: none }
 }
+
+/* The centre grip and four native arrows share one pad. */
+#field-steer { position: relative }
+#field-steer #field-stick {
+  position: absolute;
+  z-index: 1;
+  left: calc(var(--unit) + 2px);
+  top: calc(var(--unit) + 2px);
+  width: var(--unit);
+  height: var(--unit);
+  border-radius: 50%;
+  border-color: var(--key);
+  background: #030b0f;
+  touch-action: none;
+  cursor: grab;
+}
+#field-steer #field-stick::before {
+  width: 66%;
+  height: 66%;
+  border-radius: inherit;
+  border: 1px solid var(--ink);
+  box-shadow: inset 0 2px 3px #def3, 0 3px 4px #000b;
+  background: radial-gradient(circle closest-side, var(--ink) 0 15%, var(--panel) 19% 73%, var(--key) 79%);
+  transform: translate(var(--dx, 0), var(--dy, 0));
+}
+#field-steer #field-stick:active { cursor: grabbing }
+#field-stick[data-steer=N] { --dy: -32% }
+#field-stick[data-steer=E] { --dx: 32% }
+#field-stick[data-steer=S] { --dy: 32% }
+#field-stick[data-steer=W] { --dx: -32% }
+#field-stick[data-steer=N] ~ .directions [data-key=n],
+#field-stick[data-steer=S] ~ .directions [data-key=s],
+#field-stick[data-steer=E] ~ .directions [data-key=e],
+#field-stick[data-steer=W] ~ .directions [data-key=w] {
+  background: var(--ink);
+  color: var(--bg);
+}
