@@ -1,0 +1,94 @@
+import type { PlayerAction } from '../sim/environment';
+import type { PlayerView } from '../sim/perception';
+import type { CrewId } from '../sim/types';
+import { chapter, contact, introText, persons, type FieldReading } from './field-data';
+import { visibleThreat, type Accent } from './pursuit';
+import { contactChange, pad, sectorName, type Entry } from './watch';
+import { arrows } from './field';
+
+export type Pace = { moving: boolean; reason: string; recorded: boolean; warning?: string };
+export type Caption = {
+  source: string;
+  text: string;
+  kind: 'guide' | 'talk' | 'fight' | 'wire' | 'travel' | 'here' | 'record' | 'station' | 'finish' | 'lab' | 'trace';
+  face?: CrewId;
+};
+
+const headlines: Record<Accent, string> = {
+  danger: 'Danger', alarm: 'Alert', dark: 'Power lost', power: 'Power restored',
+  evidence: 'Evidence', conflict: 'New lead', sample: 'Sample taken', ready: 'Wire ready',
+  clear: 'Negative test', radio: 'Rescue', loss: 'Watch closed', return: 'Watch closed',
+};
+
+function event(data: FieldReading, entry: Entry, cue?: Accent): Caption {
+  const who = contact(data.view, entry.subjectId);
+  const subject = who && !who.isPlayer ? who : undefined;
+  const source = entry.partnerId ? 'Overheard' : cue ? headlines[cue] :
+    entry.type === 'DOOR' ? 'Door' : entry.category;
+  const reply = entry.type === 'INTERROGATE' && subject;
+  return { source: reply ? reply.name : source,
+    text: reply ? entry.message.replace(reply.name + ': ', '') : entry.message,
+    face: subject?.id, kind: 'record' };
+}
+
+// One headline from the latest public changes. Full concurrent reports
+// live in Timeline and are never inferred from where people used to be.
+export function heard(data: FieldReading, before: PlayerView, action: PlayerAction, cue?: Accent): Caption | undefined {
+  const { view, recent } = data;
+  if (view.ended) return;
+  const list = recent.filter(e => e.turn === view.turn);
+  const fresh = view.crew.find(m => contactChange(before, m));
+  const alert = list.find(e => e.type === 'ATTACK' || e.type === 'ASSIMILATION')
+    ?? list.find(e => e.category === 'Alerts');
+  const priority = alert ?? list.find(e => e.type === 'BLOOD_TEST_RESULT')
+    ?? list.find(e => e.type === 'CONTRADICTION' || e.type === 'TELL')
+    ?? list.find(e => e.partnerId || e.type === 'EVIDENCE_FOUND')
+    ?? list.find(e => e.category === 'Evidence');
+  if (priority) return event(data, priority, cue);
+  if (view.powerOn !== before.powerOn) return {
+    source: 'Station', text: view.powerOn ? 'Power restored.' : 'The power is out. Check the station readings.', kind: 'station',
+  };
+  if (view.player.hp !== before.player.hp) return { source: 'Health', kind: 'station',
+    text: 'HP ' + before.player.hp + ' → ' + view.player.hp + '. Check station readings.' };
+  if (fresh) return {
+    source: fresh.name, face: fresh.id, kind: 'talk',
+    text: fresh.inReach ? 'Close enough to talk.' : 'In sight. Move closer to talk.',
+  };
+  if (action.type !== 'MOVE') {
+    const report = list.find(e => e.event) ?? list[0];
+    if (report) return event(data, report, cue);
+  }
+  if (action.type === 'WAIT') return { source: 'On watch', text: 'You waited. No new reports.', kind: 'record' };
+}
+
+export function caption(data: FieldReading, pace: Pace, last?: Caption): Caption {
+  const { view, walk } = data;
+  const threat = visibleThreat(view);
+  if (view.ended) return { source: 'Watch closed', text: 'Review the incident or start another watch.', kind: 'finish' };
+  if (data.inspecting) return { source: 'Map reference', text: 'Back to me returns the map to your position.', kind: 'travel' };
+  if (pace.moving) return { source: walk?.name ?? sectorName(view.player.pos), kind: 'travel',
+    text: walk ? walk.distance + ' remaining. Tap to stop.' : 'Release to stop walking.' };
+  if (last) return last;
+  if (threat) return { source: 'Danger', text: threat.name + ' is exposed.', face: threat.id, kind: 'fight' };
+  if (view.bloodTest.targetId) return { source: 'Sample', text: 'Check the wire before you move away.',
+    kind: 'wire', face: view.bloodTest.targetId };
+  if (pace.reason && pace.recorded) return { source: 'T' + pad(view.turn) + ' · Walk paused',
+    text: pace.reason, kind: 'record' };
+  if (walk?.duct?.exit) return { source: walk.name, text: 'At the vent. Look around to pick an exit.', kind: 'here' };
+  if (walk?.next?.unlock) return { source: walk.name, text: 'Locked door. Look around to unlock it.', kind: 'here' };
+  if (pace.reason || pace.warning) return { source: walk?.name ?? 'Paused',
+    text: pace.reason || pace.warning!, kind: 'here' };
+  if (walk?.arrived) return { source: 'Arrived', text: 'You reached ' + walk.name + '. Look around.', kind: 'here' };
+  if (walk?.next) return { source: walk.name, text: arrows[walk.next.dir] + '  ' + walk.distance +
+    (data.walking ? ' · Choose Walk to continue.' : ' · Follow the arrow.'), kind: 'travel' };
+  if (!view.powerOn || view.hypothermia.active) return { source: 'Station', text: 'Check the temperature and power.', kind: 'station' };
+  const near = persons(data)[0];
+  const first = chapter(data) === 0;
+  if (first && !data.questioned && near) return { source: near.name, face: near.id,
+    text: data.observed ? 'Ask where they were last shift.' : 'Tap ' + near.name + ' or choose Talk to start.', kind: 'talk' };
+  if (!view.turn && !first) return { source: 'On watch', text: introText(data), kind: 'guide' };
+  if (first && data.questioned && view.player.room === 'rec_room') return {
+    source: 'Next stop', text: 'Try the Lab. Listen for crew checking in with each other.', kind: 'lab' };
+  if (near) return { source: near.name, face: near.id, text: 'Close enough to talk or test a sample.', kind: 'talk' };
+  return { source: 'Explore', text: data.walking ? 'Hold an arrow or choose a room in Go to.' : 'Use the arrows to walk.', kind: 'travel' };
+}

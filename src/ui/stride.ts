@@ -27,9 +27,12 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
   const button = document.querySelector<HTMLButtonElement>('#walk')!;
   const caption = document.getElementById('walk-notice')!;
   const map = document.getElementById('overview')!;
+  const fieldScreen = document.getElementById('field-watch')!;
+  const mapControl = () => fieldScreen.hidden ? map : document.getElementById('field-menu')!;
   const deck = document.getElementById('deck')!;
   const grid = document.getElementById('grid')!;
   const main = document.querySelector('main')!;
+  let tell: ((pace: { moving: boolean; reason: string; recorded: boolean; warning?: string }) => void) | undefined;
   let run: Gesture | undefined;
   let timer: number | undefined;
   let reason = '';
@@ -44,7 +47,7 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
     const warning = next && !next.unlock && threshold(view, next.dir, pauseDoors.checked);
     const hide = !visible || (!active && !next);
     if (hide && document.activeElement === button) {
-      map.focus({ preventScroll: true });
+      mapControl().focus({ preventScroll: true });
     }
     button.hidden = hide;
     button.disabled = !active && !!next?.unlock;
@@ -68,8 +71,10 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
       }
     } else if (caption.textContent !== line || caption.childElementCount) caption.textContent = line;
     document.body.classList.toggle('walking', !!active);
-    if (active) main.setAttribute('aria-busy', 'true');
-    else main.removeAttribute('aria-busy');
+    const screen = fieldScreen.hidden ? main : fieldScreen;
+    if (active) screen.setAttribute('aria-busy', 'true');
+    else screen.removeAttribute('aria-busy');
+    tell?.({ moving: !!active, reason: visible ? reason : '', recorded: report, warning: visible && warning || undefined });
   }
 
   function stop(message = '', recorded = false) {
@@ -82,7 +87,7 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
   function ready() {
     const { view, following } = read();
     return enabled.checked && following && !view.ended && !document.hidden &&
-      !document.querySelector('dialog[open]') && !!map.getClientRects().length;
+      !document.querySelector('dialog[open]') && !!mapControl().getClientRects().length;
   }
 
   function mapVisible() {
@@ -129,7 +134,7 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
     if (!ready() || run) return false;
     // A keyboard shortcut can start below the map. Bring it back once,
     // then let a deliberate scroll away interrupt the next step.
-    if (gesture.kind !== 'pointer' && (!mapVisible() || map.getBoundingClientRect().top < 0)) {
+    if (fieldScreen.hidden && gesture.kind !== 'pointer' && (!mapVisible() || map.getBoundingClientRect().top < 0)) {
       map.closest('h2')!.scrollIntoView({ block: 'start' });
     }
     run = gesture;
@@ -154,6 +159,7 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
   pauseDoors.addEventListener('change', reset);
   return {
     display, reset,
+    listen(fn: NonNullable<typeof tell>) { tell = fn; },
     hold: input.hold,
     get enabled() { return enabled.checked; },
     set enabled(on: boolean) {

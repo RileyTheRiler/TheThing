@@ -1,0 +1,442 @@
+/* Field view keeps the station at its natural aspect. Menus borrow the
+   terminal phosphor for labels, reserving clear glass for conversation. */
+body.in-field { overflow: hidden; background: #02080a }
+body.in-field main { display: none !important }
+#field-watch[hidden], #field-sheet:not([open]) { display: none }
+#field-switch { min-height: 44px }
+#field-watch, #field-sheet {
+  --glass: color-mix(in srgb, var(--bg) 70%, #08172b);
+  --panel: color-mix(in srgb, var(--fill) 53%, #101f2a);
+  --key: color-mix(in srgb, var(--ink) 29%, #162536);
+  --paper: color-mix(in srgb, var(--bright) 20%, #fafbff);
+  --small: color-mix(in srgb, var(--ink) 30%, #b4c3cd);
+  --flash: #ffb687;
+  color: var(--paper);
+  background: var(--glass);
+  font: 16px/1.35 Consolas, "Courier New", monospace;
+  text-shadow: none;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+#field-watch {
+  --unit: clamp(44px, min(13.45vw, 6.35dvh), 58px);
+  --gutter: clamp(8px, 2.8vw, 24px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(100%, 1540px);
+  height: 100vh;
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  margin: auto;
+  isolation: isolate;
+}
+:is(#field-watch, #field-sheet) button {
+  min-height: 44px;
+  min-width: 44px;
+  font: inherit;
+  font-weight: bold;
+  line-height: 1.17;
+  text-align: left;
+  text-shadow: none;
+  text-transform: none;
+  padding: 8px 12px;
+  border: 1px solid var(--key);
+  border-radius: 4px;
+  background: linear-gradient(170deg, var(--panel), var(--glass) 160%);
+  color: var(--paper);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#field-watch svg {
+  flex: 0 0 22px;
+  width: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#field-hud {
+  display: flex;
+  align-items: center;
+  font-weight: bold;
+  gap: var(--gutter);
+  padding: 3px var(--gutter);
+  border-bottom: 1px solid var(--key);
+}
+#field-hud button {
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: .55em;
+}
+#field-hud #field-menu { justify-content: center }
+#field-menu::after { content: 'Menu' }
+#field-zone span { color: var(--paper) }
+#field-life { margin-left: auto; font-size: 13px; white-space: nowrap; letter-spacing: .03em }
+#field-life b {
+  display: block;
+  background: linear-gradient(90deg, var(--ink) var(--health), var(--key) var(--health));
+  width: clamp(76px, 20vw, 122px);
+  height: 7px;
+  margin-top: 2px;
+  mask: repeating-linear-gradient(90deg, black 0 calc(100% / var(--hearts) - 2px), transparent 0 calc(100% / var(--hearts)));
+}
+#field-stage {
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+  background: #030b11;
+  overflow: hidden;
+}
+#field-stage .map {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  container-type: size;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+#field-stage :is(.deck-head,.legend,.scan,#plan-inset), #field-stage .explore #grid { display: none !important }
+#field-stage #deck {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  max-width: none;
+  aspect-ratio: auto;
+  margin: 0;
+  touch-action: manipulation;
+}
+#field-stage #grid {
+  width: min(96cqw,96cqh);
+  height: auto;
+  max-width: none;
+  aspect-ratio: 1;
+  margin: 0;
+}
+#field-stage > button {
+  position: absolute;
+  inset: 8px auto auto 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  color: var(--flash);
+  padding-block: 4px;
+  font-size: 14px;
+  text-align: center;
+  width: max-content;
+  max-width: 96%;
+  border-color: currentColor;
+  background: #170f0af5;
+  box-shadow: 0 3px 12px #02050899;
+}
+#field-stage > #field-return { color: var(--ink); background: var(--glass) }
+#field-board {
+  background: var(--glass);
+  border-top: 2px solid var(--key);
+  padding: var(--gutter);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--gutter);
+}
+#field-board #field-line {
+  color: var(--paper);
+  font-size: clamp(14px, 3.9vw, 18px);
+  font-weight: normal;
+  line-height: 1.27;
+  display: flex;
+  align-items: center;
+  gap: .65em;
+  padding: 6px 8px;
+  height: clamp(86px, 12.5dvh, 118px);
+  background: linear-gradient(115deg, var(--panel), transparent 90%);
+  border: 1px solid var(--key);
+  border-left: 3px solid var(--ink);
+}
+#field-face { flex: 0 0 clamp(56px, 15vw, 84px); aspect-ratio: 1; border: 1px solid var(--key) }
+#field-copy { min-width: 0; flex: 1 }
+#field-source {
+  display: block;
+  font-size: .83em;
+  color: var(--ink);
+  letter-spacing: .085em;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+#field-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
+.field-mark { color: var(--ink); font-size: 1.2em }
+#field-input { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: var(--gutter) }
+#field-steer .directions {
+  touch-action: none;
+  display: grid;
+  grid-template: repeat(3, var(--unit)) / repeat(3, var(--unit));
+  gap: 2px;
+}
+#field-steer button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-size: 0;
+  padding: 0;
+  color: var(--ink);
+  touch-action: none;
+}
+#field-steer button::before {
+  content: "";
+  display: block;
+  border: solid currentColor;
+  border-width: 3px 3px 0 0;
+  width: 11px;
+  height: 11px;
+  transform: rotate(var(--angle));
+}
+#field-steer button:disabled { color: var(--small); opacity: .46; border-color: var(--key) }
+#field-steer kbd { display: none }
+#field-steer [data-key=n] { grid-area: 1 / 2; --angle: -45deg; padding-top: 5px }
+#field-steer [data-key=w] { grid-area: 2 / 1; --angle: -135deg; padding-left: 5px }
+#field-steer [data-key=e] { grid-area: 2 / 3; --angle: 45deg; padding-right: 5px }
+#field-steer [data-key=s] { grid-area: 3 / 2; --angle: 135deg; padding-bottom: 5px }
+#field-steer .directions::before {
+  grid-area: 2 / 2;
+  content: "";
+  border: 1px solid var(--key);
+  background: radial-gradient(circle closest-side, var(--key) 0 21%, transparent 25%) var(--panel);
+}
+#field-keys {
+  display: grid;
+  grid-template-rows: repeat(3, max(44px, var(--unit) - 2px));
+  gap: 5px;
+  font-size: clamp(14px, 3.9vw, 18px);
+}
+#field-keys button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: .65em;
+  padding: 2px clamp(8px,2.4vw,16px);
+  box-shadow: 0 2px 0 #02090a;
+}
+#field-keys #field-act, #field-keys #walk:enabled,
+#sheet-options [data-tone=primary] {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--bright);
+}
+#field-keys:has(#walk:not([hidden])) #field-go { display: none }
+#field-keys #walk { justify-content: center }
+#field-keys #walk[data-left]::after { content: attr(data-left); font-size: .84em; font-weight: normal }
+#field-keys #walk:disabled { opacity: .7 }
+.walking #field-keys #walk:enabled, .danger #field-keys #field-act {
+  background: var(--flash);
+  color: #27100a;
+  border-color: #ffe0bc;
+}
+#field-watch.danger { --ink: #ffac89; --key: #925144; --panel: #361d1e }
+#field-watch.danger #field-stage { box-shadow: 0 0 0 2px var(--flash) }
+
+/* One sheet at a time. Back stays put while a long crew roster scrolls. */
+#field-sheet {
+  --pad: clamp(12px, 3.8vw, 22px);
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  inset: auto 0 max(12px,env(safe-area-inset-bottom));
+  width: min(96%, 534px);
+  max-width: none;
+  padding: 0;
+  max-height: calc(100dvh - 26px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  border: 1px solid var(--key);
+  border-top: 3px solid var(--ink);
+  border-radius: 5px;
+  box-shadow: 0 15px 70px #000b, 0 2px 6px #020508a8;
+  overflow: hidden;
+}
+#field-sheet::backdrop { background: linear-gradient(#02090c40, #02080dae 90%) }
+#field-sheet.urgent {
+  --ink: #ffbe98;
+  --panel: #391e19;
+  --glass: #160e0f;
+  --key: #8d5342;
+  --small: #e6bca9;
+}
+#field-sheet.urgent::backdrop { background: linear-gradient(160deg,#2c030323,#180501bc) }
+#sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  color: var(--ink);
+  gap: 8px;
+  padding: 4px 8px 4px var(--pad);
+  border-bottom: 1px solid var(--key);
+}
+#sheet-tag {
+  letter-spacing: .14em;
+  font-size: .79em;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+#sheet-head #sheet-back { flex: none; font-size: .93em; color: var(--ink); background: transparent }
+#sheet-scroll { padding: var(--pad); overflow: auto; overscroll-behavior: contain; scrollbar-color: var(--dim) transparent }
+#sheet-lead { display: flex; align-items: center; gap: var(--pad) }
+#sheet-photo {
+  flex: 0 0 clamp(70px, 23vw, 112px);
+  aspect-ratio: 1;
+  border: 1px solid var(--key);
+  box-shadow: 0 3px 4px #0005;
+}
+#sheet-title {
+  color: var(--paper);
+  background: transparent;
+  padding: 0;
+  border: 0;
+  font-size: clamp(23px,6.6vw,32px);
+  letter-spacing: -.035em;
+  text-transform: none;
+  line-height: 1.08;
+}
+#field-sheet p { margin: 0; white-space: pre-line }
+#sheet-scroll #sheet-message:not(:empty) { margin-top: 16px; font-size: 1.03em; text-wrap: pretty; line-height: 1.45 }
+#sheet-scroll #sheet-sub:not(:empty) { margin-top: 5px; font-size: .92em; color: var(--ink) }
+#sheet-scroll #sheet-tip:not(:empty) { margin-top: 14px; font-size: .86em; color: var(--small); text-wrap: pretty }
+#sheet-extra:not(:empty) { margin-top: 14px }
+#sheet-extra meter { width: 100%; height: 20px; display: block }
+#sheet-extra dl { grid-template-columns: auto 1fr; gap: 6px 12px }
+#sheet-extra dt { text-transform: capitalize }
+#sheet-extra dd { margin: 0 }
+.field-volume { display: block }
+.field-volume input { display: block; width: 100%; min-height: 44px; margin: 0; accent-color: var(--ink); cursor: pointer }
+#sheet-options:not(:empty) {
+  display: grid;
+  gap: 7px;
+  margin-top: 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+#sheet-options button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 50px;
+  padding: 9px 10px;
+}
+#sheet-options .photo { width: 36px; aspect-ratio: 1; flex: none }
+#sheet-options small { display: block; font-size: .83em; font-weight: 400; margin-top: .2em; color: var(--small) }
+#sheet-options [data-tone=primary] small { color: inherit }
+#sheet-options [data-tone=risk] { border-color: #b56952; background: #441c13; color: #ffcfad }
+#sheet-options button:last-child:nth-child(odd),
+#field-sheet:is([data-page=intro],[data-page=confirm],[data-page=destination],[data-page=cases],[data-page=fight],[data-page=wire],[data-page=closing]) #sheet-options button:first-child,
+#sheet-options [data-pick=compare] { grid-column: 1 / -1 }
+#sheet-options button:first-child[data-pick=compare] ~ button:last-child:nth-child(odd),
+#field-sheet:is([data-page=confirm],[data-page=destination],[data-page=cases],[data-page=fight],[data-page=wire],[data-page=closing]) #sheet-options button:not(:first-child):last-child:nth-child(odd) { grid-column: auto }
+#field-sheet:is([data-page=intro],[data-page=cases],[data-page=confirm]) #sheet-options { grid-template-columns: 1fr }
+#field-sheet[data-page=intro] {
+  --pad: clamp(18px, 5vw, 36px);
+  border-top-color: var(--flash);
+  background: linear-gradient(155deg, var(--panel), var(--glass) 68%);
+  inset: 0;
+  margin: auto;
+  width: min(91%, 490px);
+}
+#field-sheet[data-page=intro]::backdrop { background: radial-gradient(ellipse at 50% 24%, #02080a4a 10%, #02080adc 88%) }
+#field-sheet[data-page=intro] #sheet-head { border: 0; padding-block: 22px 0; color: var(--flash) }
+#field-sheet[data-page=intro] #sheet-title { font-size: clamp(30px,8.85vw,51px); text-transform: uppercase; letter-spacing: -.045em }
+#field-sheet[data-page=intro] #sheet-sub { letter-spacing: .2em; text-transform: uppercase; font-weight: bold; margin-top: 10px }
+#field-sheet[data-page=intro] #sheet-options button { justify-content: center; text-align: center }
+#field-sheet[data-page=intro] #sheet-options { margin-top: 24px }
+#field-sheet[data-page=intro] #sheet-tip { text-align: center }
+#field-watch button:focus-visible, #field-sheet button:focus-visible, #field-sheet input:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  :is(#field-watch, #field-sheet) button:enabled:hover {
+    outline: 2px solid var(--ink);
+    outline-offset: -2px;
+    filter: brightness(1.16);
+  }
+}
+:is(#field-watch, #field-sheet) button:enabled:active { filter: brightness(1.32); outline: 2px solid var(--bright); outline-offset: -2px }
+@media (min-width: 700px) {
+  #field-hud { padding-block: 6px; font-size: 18px }
+  #field-life { display: flex; flex-direction: row-reverse; gap: 12px; align-items: center; font-size: 16px }
+  #field-board { grid-template-columns: minmax(0,1.3fr) minmax(360px,1fr); padding: 14px var(--gutter) }
+  #field-board #field-line { height: min(130px, 100%); padding-inline: 14px; font-size: 17px }
+  #field-sheet:not([data-page=intro]) { bottom: max(4dvh, 20px) }
+  #sheet-options button { min-height: 52px }
+}
+@media (min-width: 1000px) {
+  #field-watch { --unit: 50px }
+  #field-board { gap: clamp(24px, 5vw, 82px); padding: 14px 5% }
+  #field-board #field-line { padding-inline: 16px; font-size: 19px }
+  #field-keys { font-size: 18px }
+  #field-input { grid-template-columns: auto minmax(210px, 1fr) }
+  #field-zone span { text-transform: uppercase; letter-spacing: .1em }
+}
+@media (max-width: 475px) {
+  #field-menu::after { display: none }
+  #field-hud { gap: 8px; padding-block: 2px }
+  #field-zone span { font-size: 15px }
+  #field-keys button { gap: 7px; padding-inline: 8px }
+  #field-keys svg { width: 18px; flex-basis: 18px }
+  #sheet-options button { font-size: 15px; padding: 8px }
+}
+@media (max-width: 359px), (max-height: 480px) {
+  #field-watch { --unit: 44px; --gutter: 7px }
+  #field-watch #field-board #field-line { height: 81px; font-size: 14px; padding: 4px 7px; gap: 7px }
+  #field-face { flex-basis: 52px }
+  #field-keys { font-size: 14px }
+  #field-keys svg, #field-menu::after { display: none }
+  #field-sheet { font-size: 15px }
+  #sheet-options button { padding: 6px; font-size: 14px; gap: 5px }
+  #sheet-options .photo { width: 28px }
+}
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 552px) {
+  #field-watch {
+    --unit: 44px;
+    --gutter: 6px;
+    grid-template-columns: minmax(0,1fr) clamp(284px, 39%, 355px);
+    grid-template-rows: auto minmax(0,1fr);
+  }
+  #field-hud { grid-column: 1 / -1; padding-block: 0; font-size: 15px }
+  #field-menu::after { display: block }
+  #field-life { font-size: 14px }
+  #field-board {
+    grid-template-columns: minmax(0,1fr);
+    gap: 10px;
+    padding: var(--gutter);
+    align-content: center;
+    border: 0;
+    border-left: 1px solid var(--key);
+  }
+  #field-input { gap: 7px }
+  #field-keys button { padding-inline: 5px }
+  #field-sheet:not([data-page=intro]) { bottom: max(10px,env(safe-area-inset-bottom)) }
+  #field-sheet[data-page=intro] #sheet-head { padding-top: 10px }
+  #field-sheet[data-page=intro] #sheet-scroll { padding-block: 12px }
+  #field-sheet[data-page=intro] #sheet-title { font-size: 32px }
+  #field-sheet[data-page=intro] #sheet-message, #field-sheet[data-page=intro] #sheet-options { margin-top: 12px }
+  #field-sheet[data-page=intro] #sheet-options { grid-template-columns: 1fr 1fr }
+  #field-sheet[data-page=intro] #sheet-options button:first-child { grid-column: auto }
+}
+@media (forced-colors: active) {
+  #field-hud, #field-stage, #field-board { border-color: CanvasText }
+  #field-watch svg { stroke: ButtonText }
+  #field-life b, .field-mark { display: none }
+  #field-steer button::before { border-color: ButtonText }
+  #field-steer button:disabled::before { border-color: GrayText }
+  #field-watch button:focus-visible, #field-sheet button:focus-visible { outline-color: Highlight }
+}

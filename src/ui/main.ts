@@ -19,6 +19,8 @@ import { createExchange } from './exchange';
 import { createPlan } from './plan';
 import { chart, createNavigator, type Walk, type Goal } from './navigation';
 import { createStride } from './stride';
+import { createFieldWatch } from './field-watch';
+import { stations } from './field-data';
 import { createDeck } from './deck';
 import { createDisplay } from './display';
 import { bindGameKeys, gameKeys, guardCommandPress, keyHints } from './keys';
@@ -26,7 +28,7 @@ import { createSurvey } from './survey';
 import { portrait } from './cast';
 import { station } from './station';
 import { projectField } from './traces';
-import { arrows as trackArrows, createFieldControls, createSchematic, type MapReference } from './field';
+import { arrows as trackArrows, createFieldControls, createSchematic, routeTo, type MapReference } from './field';
 import { createMixer } from './mixer';
 import { sampleChange, type SampleChange } from './sample';
 import { createInstrument } from './instrument';
@@ -66,7 +68,10 @@ const log = byId('log');
 const form = document.querySelector('form')!;
 const buttons = new Map<string, HTMLButtonElement>();
 const grid = byId('grid');
-let watch = start(1982);
+const fieldStart = location.hash === '#field' ||
+  (location.hash !== '#terminal' && document.documentElement.dataset.start === 'field');
+const first = stations[0];
+let watch = fieldStart ? start(first.id, first.preset, first.mode) : start(1982);
 let { view } = watch;
 const sector = byId('sector') as HTMLSelectElement;
 const filter = byId('filter') as HTMLSelectElement;
@@ -102,7 +107,9 @@ const flag = input('flag');
 const pick = byId('pick') as HTMLButtonElement;
 const display = createDisplay(() => deck.select(target.value));
 const deck = createDeck(byId('deck') as HTMLCanvasElement, byId('display'), {
-  display, open: openFile, move: key => buttons.get(key)?.click(), bump: blocked, inspect: pos => survey.show(pos),
+  display, open: id => fieldWatch.active ? fieldWatch.pick(id) : openFile(id),
+  direct: () => fieldWatch.direct, go: pos => setRoute({ pos, label: 'Floor' }, true),
+  move: key => buttons.get(key)?.click(), bump: blocked, inspect: pos => survey.show(pos),
 });
 const trace = byId('trace');
 const locate = byId('locate') as HTMLButtonElement;
@@ -242,6 +249,7 @@ for (const room of ROOMS) {
 }
 
 function focusMap(control = follow) {
+  if (fieldWatch.active) return byId(follow.hidden ? 'field-act' : 'field-return').focus({ preventScroll: true });
   control.focus({ preventScroll: true });
   // In the short CRT layout the map section uses display:contents and
   // has no scroll box. Follow the visible title and chart in either mode.
@@ -258,6 +266,7 @@ let stayedAtGrate = false;
 const navigation = createNavigator(setRoute, selectExit);
 guardCommandPress(byId('vent-pick'), () => walk);
 function setRoute(goal?: Goal, depart = false) {
+  fieldWatch.reset();
   stride.reset();
   exchange.clear();
   if (document.body.dataset.view) views[0]!.click();
@@ -330,10 +339,25 @@ follow.onclick = () => {
 sector.add(new Option('Follow @', ''), 0);
 sector.selectedIndex = 0;
 sector.onchange = inspect;
+let gridPress: typeof view | undefined;
+grid.onpointerdown = event => { gridPress = event.isPrimary && event.button === 0 ? view : undefined; };
+grid.onpointercancel = () => { gridPress = undefined; };
 grid.onclick = event => {
   const item = cells.find(({ cell }) => cell === event.target);
   if (!item) return;
   if (event.shiftKey) return survey.show(item.pos);
+  if (fieldWatch.active) {
+    if (gridPress !== view) return;
+    gridPress = undefined;
+    const pos = item.pos;
+    const actor = view.crew.find(m => m.inSight && m.pos && tileIndex(m.pos) === tileIndex(pos));
+    if (actor) return fieldWatch.pick(actor.id);
+    if (!fieldWatch.direct) return survey.show(pos);
+    const route = routeTo(projectField(watch.environment, view), view.player.pos, pos);
+    if (route?.dir) return setRoute({ pos, label: 'Floor' }, true);
+    if (route?.reason) blocked(route.reason);
+    return;
+  }
   reference = undefined;
   sector.value = getRoomIdAt(item.pos) ?? '';
   inspect();
@@ -590,8 +614,10 @@ function render(change?: SampleChange) {
   options(destination, exits, 'Off vent');
   if (controls.disabled !== view.ended) {
     controls.disabled = view.ended;
-    show('jump-controls', view.ended ? 'Skip to incident report' : 'Skip to turn controls');
-    byId('jump-controls').setAttribute('href', view.ended ? '#review' : '#controls');
+    if (!fieldWatch.active) {
+      show('jump-controls', view.ended ? 'Skip to incident report' : 'Skip to turn controls');
+      byId('jump-controls').setAttribute('href', view.ended ? '#review' : '#controls');
+    }
   }
   guideAction();
   inspect();
@@ -761,6 +787,7 @@ function transmission(message?: string) {
 function blocked(reason: string) {
   stride.reset();
   mixer.bump();
+  fieldWatch.blocked(reason);
   // A bump is not a new transmission. Hold the first receipt through
   // repeated blocked steps, including its acknowledgement state.
   if (recall.hidden) {
@@ -780,7 +807,7 @@ function blocked(reason: string) {
 
 // Disabled controls cannot dispatch a click. A direct press can still
 // explain the public step blocker on devices without hover or a keyboard.
-controls.addEventListener('pointerdown', event => {
+controls.querySelector('.directions')!.addEventListener('pointerdown', event => {
   const button = event.target;
   if (!view.ended && button instanceof HTMLButtonElement && button.disabled && button.title
       && button.closest('.directions')) blocked(button.title);
@@ -841,9 +868,10 @@ function dispatch(action: PlayerAction, label?: string, walking = false) {
   ack.hidden = view.ended || !priority || priority.category === 'Station';
   ack.disabled = false;
   ack.textContent = 'Ack';
-  mixer.turn(before, recent, action.type, view, sample);
+  const cue = mixer.turn(before, recent, action.type, view, sample);
   if (view.ended) incident();
-  else if (keyboard && (document.activeElement === document.body ||
+  if (fieldWatch.active) return fieldWatch.after(before, action, sample, cue);
+  if (!view.ended && keyboard && (document.activeElement === document.body ||
     (document.activeElement === focused && (focused.disabled || !focused.getClientRects().length)))) {
     // The command was spent or replaced. Leave the reader at its reply,
     // never on a different turn command that Enter might then dispatch.
@@ -907,6 +935,11 @@ document.addEventListener('keydown', event => {
     if (event.key === 'Escape') event.target.blur();
     return;
   }
+  if (fieldWatch.active && ['m', 'escape'].includes(event.key.toLowerCase())) {
+    event.preventDefault();
+    byId('field-menu').click();
+    return;
+  }
   if (event.key.toLowerCase() === 'm') {
     byId('menu').click();
     return;
@@ -937,7 +970,10 @@ document.addEventListener('keydown', event => {
     event.preventDefault();
     byId('walk').click();
   }
-  else if (key === 'g') form.requestSubmit();
+  else if (key === 'g') {
+    if (fieldWatch.active) byId('field-go').click();
+    else form.requestSubmit();
+  }
   else if (buttons.has(key)) {
     event.preventDefault();
     const button = buttons.get(key)!;
@@ -953,6 +989,7 @@ document.addEventListener('keydown', event => {
 const views = document.querySelectorAll<HTMLButtonElement>('[data-view]');
 byId('jump-controls').onclick = event => {
   event.preventDefault();
+  if (fieldWatch.active) return byId('field-act').focus();
   if (view.ended) return byId('review').focus();
   if (document.body.dataset.view) views[0]!.click();
   // Focus the group so pressing Enter again cannot spend a turn.
@@ -1151,7 +1188,7 @@ const endings: Record<EndReason, [string, string]> = {
   MACREADY_RESTRAINED: ['MacReady restrained', 'The crew has had enough. They wrestle MacReady to the floor and tie him up.'],
   TURN_LIMIT: ['Watch expired', 'Time ran out before you could clear the outpost. Containment remains unconfirmed.'],
 };
-function incident() {
+function incident(explicit = false) {
   const data = watch.reconstruction;
   if (!data) return;
   const result = data.report;
@@ -1213,13 +1250,13 @@ function incident() {
   }
   byId('highlights').replaceChildren();
   byId('review').hidden = false;
-  report.showModal();
+  if (explicit || !fieldWatch.active) report.showModal();
   report.scrollTop = report.querySelector('.paper')!.scrollTop = 0;
   const highlights = byId('highlights');
   print(highlights, watch.lines.filter(e => e.category === 'Evidence' || e.category === 'Alerts'));
   if (!highlights.childElementCount) highlights.textContent = 'No transmissions recorded.';
 }
-byId('review').onclick = incident;
+byId('review').onclick = () => incident(true);
 byId('replay').onclick = () => {
   if (!view.ended) return;
   report.close();
@@ -1274,6 +1311,7 @@ byId('brief').onclick = () => {
 };
 
 function initialize(nextWatch: typeof watch) {
+  fieldWatch.reset();
   stride.reset();
   if (nextWatch !== watch) {
     // A watch can start from the footer, a file tab or the tape menu.
@@ -1333,7 +1371,11 @@ function initialize(nextWatch: typeof watch) {
     if ([...select.options].some(option => option.value === value)) select.value = value;
   }
   guideAction();
-  if (view.ended) incident();
+  if (view.ended) {
+    incident();
+    if (fieldWatch.active) fieldWatch.finish();
+  }
+  fieldWatch.paint();
 }
 const advanced = byId('incident-options') as HTMLDetailsElement;
 advanced.ontoggle = () => { if (!advanced.open) seed.value = ''; };
@@ -1400,15 +1442,36 @@ form.onsubmit = event => {
   const incidentId = seed.value ? seed.valueAsNumber : Number(String(Date.now()).slice(-9));
   initialize(start(incidentId, chosenPreset(), adaptive.checked ? 'adaptive' : 'classic'));
 };
+const fieldWatch = createFieldWatch({
+  read: () => ({
+    view, available, selected: desk().selected, recent, walk, walking: stride.enabled,
+    inspecting: !!sector.value || !!reference, observed: watch.progress.observed,
+    questioned: watch.progress.questioned, seed: watch.seed, preset: watch.preset, mode: watch.mode,
+  }),
+  choose(id) {
+    if (target.value === id || ![...target.options].some(o => o.value === id)) return;
+    target.value = id;
+    chooseTarget();
+  },
+  file: openFile, review: turn => reviewTimeline({ turn }), compare: turn => notebook.review(turn),
+  route: setRoute, plan: room => plan.show(room), issue: dispatch,
+  setup: (seed, preset, mode) => initialize(start(seed, preset, mode)),
+  resetStride: stride.reset,
+});
+stride.listen(fieldWatch.pace);
 initialize(watch);
+if (fieldStart) fieldWatch.enter(true);
 
 const tutorial = createTutorial(() => setGuidance('guided'));
 byId('tutorial-open').onclick = () => tutorial.show();
-byId('tutorial-replay').onclick = () => tutorial.show();
-if (tutorial.enabled()) tutorial.show();
+byId('tutorial-replay').onclick = () => {
+  fieldWatch.leave();
+  tutorial.show();
+};
+if (!fieldWatch.active && tutorial.enabled()) tutorial.show();
 
 // The receiver warms up without taking focus or swallowing the first command.
-if (!tutorial.panel.open && !stillFrames()) {
+if (!fieldWatch.active && !tutorial.panel.open && !stillFrames()) {
   const boot = byId('boot');
   const events = new AbortController();
   const frames = ['USAP / 31   ·   Tuning receiver…', 'Carrier locked   ·   Winter 1982', 'Night watch   /   MacReady'];

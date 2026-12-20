@@ -59,6 +59,8 @@ export function createDisplay(redraw: () => void) {
   plain.checked = saved?.plain ?? false;
   shortcuts.checked = saved?.shortcuts ?? true;
   walking.checked = saved?.walking ?? false;
+  // Field view temporarily enables walking. Only explicit changes belong in preferences.
+  let preference = walking.checked;
   pauseDoors.checked = saved?.pauseDoors ?? false;
   contrast.value = saved?.contrast ?? 'auto';
   volume.valueAsNumber = saved?.volume ?? 55;
@@ -71,7 +73,7 @@ export function createDisplay(redraw: () => void) {
       amber, split, overhead, plain: plain.checked, contrast: contrast.value, volume: volume.valueAsNumber,
     };
     if (!shortcuts.checked) settings.shortcuts = false;
-    if (walking.checked) settings.walking = true;
+    if (preference) settings.walking = true;
     if (pauseDoors.checked) settings.pauseDoors = true;
     try {
       localStorage.setItem(key, JSON.stringify(settings));
@@ -136,7 +138,7 @@ export function createDisplay(redraw: () => void) {
   wide.addEventListener('change', syncLayout);
   volume.addEventListener('change', store);
   shortcuts.addEventListener('change', store);
-  walking.addEventListener('change', store);
+  walking.addEventListener('change', () => { preference = walking.checked; store(); });
   pauseDoors.addEventListener('change', store);
 
   return {

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-start="terminal">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-  <title>The Sick Rose • M15 • U.S. Outpost 31</title>
+  <title>The Sick Rose • M16 • U.S. Outpost 31</title>
   <link rel="stylesheet" href="/src/ui/crt.css">
   <link rel="stylesheet" href="/src/ui/notebook.css">
   <link rel="stylesheet" href="/src/ui/plan.css">
@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="/src/ui/console.css">
   <link rel="stylesheet" href="/src/ui/navigation.css">
   <link rel="stylesheet" href="/src/ui/exchange.css">
+  <link rel="stylesheet" href="/src/ui/field-watch.css">
   <script type="module" src="/src/ui/main.ts"></script>
 </head>
 <body>
@@ -225,12 +226,66 @@
     <button type="submit" aria-keyshortcuts="G"><kbd>G</kbd> New game</button>
   </form>
 </main>
+<div id="field-watch" role="main" aria-label="Field view" hidden>
+  <div id="field-hud">
+    <button id="field-zone" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16m6-14v16"/></svg>
+      <span></span>
+    </button>
+    <div id="field-life"><span></span><b></b></div>
+    <button id="field-menu" aria-haspopup="dialog" aria-label="Menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+    </button>
+  </div>
+  <div id="field-stage">
+    <button id="field-alert" aria-haspopup="dialog" hidden></button>
+    <button id="field-return" hidden>↩ Back to me</button>
+  </div>
+  <div id="field-board">
+    <button id="field-line" aria-haspopup="dialog">
+      <span id="field-face" class="photo" aria-hidden="true"></span>
+      <span id="field-copy" aria-live="polite" aria-atomic="true"><b id="field-source"></b><span id="field-text"></span></span>
+      <span class="field-mark" aria-hidden="true">▸</span>
+    </button>
+    <div id="field-input">
+      <div id="field-steer" role="group" aria-label="Walk" aria-describedby="step-reading"></div>
+      <div id="field-keys">
+        <button id="field-act" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v13H11l-5 4v-4H3ZM7 9h10M7 12h6"/></svg>
+          <span>Talk</span>
+        </button>
+        <button id="field-look" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15 15 6 6M8 11a3 3 0 013-3"/></svg>
+          <span>Look around</span>
+        </button>
+        <button id="field-go" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h14l4 4-4 4H3ZM11 13v9m0-20v3"/></svg>
+          <span>Go to…</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+<dialog id="field-sheet" aria-labelledby="sheet-title" aria-describedby="sheet-message">
+  <div id="sheet-head"><span id="sheet-tag"></span><button id="sheet-back" autofocus>Back</button></div>
+  <div id="sheet-scroll">
+    <div id="sheet-lead">
+      <span class="photo" id="sheet-photo" aria-hidden="true" hidden></span>
+      <div><h2 id="sheet-title"></h2><p id="sheet-sub"></p></div>
+    </div>
+    <p id="sheet-message"></p>
+    <div id="sheet-extra"></div>
+    <div id="sheet-options"></div>
+    <p id="sheet-tip"></p>
+  </div>
+</dialog>
 <dialog id="station-menu" aria-labelledby="watch-title">
-  <h2 id="watch-title">Station command <span>Terminal M15</span></h2>
+  <h2 id="watch-title">Station command <span>Terminal M16</span></h2>
   <div class="paper" tabindex="0" role="region" aria-label="Watch settings and briefing">
     <div class="switches">
       <section class="tape-slot">
         <h3>On screen</h3>
+        <button id="field-switch" aria-pressed="false">Field view · simpler controls</button>
         <b id="watch-reading"></b>
         <label><input id="walking" type="checkbox" aria-describedby="walking-help"> Continuous walk</label>
         <p id="walking-help">Hold a direction with the map in view, or choose Walk in Plan or Tile Detail. One turn per step. Release, press a key or tap to stop.</p>

@@ -1,0 +1,69 @@
+import type { ActionOption, DifficultyName } from '../sim/gameloop';
+import type { AdversaryMode } from '../sim/adversary';
+import type { DoorAction, PlayerAction } from '../sim/environment';
+import type { CrewDossier, PlayerView } from '../sim/perception';
+import type { CrewId, RoomId } from '../sim/types';
+import type { Goal, Walk } from './navigation';
+import type { Choice, Page } from './sheet';
+import type { Entry } from './watch';
+
+// The field interface has no tape, random source, or simulation handle.
+// These are the same live readings and deliberate orders as the terminal.
+export interface FieldReading {
+  view: PlayerView;
+  available: ActionOption[];
+  selected?: CrewDossier;
+  recent: Entry[];
+  walk?: Walk;
+  walking: boolean;
+  inspecting: boolean;
+  observed: boolean;
+  questioned: boolean;
+  seed: number;
+  preset: DifficultyName;
+  mode: AdversaryMode;
+}
+
+export interface FieldControls {
+  read(): FieldReading;
+  choose(id: CrewId): void;
+  file(id: CrewId): void;
+  review(turn: number): void;
+  compare(turn: number): void;
+  route(goal?: Goal, depart?: boolean): void;
+  plan(room?: RoomId): void;
+  issue(action: PlayerAction, label: string): void;
+  setup(seed: number, preset: DifficultyName, mode: AdversaryMode): void;
+  resetStride(): void;
+}
+
+export interface FieldDesk extends FieldControls {
+  show(page: Page): void;
+  close(): void;
+  leave(run: () => void): () => void;
+  order(key: string, label: string, item: ActionOption | { action: DoorAction; label: string } | undefined,
+    detail?: string, tone?: Choice['tone']): Choice | undefined;
+}
+
+export const stations = [
+  { id: 1158, preset: 'easy', mode: 'classic', title: 'First watch',
+    brief: 'Someone at the station is copying the crew. Start by talking to Garry.' },
+  { id: 1205, preset: 'easy', mode: 'classic', title: 'The radio',
+    brief: 'The Radio Room is north of the Lab. Check the set there. A rescue call commits you to a landing.' },
+  { id: 14, preset: 'normal', mode: 'classic', title: 'Deep winter',
+    brief: 'Check the people you meet against their stories. Find and eliminate the imitations.' },
+] as const;
+export function chapter(data: FieldReading) {
+  return stations.findIndex(s => s.id === data.seed && s.preset === data.preset && s.mode === data.mode);
+}
+
+export const contact = (view: PlayerView, id?: string | null) => view.crew.find(m => m.id === id);
+export function persons({ available, view }: FieldReading) {
+  return view.crew.filter(m => !m.isPlayer && m.inSight && m.inReach &&
+    available.some(o => 'targetId' in o.action && o.action.targetId === m.id));
+}
+
+export function introText(data: FieldReading) {
+  const part = stations[chapter(data)];
+  return part?.brief ?? 'Look for the imitations. Talk to nearby crew or head to another room.';
+}

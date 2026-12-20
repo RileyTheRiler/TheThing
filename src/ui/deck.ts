@@ -86,6 +86,8 @@ interface DeckControls {
   move(key: string): void;
   bump(reason: string): void;
   inspect(pos: Coord): void;
+  direct(): boolean;
+  go(pos: Coord): void;
 }
 
 export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, controls: DeckControls) {
@@ -118,6 +120,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
   let signals: ReturnType<typeof signalsFor> = [];
   const readout = document.getElementById('route-readout')!;
   let route: ReturnType<typeof routeTo>;
+  let landed: { to: Coord; field: Field } | undefined;
   let pressed: { route: typeof route; to: Coord; inspect: boolean } | undefined;
   let hoverFrame = 0;
   let camera: Camera = { x: 0, y: 0, width: 0, height: 0 };
@@ -135,6 +138,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     hoverFrame = 0;
   }
   function invalidateAim() {
+    landed = undefined;
     pressed = undefined;
     clearHover();
     // Re-pick after the synchronous camera and layout changes. Animated
@@ -505,10 +509,19 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     invalidateAim();
     repaint();
   };
+  // A floor tap can authorize a walk only against the still image the
+  // player touched. A later mouse compatibility event cannot restore it.
+  canvas.onpointerdown = event => {
+    landed = controls.direct() && progress === 1 && event.button === 0 && event.isPrimary
+      ? { to: locate(event), field } : undefined;
+  };
+  canvas.onpointercancel = () => { landed = undefined; };
   canvas.onmousedown = event => {
     pressed = { route, to: locate(event), inspect: event.shiftKey };
   };
   canvas.onclick = event => {
+    const start = landed;
+    landed = undefined;
     const started = pressed;
     pressed = undefined;
     const to = locate(event);
@@ -523,7 +536,14 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       if (actor) return open(actor.id);
     }
     if (!inBounds(to)) return;
-    // Direct touch never walks. Do not pick a moving background mid-stride.
+    if (!examine && controls.direct()) {
+      if (!start || start.field !== field || progress !== 1 || tileIndex(start.to) !== tileIndex(to)) return;
+      const trip = routeTo(field, player, to);
+      if (trip?.dir) return controls.go(to);
+      if (trip?.reason) bump(trip.reason);
+      return;
+    }
+    // Terminal touch and explicit inspection never walk.
     if (examine || direct) {
       if (progress === 1) inspect(to);
       return;
