@@ -6,7 +6,7 @@ import { el, action } from './paper';
 import { station } from './station';
 import { pad, position, sectorName, type Entry } from './watch';
 
-type Reading = { view: PlayerView; lines: readonly Entry[]; visible: readonly Coord[] };
+type Reading = { view: PlayerView; lines: readonly Entry[]; visible: readonly Coord[]; directions: string };
 interface Links {
   file(id: CrewId): void;
   discover(id: number): void;
@@ -99,7 +99,7 @@ export function createSurvey(snapshot: () => Reading, links: Links) {
   const paper = get('details');
 
   function show(point?: Coord) {
-    const { view, lines, visible } = snapshot();
+    const { view, lines, visible, directions: steps } = snapshot();
     const lit = new Set(visible.map(tileIndex));
     const shown = (pos: Coord) => inBounds(pos) && lit.has(tileIndex(pos));
     let selected = point ?? view.player.pos;
@@ -144,8 +144,14 @@ export function createSurvey(snapshot: () => Reading, links: Links) {
             get('title').textContent = sectorName(at) + ' / ' + position(at);
             const count = tile.items.length;
             get('range').textContent = range(at) + (count > 1 ? ' · ' + count + ' clues' : '');
-            button.setAttribute('aria-describedby', 'survey-range');
+            const local = steps && tileIndex(at) === tileIndex(view.player.pos);
+            button.setAttribute('aria-describedby', local ? 'survey-range survey-steps' : 'survey-range');
             paper.replaceChildren(detail(tile, lines, links));
+            if (local) {
+              const bearings = el('p', steps);
+              bearings.id = 'survey-steps';
+              paper.prepend(bearings);
+            }
             paper.scrollTop = 0;
           }
         }

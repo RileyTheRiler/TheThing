@@ -45,6 +45,7 @@
 #survey-details button { text-align: left; font-size: 13px }
 #survey-details p { margin: 0 }
 #survey-details strong { color: var(--bright) }
+#survey-steps { border-left: 2px solid var(--ink); padding-left: 7px; color: var(--bright) }
 .survey-clue, .survey-print { padding-top: 8px; border-top: 1px dashed var(--line) }
 .survey-clue button { margin-top: 6px }
 #survey footer { gap: 6px; align-items: center }

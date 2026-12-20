@@ -1,5 +1,6 @@
 import { findPath, getDoorActions, stepBlocker, type DoorAction } from '../sim/environment';
-import { directionToward, getRoomNameAt, tileIndex } from '../sim/map';
+import { directionToward, doorBetween, getRoomNameAt, stepCoord, tileIndex } from '../sim/map';
+import type { ActionOption } from '../sim/gameloop';
 import type { PlayerView } from '../sim/perception';
 import type { Coord, Direction } from '../sim/types';
 import { station } from './station';
@@ -165,7 +166,7 @@ export function createFieldControls(controls: HTMLFieldSetElement, dispatch: (ac
   const doors = controls.querySelector<HTMLElement>('#door-actions')!;
   const movement = controls.querySelectorAll<HTMLButtonElement>('.directions button');
 
-  return (view: PlayerView, lines: readonly Entry[]) => {
+  return (view: PlayerView, lines: readonly Entry[], actions: readonly ActionOption[]) => {
     report(view, lines);
     const active = document.activeElement;
     const focused = active instanceof HTMLButtonElement && doors.contains(active) ? active.dataset.door : undefined;
@@ -193,12 +194,25 @@ export function createFieldControls(controls: HTMLFieldSetElement, dispatch: (ac
     }
     doors.hidden = !groups.size;
     if (focused) groups.get(focused)?.querySelector('button')?.focus({ preventScroll: true });
+    // Disabled directions are absent from Tab order. Include them in the
+    // group description. A closed door may still admit an offered step.
+    const offered = new Set(actions.flatMap(({ action }) => action.type === 'MOVE' ? [action.dir] : []));
+    const options: string[] = [], blocked: string[] = [];
+    const from = view.player.pos;
     for (const button of movement) {
       const dir = button.dataset.key!.toUpperCase() as Direction;
       const obstruction = stepBlocker(view.doors, view.player.pos, dir);
       button.title = obstruction ? obstacles[obstruction] : '';
       button.setAttribute('aria-label', 'Move ' + bearings[dir] + (obstruction ? ', blocked by ' + obstacles[obstruction] : ''));
+      if (offered.has(dir)) {
+        const door = doorBetween(from, stepCoord(from, dir));
+        const state = door && view.doors[door.id];
+        options.push(bearings[dir] + (state ? ' through ' + state.toLowerCase() + ' door' : ''));
+      } else if (obstruction) blocked.push(bearings[dir] + ' by ' + obstacles[obstruction].toLowerCase());
     }
+    if (view.ended) return '';
+    const steps = options.length ? 'Steps from ' + position(from) + ' · ' + options.join(', ') : 'No steps available';
+    return steps + '.' + (blocked.length ? ' Blocked · ' + blocked.join(', ') + '.' : '');
   };
 }
 

@@ -37,7 +37,7 @@ import { createTimeline, labels } from './timeline';
 import { createChannels, type Selection } from './channels';
 import { createTutorial } from './tutorial';
 import { bulletin, lesson } from './orders';
-import { start, modeLabel, pad, position, deathDetails, type Entry } from './watch';
+import { start, modeLabel, pad, position, sectorName, deathDetails, type Entry } from './watch';
 
 const byId = (id: string) => document.getElementById(id)!;
 function show(id: string, value: string) {
@@ -277,8 +277,9 @@ const plan = createPlan(() => ({
   },
 });
 
+let directions = '';
 const survey = createSurvey(
-  () => ({ view, lines: watch.lines, visible: watch.environment.visibleTiles }),
+  () => ({ view, lines: watch.lines, visible: watch.environment.visibleTiles, directions }),
   { file: openFile, discover: reviewTimeline, locate: locateRecord, symbol },
 );
 const drawSills = createSchematic(grid);
@@ -348,7 +349,7 @@ function inspect() {
     m.name + ' at ' + position(m.pos!) + (m.exposed ? ', exposed' : '') +
     (m.restrained ? ', restrained' : '') + (m.inReach ? ', in reach' : ', out of reach'));
   show('map-reading', [
-    'MacReady at ' + position(pos) + ' in ' + getRoomNameAt(pos) + ', ' + view.player.hp + ' HP.',
+    'MacReady at ' + position(pos) + ' in ' + sectorName(pos) + ', ' + view.player.hp + ' HP.',
     reference ? 'Recorded tile ' + position(reference.pos) + '.'
       : sector.value ? 'Inspecting ' + room?.name + '. ' + reading + '.' : '',
     contacts.length ? 'In sight here. ' + contacts.join('. ') + '.' : 'No other crew in sight here.',
@@ -362,12 +363,21 @@ function inspect() {
   byId('scan').replaceChildren(stamp, occupants + ' / ' + (vents.length ? 'Vent ' + vents.join(' · ') : 'No vent'));
 }
 
+function nameMap() {
+  const help = view.ended ? 'Watch closed' : gameKeys() ? 'Arrow keys to move' : 'Use the direction buttons';
+  const name = 'Orange parka / ' + getRoomNameAt(view.player.pos) + ' / ' + help;
+  const canvas = byId('deck');
+  if (canvas.getAttribute('aria-label') !== name) canvas.setAttribute('aria-label', name);
+}
+
 function drawMap() {
   const visible = view.crew.filter(m => m.alive && m.inSight);
   const field = projectField(watch.environment, view);
   deck.update(visible, view.player.pos, field, recent);
   drawSills(field);
-  drawFieldControls(view, watch.lines);
+  directions = drawFieldControls(view, watch.lines, available);
+  show('step-reading', directions);
+  nameMap();
   // Keep the CRT current even behind the overhead view. Compose a whole
   // tile before writing so a quiet turn doesn't replace 400 text nodes.
   const occupants = new Map<number, CrewDossier[]>();
@@ -540,7 +550,11 @@ function render(change?: SampleChange) {
     return new Option((alert ? '! ' : '') + member.name, id);
   }), 'No target');
   options(destination, exits, 'Off vent');
-  controls.disabled = view.ended;
+  if (controls.disabled !== view.ended) {
+    controls.disabled = view.ended;
+    show('jump-controls', view.ended ? 'Skip to incident report' : 'Skip to turn controls');
+    byId('jump-controls').setAttribute('href', view.ended ? '#review' : '#controls');
+  }
   guideAction();
   inspect();
 }
@@ -757,6 +771,7 @@ for (const button of controls.querySelectorAll<HTMLButtonElement>('button[data-k
 }
 
 bindGameKeys(() => {
+  nameMap();
   guideAction();
   if (latestReply === undefined && recall.hidden) transmission();
 });
@@ -830,6 +845,7 @@ document.addEventListener('keydown', event => {
 const views = document.querySelectorAll<HTMLButtonElement>('[data-view]');
 byId('jump-controls').onclick = event => {
   event.preventDefault();
+  if (view.ended) return byId('review').focus();
   if (document.body.dataset.view) views[0]!.click();
   // Focus the group so pressing Enter again cannot spend a turn.
   controls.focus({ preventScroll: true });

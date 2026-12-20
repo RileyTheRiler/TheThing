@@ -1,5 +1,5 @@
 import type { CrewDossier } from '../sim/perception';
-import { getRoomNameAt, inBounds, tileIndex } from '../sim/map';
+import { inBounds, tileIndex } from '../sim/map';
 import type { Coord, CrewId } from '../sim/types';
 import { buildFloor, center, drawRim, rim, station, tile } from './station';
 import type { Field } from './traces';
@@ -559,7 +559,6 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       }
       angle = facing.get('macready') ?? 0;
       player = {...pos};
-      canvas.setAttribute('aria-label', 'Orange parka / '+getRoomNameAt(pos)+' / Arrow keys to move');
       if (document.hidden || canvas.hidden || !canvas.clientWidth) return;
       if (fresh.length) signals = signalsFor(fresh, field, ink);
       // Static for reduced motion. Otherwise share the short walk loop, then
