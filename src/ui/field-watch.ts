@@ -18,7 +18,7 @@ import { sectorName } from './watch';
 export function createFieldWatch(controls: FieldControls) {
   const { read, resetStride } = controls;
   const root = byId('field-watch');
-  const sheet = createSheet();
+  const sheet = createSheet(controls.attend);
   const face = byId('field-face');
   const line = button('field-line');
   const act = button('field-act');

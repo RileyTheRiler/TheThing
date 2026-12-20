@@ -507,3 +507,49 @@ body.in-field main { display: none !important }
   body:not(.plain) .fighters [data-side=player] { --entrance: -12px }
   body:not(.plain) .fighters [data-side=contact] { --entrance: 12px }
 }
+
+/* Only the small, clipped light layer moves on an idle map. */
+#field-stage > #field-air {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  stroke: none;
+}
+#field-stage > #field-air:empty { display: none }
+@keyframes filament {
+  0%, 100% { opacity: .20 }
+  36% { opacity: .62 }
+  74% { opacity: .37 }
+  83% { opacity: .77 }
+}
+@keyframes snow-past {
+  to { transform: translateX(var(--across)) }
+}
+@keyframes tube-roll {
+  from { transform: translateY(0); opacity: 0 }
+  42% { opacity: .76 }
+  to { transform: translateY(13px); opacity: 0 }
+}
+@keyframes dust {
+  0%, 100% { opacity: 0 }
+  42% { opacity: .58 }
+  from { transform: translate(-18px, 5px) }
+  to { transform: translate(12px, -10px) }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.plain) #field-air {
+    & .filament { animation: filament 4.5s ease-in-out infinite }
+    & .flurry { opacity: .64; animation: snow-past 3.8s linear infinite }
+    & .whiteout { opacity: .84; animation: snow-past .9s linear infinite }
+    & .sweep { animation: tube-roll 3.2s linear infinite }
+    & .mote { animation: dust 3.3s linear infinite }
+  }
+}
+@media (forced-colors: active) {
+  #field-stage > #field-air { display: none }
+}

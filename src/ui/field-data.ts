@@ -27,6 +27,7 @@ export interface FieldReading {
 export interface FieldControls {
   read(): FieldReading;
   choose(id: CrewId): void;
+  attend(id?: CrewId): void;
   file(id: CrewId): void;
   sighting(turn: number): Sighting | undefined;
   review(turn: number): void;

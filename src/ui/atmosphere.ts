@@ -36,12 +36,18 @@ function pool(ctx: Brush, x: number, y: number, radius: number, color: string, i
   ctx.restore();
 }
 
-function bench(ctx: Brush, bank: Bank, field: Field, progress: number, floor: HTMLCanvasElement) {
+// Shared projection for the painted workbench and the small field overlay.
+export function benchLayout(bank: Bank) {
   const { room, start, end, left, top, width, depth } = bank;
-  const { lamp: [lampX, lampY, color], panes } = fixtures[room.id];
-  const on = field.view.powerOn;
   const x = (u: number) => Math.round(left + (u-start)*width/(end-start));
   const y = (v: number) => Math.round(top + 4 + (v-5)*(tile-4)/(depth-5));
+  return { x, y, ...fixtures[room.id] };
+}
+
+function bench(ctx: Brush, bank: Bank, field: Field, progress: number, floor: HTMLCanvasElement) {
+  const { room, start, end, left, top, width } = bank;
+  const { x, y, lamp: [lampX, lampY, color], panes } = benchLayout(bank);
+  const on = field.view.powerOn;
   const phase = progress * Math.PI * 2;
 
   if (on && lampX >= start && lampX < end) {

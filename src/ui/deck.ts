@@ -5,6 +5,7 @@ import { buildFloor, center, drawRim, station, tile } from './station';
 import { frameCast, minRows, pan, rowsFor, type Camera } from './camera';
 import type { Field } from './traces';
 import { stillFrames, onMotionChange, strideTime } from './motion';
+import { createWatchLight } from './watchlight';
 import { paintLight, paintWeather } from './atmosphere';
 import { paintSignals, signalsFor } from './activity';
 import { nameplates, paintNames, touchCenter, type Plate } from './nameplates';
@@ -114,6 +115,9 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
   let hover: CrewId | undefined;
   let mouse: Coord | undefined;
   let parked: Coord | undefined;
+  const light = createWatchLight();
+  const fieldScreen = document.getElementById('field-watch')!;
+  let attention: CrewId | undefined;
   let frame = 0, progress = 1;
   let striding = false;
   let sill: { id: string; direction: number } | undefined;
@@ -158,6 +162,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     signals = [];
   }
   function stop(keepMouse = false) {
+    light.clear();
     cancelAnimationFrame(frame);
     frame = 0;
     progress = settling = 1;
@@ -292,7 +297,18 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     ctx.translate(-ox,-oy);
     drawRim(ctx, camera, floor.width, floor.height);
     ctx.drawImage(floor,0,0);
-    const beamHeading = (t < .12 ? previousHeading.get('macready') : undefined) ?? angle;
+    // Looking costs no time. A coat can turn toward the speaker, or
+    // follow a cursor over lit floor. Neither changes aim for an order.
+    const here = !fieldScreen.hidden && !field.ended && !pin && t === 1;
+    const speaker = here && moving.find(m => !m.actor.isPlayer && m.actor.id === attention && m.actor.inReach);
+    const person = speaker || here && moving.find(m => !m.actor.isPlayer && m.actor.id === hover);
+    const spot = here && route?.to;
+    const point = person || (spot && field.lit.has(tileIndex(spot)) && { x: center(spot.x), y: center(spot.y) });
+    const gaze = point && me && (point.x !== me.x || point.y !== me.y)
+      ? Math.atan2(point.y-me.y,point.x-me.x) : undefined;
+    const beamHeading = gaze ?? (t < .12 ? previousHeading.get('macready') : undefined) ?? angle;
+    if (here) light.settle(field, camera, me, beamHeading);
+    else light.clear();
     paintLight(ctx, field, camera, floor, me, beamHeading, settling, switched);
     ctx.fillStyle = '#010916c7';
     ctx.fill(field.fog, 'evenodd');
@@ -362,7 +378,12 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     paintNames(ctx, plates, ink, hover);
     for (const sprite of hits) {
       const id = sprite.actor.id;
-      const direction = (t < .12 ? previousHeading.get(id) : undefined) ?? facing.get(id) ?? 0;
+      let direction = (t < .12 ? previousHeading.get(id) : undefined) ?? facing.get(id) ?? 0;
+      if (gaze !== undefined && (sprite.actor.isPlayer || speaker && speaker.actor.id === id)) {
+        const facingPlayer = sprite.actor.isPlayer ? gaze : gaze + Math.PI;
+        const quarter = Math.round(facingPlayer / (Math.PI/2));
+        direction = (quarter === 3 ? -1 : quarter) * Math.PI/2;
+      }
       paintCoat(ctx, sprite, sprites, poses, direction, t, id === target, ink, striding);
       if (hover === id) {
         ctx.strokeStyle = '#ecffff';
@@ -557,7 +578,12 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     move(route.dir.toLowerCase());
   };
   return {
-    reset() { stop(); plates = []; crew = []; facing.clear(); angle = 0; },
+    attend(id?: CrewId) {
+      if (attention === id) return;
+      attention = id;
+      if (!frame) draw(1);
+    },
+    reset() { stop(); attention = undefined; plates = []; crew = []; facing.clear(); angle = 0; },
     select(id: string) {
       const color = phosphor();
       if (target === id && ink === color) return;

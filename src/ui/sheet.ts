@@ -40,7 +40,7 @@ export function link(key: string, label: string, run: () => void,
 
 // A single, keyboard-contained surface. Replace the entire list when a
 // contact changes, so no pending press can carry over to another target.
-export function createSheet() {
+export function createSheet(attend: (id?: CrewId) => void) {
   const panel = byId('field-sheet') as HTMLDialogElement;
   const back = button('sheet-back');
   const scroller = byId('sheet-scroll');
@@ -51,6 +51,7 @@ export function createSheet() {
 
   function close() {
     current = undefined;
+    attend();
     if (panel.open) panel.close();
     if (opener?.isConnected && opener.getClientRects().length) opener.focus({ preventScroll: true });
     opener = undefined;
@@ -70,6 +71,7 @@ export function createSheet() {
 
   function show(page: Page) {
     current = page;
+    attend(page.kind === 'talk' || page.kind === 'more' || page.kind === 'draw' ? page.face : undefined);
     panel.dataset.page = page.kind;
     panel.classList.toggle('urgent', !!page.alert);
     back.hidden = page.kind === 'intro';
