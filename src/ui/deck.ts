@@ -123,19 +123,18 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
   let ink = phosphor(), target = '';
   let plates: Plate[] = [];
   let hover: CrewId | undefined;
+  let mouse: Coord | undefined;
   let parked: Coord | undefined;
   let frame = 0, scale = 1, progress = 1;
   let signals: ReturnType<typeof signalsFor> = [];
   const readout = document.getElementById('route-readout')!;
   let route: ReturnType<typeof routeTo>;
-  let pressed: typeof route;
+  let pressed: { route: typeof route; to: Coord; inspect: boolean } | undefined;
   let ox = 0, oy = 0, hoverFrame = 0;
   let signalStart = 0, still = false;
   let expiry = 0;
   let settling = 1, switched = false;
   function clearHover() {
-    parked = undefined;
-    pressed = undefined;
     hover = undefined;
     route = undefined;
     readout.textContent = canvas.title = '';
@@ -143,6 +142,14 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     canvas.style.cursor = 'default';
     cancelAnimationFrame(hoverFrame);
     hoverFrame = 0;
+  }
+  function invalidateAim() {
+    pressed = undefined;
+    clearHover();
+    // Re-pick after the synchronous camera and layout changes. Animated
+    // strides defer this until the frame with the final sprite hit areas.
+    parked = mouse;
+    if (parked) queueMicrotask(refreshPreview);
   }
   function repaint() {
     if (frame || hoverFrame) return;
@@ -155,12 +162,13 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     window.clearTimeout(expiry);
     signals = [];
   }
-  function stop() {
+  function stop(keepMouse = false) {
     cancelAnimationFrame(frame);
     frame = 0;
     progress = settling = 1;
     clearSignals();
-    clearHover();
+    if (!keepMouse) mouse = undefined;
+    invalidateAim();
   }
   onMotionChange(() => {
     stop();
@@ -194,7 +202,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     return true;
   }
   function resize() {
-    clearHover();
+    invalidateAim();
     if (!measure()) return stop();
     draw(frame ? progress : 1);
   }
@@ -457,13 +465,16 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     const rect = canvas.getBoundingClientRect();
     return { x: rect.left+canvas.clientLeft+event.offsetX, y: rect.top+canvas.clientTop+event.offsetY };
   }
-  // A stationary mouse won't send another move after a step. Re-read
+  // A stationary mouse won't send another move after a turn. Re-read
   // the point against the settled camera, never reuse the previous route.
   function refreshPreview() {
     if (!parked || progress !== 1) return;
     const { x, y } = parked;
     parked = undefined;
-    if (document.hidden || canvas.hidden || document.elementFromPoint(x, y) !== canvas) return;
+    if (document.hidden || canvas.hidden || document.elementFromPoint(x, y) !== canvas) {
+      mouse = undefined;
+      return;
+    }
     const rect = canvas.getBoundingClientRect();
     preview({
       offsetX: Math.round(x-rect.left-canvas.clientLeft),
@@ -471,50 +482,54 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       shiftKey: false,
     });
   }
-  canvas.onmousemove = event => {
-    parked = undefined;
-    if (progress < 1 && !event.shiftKey && matchMedia('(any-hover:hover)').matches) {
-      parked = screenPoint(event);
-    }
-    // The coat under the pointer is already visible during a stride.
-    // Only a walking preview needs the settled camera.
-    preview(event);
+  canvas.onpointermove = event => {
+    // Compatibility mouse events after a tap must never park a route.
+    mouse = event.pointerType === 'mouse' && !event.shiftKey ? screenPoint(event) : undefined;
+    parked = progress < 1 ? mouse : undefined;
   };
+  canvas.onmousemove = preview;
   canvas.onmouseleave = () => {
-    clearHover();
+    mouse = undefined;
+    invalidateAim();
     repaint();
   };
-  canvas.onmousedown = () => { pressed = route; };
+  canvas.onmousedown = event => {
+    pressed = { route, to: locate(event), inspect: event.shiftKey };
+  };
   canvas.onclick = event => {
     const started = pressed;
     pressed = undefined;
     const to = locate(event);
-    if (!event.shiftKey) {
+    const direct = event.pointerType === 'touch' || event.pointerType === 'pen';
+    if (!direct && !started) return;
+    if (started && (started.to.x !== to.x || started.to.y !== to.y)) return;
+    // Either end of the gesture can request inspection. Releasing Shift
+    // first must never authorize a previously previewed walk.
+    const examine = started?.inspect || event.shiftKey;
+    if (!examine) {
       const actor = hit(event);
       if (actor) return open(actor.id);
     }
     if (!inBounds(to)) return;
     // Direct touch never walks. Do not pick a moving background mid-stride.
-    if (event.shiftKey || event.pointerType === 'touch' || event.pointerType === 'pen') {
+    if (examine || direct) {
       if (progress === 1) inspect(to);
       return;
     }
     // A press during a stride must not accept a preview that appeared
     // after the button went down or changed while the pointer was held.
-    if (!route || route !== started) return;
+    if (!route || route !== started?.route) return;
     if (route.to.x !== to.x || route.to.y !== to.y) return;
     if (!route.dir) return bump(route.reason);
-    const mouse = screenPoint(event);
+    mouse = screenPoint(event);
     move(route.dir.toLowerCase());
-    parked = mouse;
-    refreshPreview();
   };
   return {
     reset() { stop(); plates = []; crew = []; facing.clear(); angle = 0; },
     select(id: string) {
       const color = phosphor();
       if (target === id && ink === color) return;
-      if (target !== id) clearHover();
+      if (target !== id) invalidateAim();
       target = id;
       ink = color;
       if (!frame) draw(1);
@@ -523,7 +538,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       const changed = sector !== id || point !== reference;
       if (!changed && next === bearing) return;
       bearing = next;
-      clearHover();
+      invalidateAim();
       sector = id;
       reference = point;
       // A camera cut has no continuous stride. Land on the new positions
@@ -534,7 +549,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     update(living: CrewDossier[], pos: Coord, snapshot: Field, fresh: readonly Entry[]) {
       switched = !!crew.length && field.view.powerOn !== snapshot.view.powerOn;
       field = snapshot;
-      stop();
+      stop(true);
       hits = [];
       plates = [];
       before = crew;
