@@ -3,13 +3,15 @@ import { chapter, stations } from './field-data';
 import { button, check, byId, link } from './sheet';
 import { pad } from './watch';
 import { finalContact } from './encounter';
+import { fieldTapes } from './field-tapes';
 import { gameKeys } from './keys';
 
-export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => void, terminal: () => void) {
+export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => void) {
   const { read, show, close, leave } = desk;
   const sound = check('sound'), music = check('soundtrack'), volume = check('volume');
   const activate = (id: string) => leave(() => button(id).click());
   const station = activate('menu');
+  const tapes = fieldTapes(desk, menu);
   const select = (i: number) => {
     const s = stations[i]!;
     close();
@@ -93,11 +95,22 @@ export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => v
           show({ kind: 'confirm', tag: 'Replace current watch?', title: s.title, back: choose,
             message: s.brief, choices: [
               link('replace', 'Start watch', () => select(i), 'Replaces the current watch', 'risk'),
-              link('save', 'Save options', station),
+              link('save', 'Save options', tapes),
             ] });
         }, i === index ? 'Current' : s.preset)),
         link('new', 'Custom incident', activate('open-setup')),
       ] });
+  }
+  function records() {
+    show({
+      kind: 'records', title: 'Casebook', tag: 'Investigation', back: menu,
+      choices: [
+        link('journal', 'Notebook', activate('journal'), 'Compare accounts'),
+        link('log', 'Timeline', activate('ledger'), 'Review events'),
+        link('traces', 'Traces', activate('traces'), 'Tracks and evidence'),
+        link('map', 'Station plan', leave(() => desk.plan()), 'Rooms and routes'),
+      ], tip: 'Reading takes no time. Use Crew files to write a private note.',
+    });
   }
   function menu() {
     const data = read();
@@ -106,16 +119,15 @@ export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => v
       sub: 'Incident ' + data.seed + ' · ' + data.preset + ' · T' + pad(data.view.turn),
       choices: [
         link('crew', 'Crew files', openCrew),
-        link('journal', 'Notebook', activate('journal')),
-        link('log', 'Timeline', activate('ledger')),
-        link('status', 'Station readings', status),
-        link('sound', 'Sound', soundMenu),
+        link('records', 'Casebook', records),
+        link('status', 'Readings', status),
         link('basics', 'How to play', basics),
+        link('sound', 'Sound', soundMenu),
+        link('tapes', 'Save & load', tapes),
         link('cases', 'Change watch', choose),
-        link('station', 'Save & settings', station),
-        link('terminal', 'Full terminal', leave(terminal), 'All controls'),
+        link('station', 'Settings', station, 'Full terminal'),
       ],
-      tip: gameKeys() ? 'Esc closes a menu. Arrows move on the map.' : 'Use the arrow buttons to walk.' });
+      tip: gameKeys() ? 'Arrows move between choices. Esc goes back.' : 'Reading and menus take no time.' });
   }
 
   function finish() {

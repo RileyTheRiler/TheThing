@@ -64,7 +64,7 @@ export function createFieldWatch(controls: FieldControls) {
   };
   const people = conversations(desk);
   const routes = excursions(desk);
-  const book = fieldMenu(desk, () => people.crew(true), routes.status, leave);
+  const book = fieldMenu(desk, () => people.crew(true), routes.status);
   const label = (el: HTMLElement, value: string) => write(el.querySelector('span')!, value);
   function paint() {
     if (!active()) return;

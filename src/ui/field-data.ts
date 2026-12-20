@@ -37,6 +37,7 @@ export interface FieldControls {
   plan(room?: RoomId): void;
   issue(action: PlayerAction, label: string): void;
   setup(seed: number, preset: DifficultyName, mode: AdversaryMode): void;
+  previewTapes(): void;
   resetStride(): void;
 }
 

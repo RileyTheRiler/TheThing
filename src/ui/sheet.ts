@@ -69,6 +69,34 @@ export function createSheet(attend: (id?: CrewId) => void) {
   panel.oncancel = event => { event.preventDefault(); leave(); };
   back.onclick = leave;
 
+  // Match the visible choice grid, including a full-width primary action.
+  // Leave range controls, browser shortcuts and the normal Tab order alone.
+  panel.addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing ||
+        !(e.target instanceof HTMLButtonElement)) return;
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    const list = [...options.querySelectorAll<HTMLButtonElement>('button:enabled')];
+    if (!list.length) return;
+    e.preventDefault();
+    const index = list.indexOf(e.target);
+    let next: HTMLButtonElement | undefined;
+    if (e.key === 'Home') next = list[0];
+    else if (e.key === 'End') next = list.at(-1);
+    else if (index < 0) next = e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? list.at(-1) : list[0];
+    else if (e.key === 'ArrowRight') next = list[index + 1];
+    else if (e.key === 'ArrowLeft') next = list[index - 1];
+    else {
+      const row = list[index]!.offsetTop;
+      const column = list[index]!.offsetLeft;
+      const down = e.key === 'ArrowDown';
+      const other = list.filter(b => down ? b.offsetTop > row : b.offsetTop < row);
+      const nearest = down ? other[0] : other.at(-1);
+      next = other.find(b => b.offsetTop === nearest?.offsetTop && b.offsetLeft === column) ?? nearest;
+      if (!down && !next && !back.hidden) next = back;
+    }
+    next?.focus();
+  });
+
   function show(page: Page) {
     current = page;
     attend(page.kind === 'talk' || page.kind === 'more' || page.kind === 'draw' ? page.face : undefined);

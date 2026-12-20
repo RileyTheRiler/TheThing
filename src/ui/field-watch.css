@@ -354,6 +354,7 @@ body.in-field main { display: none !important }
   min-height: 50px;
   padding: 9px 10px;
 }
+#sheet-options button:focus-visible { scroll-margin-block: 10px }
 #sheet-options .photo { width: 36px; aspect-ratio: 1; flex: none }
 #sheet-options small { display: block; font-size: .83em; font-weight: 400; margin-top: .2em; color: var(--small) }
 #sheet-options [data-tone=primary] small { color: inherit }

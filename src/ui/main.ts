@@ -971,7 +971,7 @@ document.addEventListener('keydown', event => {
     byId('walk').click();
   }
   else if (key === 'g') {
-    if (fieldWatch.active) byId('field-go').click();
+    if (fieldWatch.active) byId('field-zone').click();
     else form.requestSubmit();
   }
   else if (buttons.has(key)) {
@@ -1459,6 +1459,7 @@ const fieldWatch = createFieldWatch({
   file: openFile, review: turn => reviewTimeline({ turn }), compare: turn => notebook.review(turn),
   route: setRoute, plan: room => plan.show(room), issue: dispatch,
   setup: (seed, preset, mode) => initialize(start(seed, preset, mode)),
+  previewTapes: () => checkTapes(previous),
   resetStride: stride.reset,
 });
 stride.listen(fieldWatch.pace);
