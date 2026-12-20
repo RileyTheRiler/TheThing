@@ -11,7 +11,7 @@ import type { Field } from './traces';
 
 export const arrows: Record<Direction, string> = { N: '↑', S: '↓', W: '←', E: '→' };
 const bearings: Record<Direction, string> = { N: 'north', S: 'south', E: 'east', W: 'west' };
-const obstacles = {
+export const obstacles = {
   WALL: 'Wall', FURNITURE: 'Furniture', LOCKED: 'Locked door', OUT_OF_BOUNDS: 'Exterior wall',
 };
 

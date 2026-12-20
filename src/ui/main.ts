@@ -17,6 +17,7 @@ import { createNotebook } from './notebook';
 import { createNotes } from './notes';
 import { createPlan } from './plan';
 import { chart, createNavigator, type Walk, type Goal } from './navigation';
+import { createStride } from './stride';
 import { createDeck } from './deck';
 import { createDisplay } from './display';
 import { bindGameKeys, gameKeys, guardCommandPress, keyHints } from './keys';
@@ -241,7 +242,8 @@ function focusMap(control = follow) {
 
 let walk: Walk | undefined;
 const navigation = createNavigator(setRoute);
-function setRoute(goal?: Goal) {
+function setRoute(goal?: Goal, depart = false) {
+  stride.reset();
   if (document.body.dataset.view) views[0]!.click();
   walk = goal && chart(view, available, goal);
   sector.value = '';
@@ -249,9 +251,10 @@ function setRoute(goal?: Goal) {
   inspect();
   plan.update();
   focusMap(byId('overview'));
+  if (depart) stride.follow();
 }
 const plan = createPlan(() => ({
-  view, available, walk, traceSightings: watch.traceSightings,
+  view, available, walk, walking: stride.enabled, traceSightings: watch.traceSightings,
   visible: watch.environment.visibleTiles, selectedExit: destination.value,
   exits: available.flatMap(({ action }) => action.type === 'VENT_MOVE' ? [VENT_BY_ID[action.destVentId]!] : []),
 }), {
@@ -278,8 +281,14 @@ const plan = createPlan(() => ({
 
 let directions = '';
 const survey = createSurvey(
-  () => ({ view, lines: watch.lines, visible: watch.environment.visibleTiles, directions }),
-  { file: openFile, discover: reviewTimeline, locate: locateRecord, symbol },
+  () => ({ view, lines: watch.lines, visible: watch.environment.visibleTiles, directions, walking: stride.enabled }),
+  {
+    file: openFile, discover: reviewTimeline, locate: locateRecord, symbol,
+    walk(mark) {
+      survey.leave();
+      setRoute(mark, true);
+    },
+  },
 );
 const drawSills = createSchematic(grid);
 const drawFieldControls = createFieldControls(controls, dispatch, reviewTimeline, locateRecord);
@@ -319,6 +328,7 @@ function inspect() {
   follow.hidden = !inspecting;
   const goal = reference ?? (sector.value && room ? { room: room.id } : undefined);
   navigation.display(walk, goal && chart(view, available, goal), inspecting);
+  stride.display();
   grid.querySelector('.map-pin')?.classList.remove('map-pin');
   sector.hidden = byId('scan').hidden = !!reference;
   byId('map-reference').hidden = !reference;
@@ -468,6 +478,12 @@ const shortcuts: Record<Exclude<Action['type'], 'MOVE'>, string> = {
 
 let available: ReturnType<typeof getAvailableActions> = [];
 const commands = new Map<string, Action>();
+const stride = createStride(() => ({
+  view, field: watch.environment, available, route: walk, following: !sector.value && !reference,
+}), ({ action, label }) => {
+  dispatch(action, label, true);
+  return recent;
+});
 function bindActions() {
   commands.clear();
   for (const { action } of available) {
@@ -669,6 +685,7 @@ function transmission(message?: string) {
 }
 
 function blocked(reason: string) {
+  stride.reset();
   mixer.bump();
   // A bump is not a new transmission. Hold the first receipt through
   // repeated blocked steps, including its acknowledgement state.
@@ -695,8 +712,9 @@ controls.addEventListener('pointerdown', event => {
       && button.closest('.directions')) blocked(button.title);
 }, true);
 
-function dispatch(action: PlayerAction, label?: string) {
+function dispatch(action: PlayerAction, label?: string, walking = false) {
   if (view.ended) return;
+  if (!walking) stride.reset();
   const focused = document.activeElement;
   const keyboard = focused instanceof HTMLButtonElement && focused.matches(':focus-visible');
   const before = view;
@@ -831,12 +849,20 @@ document.addEventListener('keydown', event => {
     return;
   }
   const key = arrows[event.key] ?? event.key.toLowerCase();
-  if (key === 'g') form.requestSubmit();
+  if (key === 'y' && !byId('walk').hidden) {
+    event.preventDefault();
+    byId('walk').click();
+  }
+  else if (key === 'g') form.requestSubmit();
   else if (buttons.has(key)) {
     event.preventDefault();
     const button = buttons.get(key)!;
     if (!view.ended && button.disabled && button.title) blocked(button.title);
-    else button.click();
+    else {
+      const action = commands.get(key);
+      if (action?.type === 'MOVE' && stride.hold(event, action.dir)) return;
+      button.click();
+    }
   }
 });
 
@@ -1142,6 +1168,7 @@ byId('brief').onclick = () => {
 };
 
 function initialize(nextWatch: typeof watch) {
+  stride.reset();
   if (nextWatch !== watch) {
     // A watch can start from the footer, a file tab or the tape menu.
     // Bring the new incident back into view, even on a short phone.

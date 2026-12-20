@@ -10,11 +10,15 @@ interface Display {
   contrast: string;
   volume: number;
   shortcuts?: boolean;
+  walking?: boolean;
+  pauseDoors?: boolean;
 }
 function valid(d: Partial<Display> | null): d is Display {
   return !!d && typeof d.amber === 'boolean' && typeof d.split === 'boolean' &&
     typeof d.overhead === 'boolean' && typeof d.plain === 'boolean' &&
     (d.contrast === 'auto' || d.contrast === 'regular' || d.contrast === 'high') &&
+    (d.pauseDoors === undefined || typeof d.pauseDoors === 'boolean') &&
+    (d.walking === undefined || typeof d.walking === 'boolean') &&
     (d.shortcuts === undefined || typeof d.shortcuts === 'boolean') &&
     typeof d.volume === 'number' && Number.isInteger(d.volume) && d.volume >= 0 && d.volume <= 100;
 }
@@ -26,6 +30,8 @@ export function createDisplay(redraw: () => void) {
   const volume = check('volume');
   const plain = check('plain');
   const shortcuts = check('game-keys');
+  const walking = check('walking');
+  const pauseDoors = check('pause-doors');
   const theme = get('theme');
   const contrast = get('contrast') as HTMLSelectElement;
   const layout = get('layout');
@@ -51,6 +57,8 @@ export function createDisplay(redraw: () => void) {
   let overhead = saved?.overhead ?? true;
   plain.checked = saved?.plain ?? false;
   shortcuts.checked = saved?.shortcuts ?? true;
+  walking.checked = saved?.walking ?? false;
+  pauseDoors.checked = saved?.pauseDoors ?? false;
   contrast.value = saved?.contrast ?? 'auto';
   volume.valueAsNumber = saved?.volume ?? 55;
   get('gain-readout').textContent = volume.value + '%';
@@ -62,6 +70,8 @@ export function createDisplay(redraw: () => void) {
       amber, split, overhead, plain: plain.checked, contrast: contrast.value, volume: volume.valueAsNumber,
     };
     if (!shortcuts.checked) settings.shortcuts = false;
+    if (walking.checked) settings.walking = true;
+    if (pauseDoors.checked) settings.pauseDoors = true;
     try {
       localStorage.setItem(key, JSON.stringify(settings));
       status.textContent = caption;
@@ -125,6 +135,8 @@ export function createDisplay(redraw: () => void) {
   wide.addEventListener('change', syncLayout);
   volume.addEventListener('change', store);
   shortcuts.addEventListener('change', store);
+  walking.addEventListener('change', store);
+  pauseDoors.addEventListener('change', store);
 
   return {
     get overhead() { return overhead; },

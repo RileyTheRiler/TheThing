@@ -30,9 +30,11 @@ function place(actor: Actor, crew: Actor[]) {
   };
 }
 
-export function positionCast(crew: Actor[], before: Actor[], t: number) {
-  const ease = t*t*(3-2*t);
+export function positionCast(crew: Actor[], before: Actor[], t: number, continuous = false) {
   return crew.map(actor => {
+    // A held walk carries its pace across tile boundaries. Other parkas
+    // and isolated steps still settle at both ends of a turn.
+    const ease = continuous && actor.isPlayer ? t : t*t*(3-2*t);
     const prior = before.find(a => a.id === actor.id);
     const distance = prior ? Math.abs(actor.x-prior.x) + Math.abs(actor.y-prior.y) : Infinity;
     // Never supply a walking path for a vent jump or a new sighting.

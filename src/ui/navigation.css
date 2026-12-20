@@ -42,3 +42,62 @@
 #plan-contents button[data-exit]:is([aria-pressed=true], :hover, :focus-visible) {
   background: #97eeff; color: #03152a;
 }
+
+#station-menu:not(:has(#walking:checked)) :is(label:has(#pause-doors),#door-help) { display: none }
+#station-menu label:has(#pause-doors) { margin: -6px 0 6px 1em }
+#station-plan footer #plan-cost { flex: 1; text-align: center; max-width: none }
+@media (max-width: 700px) {
+  #station-plan footer #plan-cost { order: 0 }
+}
+/* Same strip in both map modes. A stop replaces the distance, never
+   the field or a target. Keep the route available for a fresh press. */
+body:has(#walking:checked) .directions button {
+  touch-action: none; user-select: none; -webkit-touch-callout: none;
+}
+#walk, #plan-walk, #survey-walk {
+  flex: none; min-width: 6.4ch; font-weight: bold; color: var(--bg); background: var(--bright);
+  border-color: var(--bright); padding-inline: 5px;
+}
+#walk:disabled, #plan-walk:disabled, #survey-walk:disabled { background: var(--fill); color: var(--dim); border-color: var(--line) }
+#walk-notice:not(:empty) + #walk:enabled:not(:hover,:focus-visible) {
+  color: var(--bright); background: var(--fill);
+}
+.walking #walk { color: #210c05; background: #ffb79b; border-color: #ffdacb }
+#walk-notice { flex: 1; min-width: 0; color: var(--bright); font-weight: bold; text-wrap: pretty }
+#walk-notice:empty,
+.scan:has(#walk-notice:not(:empty)) :is(#scan,#bearing),
+.scan:has(#route-readout:not(:empty)) #walk-notice,
+.walking .scan #route-readout,
+.walking .scan:has(#bearing:not([hidden])) :is(#sector,#scan) { display: none }
+.walking .scan #bearing:not([hidden]) { display: block }
+/* Pausing by hand always restores the bearing. Wide charts can also
+   keep it next to an incident without crowding the compass. */
+.scan:has(#bearing:not([hidden])) #walk-notice.paused { display: none }
+.scan:has(#walk-notice.paused):has(#route-readout:empty) #bearing:not([hidden]) { display: block }
+@media (min-width: 951px) {
+  body:not(.split) .explore .scan:has(#walk-notice:not(:empty)):has(#route-readout:empty) #bearing:not([hidden]) {
+    display: block;
+  }
+  body:not(.split) .explore .scan:has(#bearing:not([hidden])) #walk-notice:not(:empty,.paused) {
+    border-left: 2px solid currentColor; padding-left: 10px;
+  }
+  body:not(.shortcuts-off,.walking,.split) .explore #walk:enabled::before { content: '[Y] ' }
+}
+@media (max-width: 760px), (max-height: 480px), (any-pointer: coarse) {
+  #walk, #plan-walk { min-height: 44px; min-width: 52px; font-size: 12px }
+}
+@media (max-width: 440px), (max-height: 480px), (min-width: 761px) and (max-width: 1050px) {
+  .scan:has(#walk:not([hidden])) { gap: 3px; padding-inline: 2px }
+  .scan:has(#walk:not([hidden])) :is(#bearing,#walk-notice,#traces,#clear-route) { font-size: 11px }
+  .scan:has(#walk:not([hidden])) #traces { padding-inline: 3px; width: 13ch }
+}
+#plan-course:has(#plan-walk:not([hidden])) { display: grid; grid-template-columns: minmax(0,1fr) auto auto }
+@media (max-width: 650px), (max-height: 480px) {
+  #plan-course:has(#plan-walk:not([hidden])) {
+    grid-template-columns: 1fr 1fr;
+    & > div { grid-column: 1 / -1 }
+  }
+  #plan-course:has(#plan-walk:not([hidden])) #plan-range,
+  #plan-course:has(#plan-walk:not([hidden])) #plan-via { display: inline }
+  #plan-course:has(#plan-walk:not([hidden])) #plan-via::before { content: ' / ' }
+}

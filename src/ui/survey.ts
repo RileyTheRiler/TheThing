@@ -6,11 +6,12 @@ import { el, action } from './paper';
 import { station } from './station';
 import { pad, position, sectorName, type Entry } from './watch';
 
-type Reading = { view: PlayerView; lines: readonly Entry[]; visible: readonly Coord[]; directions: string };
+type Reading = { view: PlayerView; lines: readonly Entry[]; visible: readonly Coord[]; directions: string; walking: boolean };
 interface Links {
   file(id: CrewId): void;
   discover(id: number): void;
   locate(mark: MapReference): void;
+  walk(mark: MapReference): void;
   symbol(member: CrewDossier): string;
 }
 
@@ -97,21 +98,25 @@ export function createSurvey(snapshot: () => Reading, links: Links) {
   const field = document.querySelector<HTMLDialogElement>('#field-report')!;
   const chart = get('chart');
   const paper = get('details');
+  const walk = get('walk') as HTMLButtonElement;
 
   function show(point?: Coord) {
-    const { view, lines, visible, directions: steps } = snapshot();
+    const { view, lines, visible, directions: steps, walking } = snapshot();
     const lit = new Set(visible.map(tileIndex));
     const shown = (pos: Coord) => inBounds(pos) && lit.has(tileIndex(pos));
     let selected = point ?? view.player.pos;
     if (!shown(selected)) return;
-    get('turn').textContent = 'T' + pad(view.turn) + ' / No turn';
+    walk.hidden = !walking || view.ended;
+    get('turn').textContent = 'T' + pad(view.turn) + (walk.hidden ? ' / No turn' : ' / Walk · 1 turn per step');
 
     function range(pos: Coord) {
+      walk.disabled = true;
       const from = view.player.pos;
       if (tileIndex(from) === tileIndex(pos)) return 'Current position';
       const route = routeTo({ lit, doors: view.doors, ended: view.ended }, from, pos);
       if (!route) return 'In sight';
       if (!route.dir) return route.reason;
+      walk.disabled = false;
       return route.path.length + (route.path.length === 1 ? ' step' : ' steps') +
         ' / First ' + arrows[route.dir] + ' ' + route.dir;
     }
@@ -168,12 +173,16 @@ export function createSurvey(snapshot: () => Reading, links: Links) {
       select(stepCoord(selected, dir));
     };
     get('home').onclick = () => select(view.player.pos);
-    get('map').onclick = () => links.locate({ pos: selected, label: 'Tile T' + pad(view.turn) });
+    const mark = () => ({ pos: selected, label: 'Tile T' + pad(view.turn) });
+    get('map').onclick = () => links.locate(mark());
+    walk.onclick = () => { if (!walk.hidden && !walk.disabled) links.walk(mark()); };
     select(selected);
   }
   panel.onclose = () => {
     if (panel.open) return;
     for (const node of [chart, paper, get('title'), get('range'), get('turn')]) node.replaceChildren();
+    walk.hidden = true;
+    walk.onclick = null;
     chart.onkeydown = get('home').onclick = get('map').onclick = null;
   };
   get('open').onclick = () => show();

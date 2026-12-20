@@ -19,6 +19,7 @@ interface Snapshot {
   selectedExit: string;
   available: ActionOption[];
   walk?: Walk;
+  walking: boolean;
 }
 function diagram({ view, visible, exits }: Snapshot) {
   const contacts: Coord[] = [], past: Coord[] = [];
@@ -35,7 +36,7 @@ function diagram({ view, visible, exits }: Snapshot) {
 interface PlanControls {
   locate: (point: MapReference) => void;
   inspectRoom: (id: RoomId) => void;
-  setRoute: (goal?: Goal) => void;
+  setRoute: (goal?: Goal, depart?: boolean) => void;
   selectExit: (id: string) => void;
 }
 
@@ -53,6 +54,7 @@ export function createPlan(current: () => Snapshot, { locate, inspectRoom, setRo
   const locateRoom = get<HTMLButtonElement>('plan-locate');
   const set = get<HTMLButtonElement>('plan-set');
   const route = get('plan-course');
+  const depart = get<HTMLButtonElement>('plan-walk');
   let pinned = false;
   const overview = document.getElementById('overview')!;
 
@@ -83,7 +85,10 @@ export function createPlan(current: () => Snapshot, { locate, inspectRoom, setRo
     route.hidden = !preview;
     const frame = diagram(data);
     plot(board, { ...frame, path: preview?.path });
-    set.onclick = null;
+    set.onclick = depart.onclick = null;
+    depart.hidden = !data.walking || !preview;
+    depart.disabled = !preview?.next || !!preview.next.unlock;
+    get('plan-cost').textContent = depart.hidden || depart.disabled ? 'Planning · no turn' : 'Walk · 1 turn per step';
     if (preview) {
       const via = preview.doors[0];
       const point = preview.path[preview.path.length - 1]!;
@@ -93,6 +98,10 @@ export function createPlan(current: () => Snapshot, { locate, inspectRoom, setRo
       get('plan-range').textContent = heading;
       get('plan-via').textContent = info;
       set.textContent = active ? 'Clear route' : 'Set route';
+      depart.onclick = () => {
+        panel.close();
+        setRoute(preview.goal, true);
+      };
       set.onclick = () => {
         panel.close();
         setRoute(active ? undefined : preview.goal);
@@ -270,7 +279,8 @@ export function createPlan(current: () => Snapshot, { locate, inspectRoom, setRo
   panel.onclose = () => {
     if (panel.open) return;
     board.replaceChildren();
-    route.hidden = true;
+    route.hidden = depart.hidden = true;
+    depart.onclick = null;
     set.onclick = null;
     get('plan-range').textContent = get('plan-via').textContent = '';
     content.replaceChildren();

@@ -3,7 +3,7 @@ import { inBounds, tileIndex } from '../sim/map';
 import type { Coord, CrewId } from '../sim/types';
 import { buildFloor, center, drawRim, rim, station, tile } from './station';
 import type { Field } from './traces';
-import { stillFrames, onMotionChange } from './motion';
+import { stillFrames, onMotionChange, strideTime } from './motion';
 import { paintLight, paintWeather } from './atmosphere';
 import { paintSignals, signalsFor } from './activity';
 import { nameplates, paintNames, touchCenter, type Plate } from './nameplates';
@@ -126,6 +126,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
   let mouse: Coord | undefined;
   let parked: Coord | undefined;
   let frame = 0, scale = 1, progress = 1;
+  let striding = false;
   let signals: ReturnType<typeof signalsFor> = [];
   const readout = document.getElementById('route-readout')!;
   let route: ReturnType<typeof routeTo>;
@@ -271,7 +272,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     progress = t;
     const {width:w,height:h} = canvas;
     const room = station.rooms.find(r => r.id === sector);
-    const moving = positionCast(crew, before, t);
+    const moving = positionCast(crew, before, t, striding);
     const me = moving.find(m => m.actor.isPlayer);
     const focus = !reference && !room && me ? frameContact(moving, me, target, w, h) : undefined;
     const cx = reference ? center(reference.x) : room ? center((room.x1+room.x2)/2) : focus?.x ?? center(player.x);
@@ -549,7 +550,10 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     update(living: CrewDossier[], pos: Coord, snapshot: Field, fresh: readonly Entry[]) {
       switched = !!crew.length && field.view.powerOn !== snapshot.view.powerOn;
       field = snapshot;
-      stop(true);
+      // A parked pointer over a moving camera would replace the reason
+      // for a walking stop with a hover path to an unrelated tile.
+      striding = document.body.classList.contains('walking');
+      stop(!striding);
       hits = [];
       plates = [];
       before = crew;
@@ -595,7 +599,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
           return;
         }
         const elapsed = now-signalStart;
-        const t = clamp(elapsed/285,1);
+        const t = clamp(elapsed / (striding ? strideTime : 285), 1);
         settling = clamp(elapsed/settleTime, 1);
         if (elapsed >= 1350) clearSignals();
         draw(t);

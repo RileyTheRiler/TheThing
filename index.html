@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-  <title>The Sick Rose • M14 • U.S. Outpost 31</title>
+  <title>The Sick Rose • M15 • U.S. Outpost 31</title>
   <link rel="stylesheet" href="/src/ui/crt.css">
   <link rel="stylesheet" href="/src/ui/notebook.css">
   <link rel="stylesheet" href="/src/ui/plan.css">
@@ -93,6 +93,8 @@
       <div class="scan"><select id="sector" aria-label="Inspect room"></select><span id="scan"></span><span id="map-reference" hidden role="status"></span><span id="route-readout"></span>
         <button id="plot-route" hidden aria-label="Set walking route">Route</button>
         <span id="bearing" role="status" hidden></span>
+        <span id="walk-notice" role="status" aria-atomic="true"></span>
+        <button id="walk" hidden aria-keyshortcuts="Y" aria-describedby="bearing walk-notice">Walk</button>
         <button id="clear-route" hidden aria-label="Clear walking route">Clear</button>
         <button id="traces" aria-haspopup="dialog" aria-controls="field-report">Traces</button>
       </div>
@@ -221,12 +223,16 @@
   </form>
 </main>
 <dialog id="station-menu" aria-labelledby="watch-title">
-  <h2 id="watch-title">Station command <span>Terminal M14</span></h2>
+  <h2 id="watch-title">Station command <span>Terminal M15</span></h2>
   <div class="paper" tabindex="0" role="region" aria-label="Watch settings and briefing">
     <div class="switches">
       <section class="tape-slot">
         <h3>On screen</h3>
         <b id="watch-reading"></b>
+        <label><input id="walking" type="checkbox" aria-describedby="walking-help"> Continuous walk</label>
+        <p id="walking-help">Hold a direction or choose Walk in Plan or Tile Detail. One turn per step. Release, press a key or tap to stop.</p>
+        <label><input id="pause-doors" type="checkbox" aria-describedby="door-help"> Pause before closed doors</label>
+        <p id="door-help">Sightings, clues and alerts interrupt a walk. You can cross an unlocked door before seeing inside.</p>
         <h3>Quick tape</h3>
         <p id="slot" role="status" tabindex="-1"></p>
         <div class="row"><button id="save" aria-describedby="watch-reading slot">Save watch</button><button id="load" aria-describedby="slot">Load watch</button></div>
@@ -253,8 +259,8 @@
           </label>
         </div>
         <p id="audio-status" role="status" hidden></p>
-        <label><input type="checkbox" id="remember-display" aria-describedby="display-status"> Remember display, keys &amp; volume</label>
-        <p id="display-status" role="status">Keeps display, shortcuts and volume here. Sound starts off.</p>
+        <label><input type="checkbox" id="remember-display" aria-describedby="display-status"> Remember display, controls &amp; volume</label>
+        <p id="display-status" role="status">Keeps display, walking, shortcuts and volume here. Sound starts off.</p>
       </section>
       <section>
         <h3>Tutorial</h3>
@@ -425,13 +431,14 @@
         <div id="plan-course" hidden>
           <div aria-live="polite"><b id="plan-range"></b><span id="plan-via"></span></div>
           <button id="plan-set" aria-describedby="plan-range plan-via">Set route</button>
+          <button id="plan-walk" hidden aria-describedby="plan-range plan-via walking-help">Walk</button>
         </div>
         <div id="plan-contents"></div>
       </div>
     </div>
   </div>
   <footer><button id="plan-home">Your sector</button><button id="plan-pin" aria-pressed="false">Pin inset</button>
-    <span>Planning · no turn</span><button data-close>Close</button>
+    <span id="plan-cost">Planning · no turn</span><button data-close>Close</button>
   </footer>
 </dialog>
 <dialog id="notebook" aria-labelledby="notebook-title">
@@ -575,6 +582,7 @@
   <footer>
     <button id="survey-home" title="Find MacReady">↩ You</button>
     <span id="survey-tip">Select tile or use arrows</span>
+    <button id="survey-walk" hidden aria-describedby="survey-title survey-range">Walk</button>
     <button id="survey-map" aria-controls="deck grid">On map</button>
     <button data-close>Close</button>
   </footer>
@@ -597,6 +605,7 @@
       <p class="manual-rule">Moves and actions cost a turn. Reading and planning are free.</p>
       <dl>
         <dt>Move</dt><dd>Use arrows or compass buttons. Hover to preview a path. Click for one step.</dd>
+        <dt><kbd>Y</kbd> Walk</dt><dd>In Station, turn on Continuous walk. Hold a direction or choose Walk in Plan or Tile Detail. Each step spends one turn. Stop with any key or tap. Use Walk again to resume. Enable Pause before closed doors to check each threshold. A single visible contact beyond an open door also prompts a pause. A lock needs a separate order.</dd>
         <dt>Doors</dt><dd>Walk through an unlocked door or open it to look ahead. Walls and furniture (<b>#</b>) block you.</dd>
         <dt>People</dt><dd>Tap a parka or name for its file. Arrows at the edge mark crew in sight beyond the frame. Your target is highlighted. <b>Ch</b> = Childs, <b>Co</b> = Copper, <b>!</b> = exposed Thing.</dd>
         <dt><kbd>D</kbd> Detail</dt><dd>Tap visible floor overhead or Shift-click. Inspect with arrows. Select ↩ You to check directions and blockers. In Traces, compare your prints with unknown tracks.</dd>
@@ -657,7 +666,7 @@
         <dt>B / H / A</dt><dd>Start test / heat / apply</dd>
         <dt>F / U / R</dt><dd>Fetch fuel / refuel / repair generator</dd>
         <dt>P / K / .</dt><dd>Repair radio / call rescue / wait</dd>
-        <dt>Z / D</dt><dd>Station plan / tile detail</dd>
+        <dt>Z / D / Y</dt><dd>Station plan / tile detail / walk marked route (if enabled)</dd>
         <dt>J / T</dt><dd>Notebook / timeline</dd>
         <dt>M</dt><dd>Station settings and saves</dd>
         <dt>G</dt><dd>New game. Set ID in Advanced.</dd>
