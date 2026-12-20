@@ -453,3 +453,57 @@ body.in-field main { display: none !important }
   #field-steer button:disabled::before { border-color: GrayText }
   #field-watch button:focus-visible, #field-sheet button:focus-visible { outline-color: Highlight }
 }
+
+/* Encounter. Health beyond arm's reach is never plotted. */
+#field-sheet[data-page=fight] {
+  --flash: #ff765e;
+  --ink: #ffb495;
+  --panel: #311a1c;
+  --glass: #160e12;
+  border-top-color: var(--flash);
+  & #sheet-head {
+    background: linear-gradient(100deg, #551f15, var(--glass) 55%);
+    color: #ffe2cc;
+  }
+  & #sheet-tag::before { content: "!"; color: var(--flash); margin-right: 10px; font-size: 1.2em }
+  & #sheet-title { font-size: clamp(24px, 6.7vw, 32px); color: #ffdebd }
+  & #sheet-scroll { display: flex; flex-direction: column }
+  & #sheet-scroll > * { flex: none }
+  & #sheet-extra { order: 1; margin-top: 12px }
+  & #sheet-message { order: 2; margin-top: 14px; white-space: pre-line; font-size: 1em }
+  & #sheet-options { order: 3; margin-top: 14px }
+  & [data-pick=fight] { background: #e56444; border-color: #ffa78d; color: #120a09 }
+  & [data-pick=fight] small { color: inherit }
+}
+#field-sheet .fighters { display: flex; gap: 10px }
+#field-sheet .fighters > div {
+  --strip: var(--flash);
+  display: grid;
+  grid-template: auto auto auto / auto 1fr;
+  align-items: center;
+  column-gap: 8px;
+  width: 50%;
+  font-size: .88em;
+  &[data-side=player] { --strip: #a1ffef }
+  & .photo { grid-row: span 3; width: clamp(52px, 15vw, 76px); aspect-ratio: 1; border: 1px solid var(--key) }
+  & strong { color: var(--paper); font-size: 1.1em }
+  & i {
+    height: 8px;
+    background: linear-gradient(90deg, var(--strip) var(--health), #533f42 var(--health));
+    mask: repeating-linear-gradient(90deg, black 0 calc(100% / var(--hearts) - 2px), transparent 0 calc(100% / var(--hearts)));
+  }
+}
+@media (max-width: 364px), (max-height: 480px) {
+  #field-sheet .fighters > div { column-gap: 5px; font-size: .86em }
+  #field-sheet .fighters > div .photo { width: 47px }
+  #field-sheet[data-page=fight] #sheet-message { margin-top: 10px }
+}
+@keyframes close-contact {
+  from { transform: translateX(var(--entrance)); opacity: .38 }
+  to { transform: none; opacity: 1 }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.plain) .fighters .photo { animation: close-contact .19s ease-out }
+  body:not(.plain) .fighters [data-side=player] { --entrance: -12px }
+  body:not(.plain) .fighters [data-side=contact] { --entrance: 12px }
+}

@@ -81,7 +81,7 @@ export function createFieldWatch(controls: FieldControls) {
     alert.hidden = view.ended || !urgent || inspecting;
     write(alert, urgent ? urgent + ' · ' + view.localTemp + '°C' : '');
     back.hidden = !inspecting;
-    label(act, view.ended ? 'Watch report' : danger ? 'Danger' : view.bloodTest.targetId ? 'Check wire'
+    label(act, view.ended ? 'Watch report' : danger ? 'Face danger' : view.bloodTest.targetId ? 'Check wire'
       : near.length === 1 ? 'Talk to ' + near[0]!.name : near.length ? 'Talk' : 'Crew');
     label(look, view.ended ? 'Timeline' : 'Look around');
     label(go, view.ended ? 'Try again' : 'Go to…');
@@ -143,7 +143,14 @@ export function createFieldWatch(controls: FieldControls) {
     paint();
     if (view.ended) return book.finish();
     if (cue === 'danger' && (visibleThreat(view) || before.player.hp > view.player.hp || sample?.verdict === 'THING')) {
-      return people.fight(sample?.verdict === 'THING' ? sample.subject : undefined, sample);
+      // The first encounter takes the foreground. Moving away from the
+      // same threat keeps the controls available. Each hit still interrupts
+      // walking and reports in the caption, including damage and misses.
+      const fresh = view.crew.some(m => m.inSight && m.exposed && m.alive &&
+        !before.crew.some(old => old.id === m.id && old.inSight && old.exposed && !old.restrained));
+      if (action.type === 'MOVE' && visibleThreat(before) && !fresh) return;
+      const focus = sample?.verdict === 'THING' ? sample.subject : action.type === 'ATTACK' ? action.targetId : undefined;
+      return people.fight(focus);
     }
     if (action.type === 'OBSERVE' || action.type === 'INTERROGATE') return people.talk(action.targetId, true);
     if (sample && (action.type.startsWith('BLOOD_TEST_') || sample.kind === 'interrupted')) return people.wire(sample);

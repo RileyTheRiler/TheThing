@@ -1,13 +1,13 @@
 import type { CrewId } from '../sim/types';
 import { checkStory, said } from './account';
 import { type FieldDesk, chapter, contact, persons } from './field-data';
-import { byId, link, type Choice } from './sheet';
+import { byId, link } from './sheet';
 import { pad } from './watch';
-import { visibleThreat } from './pursuit';
+import { encounter } from './encounter';
 import type { SampleChange } from './sample';
 
 export function conversations(desk: FieldDesk) {
-  const { read, show, leave, order, close } = desk;
+  const { read, show, leave, order } = desk;
   const file = (id: CrewId) => link('file', 'Open file', leave(() => desk.file(id)));
   const records = (turn: number) => link('record', 'Read full report', leave(() => desk.review(turn)));
   function crew(all = false) {
@@ -139,27 +139,8 @@ export function conversations(desk: FieldDesk) {
       ], tip: stopped ? '' : 'Each action advances the watch. Reading is free.' });
   }
 
-  function fight(id?: CrewId, result?: SampleChange) {
-    const { view, recent, available } = read();
-    const m = contact(view, id) ?? visibleThreat(view);
-    const target = m?.inSight && m.exposed ? m : undefined;
-    const hit = target && available.find(o => o.action.type === 'ATTACK' && o.action.targetId === target.id);
-    const report = recent.find(e => e.type === 'ATTACK' || e.type === 'ASSIMILATION');
-    const choices: (Choice | undefined | false)[] = [
-      order('fight', 'Attack ' + target?.name, hit, 'They can hit back', 'risk'),
-      link('move', 'Return to map', close, 'Choose your next move'),
-      target?.inReach && link('speak', 'Talk', () => talk(target.id)),
-      records(view.turn),
-    ];
-    const life = 'Your health · ' + view.player.hp + '/' + view.player.maxHp;
-    const health = target && target.hp !== null ? target.name + ' · ' + target.hp + '/' + target.maxHp : '';
-    const last = recent.find(e => e.type === 'BLOOD_TEST_RESULT');
-    const title = result?.verdict === 'THING' ? 'Positive test' : target ? target.name + ' exposed' : 'Combat';
-    show({ kind: 'fight', title, tag: 'Danger', alert: true, face: target?.id,
-      sub: [life, health].filter(Boolean).join('     '),
-      message: [last?.message, report?.message].filter(Boolean).join('\n') ||
-        (hit ? 'You’re close enough to strike. You can also move away.' : 'Take stock before moving closer.'),
-      choices });
+  function fight(id?: CrewId) {
+    encounter(desk, talk, id);
   }
 
   return { crew, talk, wire, fight };

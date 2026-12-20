@@ -4,6 +4,7 @@ import type { CrewId } from '../sim/types';
 import { chapter, contact, introText, persons, type FieldReading } from './field-data';
 import { visibleThreat, type Accent } from './pursuit';
 import { contactChange, pad, sectorName, type Entry } from './watch';
+import { reportText } from './encounter';
 import { suggestLab } from './account';
 import { arrows } from './field';
 
@@ -28,7 +29,7 @@ function event(data: FieldReading, entry: Entry, cue?: Accent): Caption {
     entry.type === 'DOOR' ? 'Door' : entry.category;
   const reply = entry.type === 'INTERROGATE' && subject;
   return { source: reply ? reply.name : source,
-    text: reply ? entry.message.replace(reply.name + ': ', '') : entry.message,
+    text: reply ? entry.message.replace(reply.name + ': ', '') : reportText(entry),
     face: subject?.id, kind: 'record' };
 }
 
@@ -41,7 +42,7 @@ export function heard(data: FieldReading, before: PlayerView, action: PlayerActi
   const fresh = view.crew.find(m => contactChange(before, m));
   const alert = list.find(e => e.type === 'ATTACK' || e.type === 'ASSIMILATION')
     ?? list.find(e => e.category === 'Alerts');
-  const priority = alert ?? list.find(e => e.type === 'BLOOD_TEST_RESULT')
+  const priority = list.find(e => e.type === 'BLOOD_TEST_RESULT') ?? alert
     ?? list.find(e => e.type === 'CONTRADICTION' || e.type === 'TELL')
     ?? list.find(e => e.partnerId || e.type === 'EVIDENCE_FOUND')
     ?? list.find(e => e.category === 'Evidence');

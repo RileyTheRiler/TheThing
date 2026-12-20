@@ -1,0 +1,91 @@
+import type { CrewDossier } from '../sim/perception';
+import type { CrewId } from '../sim/types';
+import { portrait } from './cast';
+import { type FieldDesk, type FieldReading, contact } from './field-data';
+import { link } from './sheet';
+import type { Entry } from './watch';
+
+// The receiver keeps the full resolution. Read the already reported
+// result for the compact fight caption. Unknown formats pass through.
+export function reportText(entry: Entry) {
+  if (entry.type !== 'ATTACK') return entry.message;
+  const hit = /^(.+) attacks (.+) \([^)]*, (\w+)\) for (\d+) dmg\.$/.exec(entry.message);
+  if (!hit) return entry.message;
+  const [, actor, target, result, damage] = hit;
+  if (result === 'MISS') return actor + ' misses ' + target + '.';
+  return actor + ' hits ' + target + ' for ' + damage + ' HP.';
+}
+
+export function finalContact({ view, recent }: FieldReading) {
+  if (!view.ended) return;
+  const me = view.crew.find(m => m.isPlayer);
+  const own = view.deathReports.find(d => d.victimId === me?.id);
+  if (own?.witnessed && own.cause) return own.cause;
+  const event = [...recent].reverse().find(e => {
+    switch (view.endReason) {
+      case 'MACREADY_DEAD': return (e.type === 'ATTACK' && e.subjectId === me?.id) || e.type === 'THERMAL';
+      case 'MACREADY_ASSIMILATED': return e.type === 'ASSIMILATION';
+      case 'MACREADY_RESTRAINED': return e.type === 'MUTINY';
+      case 'FROZEN_OUTPOST': return e.type === 'THERMAL';
+      default: return false;
+    }
+  });
+  return event && reportText(event);
+}
+
+function fighters(data: FieldReading, target?: CrewDossier) {
+  const meter = document.createElement('div');
+  meter.className = 'fighters';
+  function side(who: CrewDossier, life: number | null, full: number) {
+    const group = document.createElement('div');
+    group.dataset.side = who.isPlayer ? 'player' : 'contact';
+    const face = document.createElement('span');
+    face.className = 'photo';
+    portrait(face, who.id);
+    const label = document.createElement('strong');
+    label.textContent = who.isPlayer ? 'You' : who.name;
+    const value = document.createElement('span');
+    value.textContent = life === null ? 'Out of reach' : life + '/' + full + ' HP';
+    group.append(face, label, value);
+    if (life !== null) {
+      const strip = document.createElement('i');
+      strip.style.setProperty('--health', 100 * life / full + '%');
+      strip.style.setProperty('--hearts', String(full));
+      group.append(strip);
+    }
+    meter.append(group);
+  }
+  const { crew, player } = data.view;
+  const me = crew.find(m => m.isPlayer);
+  if (me) side(me, player.hp, player.maxHp);
+  if (target) side(target, target.hp, target.maxHp);
+  return meter;
+}
+
+export function encounter(desk: FieldDesk, talk: (id: CrewId) => void, id?: CrewId) {
+  const { read, show, close, leave, order } = desk;
+  const data = read();
+  const { view, available, recent } = data;
+  if (view.ended) return;
+  const nearby = view.crew.filter(m => !m.isPlayer && m.inSight && m.exposed && m.alive && !m.restrained);
+  const target = nearby.find(m => m.id === id) ?? nearby.find(m => m.inReach) ?? nearby[0];
+  const hit = target && available.find(o => o.action.type === 'ATTACK' && o.action.targetId === target.id);
+  const test = recent.find(e => e.type === 'BLOOD_TEST_RESULT');
+  const positive = test && contact(view, test.subjectId)?.bloodTest?.verdict === 'THING';
+  const scuffle = recent.filter(e => e.type === 'ATTACK' || e.type === 'ASSIMILATION');
+  const ambush = scuffle.some(e => e.type === 'ASSIMILATION');
+  const words = [test?.message, ...scuffle.map(reportText)].filter(Boolean);
+  show({
+    kind: 'fight', title: positive ? 'Positive test' : ambush ? 'Ambush' : target ? target.name + ' exposed' : 'Combat',
+    tag: 'Danger', alert: true, extra: fighters(data, target),
+    message: words.join('\n') || (hit ? 'Close enough to strike.' : 'Check the room before moving closer.'),
+    choices: [
+      target && order('fight', 'Attack ' + target.name, hit, 'They can hit back', 'risk'),
+      link('move', 'Move away', close, 'Choose on map'),
+      target?.inReach && link('speak', 'Talk', () => talk(target.id)),
+      ...nearby.filter(m => m !== target).map(m => link('face-' + m.id, 'Face ' + m.name,
+        () => encounter(desk, talk, m.id))),
+      link('record', 'Full report', leave(() => desk.review(view.turn))),
+    ],
+  });
+}

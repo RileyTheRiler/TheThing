@@ -2,6 +2,7 @@ import type { FieldDesk } from './field-data';
 import { chapter, stations } from './field-data';
 import { button, check, byId, link } from './sheet';
 import { pad } from './watch';
+import { finalContact } from './encounter';
 import { gameKeys } from './keys';
 
 export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => void, terminal: () => void) {
@@ -119,13 +120,14 @@ export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => v
     if (!data.view.ended) return;
     const i = chapter(data);
     const next = i >= 0 ? stations[i + 1] : undefined;
-    const final = data.recent.find(e => e.type === 'ATTACK' || e.type === 'DEATH' || e.type === 'ASSIMILATION');
+    const final = finalContact(data);
+    const reviewLast = leave(() => { button('review').click(); button('last-order').click(); });
     show({
       kind: 'closing', tag: i < 0 ? 'End of watch' : 'Watch ' + (i + 1) + ' of ' + stations.length,
       title: byId('verdict').textContent!, sub: byId('dispatch').textContent!,
-      message: final?.message, alert: data.view.endReason !== 'HUMANS_WIN', close: 'View map',
+      message: final, alert: data.view.endReason !== 'HUMANS_WIN', close: 'View map',
       choices: [
-        !byId('last-order').hidden && link('last', 'What happened?', activate('last-order'), 'Review the last moment'),
+        !byId('last-order').hidden && link('last', 'What happened?', reviewLast, 'Review the last moment'),
         link('report', 'Full report', activate('review')),
         next && link('next', 'Next · ' + next.title, () => select(i + 1), 'New incident', 'primary'),
         link('replay', 'Try again', activate('replay')),
