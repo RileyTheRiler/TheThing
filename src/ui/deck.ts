@@ -6,7 +6,7 @@ import type { Field } from './traces';
 import { stillFrames, onMotionChange } from './motion';
 import { paintLight, paintWeather } from './atmosphere';
 import { paintSignals, signalsFor } from './activity';
-import { nameplates, paintNames, type Plate } from './nameplates';
+import { nameplates, paintNames, touchCenter, type Plate } from './nameplates';
 import { routeTo, arrows } from './field';
 import type { Bearing } from './navigation';
 import { position, type Entry } from './watch';
@@ -323,7 +323,8 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       const x = center(coord.x)-ox, y = center(coord.y)-oy;
       markers.push({ left: x-30, right: x+30, top: y-18, bottom: y+18 });
     }
-    plates = nameplates(ctx, hits, scale, target, markers);
+    const follow = focus && me && t === 1 ? { x: me.cx-ox, y: me.cy-oy } : undefined;
+    plates = nameplates(ctx, hits, scale, target, markers, follow);
     if (signals.length && t > .55) {
       const age = still ? 0 : clamp((performance.now()-signalStart)/1350, 1);
       const fade = Math.min(1, (1-age)*3);
@@ -379,6 +380,9 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       const h = hits[i]!;
       const dx = Math.abs(h.x - x), dy = y - h.y;
       if (dx < 33*h.size && dy > -72*h.size && dy < 38*h.size) return h.actor;
+      // Never pad an off-screen coat into a tappable empty floor tile.
+      if (h.x+33*h.size < 0 || h.x-33*h.size >= canvas.width ||
+          h.y+38*h.size < 0 || h.y-72*h.size >= canvas.height) continue;
       if (dx < pad && Math.abs(dy) < Math.max(pad, 38) && dx*dx + dy*dy < distance) {
         closest = h.actor;
         distance = dx*dx + dy*dy;
@@ -388,7 +392,8 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     // for touch only, resolving overlaps by the nearest label centre.
     if (touch) {
       for (const plate of plates) {
-        const dx = x - (plate.left + plate.right)/2, dy = y - (plate.top + plate.bottom)/2;
+        const center = touchCenter(plate, canvas, pad);
+        const dx = x - center.x, dy = y - center.y;
         if (Math.abs(dx) < pad && Math.abs(dy) < pad && dx*dx + dy*dy < distance) {
           closest = plate.sprite.actor;
           distance = dx*dx + dy*dy;
