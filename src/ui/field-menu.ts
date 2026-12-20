@@ -17,20 +17,23 @@ export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => v
   };
   function intro() {
     const silent = music.disabled && sound.disabled;
+    function begin() {
+      close();
+      button('field-act').focus({ preventScroll: true });
+    }
     function enter() {
       if (!music.checked && !music.disabled) music.click();
       if (!sound.checked && !sound.disabled) sound.click();
-      close();
-      button('field-act').focus({ preventScroll: true });
+      begin();
     }
     show({ kind: 'intro', tag: 'Outpost 31   /   Antarctica   /   1982',
       title: 'The Sick Rose',
       sub: 'First watch',
-      message: 'Someone here can imitate the crew. You’re MacReady, in orange. Find out who you can trust.',
+      message: 'Something here can pass for human. You’re MacReady, in orange. Who can you trust?',
       choices: [
         !silent && link('start', 'Play with sound', enter, 'Music and station cues', 'primary'),
-        link('quiet', silent ? 'Play' : 'Play quietly', close, undefined, silent ? 'primary' : undefined),
-      ], tip: 'Hold an arrow or tap a lit floor to walk. Reading pauses the action.' });
+        link('quiet', silent ? 'Play' : 'Play quietly', begin, undefined, silent ? 'primary' : undefined),
+      ], tip: 'Drag the circle or hold an arrow to walk. The station waits while you read.' });
   }
 
   function soundMenu() {

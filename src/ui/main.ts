@@ -1471,7 +1471,27 @@ byId('tutorial-replay').onclick = () => {
   fieldWatch.leave();
   tutorial.show();
 };
-if (!fieldWatch.active && tutorial.enabled()) tutorial.show();
+const simpleStart = byId('field-start');
+simpleStart.onclick = () => {
+  tutorial.panel.close();
+  fieldWatch.enter();
+};
+if (!fieldWatch.active && tutorial.enabled()) {
+  // Only the untouched launch can start a different incident here.
+  // Replaying the tour always keeps the current watch, notes and orders.
+  const resume = simpleStart.onclick;
+  simpleStart.textContent = 'First watch · Simple controls';
+  simpleStart.onclick = () => {
+    tutorial.panel.close();
+    initialize(start(first.id, first.preset, first.mode));
+    fieldWatch.enter(true);
+  };
+  tutorial.panel.addEventListener('close', () => {
+    simpleStart.onclick = resume;
+    simpleStart.textContent = 'Switch to Field view';
+  }, { once: true });
+  tutorial.show();
+}
 
 // The receiver warms up without taking focus or swallowing the first command.
 if (!fieldWatch.active && !tutorial.panel.open && !stillFrames()) {
