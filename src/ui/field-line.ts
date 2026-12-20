@@ -3,7 +3,7 @@ import type { PlayerView } from '../sim/perception';
 import type { CrewId } from '../sim/types';
 import { chapter, contact, introText, persons, type FieldReading } from './field-data';
 import { visibleThreat, type Accent } from './pursuit';
-import { contactChange, pad, sectorName, type Entry } from './watch';
+import { contactChange, sectorName, type Entry } from './watch';
 import { reportText } from './encounter';
 import { suggestLab } from './account';
 import { arrows } from './field';
@@ -14,6 +14,7 @@ export type Caption = {
   text: string;
   kind: 'guide' | 'talk' | 'fight' | 'wire' | 'travel' | 'here' | 'record' | 'station' | 'finish' | 'lab' | 'trace';
   face?: CrewId;
+  entry?: Entry;
 };
 
 const headlines: Record<Accent, string> = {
@@ -25,11 +26,16 @@ const headlines: Record<Accent, string> = {
 function event(data: FieldReading, entry: Entry, cue?: Accent): Caption {
   const who = contact(data.view, entry.subjectId);
   const subject = who && !who.isPlayer ? who : undefined;
-  const source = entry.partnerId ? 'Overheard' : cue ? headlines[cue] :
+  const source = entry.partnerId ? 'Overheard' : entry.type === 'DEATH' ? 'Death reported' :
+    entry.type === 'OBSERVE' && entry.channel === 'PHYSICAL' ? 'Witnessed' : cue ? headlines[cue] :
     entry.type === 'DOOR' ? 'Door' : entry.category;
   const reply = entry.type === 'INTERROGATE' && subject;
-  return { source: reply ? reply.name : source,
-    text: reply ? entry.message.replace(reply.name + ': ', '') : reportText(entry),
+  const death = entry.type === 'DEATH' && data.view.deathReports.find(d =>
+    d.victimId === subject?.id && d.turn === entry.turn);
+  const text = reply ? entry.message.replace(reply.name + ': ', '')
+    : death && subject ? subject.name + ' found dead · ' + death.location.roomName
+      : entry.event?.message ?? reportText(entry);
+  return { source: reply ? reply.name : source, entry, text,
     face: subject?.id, kind: 'record' };
 }
 
@@ -44,7 +50,9 @@ export function heard(data: FieldReading, before: PlayerView, action: PlayerActi
     ?? list.find(e => e.category === 'Alerts');
   const priority = list.find(e => e.type === 'BLOOD_TEST_RESULT') ?? alert
     ?? list.find(e => e.type === 'CONTRADICTION' || e.type === 'TELL')
-    ?? list.find(e => e.partnerId || e.type === 'EVIDENCE_FOUND')
+    ?? list.find(e => e.type === 'OBSERVE' && e.channel === 'PHYSICAL')
+    ?? list.find(e => e.partnerId)
+    ?? list.find(e => e.type === 'EVIDENCE_FOUND')
     ?? list.find(e => e.category === 'Evidence');
   if (priority?.type === 'INTERROGATE' && suggestLab(data)) return;
   if (priority) return event(data, priority, cue);
@@ -75,8 +83,10 @@ export function caption(data: FieldReading, pace: Pace, last?: Caption): Caption
   if (threat) return { source: 'Danger', text: threat.name + ' is exposed.', face: threat.id, kind: 'fight' };
   if (view.bloodTest.targetId) return { source: 'Sample', text: 'Check the wire before you move away.',
     kind: 'wire', face: view.bloodTest.targetId };
-  if (pace.reason && pace.recorded) return { source: 'T' + pad(view.turn) + ' · Walk paused',
-    text: pace.reason, kind: 'record' };
+  if (pace.reason && pace.recorded) {
+    const trace = /^(Here · )?(BLOOD|SNOW) /.test(pace.reason);
+    return { source: trace ? 'Tracks' : 'Walk paused', text: pace.reason, kind: trace ? 'trace' : 'record' };
+  }
   if (walk?.duct?.exit) return { source: walk.name, text: 'At the vent. Look around to pick an exit.', kind: 'here' };
   if (walk?.next?.unlock) return { source: walk.name, text: 'Locked door. Look around to unlock it.', kind: 'here' };
   if (pace.reason || pace.warning) return { source: walk?.name ?? 'Paused',

@@ -3,6 +3,7 @@ import type { PlayerView } from '../sim/perception';
 import type { CrewId } from '../sim/types';
 import { portrait } from './cast';
 import { conversations } from './conversations';
+import { dispatches } from './dispatches';
 import { excursions } from './excursions';
 import { type FieldControls, type FieldDesk, contact, persons } from './field-data';
 import { caption, heard, type Caption, type Pace } from './field-line';
@@ -86,7 +87,10 @@ export function createFieldWatch(controls: FieldControls) {
     label(act, view.ended ? 'Watch report' : danger ? 'Face danger' : view.bloodTest.targetId ? 'Check wire'
       : near.length === 1 ? 'Talk to ' + near[0]!.name : near.length ? 'Talk' : 'Crew');
     label(look, view.ended ? 'Timeline' : 'Look around');
-    label(go, view.ended ? 'Try again' : 'Go to…');
+    const locked = data.walking && data.walk?.next?.unlock;
+    label(go, view.ended ? 'Try again' : locked ? 'At the lock' : 'Go to…');
+    root.dataset.prefer = view.ended || danger || view.bloodTest.targetId || near.length ? 'contact'
+      : locked ? 'travel' : data.walking && data.walk?.next ? 'walk' : 'travel';
     const signal = caption(data, pace, last);
     face.hidden = !signal.face;
     if (signal.face) portrait(face, signal.face);
@@ -98,7 +102,7 @@ export function createFieldWatch(controls: FieldControls) {
         case 'talk': return signal.face ? people.talk(signal.face) : act.click();
         case 'travel': return routes.travel();
         case 'here': return routes.here();
-        case 'record': return controls.review(view.turn);
+        case 'record': return dispatches(desk, signal, people.talk, routes.status);
         case 'station': return routes.status();
         case 'guide': return book.basics();
         case 'wire': return people.wire();
@@ -125,7 +129,12 @@ export function createFieldWatch(controls: FieldControls) {
   });
   act.onclick = nearby;
   look.onclick = () => read().view.ended ? button('ledger').click() : routes.here();
-  go.onclick = () => read().view.ended ? button('replay').click() : routes.travel();
+  go.onclick = () => {
+    const { view, walk, walking } = read();
+    if (view.ended) return button('replay').click();
+    if (walking && walk?.next?.unlock) return routes.here();
+    routes.travel();
+  };
   zone.onclick = () => read().view.ended ? book.finish() : routes.travel();
   alert.onclick = routes.status;
   menu.onclick = book.menu;

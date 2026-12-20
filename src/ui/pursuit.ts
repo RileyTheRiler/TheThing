@@ -25,7 +25,8 @@ export function accent(before: PlayerView, now: PlayerView, lines: readonly Entr
   if (has('CONTRADICTION') || has('TELL')) return 'conflict';
   if (sample?.kind === 'ready') return 'ready';
   if (sample?.kind === 'draw') return 'sample';
-  if (has('EVIDENCE_FOUND') || lines.some(e => e.partnerId)) return 'evidence';
+  if (has('EVIDENCE_FOUND') || lines.some(e => e.turn === now.turn &&
+      (e.partnerId || (e.type === 'OBSERVE' && e.channel === 'PHYSICAL')))) return 'evidence';
   if (has('SABOTAGE') || lines.some(e => e.event?.kind === 'DOOR_BROKEN')) return 'alarm';
 }
 

@@ -1105,6 +1105,7 @@ function targetChoice(id: CrewId, focus: HTMLElement = target) {
     notebook.close();
     survey.leave();
     if (document.body.dataset.view) views[0]!.click();
+    if (fieldWatch.active) return fieldWatch.pick(id);
     focus.focus({ preventScroll: true });
     target.scrollIntoView({ block: 'nearest' });
   };
