@@ -1,6 +1,7 @@
 import { getRoomIdAt } from '../sim/map';
 import { hiveNote, indexArchive, type Archive } from './replay';
 import { pad, position } from './watch';
+import { action, el } from './paper';
 
 export function course({ readings, report }: Archive) {
   const turns = [...readings.keys()];
@@ -13,6 +14,35 @@ export function course({ readings, report }: Archive) {
     rooms.size + (rooms.size === 1 ? ' room' : ' rooms'),
     'Final HP ' + last.hp + '/' + last.maxHp,
   ].join(' · ');
+}
+
+// Build this index only from an ended watch. A resumed ETA is a reading,
+// never a claim that the call went out on the resume turn.
+export function showFlight(data: Archive | null, go: (turn: number) => void) {
+  const panel = document.getElementById('flight-record') as HTMLDetailsElement;
+  panel.open = false;
+  panel.hidden = true;
+  panel.replaceChildren();
+  if (!data) return;
+  const rows = new Map<number, string>();
+  for (const [turn, { rescue, kind }] of data.readings) {
+    if (!rescue) continue;
+    const label = rescue.revised ? '' : kind === 'CALL_RESCUE' ? 'Call · ' : 'On tape · ';
+    rows.set(turn, label + rescue.text);
+  }
+  if (!rows.size) return;
+  const { turns, endDetail } = data.report;
+  const last = endDetail ? 'Landing' : 'Watch closed';
+  rows.set(turns, [rows.get(turns), last].filter(Boolean).join(' · '));
+  panel.append(el('summary', 'Rescue log · ' + last + ' T' + pad(turns)));
+  const links = el('div');
+  for (const [turn, text] of rows) {
+    const button = action('T' + pad(turn) + ' / ' + text, () => go(turn), 'reconstruction');
+    button.dataset.flightTurn = String(turn);
+    links.append(button);
+  }
+  panel.append(links);
+  panel.hidden = false;
 }
 
 // Plain text, from the same declassified rows as the viewer. No state
@@ -42,6 +72,7 @@ export function saveTranscript(data: Archive) {
     if (reading) {
       text.push(reading.stamp, (reading.command ?? (turn === 0 ? 'Watch opened' : 'Tape resumed')) +
         ' · ' + reading.hp + '/' + reading.maxHp + ' HP');
+      if (!reading.command && reading.rescue) text.push('  On tape · Rescue ' + reading.rescue.text);
       if (reading.changes.length) text.push('  Same turn · ' + reading.changes.join(' · '));
       text.push(reading.contacts.length ? '  In sight' : '  No other crew in sight');
       for (const { name, pos } of reading.contacts) text.push('  ' + position(pos) + '  |  ' + name);

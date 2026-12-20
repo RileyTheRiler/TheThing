@@ -6,9 +6,10 @@ import { pad, type WatchFix } from './watch';
 // The recorder knows the public order, not its effect. Keep simultaneous
 // readings separate from log entries and causal claims.
 export function showOrder(panel: HTMLElement, reading?: WatchFix) {
-  if (panel.hidden || !reading?.command) return;
+  if (panel.hidden || !reading || (!reading.command && !reading.rescue)) return;
   const row = el('div', '', 'recon-order');
-  row.append(el('b', 'Order / ' + reading.command));
+  if (reading.command) row.append(el('b', 'Order / ' + reading.command));
+  else if (reading.rescue) row.append(el('b', 'On tape · Rescue ' + reading.rescue.text));
   if (reading.changes.length) row.append('Same turn · ' + reading.changes.join(' · '));
   panel.querySelector('h3')!.after(row);
 }

@@ -76,3 +76,14 @@
 @container (max-height: 280px) {
   #recon-fix .course-label { font-size: .95px }
 }
+
+/* An ETA revision is a gauge reading. Keep it out of the two bar counts. */
+#recon-marks [data-revised]::before {
+  content: ''; position: absolute; top: 0; left: -2px; width: 7px; height: 2px; background: var(--bright);
+}
+#flight-record {
+  margin: 0 0 14px; font-size: 13px; border: 1px solid var(--line); background: var(--fill);
+}
+#flight-record summary { padding: 13px 9px; min-height: 44px; color: var(--bright); cursor: pointer }
+#flight-record div { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,222px),1fr)); gap: 5px; padding: 0 6px 6px }
+#flight-record button { text-align: left; min-height: 44px; font-size: 12px; padding-inline: 7px }

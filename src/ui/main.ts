@@ -30,7 +30,7 @@ import { createInstrument } from './instrument';
 import { stillFrames, onMotionChange } from './motion';
 import { createPersonnel } from './personnel';
 import { createReplay } from './replay';
-import { course, saveTranscript } from './archive';
+import { course, saveTranscript, showFlight } from './archive';
 import { createTimeline, labels } from './timeline';
 import { createChannels, type Selection } from './channels';
 import { createTutorial } from './tutorial';
@@ -1005,6 +1005,7 @@ function incident() {
   if (!data) return;
   const result = data.report;
   show('watch-course', course(data));
+  showFlight(data, reconstruct);
   const { endReason, endDetail, stats, crew } = result;
   const [title, message] = endings[endReason];
   show('verdict', title);
@@ -1120,6 +1121,7 @@ function initialize(nextWatch: typeof watch) {
   clearFile();
   notebook.clear();
   replay.clear();
+  showFlight(null, reconstruct);
   personnel.clear();
   survey.leave();
   mixer.clear();

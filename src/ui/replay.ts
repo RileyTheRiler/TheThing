@@ -17,7 +17,7 @@ export type RecordLine = {
   people?: CrewId[];
   movement?: boolean;
 };
-type Frame = { known: RecordLine[]; truth: RecordLine[]; markers: Coord[] };
+type Frame = { known: RecordLine[]; truth: RecordLine[]; markers: Coord[]; revised?: boolean };
 
 const turningPoints = new Set<Entry['type']>([
   'VENT', 'BLOOD_TEST_START', 'BLOOD_TEST_RESULT', 'CONTRADICTION', 'TELL',
@@ -27,15 +27,25 @@ const turningPoints = new Set<Entry['type']>([
 
 // Index only recorded turns. A quiet turn needs no entry, even on a long
 // imported tape. Keep engine order within each layer.
-export function indexArchive({ report, lines, events }: Archive) {
+export function indexArchive({ report, lines, events, readings }: Archive) {
   const frames = new Map<number, Frame>();
   const keys = new Set([0, report.turns]);
+  function at(turn: number) {
+    if (!frames.has(turn)) frames.set(turn, { known: [], truth: [], markers: [] });
+    return frames.get(turn)!;
+  }
+  // The order strip already displays the reading. Give a revised ETA
+  // a public stop without adding a transmission to either record.
+  for (const [turn, { rescue }] of readings) {
+    if (!rescue?.revised) continue;
+    at(turn).revised = true;
+    keys.add(turn);
+  }
   function add(turn: number, side: 'known' | 'truth', label: string, text: string, key: boolean,
     info: Pick<RecordLine, 'change' | 'summary' | 'prior' | 'people' | 'movement'> = {}) {
     if (turn < 0 || turn > report.turns) return;
     if (key) keys.add(turn);
-    if (!frames.has(turn)) frames.set(turn, { known: [], truth: [], markers: [] });
-    frames.get(turn)![side].push({ label, text, key, ...info });
+    at(turn)[side].push({ label, text, key, ...info });
   }
   for (const line of lines) {
     const label = line.partnerId ? 'Check-in' : line.type ? labels[line.type] : line.category;
@@ -90,7 +100,10 @@ export function indexArchive({ report, lines, events }: Archive) {
       add(line.turn, 'truth', labels[line.type], line.message, line.event.kind === 'DOOR_BROKEN');
     }
   }
-  const { stats } = report;
+  const { stats, endDetail } = report;
+  if (endDetail) {
+    add(report.turns, 'truth', endDetail.replaceAll('_', ' '), report.headline, true, { summary: true });
+  }
   add(report.turns, 'truth', report.outcome + ' · Score ' + report.score,
     `${stats.bloodTests} tests · ${stats.thingsExposed} exposed · ${stats.humansCleared} cleared · ` +
     `${stats.accusationsOnThings}/${stats.accusations} accusations on Things · ${stats.contradictionsFound} contradictions`, true, { summary: true });
@@ -228,17 +241,20 @@ function chart(index: ReturnType<typeof indexArchive>, marks: HTMLElement, jump:
     if (!frame) continue;
     const known = layer === 'truth' ? [] : frame.known;
     const actual = layer === 'known' ? [] : frame.truth.filter(row => !row.summary);
-    if (!known.length && !actual.length) continue;
+    const revised = layer !== 'truth' && frame.revised;
+    if (!known.length && !actual.length && !revised) continue;
     const changes = actual.flatMap(row => row.change ? [row.change] : []);
     const lines = [...actual, ...known].filter(line => line.key);
-    if (lines.length || changes.length) {
+    if (lines.length || changes.length || revised) {
       const label = changes.length ? changes.join(', ') + ' · Converted'
         : [...new Set(lines.map(row => row.label.split(' / ')[0]))].join(' · ');
-      jump.add(new Option('T' + pad(t) + ' / ' + label, String(t)));
+      const text = [label, revised && 'ETA revised'].filter(Boolean).join(' · ');
+      jump.add(new Option('T' + pad(t) + ' / ' + text, String(t)));
     }
     const mark = document.createElement('i');
     mark.style.left = 100 * (key ? at.get(t)! : t) / (max || 1) + '%';
     mark.dataset.turn = String(t);
+    if (revised) mark.dataset.revised = '';
     if (changes.length) mark.className = 'change';
     for (const [i, rows] of [known, actual].entries()) {
       if (!rows.length) continue;
@@ -371,7 +387,8 @@ export function createReplay() {
     const end = archive.report.turns;
     const side = layer === 'known' ? 'known' : 'truth';
     keys = layer === 'both' ? index.keys : index.keys.filter(t =>
-      t === 0 || t === end || frames.get(t)?.[side].some(row => row.key));
+      t === 0 || t === end || (side === 'known' && frames.get(t)?.revised) ||
+      frames.get(t)?.[side].some(row => row.key));
     if (keepTurn && !keys.includes(turn)) scope.value = 'all';
     const key = scope.value === 'key';
     const max = key ? keys.length - 1 : end;
