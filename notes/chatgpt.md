@@ -42,6 +42,13 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 - Keep orders, positions and sightings in memory from start or resume. Capture the subject’s public file before the order. Compare it with the outcome only at debrief. Show public ETA changes even on quiet turns. Label a loaded ETA “On tape”. Connect only consecutive recorded walking steps.
 - Keep reachable crew in frame. Place offscreen names only from current sight in follow mode. Check Classic 721 T15 at 320 px, Classic 4 after three Questions and Easy Classic 41 at the radio in a storm.
 
+## Interruptible walking (M15)
+- Continuous walk is opt-in. Plan and Station share a preference. Re-read the offered MOVE and step blocker every step. Keep one expiring timer. Never queue a command, resume on focus, unlock or jump automatically.
+- Stop on public changes, including quiet sightings. Check only visible contacts at an open threshold. A closed door says nothing about who is beyond it. Keep Stop and the map together on short CRT screens.
+- Animate camera, coats, sills and picking in the same frame. Hold the command row steady through outages and target changes. Call out a forced switch for one turn. Check Adaptive 197 at T04.
+- Use the speaker and the turn described for a claim. A named companion links only to their own file, recorded position or offered target. Check Classic 7 and 10. Only compare consecutive visible HP readings.
+- Check Classic 1 after Observe, Question and holding east to T06. Adaptive 32 on foot toward the Generator stops at T01 and T09. Exercise lost focus, delayed frames, scroll, touch release and reduced motion.
+
 ## Verification Before Handoff
 - Run `npm run typecheck`, `npm run build`, `npm test` and `npm run test:e2e`. Check portrait, landscape, split, CRT and reduced motion with temporary probes outside the checkout.
 - Run `node scripts/check-zero-spend.mjs` and `node scripts/check-pr-guardrails.mjs --branch <feature> --base origin/main`.
