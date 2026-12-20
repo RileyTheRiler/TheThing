@@ -293,7 +293,7 @@ body:not(:has(#tutorial[open])) main:has(#controls) {
     padding: 4px; gap: 4px; grid-column: 1 / -1;
   }
   & #controls .row { margin: 0; gap: 4px }
-  & #controls :is(.row:first-child,.directions) { display: contents }
+  & #controls .row:first-child, & #controls .directions { display: contents }
   & #controls :is(button,select) { font-size: 12px; padding: 3px 2px; min-width: 44px }
   & #controls kbd { display: none }
   & #controls .row:nth-of-type(2) {
@@ -310,7 +310,7 @@ body:not(:has(#tutorial[open])) main:has(#controls) {
   & #controls :is(#door-actions,.station-actions) { grid-column: 1 / -1; order: 1; margin: 0 }
   & #controls #door-actions > div { gap: 4px; padding-block: 2px }
   & #controls #door-actions button { min-width: 5em }
-  & #controls :is(#destination,[data-key=v],.station-actions button):disabled,
+  & #controls :is(#destination,[data-key=v]):disabled, & #controls .station-actions button:disabled,
   & #controls .station-actions:not(:has(:enabled)) { display: none }
   & #controls .station-actions button:enabled { border-left: 3px solid var(--ink); font-weight: bold }
 
@@ -382,6 +382,26 @@ body:not(:has(#tutorial[open])) main:has(#controls) {
       & #controls :is(button,select) { font-size: 11px; padding-inline: 1px }
       & #receipt, & #orders { font-size: 11.5px }
     }
+  }
+}
+
+/* Portrait has room below the first screen for the complete keyboard.
+   Keep every inactive command available to inspect. A live vent, door or
+   station order precedes the standby keys without moving the first rows. */
+@media (max-width: 567px), (max-width: 760px) and (min-height: 481px) {
+  body:not(:has(#tutorial[open])) main:has(#controls) #controls {
+    grid-template-columns: repeat(4, minmax(0,1fr));
+    & .directions { display: flex; grid-column: span 3; gap: 4px }
+    & .row:nth-of-type(2) {
+      display: contents;
+      & [data-key=x]:enabled { grid-area: auto }
+      & :is([data-key=h],[data-key=a]):disabled { display: block; grid-column: span 2; order: 2 }
+    }
+    & :is(#destination,[data-key=v]) { grid-column: span 2 }
+    & :is(#destination,[data-key=v]):disabled { display: block; order: 2 }
+    & .station-actions button:disabled { display: block }
+    & .station-actions:not(:has(:enabled)) { display: flex; order: 3 }
+    & .station-actions:has(:enabled) button:disabled { order: 1 }
   }
 }
 
