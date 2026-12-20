@@ -113,30 +113,44 @@ export function conversations(desk: FieldDesk) {
       tip: 'Each step advances the watch.', back: () => talk(id, false, true) });
   }
 
-  function wire(result?: SampleChange) {
-    const { view, available } = read();
+  function wire(result?: SampleChange, report?: string) {
+    const data = read();
+    const { view, available } = data;
     const id = result?.subject ?? view.bloodTest.targetId;
     const m = contact(view, id);
     if (!m || !id) return;
     const ready = view.bloodTest.phase === 'READY';
     const apply = available.find(o => o.action.type === 'BLOOD_TEST_APPLY');
     const heat = available.find(o => o.action.type === 'BLOOD_TEST_HEAT');
+    const bench = document.createElement('div');
+    bench.className = 'bench';
+    const strip = byId('sample');
+    bench.dataset.phase = strip.dataset.phase;
+    const tube = strip.querySelector('.wire-assembly')!.cloneNode(true);
     const dial = byId('wire').cloneNode() as HTMLMeterElement;
     dial.removeAttribute('id');
     dial.setAttribute('aria-label', 'Wire temperature');
+    bench.append(tube, dial);
     const stopped = !apply && !heat;
     const clear = result?.verdict === 'HUMAN';
+    const nearby = persons(data).filter(person => person !== m);
+    const someone = nearby[0];
+    const next = someone ? link('continue', nearby.length === 1 ? 'Talk to ' + someone.name : 'Who else is here?',
+      () => nearby.length === 1 ? talk(someone.id) : crew(), 'In reach', 'primary')
+      : link('continue', 'Back to map', desk.close, undefined, 'primary');
     const message = clear ? 'No reaction. The result only clears ' + m.name + ' at the time of this test.'
       : stopped ? 'The test has stopped. Check the report for details.'
         : ready ? 'The wire is hot. Apply it to ' + m.name + '’s sample.'
           : 'Keep heating the wire. Stay close to ' + m.name + '.';
     show({ kind: 'wire', tag: 'Hot wire test', title: m.name,
       sub: stopped ? clear ? 'Negative' : 'Test stopped' : (ready ? 'Ready · ' : '') + byId('heat').textContent,
-      face: id, message, extra: stopped ? undefined : dial, choices: [
-        order('heat', 'Heat wire', heat, undefined, 'primary'),
+      face: id, message: [message, report].filter(Boolean).join('\n\n'), extra: stopped ? undefined : bench,
+      alert: !!report && data.recent.some(e => e.category === 'Alerts'), choices: [
+        order('heat', 'Heat wire', heat, 'Tap once or hold', 'primary'),
         order('apply', 'Apply wire', apply, undefined, 'primary'),
-        stopped && records(view.turn), file(id),
-      ], tip: stopped ? '' : 'Each action advances the watch. Reading is free.' });
+        stopped && next, (stopped || !!report) && records(view.turn), file(id),
+      ], tip: heat ? 'Lift to stop heating. Each pulse advances the watch.' :
+        ready ? 'Apply when you choose. The crew moves when you do.' : '' });
   }
 
   function fight(id?: CrewId) {

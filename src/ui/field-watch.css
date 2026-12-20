@@ -317,6 +317,24 @@ body.in-field main { display: none !important }
 #sheet-scroll #sheet-tip:not(:empty) { margin-top: 14px; font-size: .86em; color: var(--small); text-wrap: pretty }
 #sheet-extra:not(:empty) { margin-top: 14px }
 #sheet-extra meter { width: 100%; height: 20px; display: block }
+#sheet-extra .bench {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(88px, 34%) 1fr;
+  gap: var(--pad);
+  padding: 6px 12px;
+  background: #041116;
+  --lamp: #ffc07d;
+  border-block: 1px solid var(--key);
+}
+.bench[data-phase=READY] .copper { stroke: #ff6841; filter: drop-shadow(0 0 3px #ed512e) }
+#field-sheet[data-page=wire] #sheet-message { white-space: pre-line }
+#sheet-options [data-pick=heat] { touch-action: none; user-select: none; -webkit-touch-callout: none }
+#field-sheet.heating [data-pick=heat] { background: #ffbd82; color: #281304 }
+@media (prefers-reduced-motion: no-preference) {
+  #field-sheet.heating .copper { animation: hot-wire .5s ease both }
+  @keyframes hot-wire { 45% { stroke: #ff7950; filter: drop-shadow(0 0 4px #ff5e43) } }
+}
 #sheet-extra dl { grid-template-columns: auto 1fr; gap: 6px 12px }
 #sheet-extra dt { text-transform: capitalize }
 #sheet-extra dd { margin: 0 }

@@ -1,6 +1,6 @@
 import type { ActionOption, DifficultyName } from '../sim/gameloop';
 import type { AdversaryMode } from '../sim/adversary';
-import type { DoorAction, PlayerAction } from '../sim/environment';
+import type { DoorAction, EnvironmentView, PlayerAction } from '../sim/environment';
 import type { CrewDossier, PlayerView } from '../sim/perception';
 import type { CrewId, RoomId } from '../sim/types';
 import type { Goal, Walk } from './navigation';
@@ -11,6 +11,7 @@ import type { Entry, Sighting } from './watch';
 // These are the same live readings and deliberate orders as the terminal.
 export interface FieldReading {
   view: PlayerView;
+  environment: EnvironmentView;
   available: ActionOption[];
   selected?: CrewDossier;
   recent: Entry[];

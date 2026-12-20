@@ -7,6 +7,8 @@ import { dispatches } from './dispatches';
 import { excursions } from './excursions';
 import { type FieldControls, type FieldDesk, contact, persons } from './field-data';
 import { caption, heard, type Caption, type Pace } from './field-line';
+import { bindHeater } from './heater';
+import { notice } from './notice';
 import { fieldMenu } from './field-menu';
 import { visibleThreat, type Accent } from './pursuit';
 import type { SampleChange } from './sample';
@@ -20,6 +22,7 @@ export function createFieldWatch(controls: FieldControls) {
   const { read, resetStride } = controls;
   const root = byId('field-watch');
   const sheet = createSheet(controls.attend);
+  const stopHeat = bindHeater(read);
   const face = byId('field-face');
   const line = button('field-line');
   const act = button('field-act');
@@ -54,7 +57,7 @@ export function createFieldWatch(controls: FieldControls) {
           ? getDoorActions(view).some(o => o.action.doorId === action.doorId && o.action.op === action.op)
           : available.some(o => o.action === action);
         if (!offered) return;
-        sheet.close();
+        if (action.type !== 'BLOOD_TEST_HEAT' || sheet.kind !== 'wire') sheet.close();
         controls.issue(action, item.label);
       }, detail, tone);
     },
@@ -155,6 +158,9 @@ export function createFieldWatch(controls: FieldControls) {
     if (!active()) return;
     const data = read();
     const { view } = data;
+    const heating = action.type === 'BLOOD_TEST_HEAT';
+    const pause = heating && notice(before, view, data.environment, data.recent.filter(e => e.type !== 'BLOOD_TEST_HEAT'));
+    if (!heating || pause || visibleThreat(view)) stopHeat();
     last = heard(data, before, action, cue);
     paint();
     if (view.ended) return book.finish();
@@ -169,7 +175,12 @@ export function createFieldWatch(controls: FieldControls) {
       return people.fight(focus);
     }
     if (action.type === 'OBSERVE' || action.type === 'INTERROGATE') return people.talk(action.targetId, true);
-    if (sample && (action.type.startsWith('BLOOD_TEST_') || sample.kind === 'interrupted')) return people.wire(sample);
+    if (sample && (action.type.startsWith('BLOOD_TEST_') || sample.kind === 'interrupted')) {
+      const other = last?.entry && !last.entry.type?.startsWith('BLOOD_TEST_') ? last.text : undefined;
+      const news = pause && sample.kind === 'heat' ? pause : undefined;
+      return people.wire(sample, other ?? news);
+    }
+    if (heating && sheet.kind === 'wire') sheet.close();
   }
 
   function borrow(node: HTMLElement, container: string) {
@@ -206,6 +217,7 @@ export function createFieldWatch(controls: FieldControls) {
   }
   function leave() {
     if (!active()) return;
+    stopHeat();
     sheet.close();
     if (previous !== undefined) walk.checked = previous;
     for (const restore of undo.reverse()) restore();
@@ -223,7 +235,7 @@ export function createFieldWatch(controls: FieldControls) {
     enter, leave, paint, pick, after,
     get active() { return active(); },
     get direct() { return active() && walk.checked && !read().inspecting && !read().view.ended; },
-    reset() { last = undefined; if (sheet.opened) sheet.close(); },
+    reset() { stopHeat(); last = undefined; if (sheet.opened) sheet.close(); },
     pace(next: Pace) { pace = next; paint(); },
     blocked(text: string) {
       if (!active()) return;
