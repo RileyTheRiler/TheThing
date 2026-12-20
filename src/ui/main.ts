@@ -635,11 +635,11 @@ function routeAdvice() {
     if (exit.id !== destination.value) {
       const current = VENT_BY_ID[destination.value];
       return 'Set ' + position(exit.coord) + ' for ' + walk.name +
-        (current ? '. Jump set to ' + position(current.coord) + '.' : '.');
+        (current ? '. Selected ' + position(current.coord) + '.' : '.');
     }
     const foot = stayedAtGrate && chart(view, available, { room: walk.goal.room });
     if (foot) return 'Still at grate. [Z] On foot · ' + foot.distance + '.';
-    return '[V] Jump to ' + position(exit.coord) + ' toward ' + walk.name + '. Snags cost a turn.';
+    return '[V] ' + walk.name + ' via ' + position(exit.coord) + '. Snags cost a turn.';
   }
   if (walk.next?.unlock) return 'Unlock the marked door to continue to ' + walk.name + '.';
   if (!walk.next) return;
@@ -690,7 +690,8 @@ function guideAction() {
   if (target.options.length > 1 && selected?.inSight && selected.pos) {
     cells[tileIndex(selected.pos)]?.cell.classList.add('current-target');
   }
-  const { signal, orders, room } = bulletin({ view, selected, other, commands }, watch.revisedEta, routeAdvice());
+  const ventTo = walk?.duct?.exit && 'room' in walk.goal ? walk.goal.room : undefined;
+  const { signal, orders, room } = bulletin({ view, selected, other, commands, ventTo }, watch.revisedEta, routeAdvice());
   drawSignal(signal, room);
   show('orders', keyHints(orders));
   byId('bulletin').classList.toggle('exposure', !!selected?.exposed && !view.ended);

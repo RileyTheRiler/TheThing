@@ -7,11 +7,12 @@ interface Desk {
   selected?: CrewDossier;
   other?: CrewDossier;
   commands: ReadonlyMap<string, unknown>;
+  ventTo?: RoomId;
 }
 
 // Never turn an absence of power into a diagnosis. A gauge is an in-person
 // reading, stamped even when it has gone stale. Only offer bound commands.
-function outage({ view, commands, selected, other }: Desk): { text: string; room?: RoomId } {
+function outage({ view, commands, selected, other, ventTo }: Desk, route?: string): { text: string; room?: RoomId } {
   const { readings, carryingFuel } = view.station;
   const { fuel, fuelDrums } = readings;
   if (commands.has('r')) return { text: '[R] Attempt restart.' };
@@ -23,6 +24,11 @@ function outage({ view, commands, selected, other }: Desk): { text: string; room
     return { text: tank + '[Z] Find Storage.', room: 'storage' };
   }
   const compact = other || selected?.exposed || commands.has('k') || commands.has('p');
+  // A plotted duct replaces only the generic search prompt. Keep real
+  // equipment readings, exposure and sample instructions ahead of travel.
+  if (!compact && !view.bloodTest.targetId && ventTo === 'generator' && commands.has('v') && route) {
+    return { text: route, room: ventTo };
+  }
   return { text: compact ? '[Z] Generator.' : '[Z] Find the Generator and check the tank.', room: 'generator' };
 }
 
@@ -49,7 +55,7 @@ export function bulletin(desk: Desk, revisedEta?: string, route?: string) {
   if (!view.powerOn && !selected?.exposed && !other) tasks.push('Station ' + view.stationTemp + '°C.');
   if (can('u')) tasks.push('[U] Refuel the generator.');
   if (can('f')) tasks.push('[F] Collect a fuel drum.');
-  const advice = view.powerOn ? undefined : outage(desk);
+  const advice = view.powerOn ? undefined : outage(desk, route);
   if (advice?.text) tasks.push(advice.text);
   if (can('p')) tasks.push('[P] Repair the radio.');
   if (can('k')) tasks.push('[K] Call rescue (final). Restrain all Things by landing.');
