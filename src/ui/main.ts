@@ -4,7 +4,7 @@ import {
   tileIndex, VENT_BY_ID,
   getRoomIdAt, getRoomNameAt, getVentAt,
 } from '../sim/map';
-import type { Action, Coord, CrewId, EndReason } from '../sim/types';
+import type { Action, Coord, CrewId, EndReason, RoomId } from '../sim/types';
 
 import type { PlayerAction } from '../sim/environment';
 import { createSources, locationRecord } from './dossier';
@@ -644,6 +644,25 @@ function routeAdvice() {
   return 'Route to ' + next + ' · ' + walk.distance + '. [Z] Review route.';
 }
 
+// Open the suggested sector for inspection only. An outage can persist
+// on arrival even after the suggestion changes to a repair command.
+function drawSignal(signal: string, room?: RoomId) {
+  const box = byId('signal');
+  const current = box.querySelector<HTMLButtonElement>('#power-plan');
+  if (!room || room === view.player.room) {
+    if (current || box.textContent !== signal) box.textContent = signal;
+    return;
+  }
+  if (current?.dataset.room === room) return;
+  const place = ROOMS.find(r => r.id === room)!;
+  const link = paperButton(signal, () => plan.show(room), 'station-plan');
+  link.id = 'power-plan';
+  link.dataset.room = room;
+  link.title = signal + ' · Plan to ' + place.name + ' · no turn';
+  link.setAttribute('aria-label', link.title);
+  box.replaceChildren(link);
+}
+
 function guideAction() {
   const { selected, other } = desk();
   deck.select(target.value);
@@ -668,8 +687,8 @@ function guideAction() {
   if (target.options.length > 1 && selected?.inSight && selected.pos) {
     cells[tileIndex(selected.pos)]?.cell.classList.add('current-target');
   }
-  const { signal, orders } = bulletin({ view, selected, other, commands }, watch.revisedEta, routeAdvice());
-  show('signal', signal);
+  const { signal, orders, room } = bulletin({ view, selected, other, commands }, watch.revisedEta, routeAdvice());
+  drawSignal(signal, room);
   show('orders', keyHints(orders));
   byId('bulletin').classList.toggle('exposure', !!selected?.exposed && !view.ended);
   document.body.classList.toggle('emergency', !view.powerOn);

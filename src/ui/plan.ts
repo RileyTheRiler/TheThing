@@ -259,7 +259,7 @@ export function createPlan(current: () => Snapshot, { locate, inspectRoom, setRo
     }
   }
 
-  function show() {
+  function show(room?: RoomId) {
     const data = current();
     const { view } = data;
     get('plan-time').textContent = 'T' + pad(view.turn) + ' / ' + getRoomNameAt(view.player.pos);
@@ -271,7 +271,7 @@ export function createPlan(current: () => Snapshot, { locate, inspectRoom, setRo
       button.title = r.name + ' / ' + caption;
       button.setAttribute('aria-label', button.title);
     }
-    select(data.walk && !data.walk.arrived ? sectorOf(data.walk.goal) : view.player.room);
+    select(room ?? (data.walk && !data.walk.arrived ? sectorOf(data.walk.goal) : view.player.room));
     panel.showModal();
     panel.scrollTop = 0;
     get('plan-body').scrollTop = 0;
@@ -323,7 +323,7 @@ export function createPlan(current: () => Snapshot, { locate, inspectRoom, setRo
     }
     zone.selectedIndex = 0;
   };
-  overview.onclick = show;
+  overview.onclick = () => show();
   inset.onclick = () => {
     // The caller can vanish when unpinned. Give the native dialog a stable
     // return point, while map references can still move focus to Follow.

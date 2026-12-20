@@ -1,4 +1,5 @@
 import type { CrewDossier, PlayerView } from '../sim/perception';
+import type { RoomId } from '../sim/types';
 import { pad, type Entry } from './watch';
 
 interface Desk {
@@ -10,18 +11,19 @@ interface Desk {
 
 // Never turn an absence of power into a diagnosis. A gauge is an in-person
 // reading, stamped even when it has gone stale. Only offer bound commands.
-function outage({ view, commands, selected, other }: Desk) {
+function outage({ view, commands, selected, other }: Desk): { text: string; room?: RoomId } {
   const { readings, carryingFuel } = view.station;
   const { fuel, fuelDrums } = readings;
-  if (commands.has('r')) return '[R] Attempt restart.';
-  if (commands.has('u') || commands.has('f')) return '';
-  if (carryingFuel) return 'Drum aboard. [Z] Find the Generator.';
+  if (commands.has('r')) return { text: '[R] Attempt restart.' };
+  if (commands.has('u') || commands.has('f')) return { text: '' };
+  if (carryingFuel) return { text: 'Drum aboard. [Z] Find the Generator.', room: 'generator' };
   if (fuel?.value === 0) {
-    const drums = fuelDrums?.value === 0 ? 'No drums at T' + pad(fuelDrums.turn) + '.' : '[Z] Find Storage.';
-    return 'Tank empty at T' + pad(fuel.turn) + '. ' + drums;
+    const tank = 'Tank empty at T' + pad(fuel.turn) + '. ';
+    if (fuelDrums?.value === 0) return { text: tank + 'No drums at T' + pad(fuelDrums.turn) + '.' };
+    return { text: tank + '[Z] Find Storage.', room: 'storage' };
   }
-  if (other || selected?.exposed || commands.has('k') || commands.has('p')) return '[Z] Generator.';
-  return '[Z] Find the Generator and check the tank.';
+  const compact = other || selected?.exposed || commands.has('k') || commands.has('p');
+  return { text: compact ? '[Z] Generator.' : '[Z] Find the Generator and check the tank.', room: 'generator' };
 }
 
 export function bulletin(desk: Desk, revisedEta?: string, route?: string) {
@@ -47,10 +49,8 @@ export function bulletin(desk: Desk, revisedEta?: string, route?: string) {
   if (!view.powerOn && !selected?.exposed && !other) tasks.push('Station ' + view.stationTemp + '°C.');
   if (can('u')) tasks.push('[U] Refuel the generator.');
   if (can('f')) tasks.push('[F] Collect a fuel drum.');
-  if (!view.powerOn) {
-    const advice = outage(desk);
-    if (advice) tasks.push(advice);
-  }
+  const advice = view.powerOn ? undefined : outage(desk);
+  if (advice?.text) tasks.push(advice.text);
   if (can('p')) tasks.push('[P] Repair the radio.');
   if (can('k')) tasks.push('[K] Call rescue (final). Restrain all Things by landing.');
   if (!tasks.length && route && can('v')) tasks.push(route);
@@ -67,7 +67,7 @@ export function bulletin(desk: Desk, revisedEta?: string, route?: string) {
   else if (view.station.rescueEta !== null) tasks.push('Rescue ETA T' + pad(view.station.rescueEta) + '.');
   const signal = !view.powerOn ? 'Power failure' : selected?.exposed || other ? 'Contact' :
     test.phase !== 'IDLE' ? 'Blood test' : view.station.rescueEta !== null ? 'Rescue' : 'Night watch';
-  return { signal, orders: tasks.join(' ').trim() };
+  return { signal, orders: tasks.join(' ').trim(), room: advice?.room };
 }
 
 interface Progress {

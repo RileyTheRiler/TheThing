@@ -83,7 +83,6 @@ body:not(.split,.plain) .explore {
     & > :not(.panels, .views), & .readouts > section { grid-column: 1 / -1 }
     & .map { align-self: start; grid-column: 1 }
     & #console { align-self: start; grid-column: 2 }
-    & .receiver { grid-template-columns: 1fr max(48%, 295px) }
     & .deck-head { gap: 1px 5px; padding: 2px 4px }
     & #field-status { font-size: 10px }
     & #location { max-width: none; flex: 1; font-size: 11px }
@@ -169,7 +168,7 @@ body:not(.split,.plain) .explore {
   body:not(:has(#tutorial[open])) main .map:not(.explore) {
     display: grid; grid-template: auto auto 1fr / minmax(0, 1fr) clamp(175px, 29%, 228px);
     & .deck-head { grid-column: 1 / -1 }
-    & #grid { grid-row: 2 / 4; width: min(95%, clamp(268px, 100dvh - var(--chart-space, 337px), 570px)) }
+    & #grid { grid-row: 2 / 4; width: min(95%, clamp(268px, 100dvh - var(--chart-space, 352px), 570px)) }
     & .scan, & .legend {
       flex-direction: column; justify-content: start; gap: 9px; margin: 0;
       padding: 12px 14px; border: 0; border-left: 1px solid var(--line); background: var(--fill);
@@ -211,12 +210,15 @@ body:not(.split,.plain) .explore {
 }
 
 @media (min-width: 761px) and (max-width: 1050px) and (min-height: 481px) and (max-height: 700px) {
-  body:not(:has(#tutorial[open])):is(.split,:has(.map:not(.explore))) main {
+  body:not(:has(#tutorial[open])) main {
     & .receiver { grid-template-columns: minmax(0, 1fr) auto }
     & #crew-trust { font-size: 11px; letter-spacing: 0; border-top: 1px solid var(--line) }
     & #social, & .pressure { padding-inline: 5px; gap: 5px }
     & #fear { flex: none; width: 42px }
     & #bulletin { font-size: 12px; gap: 4px }
+    & #orders { max-height: 48px; overflow-y: auto; line-height: 1.2; padding-block: 2px }
+  }
+  body:not(:has(#tutorial[open])):is(.split,:has(.map:not(.explore))) main {
     & .explore .deck-head { display: grid; grid-template-columns: auto auto minmax(0,1fr) auto auto; gap: 1px 4px }
     & .explore :is(#display,#overview,#layout) { grid-row: 1 / 3; padding-inline: 4px }
     & .explore #layout { grid-column: 5 }
@@ -270,6 +272,18 @@ body:not(.split,.plain) .explore {
 }
 #select-exposed:is(:hover, :focus-visible) { color: #270e08; background: #ffb7a6 }
 #bulletin:has(#select-exposed:not([hidden])) { border-color: #ff9c83 }
+body:not(:has(#tutorial[open])) #bulletin { min-height: 46px }
+#bulletin #signal:has(#power-plan) { padding: 0; flex: none }
+#power-plan {
+  display: block; width: 100%; min-height: 44px; min-width: 44px; padding: 2px 6px;
+  color: inherit; background: inherit; border: 1px solid currentColor;
+  font: inherit; line-height: 1.12; text-transform: uppercase; letter-spacing: .03em;
+}
+#power-plan::after { display: block; content: 'Plan ↗'; text-decoration: underline }
+#power-plan:is(:hover,:focus-visible) { background: var(--fill); color: var(--bright) }
+@media (max-width: 760px), (max-height: 480px), (any-pointer: coarse) {
+  #power-plan { padding-inline: 3px }
+}
 #grid .current-target { text-decoration: underline; text-underline-offset: .09em }
 #recall { margin: 2px 4px; font-size: 12px; white-space: nowrap }
 .receiver-copy:has(#recall:not([hidden])) #receipt { color: #ffb593 }
@@ -381,7 +395,11 @@ body:not(:has(#tutorial[open])) main:has(#controls) {
 @media (max-width: 760px), (max-width: 950px) and (max-height: 480px) {
   body:not(:has(#tutorial[open])) main:has(#controls) {
     & #bulletin { min-height: 50px; gap: 5px }
-    & #signal { font-size: 11px; line-height: 1.25; max-width: 11ch; padding: 4px; white-space: normal }
+    & #signal { font-size: 11px; line-height: 1.25; max-width: 11ch; white-space: normal }
+    & #signal:not(:has(#power-plan)) { padding: 4px }
+    @media (min-width: 568px) and (max-width: 650px) and (max-height: 480px) {
+      & #bulletin #orders { padding-right: 1px; letter-spacing: -.03em }
+    }
     & #orders { font-size: 12px; line-height: 1.22; padding-block: 2px; max-height: 48px; overflow-y: auto }
     & #scan { line-height: 1.2; max-height: 44px; overflow-y: auto }
     & #console #receipt { max-height: 54px; overflow-y: auto }
