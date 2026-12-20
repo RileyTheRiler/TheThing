@@ -22,6 +22,7 @@ interface Links {
   map: (point: MapReference) => void;
   turn: (turn: number) => void;
   flag: (id: CrewId, flagged: boolean) => void;
+  choose: (id: CrewId) => (() => void) | undefined;
 }
 
 export function createNotebook(current: () => Pages, links: Links) {
@@ -47,7 +48,7 @@ export function createNotebook(current: () => Pages, links: Links) {
 
   source.add(new Option('All sources', ''));
   for (const [key, label] of Object.entries(sources)) source.add(new Option(label, key));
-  const alibis = createAlibis(current, { file: fileButton, turn: links.turn, map: mapButton });
+  const alibis = createAlibis(current, { file: fileButton, turn: links.turn, map: mapButton, choose: links.choose });
   const sync = quickFilters(modes, rows, {
     records: 'Findings', notes: 'Notes', compare: 'Compare', alibis: 'Alibis',
   }, next => {

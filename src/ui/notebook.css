@@ -172,6 +172,16 @@
 .alibi-conflict .book-heading strong { color: #ffb389 }
 #book-rows .alibi-page [data-file] { font-weight: bold; border-color: var(--dim) }
 .alibi-page :is(.alibi-point, .alibi-trace, .alibi-statement):focus-within { background: var(--fill) }
+.alibi-statement > b { margin-top: 8px; padding-top: 5px; border-top: 1px dotted var(--line) }
+.alibi-contact {
+  display: grid; grid-template-columns: minmax(110px, 2fr) minmax(0, 3fr);
+  align-items: center; gap: 5px; margin-top: 5px;
+}
+#book-rows .alibi-contact button { min-height: 44px; padding: 3px; font-size: 12px }
+#book-rows .alibi-contact [data-file] { display: flex; padding: 0 3px 0 0; align-items: center; gap: 6px }
+.alibi-contact .photo { flex: 0 0 42px; height: 42px }
+.alibi-contact > span { color: var(--dim); text-align: center; font-size: 12px }
+#book-rows .alibi-contact [aria-controls=target] { border-color: var(--bright); font-weight: bold }
 @media (max-width: 950px), (any-pointer: coarse) {
   #notebook :is(button,select,input), #records [data-about] { min-height: 44px; min-width: 44px }
 }

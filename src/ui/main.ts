@@ -133,6 +133,9 @@ const notebook = createNotebook(
       if (edit) memo.focus();
     },
     map: locateRecord,
+    // Leave Question and the other shortcuts available after a named
+    // lead. A focused native select would absorb the next letter.
+    choose: id => targetChoice(id, controls),
     turn: turn => reviewTimeline({ turn }),
     flag: (id, value) => updateNote(id, watch.notes.get(id)?.text ?? '', value),
   },
@@ -1053,6 +1056,23 @@ function updateNote(id: CrewId, text: string, flagged: boolean) {
   manifest.rename(id, crewLabel(dossier(id)));
 }
 
+// Reading a statement or a file is free. Both may return to a named
+// contact only if the existing command selector offers that person.
+function targetChoice(id: CrewId, focus: HTMLElement = target) {
+  if (view.ended || ![...target.options].some(option => option.value === id)) return;
+  return () => {
+    target.value = id;
+    chooseTarget();
+    file.close();
+    timeline.panel.close();
+    notebook.close();
+    survey.leave();
+    if (document.body.dataset.view) views[0]!.click();
+    focus.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'nearest' });
+  };
+}
+
 function openFile(id: CrewId, category: Selection = 'ALL') {
   drawDeathReport(id);
   const member = dossier(id);
@@ -1112,19 +1132,11 @@ function openFile(id: CrewId, category: Selection = 'ALL') {
     watch.progress.reviewed = true;
     coach();
   };
-  pick.disabled = view.ended || ![...target.options].some(option => option.value === id);
+  const choose = targetChoice(id);
+  pick.disabled = !choose;
   const distant = member.alive && !member.isPlayer && member.inSight && !member.inReach && !view.ended;
   pick.textContent = distant ? 'In sight · Out of reach' : pick.disabled ? 'Unavailable' : 'Select ' + member.name;
-  pick.onclick = () => {
-    target.value = id;
-    chooseTarget();
-    file.close();
-    timeline.panel.close();
-    notebook.close();
-    survey.leave();
-    if (document.body.dataset.view) views[0]!.click();
-    target.focus();
-  };
+  pick.onclick = choose ?? null;
   file.showModal();
   file.scrollTop = file.querySelector('.paper')!.scrollTop = 0;
   drawFileLog();

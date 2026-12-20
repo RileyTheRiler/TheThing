@@ -1,5 +1,7 @@
 import type { CrewDossier, PlayerView } from '../sim/perception';
-import type { Contradiction, CrewStatement, PhysicalClue, RoomId } from '../sim/types';
+import type { Contradiction, CrewId, CrewStatement, PhysicalClue, RoomId } from '../sim/types';
+import { locationRecord } from './dossier';
+import { portrait } from './cast';
 import { markClaims, plot } from './diagram';
 import type { MapReference } from './field';
 import { action, el } from './paper';
@@ -24,6 +26,7 @@ interface Links {
   file: (m: CrewDossier) => HTMLButtonElement;
   map: (point: MapReference) => HTMLButtonElement;
   turn: (turn: number) => void;
+  choose: (id: CrewId) => (() => void) | undefined;
 }
 
 const stamp = (t: number) => 'T' + pad(t);
@@ -49,6 +52,32 @@ function collect({ view, sightings }: Pages) {
     for (const c of m.physicalClues) at(c.placedTurn).traces.push(c);
   }
   return [...turns.values()].sort((a, b) => a.turn - b.turn);
+}
+
+// A name in a statement is a lead. Keep its speaker and date above it.
+// Navigation always uses the named person's own recorded position, never
+// the place another crew member attributed to them.
+function namedContact(m: CrewDossier, view: PlayerView, links: Links) {
+  const row = el('div', '', 'alibi-contact');
+  row.dataset.named = m.id;
+  const file = links.file(m);
+  const photo = el('span', '', 'photo');
+  portrait(photo, m.id);
+  file.prepend(photo);
+  row.append(file);
+  const choose = links.choose(m.id);
+  const point = locationRecord(view, m);
+  if (choose) {
+    const select = action('Select ' + m.name, choose);
+    select.title = 'In reach · select ' + m.name + ' · no turn';
+    select.setAttribute('aria-controls', 'target');
+    row.append(select);
+  } else if (point) {
+    const map = links.map({ pos: point.pos, label: m.name + ' · ' + point.label });
+    map.textContent = 'Map · ' + point.label;
+    row.append(map);
+  } else row.append(el('span', 'No position recorded'));
+  return row;
 }
 
 function render(frame: RecordSet, { view, lines }: Pages, links: Links) {
@@ -90,6 +119,11 @@ function render(frame: RecordSet, { view, lines }: Pages, links: Links) {
     if (witness) {
       const where = sectorName(witness.pos) + ' / ' + position(witness.pos);
       item.append(el('p', 'Seen ' + stamp(turn) + ' · ' + where, 'alibi-glance'));
+    }
+    const named = s.claimedCompanions.map(member).filter(m => !m.isPlayer && m.id !== s.speakerId);
+    if (named.length) {
+      item.append(el('b', 'Named by ' + member(s.speakerId).name + ' / files at ' + stamp(view.turn)));
+      for (const m of named) item.append(namedContact(m, view, links));
     }
     papers.append(item);
   }
