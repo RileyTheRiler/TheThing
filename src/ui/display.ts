@@ -36,6 +36,7 @@ export function createDisplay(redraw: () => void) {
   const contrast = get('contrast') as HTMLSelectElement;
   const layout = get('layout');
   const status = get('display-status');
+  if (location.protocol === 'file:') status.textContent = 'Local file. Settings may reset on reload. Sound starts off.';
   const caption = status.textContent;
   const wide = matchMedia('(min-width: 761px) and (min-height: 481px)');
   const high = matchMedia('(prefers-contrast: more)');

@@ -7,6 +7,7 @@ type Summary = Pick<Watch, 'seed' | 'preset' | 'mode' | 'view'>;
 type Operation = 'store' | 'load' | 'erase';
 
 const labels = ['A', 'B', 'C'];
+const fileNotice = 'Local file. Tapes may disappear on reload.';
 const key = (reel: string) => 'rose.library.v1.' + reel;
 const station = ({ seed, view }: Summary) => 'ID ' + seed + ' / T' + pad(view.turn) + ' · ' + getRoomNameAt(view.player.pos);
 const settings = ({ preset, mode, view }: Summary) => [preset, mode, view.ended ? 'Closed' : 'In progress'].join(' / ');
@@ -56,6 +57,8 @@ export function bindTapes(options: Options) {
     load.disabled = !readable;
     slot.classList.toggle('fault', !!notice || (!readable && raw !== null));
     slot.textContent = line;
+    // A file URL can lose its storage area even after a successful readback.
+    if (location.protocol === 'file:') slot.append(el('b', fileNotice));
     if (notice) {
       slot.prepend(el('b', notice + ' '));
       // Stop a repeated keyboard activation on a newly changed tape.
@@ -278,7 +281,7 @@ function createLibrary({ current, record, load }: Options) {
   return () => {
     const active = current();
     find('tape-active').textContent = station(active) + ' · ' + settings(active);
-    refresh('Stored in this browser only.');
+    refresh(location.protocol === 'file:' ? fileNotice : 'Stored in this browser only.');
     panel.showModal();
   };
 }
