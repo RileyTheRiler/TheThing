@@ -536,7 +536,7 @@ function render(change?: SampleChange) {
     const member = dossier(id);
     const alert = nearby.size > 1 && member.inSight && member.exposed;
     return new Option((alert ? '! ' : '') + member.name, id);
-  }), 'No crew nearby');
+  }), 'No target');
   options(destination, exits, 'Off vent');
   controls.disabled = view.ended;
   guideAction();

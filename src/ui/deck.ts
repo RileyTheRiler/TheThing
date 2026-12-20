@@ -19,9 +19,19 @@ const clamp = (v: number, max: number) => Math.max(0, Math.min(v, max));
 // Keep that shot stable when changing targets. Never zoom for a memory.
 const minRows = 3.9;
 function rowsFor(crew: Actor[]) {
-  const rows = crew.filter(a => a.isPlayer || a.inReach).map(a => a.y);
-  // Reserve room above a hood and one step below MacReady.
-  return rows.length ? Math.max(minRows, Math.max(...rows) - Math.min(...rows) + 2) : minRows;
+  const me = crew.find(a => a.isPlayer);
+  if (!me) return minRows;
+  const nearby = crew.filter(a => a.inReach || (Math.abs(a.x-me.x) <= 1 && Math.abs(a.y-me.y) <= 1));
+  // Allow space above a hood and below a parka. Widen only for
+  // compact groups straddling the player, never for a distant sighting.
+  const span = (group: Actor[]) => {
+    const rows = group.map(a => a.y);
+    return Math.max(...rows) - Math.min(...rows);
+  };
+  const required = Math.max(minRows, span(nearby) + 2);
+  const spanAll = span(crew);
+  return spanAll <= 5 && crew.some(a => a.y < me.y) && crew.some(a => a.y > me.y)
+    ? Math.max(required, spanAll + 1.5) : required;
 }
 
 type Moving = ReturnType<typeof positionCast>[number];
@@ -29,18 +39,22 @@ function frameContact(moving: Moving[], me: Moving, target: string, w: number, h
   const selected = moving.find(s => s.actor.id === target);
   const focus = selected?.actor.exposed ? selected
     : moving.find(s => s.actor.exposed && s.actor.inReach) ?? selected;
-  if (!focus) return { x: me.cx, y: me.cy };
   const close = moving.filter(s => Math.abs(s.cx-me.cx) <= tile && Math.abs(s.cy-me.cy) <= tile);
   const group = moving.filter(s => s.actor.inReach || close.includes(s));
-  const priority = [...close, focus];
+  const priority = focus ? [...close, focus] : close;
   function fit(center: number, span: number, key: 'x' | 'y', head: number, foot: number) {
     // During a stride or resize a whole group may briefly span more
     // than the shot. Keep the player, neighbours and priority contact.
-    for (const cast of [group, priority]) {
-      const points = cast.map(s => s[key]);
+    for (const cast of [moving, group, priority]) {
+      // The back row on a crowded tile sits higher but wears smaller
+      // coats. Frame its tile centre so a whole room still fits.
+      const points = cast.map(s => key === 'x' ? s.x : Math.max(s.cy, s.y));
       const low = Math.max(center+tile, Math.max(...points)+foot) - span/2;
       const high = Math.min(center-tile, Math.min(...points)-head) + span/2;
-      if (low <= high) return Math.min(high, Math.max(low, center));
+      if (low > high) continue;
+      const shift = Math.min(high, Math.max(low, center));
+      // Limit panning for a distant sighting. Preserve a step on the other side.
+      if (cast !== moving || Math.abs(shift-center) <= tile*1.5) return shift;
     }
     return center;
   }
