@@ -36,6 +36,7 @@ export function bulletin(desk: Desk, revisedEta?: string, route?: string) {
   if (selected?.exposed) {
     const choices = [can('x') && '[X] Attack', question];
     tasks.push(person + ' exposed / ' + choices.filter(Boolean).join(' or ') + '.');
+    if (!selected.restrained && can('x')) tasks.push('You can still be hit.');
   }
   if (test.targetId) {
     const subject = view.crew.find(m => m.id === test.targetId);

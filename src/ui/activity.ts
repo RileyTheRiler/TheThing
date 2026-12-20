@@ -3,7 +3,7 @@ import { tileIndex } from '../sim/map';
 import type { Coord, CrewId } from '../sim/types';
 import { center, tile } from './station';
 import type { Field } from './traces';
-import type { Entry } from './watch';
+import type { Entry, Injury } from './watch';
 import type { Box } from './nameplates';
 
 interface Signal {
@@ -21,7 +21,7 @@ const doors: Record<Exclude<EnvironmentEventKind, 'EVIDENCE_FOUND'>, string> = {
 
 // The watch supplies only this step's additions. A restored watch never replays
 // its history. Anonymous broadcasts stay on the radio, without a map position.
-export function signalsFor(entries: readonly Entry[], field: Field, ink = '#88faaa'): Signal[] {
+export function signalsFor(entries: readonly Entry[], field: Field, injuries: readonly Injury[], ink: string): Signal[] {
   const signals = new Map<string, Signal>();
   for (const line of entries) {
     if (line.turn !== field.view.turn) continue;
@@ -47,6 +47,10 @@ export function signalsFor(entries: readonly Entry[], field: Field, ink = '#88fa
         signals.set(subjectId, { anchor: subjectId, label: held ? 'BOUND' : 'FREE', color: held ? amber : ice });
       } else if (type === 'CONTRADICTION') {
         signals.set(subjectId, { anchor: subjectId, label: 'CONFLICT', color: red });
+      } else if (type === 'TELL' || type === 'INTERROGATE') {
+        if (type === 'TELL' || !signals.has(subjectId)) {
+          signals.set(subjectId, { anchor: subjectId, label: type === 'TELL' ? 'TELL' : 'ASKED', color: amber });
+        }
       } else if (type === 'OBSERVE' && line.channel === 'PHYSICAL' && !signals.has(subjectId)) {
         signals.set(subjectId, { anchor: subjectId, label: 'TRACE', color: ice });
       } else if (type === 'OBSERVE' && !signals.has(subjectId)) {
@@ -59,8 +63,14 @@ export function signalsFor(entries: readonly Entry[], field: Field, ink = '#88fa
       }
     }
   }
-  // Prioritize the physical scene over background conversation on busy turns.
-  return [...signals.values()].sort((a, b) => Number(typeof a.anchor === 'string') - Number(typeof b.anchor === 'string'));
+  // Give an injury the first clear space. Never point to an attacker from
+  // a health difference or label the same coat twice on a crowded turn.
+  const losses = injuries.map(({ id, from, to }) => {
+    signals.delete(id);
+    return { anchor: id, label: '−' + (from - to) + ' HP', color: red };
+  });
+  const scene = [...signals.values()].sort((a, b) => Number(typeof a.anchor === 'string') - Number(typeof b.anchor === 'string'));
+  return [...losses, ...scene];
 }
 
 type Sprite = Coord & { actor: { id: CrewId } };

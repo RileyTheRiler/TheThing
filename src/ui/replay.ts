@@ -468,12 +468,12 @@ export function createReplay() {
     panel.querySelector('[data-close]')!.textContent = 'Back to report';
   }
   panel.onclose = () => { if (!panel.open) clear(); };
-  function show(data: Archive, focusTurn = 0, fromRecord = false) {
+  function show(data: Archive, focusTurn = 0, source: 'report' | 'record' | 'last' = 'report') {
     archive = data;
     index = indexArchive(data);
     incident.textContent = 'ID ' + data.seed;
-    scope.value = index.keys.includes(focusTurn) ? 'key' : 'all';
-    panel.querySelector('[data-close]')!.textContent = fromRecord ? 'Back to record' : 'Back to report';
+    scope.value = source !== 'last' && index.keys.includes(focusTurn) ? 'key' : 'all';
+    panel.querySelector('[data-close]')!.textContent = source === 'record' ? 'Back to record' : 'Back to report';
     layer = 'both';
     expanded = false;
     turn = focusTurn;

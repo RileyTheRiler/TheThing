@@ -488,7 +488,9 @@
 <dialog id="report" aria-labelledby="outcome">
   <h2 id="outcome">Incident report</h2>
   <div class="paper">
-    <h3><span id="verdict"></span><span id="rescue-verdict"></span></h3><p id="dispatch"></p><p id="summary"></p>
+    <h3><span id="verdict"></span><span id="rescue-verdict"></span></h3><p id="dispatch"></p>
+    <button id="last-order" hidden aria-controls="reconstruction" aria-haspopup="dialog"></button>
+    <p id="summary"></p>
     <h3 id="score"></h3><p id="results"></p>
     <p id="watch-course"></p>
     <div class="report-tools">
@@ -657,7 +659,7 @@
       <dl>
         <dt>Power</dt><dd>Check the tank at the Generator. Fetch a drum in Storage with <kbd>F</kbd>. Return to the Generator, refuel with <kbd>U</kbd> and repair with <kbd>R</kbd>.</dd>
         <dt>Radio</dt><dd>In the Radio Room, repair with <kbd>P</kbd> or call rescue with <kbd>K</kbd>. The call is final. Restrain all surviving Things before landing. Check the ETA during storms.</dd>
-        <dt><kbd>X</kbd> Attack</dt><dd>Confirm the target first. If someone else is exposed, Select changes your target for free. Attacking a human raises paranoia.</dd>
+        <dt><kbd>X</kbd> Attack</dt><dd>Check your HP and confirm the target. You can take damage on the turn you attack. If someone else is exposed, Select changes your target for free. Attacking a human raises paranoia.</dd>
         <dt><kbd>.</kbd> Wait</dt><dd>Pass one turn. Check the log before your next move.</dd>
       </dl>
       <p class="manual-rule">After a blocked step, use the ↩ turn stamp to recall the last transmission.</p>

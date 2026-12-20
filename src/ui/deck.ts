@@ -9,7 +9,7 @@ import { paintSignals, signalsFor } from './activity';
 import { nameplates, paintNames, touchCenter, type Plate } from './nameplates';
 import { routeTo, arrows } from './field';
 import type { Bearing } from './navigation';
-import { position, type Entry } from './watch';
+import { position, type Entry, type Injury } from './watch';
 import { paintCoat, positionCast, type Actor, type Sprite } from './cast';
 
 const clamp = (v: number, max: number) => Math.max(0, Math.min(v, max));
@@ -547,7 +547,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       if (changed && frame) before = [];
       if (changed || !frame) draw(frame ? progress : 1);
     },
-    update(living: CrewDossier[], pos: Coord, snapshot: Field, fresh: readonly Entry[]) {
+    update(living: CrewDossier[], pos: Coord, snapshot: Field, fresh: readonly Entry[], injuries: readonly Injury[]) {
       switched = !!crew.length && field.view.powerOn !== snapshot.view.powerOn;
       field = snapshot;
       // A parked pointer over a moving camera would replace the reason
@@ -579,7 +579,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       angle = facing.get('macready') ?? 0;
       player = {...pos};
       if (document.hidden || canvas.hidden || !canvas.clientWidth) return;
-      if (fresh.length) signals = signalsFor(fresh, field, ink);
+      if (fresh.length || injuries.length) signals = signalsFor(fresh, field, injuries, ink);
       // Static for reduced motion. Otherwise share the short walk loop, then
       // stop repainting entirely once the signal has faded.
       still = stillFrames();

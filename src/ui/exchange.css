@@ -55,3 +55,20 @@ body:not(:has(#tutorial[open])) #console .receiver-copy:has(#turn-log:not([hidde
     @media (pointer: coarse) { & .explore { --deck-clearance: 398px } }
   }
 }
+#exchange.loss { color: #ffcab9; border-color: #fa9b7a; background: #351912 }
+#exchange.loss:is(:hover,:focus-visible) { color: #200a04; background: #ffb79b }
+#last-order {
+  width: 100%; min-height: 48px; display: flex; flex-wrap: wrap;
+  align-items: center; gap: 5px 16px; text-align: left; padding: 8px;
+  color: #a1ffef; border-color: #81c3ce; background: #092025; font-size: 13px;
+}
+#last-order span { margin-right: auto; font-size: 12px }
+#last-order:is(:hover,:focus-visible) { color: #04171a; background: #b5f8ee }
+#last-order strong { color: inherit; text-shadow: none }
+#last-order:is(:hover,:focus-visible) b { color: inherit; text-shadow: none }
+@media (max-width: 555px) {
+  #last-order { display: grid; gap: 4px 8px; grid-template-columns: minmax(0,1fr) 7ch }
+  #last-order b, #last-order span { grid-column: 1 }
+  #last-order span { grid-row: 2 }
+  #last-order strong { grid-area: 1 / 2 / 3; text-align: center; font-size: 12px; line-height: 1.15 }
+}

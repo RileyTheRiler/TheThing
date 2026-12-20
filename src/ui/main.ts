@@ -115,6 +115,11 @@ function reconstruct(turn = 0) {
   if (data) replay.show(data, turn);
 }
 byId('reconstruct').onclick = () => reconstruct();
+const lastOrder = byId('last-order');
+lastOrder.onclick = () => {
+  const data = watch.reconstruction;
+  if (data) replay.show(data, data.report.turns, 'last');
+};
 byId('export-watch').onclick = () => {
   const data = watch.reconstruction;
   if (data) saveTranscript(data);
@@ -392,7 +397,7 @@ function nameMap() {
 function drawMap() {
   const visible = view.crew.filter(m => m.alive && m.inSight);
   const field = projectField(watch.environment, view);
-  deck.update(visible, view.player.pos, field, recent);
+  deck.update(visible, view.player.pos, field, recent, watch.injuries);
   drawSills(field);
   directions = drawFieldControls(view, watch.lines, available, watch.traceSightings);
   show('step-reading', directions);
@@ -772,7 +777,7 @@ function dispatch(action: PlayerAction, label?: string, walking = false) {
   const fallback = watch.revisedEta ? 'Rescue ' + watch.revisedEta : 'No new transmissions.';
   const result = primary?.message ?? ((command ?? 'Turn complete') + ' / ' + fallback);
   transmission(result);
-  exchange.show(view, recent, primary);
+  exchange.show(view, recent, watch.injuries, primary);
   show('last-action', result);
   // A single long transmission still needs a full-size reading on a phone.
   const fullCopy = recent.length === 1 && !!priority && result.length > 48;
@@ -1111,13 +1116,26 @@ function incident() {
   function openRecord(id: CrewId, orders = false) {
     const archive = watch.reconstruction;
     const member = archive?.report.crew.find(m => m.id === id);
-    if (archive && member) personnel.show(archive, view.crew, member, turn => replay.show(archive, turn, true), orders);
+    if (archive && member) personnel.show(archive, view.crew, member, turn => replay.show(archive, turn, 'record'), orders);
   }
   showCrewOrders(data, id => openRecord(id, true));
   const [title, message] = endings[endReason];
   show('verdict', title);
   show('rescue-verdict', endDetail ? ` · ${endDetail.replaceAll('_', ' ')}` : '');
   show('dispatch', endDetail ? result.headline : message);
+  const last = data.readings.get(result.turns);
+  const prior = data.readings.get(result.turns - 1);
+  lastOrder.hidden = !last?.command;
+  if (last?.command) {
+    const hp = prior && prior.hp !== last.hp ? prior.hp + '→' + last.hp : String(last.hp);
+    const order = document.createElement('b');
+    order.textContent = 'T' + pad(result.turns) + ' · ' + last.command;
+    const final = document.createElement('span');
+    final.textContent = sectorName(last.pos) + ' · ' + position(last.pos) + ' / HP\u00a0' + hp;
+    const link = document.createElement('strong');
+    link.textContent = 'Review last turn\u00a0↗';
+    lastOrder.replaceChildren(order, final, link);
+  }
   show('summary', `Incident ID ${watch.seed} / ${modeLabel[watch.mode]} / ${watch.preset.toUpperCase()} / ${result.turns} turns / ${view.stationTemp}°C / ${view.paranoia}% paranoia / Mood ${view.crewMood} / Mutiny ${view.mutiny}`);
   show('score', `${result.outcome} · Score ${result.score}`);
   show('results', [
@@ -1226,6 +1244,8 @@ function initialize(nextWatch: typeof watch) {
   clearFile();
   notebook.clear();
   replay.clear();
+  lastOrder.hidden = true;
+  lastOrder.replaceChildren();
   showFlight(null, reconstruct);
   showCrewOrders(null);
   personnel.clear();

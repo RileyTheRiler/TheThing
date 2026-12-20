@@ -91,14 +91,34 @@ export function start(seed: number, preset: DifficultyName = 'normal', adversary
   return createWatch(createGame(seed, { ...config, adversary: mode }), preset, mode);
 }
 
+// A lost health point belongs to the person whose public readings changed.
+// A new arrival, a gap in sight and a distant coat supply no comparison.
+export interface Injury {
+  id: CrewId;
+  name: string;
+  isPlayer: boolean;
+  from: number;
+  to: number;
+}
+
+export function visibleInjuries(before: PlayerView, after: PlayerView): Injury[] {
+  return after.crew.flatMap(m => {
+    if (!m.alive || !m.inSight || m.hp === null) return [];
+    const old = before.crew.find(who => who.id === m.id);
+    if (!old?.alive || !old.inSight || old.hp === null || old.hp <= m.hp) return [];
+    return [{ id: m.id, name: m.name, isPlayer: m.isPlayer, from: old.hp, to: m.hp }];
+  }).sort((a, b) => Number(b.isPlayer) - Number(a.isPlayer));
+}
+
 // Compare public readings before and after an issued order. These are
 // simultaneous changes, not a claim that the order caused them.
-function changes(before: PlayerView, after: PlayerView, rescue?: string) {
+function changes(before: PlayerView, after: PlayerView, injuries: Injury[], rescue?: string) {
   const list: string[] = [];
   const change = (label: string, a: number | string, b: number | string, unit = '') => {
     if (a !== b) list.push(label + ' ' + a + unit + ' → ' + b + unit);
   };
   change('HP', before.player.hp, after.player.hp);
+  for (const { isPlayer, name, from, to } of injuries) if (!isPlayer) change(name + ' HP', from, to);
   change('Paranoia', before.paranoia, after.paranoia, '%');
   change('Crew', before.crewMood, after.crewMood);
   change('Mutiny', before.mutiny, after.mutiny);
@@ -149,6 +169,7 @@ function orderFile(view: PlayerView, action: PlayerAction) {
 
 function reading(view: PlayerView, command?: string, previous?: PlayerView, action?: PlayerAction) {
   const { pos, hp, maxHp } = view.player;
+  const injuries = previous ? visibleInjuries(previous, view) : [];
   // An ETA can move without a new transmission. Keep the first reading
   // after a load separate from a change witnessed during this session.
   const eta = view.station.rescueEta, prior = previous?.station.rescueEta;
@@ -159,7 +180,7 @@ function reading(view: PlayerView, command?: string, previous?: PlayerView, acti
   return {
     command, kind: action?.type, pos, hp, maxHp, doors: view.doors, visits: view.roomVisits, rescue,
     file: command && previous && action ? orderFile(previous, action) : undefined,
-    changes: previous ? changes(previous, view, rescue?.text) : [],
+    injuries, changes: previous ? changes(previous, view, injuries, rescue?.text) : [],
     contacts: view.crew.flatMap(m => !m.isPlayer && m.inSight && m.pos ? [{ id: m.id, name: m.name, pos: m.pos }] : []),
     stamp: [
       sectorName(pos), position(pos), view.localTemp + '°C',
@@ -245,6 +266,7 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
     seed: state.seed, mode, preset,
     get view() { return view; },
     get environment() { return environment; },
+    get injuries(): readonly Injury[] { return readings.get(view.turn)?.injuries ?? []; },
     get traceSightings(): ReadonlyMap<number, number> { return traceSightings; },
     get revisedEta() {
       const rescue = readings.get(view.turn)?.rescue;
