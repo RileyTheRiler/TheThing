@@ -273,6 +273,7 @@ const plan = createPlan(() => ({
   exits: available.flatMap(({ action }) => action.type === 'VENT_MOVE' ? [VENT_BY_ID[action.destVentId]!] : []),
 }), {
   locate: locateRecord, setRoute,
+  setWalking(on) { stride.enabled = on; },
   inspectRoom(room) {
     if (document.body.dataset.view) views[0]!.click();
     reference = undefined;

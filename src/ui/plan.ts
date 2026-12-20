@@ -38,9 +38,10 @@ interface PlanControls {
   inspectRoom: (id: RoomId) => void;
   setRoute: (goal?: Goal, depart?: boolean) => void;
   selectExit: (id: string) => void;
+  setWalking: (on: boolean) => void;
 }
 
-export function createPlan(current: () => Snapshot, { locate, inspectRoom, setRoute, selectExit }: PlanControls) {
+export function createPlan(current: () => Snapshot, { locate, inspectRoom, setRoute, selectExit, setWalking }: PlanControls) {
   const panel = document.querySelector<HTMLDialogElement>('#station-plan')!;
   const get = <T extends HTMLElement = HTMLElement>(id: string) => panel.querySelector<T>('#' + id)!;
   const zone = get<HTMLSelectElement>('plan-zone');
@@ -56,6 +57,7 @@ export function createPlan(current: () => Snapshot, { locate, inspectRoom, setRo
   const route = get('plan-course');
   const alternate = get<HTMLButtonElement>('plan-compare');
   const depart = get<HTMLButtonElement>('plan-walk');
+  const walking = get<HTMLInputElement>('plan-walking');
   let pinned = false;
   const overview = document.getElementById('overview')!;
 
@@ -95,7 +97,14 @@ export function createPlan(current: () => Snapshot, { locate, inspectRoom, setRo
     alternate.hidden = !via;
     depart.hidden = !data.walking || !preview || !!preview.duct?.exit;
     depart.disabled = !preview?.next || !!preview.next.unlock;
-    get('plan-cost').textContent = depart.hidden || depart.disabled ? 'Planning · no turn' : 'Walk · 1 turn per step';
+    // Mirror Station without closing the chart. Changing this setting can
+    // neither replace the active route nor start a walk.
+    walking.checked = data.walking;
+    walking.onchange = () => {
+      setWalking(walking.checked);
+      select(room, !!course?.duct);
+    };
+    get('plan-cost').textContent = depart.hidden || depart.disabled ? 'Planning · no turn' : '1 turn per step';
     if (preview) {
       const door = preview.doors[0];
       const { duct, goal } = preview;
@@ -301,6 +310,7 @@ export function createPlan(current: () => Snapshot, { locate, inspectRoom, setRo
     alternate.onclick = null;
     alternate.textContent = '';
     depart.onclick = null;
+    walking.onchange = null;
     set.onclick = null;
     get('plan-range').textContent = get('plan-via').textContent = '';
     content.replaceChildren();

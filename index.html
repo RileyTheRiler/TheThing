@@ -436,7 +436,7 @@
         </div>
         <div id="plan-course" hidden>
           <div aria-live="polite"><b id="plan-range"></b><span id="plan-via"></span></div>
-          <button id="plan-set" aria-describedby="plan-range plan-via">Set route</button>
+          <button id="plan-set" aria-describedby="plan-range plan-via" title="Update route · no turn">Set route</button>
           <button id="plan-walk" hidden aria-describedby="plan-range plan-via walking-help">Walk</button>
         </div>
         <div id="plan-contents"></div>
@@ -444,7 +444,10 @@
     </div>
   </div>
   <footer><button id="plan-home">Your sector</button><button id="plan-pin" aria-pressed="false">Pin inset</button>
-    <span id="plan-cost">Planning · no turn</span><button data-close>Close</button>
+    <label class="walk-mode"><input id="plan-walking" type="checkbox" aria-label="Continuous walk" aria-controls="plan-walk" aria-describedby="walking-help">
+      <span>Continuous walk<small id="plan-cost">1 turn per step</small></span>
+    </label>
+    <button data-close>Close</button>
   </footer>
 </dialog>
 <dialog id="notebook" aria-labelledby="notebook-title">
@@ -613,7 +616,7 @@
       <p class="manual-rule">Moves and actions cost a turn. Reading and planning are free.</p>
       <dl>
         <dt>Move</dt><dd>Use arrows or compass buttons. Hover to preview a path. Click for one step.</dd>
-        <dt><kbd>Y</kbd> Walk</dt><dd>In Station, turn on Continuous walk. Hold a direction or choose Walk in Plan or Tile Detail. Each step spends one turn. Stop with any key or tap. Select a timestamped stop to review the turn and open files for new contacts. Use Walk again to resume. Enable Pause before closed doors to check each threshold. A single visible contact beyond an open door also prompts a pause. A lock needs a separate order.</dd>
+        <dt><kbd>Y</kbd> Walk</dt><dd>In Station or Plan, turn on Continuous walk. Hold a direction or choose Walk in Plan or Tile Detail. Each step spends one turn. Stop with any key or tap. Select a timestamped stop to review the turn and open files for new contacts. Use Walk again to resume. Enable Pause before closed doors to check each threshold. A single visible contact beyond an open door also prompts a pause. A lock needs a separate order.</dd>
         <dt>Doors</dt><dd>Walk through an unlocked door or open it to look ahead. Walls and furniture (<b>#</b>) block you.</dd>
         <dt>People</dt><dd>Tap a parka or name for its file. Arrows at the edge mark crew in sight beyond the frame. Your target is highlighted. <b>Ch</b> = Childs, <b>Co</b> = Copper, <b>!</b> = exposed Thing.</dd>
         <dt><kbd>D</kbd> Detail</dt><dd>Tap visible floor overhead or Shift-click. Inspect with arrows. Select ↩ You to check directions and blockers. In Traces, compare your prints with unknown tracks.</dd>

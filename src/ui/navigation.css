@@ -45,9 +45,20 @@
 
 #station-menu:not(:has(#walking:checked)) :is(label:has(#pause-doors),#door-help) { display: none }
 #station-menu label:has(#pause-doors) { margin: -6px 0 6px 1em }
-#station-plan footer #plan-cost { flex: 1; text-align: center; max-width: none }
-@media (max-width: 700px) {
-  #station-plan footer #plan-cost { order: 0 }
+#station-plan .walk-mode {
+  display: flex; flex: 1; justify-content: center; align-items: center;
+  min-height: 44px; cursor: pointer; gap: 5px; padding: 2px;
+  border: 1px solid var(--line); background: var(--fill);
+}
+#station-plan .walk-mode:has(:checked) { border-color: var(--bright) }
+#station-plan .walk-mode:focus-within { outline: 2px solid var(--bright); outline-offset: -2px }
+#station-plan .walk-mode span { color: var(--ink); text-align: center; max-width: none; line-height: 1.15 }
+#plan-walking { margin: 0; cursor: pointer }
+#plan-cost { display: block; color: var(--dim); font-size: 11px; margin-top: 2px }
+@media (max-width: 359px) {
+  #station-plan footer { padding-inline: 5px; gap: 3px }
+  #station-plan .walk-mode { gap: 3px }
+  #plan-cost { font-size: 10px }
 }
 /* Same strip in both map modes. A stop replaces the distance, never
    the field or a target. Keep the route available for a fresh press. */
@@ -63,6 +74,12 @@ body:has(#walking:checked) .directions button {
   color: var(--bright); background: var(--fill);
 }
 .walking #walk { color: #210c05; background: #ffb79b; border-color: #ffdacb }
+/* A report can replace the bearing on a small map. Keep the remaining
+   walking distance with the command, even without mouse hover. */
+.scan:has(#walk-review,#exchange:not([hidden])) #walk[data-left]::after {
+  content: attr(data-left); display: block; font-size: 10px; font-weight: normal;
+  letter-spacing: -.025em; line-height: 1.15;
+}
 #walk-notice { flex: 1; min-width: 0; color: var(--bright); font-weight: bold; text-wrap: pretty }
 #walk-review {
   width: 100%; color: #b5f8ee; background: #092025; border-color: #81c3ce;

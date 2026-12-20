@@ -51,6 +51,8 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
       : next?.unlock ? 'Unlock by hand to continue'
         : [warning, route?.text, 'One turn per step'].filter(Boolean).join(' · ');
     button.setAttribute('aria-label', button.textContent + ' · ' + button.title);
+    if (!hide && !active && route?.next && !route.next.unlock) button.dataset.left = route.path.length + ' left';
+    else delete button.dataset.left;
     const label = visible && !active ? reason || warning : '';
     caption.classList.toggle('paused', reason === 'Stopped');
     const line = label ? 'T' + pad(view.turn) + ' · ' + label : '';
@@ -136,6 +138,11 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
     display, reset,
     hold: input.hold,
     get enabled() { return enabled.checked; },
+    set enabled(on: boolean) {
+      if (enabled.checked === on) return;
+      enabled.checked = on;
+      enabled.dispatchEvent(new Event('change'));
+    },
     follow() {
       // A freshly set route can start right on a sill. Let the player
       // read the warning and deliberately choose Cross in that case.
