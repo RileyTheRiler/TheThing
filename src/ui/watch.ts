@@ -212,7 +212,8 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
       const found = event.kind === 'EVIDENCE_FOUND';
       additions.push({
         turn: event.turn, type: found ? 'EVIDENCE_FOUND' : 'DOOR',
-        event, channel: found ? 'PHYSICAL' : 'SYSTEM',
+        // Omitted for unwitnessed operators. Keep anonymous reports unlinked.
+        event, subjectId: event.actorId, channel: found ? 'PHYSICAL' : 'SYSTEM',
         category: found ? 'Evidence' : event.kind === 'DOOR_BROKEN' ? 'Alerts' : 'Station',
         message: event.pos ? event.message + ' / ' + position(event.pos) : event.message,
       });

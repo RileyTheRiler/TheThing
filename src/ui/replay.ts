@@ -25,6 +25,13 @@ const turningPoints = new Set<Entry['type']>([
   'REPAIR', 'DEATH', 'EVIDENCE_FOUND', 'GAME_END',
 ]);
 
+// A public entry keeps its significance when copied to the full record.
+// The layer filters still index private events independently.
+function keyEntry(line: Entry) {
+  return turningPoints.has(line.type)
+    || line.event?.kind === 'DOOR_BROKEN' || line.event?.kind === 'DOOR_BLOCKED';
+}
+
 // Index only recorded turns. A quiet turn needs no entry, even on a long
 // imported tape. Keep engine order within each layer.
 export function indexArchive({ report, lines, events, readings }: Archive) {
@@ -49,8 +56,7 @@ export function indexArchive({ report, lines, events, readings }: Archive) {
   }
   for (const line of lines) {
     const label = line.partnerId ? 'Check-in' : line.type ? labels[line.type] : line.category;
-    add(line.turn, 'known', label, line.message, turningPoints.has(line.type)
-      || line.event?.kind === 'DOOR_BROKEN' || line.event?.kind === 'DOOR_BLOCKED');
+    add(line.turn, 'known', label, line.message, keyEntry(line));
     if (line.event?.pos) frames.get(line.turn)?.markers.push(line.event.pos);
   }
   // A pack can make several attempts against one target on the same turn.
@@ -97,7 +103,9 @@ export function indexArchive({ report, lines, events, readings }: Archive) {
   // Environment entries are on a separate public tape, not in SimEvent[].
   for (const line of lines) {
     if (line.event && line.type) {
-      add(line.turn, 'truth', labels[line.type], line.message, line.event.kind === 'DOOR_BROKEN');
+      add(line.turn, 'truth', labels[line.type], line.message, keyEntry(line), {
+        people: line.subjectId ? [line.subjectId] : undefined,
+      });
     }
   }
   const { stats, endDetail } = report;
