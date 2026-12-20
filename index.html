@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="/src/ui/manifest.css">
   <link rel="stylesheet" href="/src/ui/console.css">
   <link rel="stylesheet" href="/src/ui/navigation.css">
+  <link rel="stylesheet" href="/src/ui/exchange.css">
   <script type="module" src="/src/ui/main.ts"></script>
 </head>
 <body>
@@ -94,6 +95,7 @@
         <button id="plot-route" hidden aria-label="Set walking route">Route</button>
         <span id="bearing" role="status" hidden></span>
         <span id="walk-notice" role="status" aria-atomic="true"></span>
+        <button id="exchange" hidden aria-haspopup="dialog"></button>
         <button id="walk" hidden aria-keyshortcuts="Y" aria-describedby="bearing walk-notice">Walk</button>
         <button id="clear-route" hidden aria-label="Clear walking route">Clear</button>
         <button id="traces" aria-haspopup="dialog" aria-controls="field-report">Traces</button>
@@ -617,7 +619,7 @@
       <p>Move closer until a name appears in the target menu.</p>
       <dl>
         <dt><kbd>O</kbd> Observe</dt><dd>Look for visible tells. Select a name to review what you’ve seen and when.</dd>
-        <dt><kbd>I</kbd> Question</dt><dd>Ask where they were. Use the + count for the full reply. Red means an alert.</dd>
+        <dt><kbd>I</kbd> Question</dt><dd>Ask where they were. Select their claim below the map to compare it with your notes for that turn. Use the + count for all transmissions. Red means an alert.</dd>
         <dt><kbd>J</kbd> Notebook</dt><dd>Under Alibis, compare a claim with sightings and traces from the same turn. A contradiction alone cannot confirm infection.</dd>
         <dt><kbd>T</kbd> Timeline</dt><dd>Filter by crew or source. Clear filters for your orders, even on quiet turns. Orders and sightings start when you begin or load a watch.</dd>
         <dt><kbd>C</kbd> Accuse</dt><dd>Witnesses may restrain the suspect. A failed accusation risks mutiny. <kbd>L</kbd> releases a restrained target.</dd>

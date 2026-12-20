@@ -15,6 +15,7 @@ import { bindTapes } from './library';
 import { createManual } from './manual';
 import { createNotebook } from './notebook';
 import { createNotes } from './notes';
+import { createExchange } from './exchange';
 import { createPlan } from './plan';
 import { chart, createNavigator, type Walk, type Goal } from './navigation';
 import { createStride } from './stride';
@@ -45,7 +46,10 @@ function show(id: string, value: string) {
   const node = byId(id);
   // A repeated response still acknowledges an input. Persistent readings
   // should only trigger live-region announcements when their text changes.
-  if (id === 'receipt' || node.textContent !== value) node.textContent = value;
+  if (id === 'receipt' || node.textContent !== value) {
+    node.textContent = value;
+    if (id === 'receipt' || id === 'orders') node.scrollTop = 0;
+  }
 }
 const seed = byId('seed') as HTMLInputElement;
 const adaptive = byId('adaptive') as HTMLInputElement;
@@ -158,6 +162,7 @@ function reviewTimeline(link?: number | 'latest' | { turn: number }) {
   coach();
 }
 byId('ledger').onclick = () => reviewTimeline();
+const exchange = createExchange(notebook.review, turn => reviewTimeline({ turn }));
 const turnLog = byId('turn-log');
 turnLog.onclick = () => reviewTimeline('latest');
 mode.onchange = () => setGuidance(mode.value);
@@ -308,7 +313,7 @@ follow.onclick = () => {
   inspect();
   (byId('display').hidden ? sector : byId('display')).focus({ preventScroll: true });
 };
-sector.add(new Option('Follow player', ''), 0);
+sector.add(new Option('Follow @', ''), 0);
 sector.selectedIndex = 0;
 sector.onchange = inspect;
 grid.onclick = event => {
@@ -738,17 +743,26 @@ function dispatch(action: PlayerAction, label?: string, walking = false) {
   const fallback = watch.revisedEta ? 'Rescue ' + watch.revisedEta : 'No new transmissions.';
   const result = primary?.message ?? ((command ?? 'Turn complete') + ' / ' + fallback);
   transmission(result);
+  exchange.show(view, recent, primary);
   show('last-action', result);
-  turnLog.hidden = view.ended || recent.length < 2;
+  // A single long transmission still needs a full-size reading on a phone.
+  const fullCopy = recent.length === 1 && !!priority && result.length > 48;
+  turnLog.hidden = view.ended || (recent.length < 2 && !fullCopy);
   delete turnLog.dataset.extra;
-  if (!turnLog.hidden) {
+  if (fullCopy && !view.ended) {
+    turnLog.textContent = 'T' + pad(view.turn) + ' ↗';
+    turnLog.title = 'Full transmission · T' + pad(view.turn) + ' in Timeline';
+    turnLog.setAttribute('aria-label', turnLog.title);
+  } else if (!turnLog.hidden) {
     const others = recent.filter(e => e !== primary);
     const alert = others.find(e => e.category === 'Alerts');
     const reply = others.find(e => e.type === 'INTERROGATE');
     if (alert) turnLog.dataset.extra = 'alert';
     else if (reply) turnLog.dataset.extra = 'reply';
     const extra = alert ? 'alert' : reply ? 'reply' : 'more';
-    turnLog.textContent = '+' + others.length + ' ' + (others.length === 1 ? extra : 'more');
+    const health = alert && before.player.hp !== view.player.hp
+      ? 'HP ' + before.player.hp + '→' + view.player.hp : undefined;
+    turnLog.textContent = '+' + others.length + (health ? '\n' + health : ' ' + (others.length === 1 ? extra : 'more'));
     const types = new Set(others.map(e => e.type ? labels[e.type] : e.category));
     turnLog.title = 'Review all ' + recent.length + ' transmissions from T' + pad(view.turn)
       + ' · Also received / ' + [...types].join(', ');
@@ -1196,6 +1210,7 @@ function initialize(nextWatch: typeof watch) {
   expanded = false;
   recent = [];
   turnLog.hidden = ack.hidden = true;
+  exchange.clear();
   turnLog.title = turnLog.textContent = '';
   turnLog.removeAttribute('aria-label');
   delete turnLog.dataset.extra;
