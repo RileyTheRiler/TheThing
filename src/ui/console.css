@@ -47,108 +47,12 @@ body:not(.split,.plain) .explore {
   }
 }
 
-/* Portrait and landscape phones share an active set of commands. Keep all
-   controls for the tour, all blocked directions for feedback, and the same
-   position for Attack even when Question is the only other crew action. */
-@media (max-width: 760px) {
-  body:not(:has(#tutorial[open])) .readouts > :first-child { order: 0 }
-  body:not(:has(#tutorial[open])) main:has(#bulletin.exposure) .readouts > :not(.roster) { order: 2 }
-  body:not(:has(#tutorial[open])) main:has(.map) #controls .row:nth-of-type(2):has([data-key=x]:enabled) [data-key=c] { display: block }
-}
 @media (max-width: 1050px), (max-height: 660px) {
   body:not(:has(#tutorial[open])) main:has(#bulletin.exposure) {
     --lesson-clearance: 0px;
     & #guidance { order: 1; grid-column: 1 / -1 }
   }
 }
-@media (max-width: 760px) and (min-height: 481px) {
-  body:not(:has(#tutorial[open])) .explore #deck { height: clamp(168px,100dvh - 602px,min(88vw,440px)) }
-}
-@media (max-width: 760px) and (max-height: 774px) {
-  body:not(:has(#tutorial[open])) main:has(.map) {
-    & #console { display: grid; grid-template-columns: auto minmax(0,1fr) }
-    & #console h2 { padding: 2px; font-size: 0; gap: 0 }
-    & #prompt { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden }
-    & #sample, & #console:has(#sample:not([hidden])) .receiver-copy { grid-column: 1 / -1 }
-    & #receipt { padding-inline: 4px; font-size: 11.5px }
-    & .receiver-copy :is(#turn-log,#ack) { padding-inline: 3px; font-size: 11px; margin-inline: 2px }
-    & #controls { grid-column: 1 / -1; padding: 3px; gap: 4px }
-    & #controls .row > :disabled:not([data-key=c]),
-    & #controls .row:not(:first-child):not(:has(:enabled)) { display: none }
-    & #controls #target { width: 100% }
-    & #controls .row:nth-of-type(2) > * { min-width: 44px; padding-inline: 1px; font-size: 12px }
-  }
-}
-@media (max-width: 760px) and (min-height: 481px) and (max-height: 774px) {
-  body:not(:has(#tutorial[open])) main:has(.map) {
-    padding-top: 2px; gap: 3px;
-    & header { gap: 2px }
-    & .explore #deck { height: clamp(154px, 100dvh - 550px, 308px) }
-    & .map .deck-head { display: grid; grid-template-columns: auto auto minmax(0,1fr) auto; gap: 1px 5px; padding: 2px 4px }
-    & .map .deck-head :is(#display,#overview) { grid-row: 1 / 3; padding-inline: 4px }
-    & .map #field-status { grid-area: 2 / 3 / 3 / 5; font-size: 10px; line-height: 1.15 }
-    & .map #location { max-width: none; font-size: 11px }
-    & .map #return-player { grid-column: 1 / -1 }
-    & .map .scan { padding: 1px 3px }
-    & #controls .row:nth-of-type(2) { grid-template-columns: 1.1fr 1fr .94fr .94fr; gap: 4px }
-    & #controls .row:nth-of-type(2) [data-key=x]:enabled { grid-area: 1 / 4 }
-    & #controls .row:nth-of-type(2):has([data-key=o]:disabled) [data-key=i]:enabled { grid-area: 1 / 3 }
-    & #controls .row:nth-of-type(2):has([data-key=o]:enabled) :is([data-key=b],[data-key=c],[data-key=l]):enabled { grid-column: span 2 }
-  }
-}
-@media (max-width: 760px) and (min-height: 481px) and (max-height: 689px) {
-  body:not(:has(#tutorial[open])):not(:is([data-view=crew],[data-view=radio])) main:has(.map) {
-    & .views { order: 0 }
-    & .readouts > section { order: 2 }
-    & .mast h1 { font-size: 17px }
-    & .explore #deck { height: clamp(154px,100dvh - 494px,225px) }
-    & #console:has(#sample:not([hidden])) .receiver-copy { order: 1 }
-  }
-}
-
-@media (min-width: 568px) and (max-width: 760px) and (max-height: 480px), (max-width: 760px) and (min-height: 775px) {
-  body:not(:has(#tutorial[open])) main:has(#bulletin.exposure) #controls .row:nth-of-type(2) :is(#target,[data-key=c]) { grid-column: span 2 }
-}
-
-/* One strip for navigation leaves the second column free on short phones. */
-@media (min-width: 568px) and (max-width: 760px) and (max-height: 480px) {
-  body:not(:has(#tutorial[open])) main:has(.map) {
-    padding: 0; gap: 3px;
-    & header { display: contents }
-    & .mast { display: flex; justify-content: space-between; align-items: center; grid-column: 1 / -1; order: -8; padding-inline: 3px }
-    & .mast h1 { font-size: 14px }
-    & nav { grid-column: 1; order: -7; width: 100% }
-    & nav button { font-size: 10px }
-    & .views { grid-column: 2; order: -7; gap: 3px }
-    & .views button { font-size: 11px }
-    & #controls { display: flex; flex-wrap: wrap; gap: 3px }
-    & #controls .row { width: 100%; gap: 3px; margin: 0 }
-    & #controls :is(select,button) { font-size: 12px; padding-inline: 2px }
-    & #controls .row:nth-of-type(2) { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)) }
-    & #controls .row:nth-of-type(2) [data-key=x]:enabled { grid-area: 2 / 3 }
-    & #door-actions { margin: 0 }
-    & #door-actions > div { padding: 2px; gap: 4px; font-size: 11px }
-    & #door-actions button { min-width: 50px }
-    & #receipt { padding: 2px 4px; font-size: 11.5px; min-height: 0 }
-    & .receiver-copy { min-height: 46px; flex-wrap: wrap; justify-content: end }
-    & #console:has(#sample[hidden]) .receiver-copy:has(#turn-log:not([hidden])) #receipt { flex: 1 0 100% }
-  }
-}
-@media (min-width: 568px) and (max-width: 760px) and (max-height: 370px) {
-  body:not(:has(#tutorial[open])) main:has(.map) {
-    & .mast { order: 2 }
-    & #controls .row:nth-of-type(2) { grid-template-columns: 1.24fr .92fr 1.1fr .91fr }
-    & #controls .row:nth-of-type(2) > * { font-size: 11px }
-    &:has(#bulletin.exposure) #controls .row:nth-of-type(2) :is(#target,[data-key=c]) { grid-column: span 1 }
-    & #controls .row:nth-of-type(2) [data-key=x]:enabled { grid-area: 1 / 4 }
-    & #controls .row:nth-of-type(2) [data-key=i]:enabled { grid-area: 1 / 3 }
-    & #controls .row:nth-of-type(2):has([data-key=o]:enabled) :is([data-key=b],[data-key=c],[data-key=l]):enabled { grid-column: span 2 }
-    & #signal { padding-block: 3px }
-    & .receiver { gap: 0 }
-    & #console:has(#sample:not([hidden])) .receiver-copy { order: 1 }
-  }
-}
-
 /* On small CRT displays preserve the full chart. The scan and key can
    sit below the live controls on short screens. */
 @media (max-width: 760px) {
@@ -173,35 +77,6 @@ body:not(.split,.plain) .explore {
     & .legend { margin-block: 1px }
   }
 }
-/* A vent, hatch or station command can take a full row beside
-   a crew encounter. Share the compact CRT header in those cases.
-   The tour still has every command in its original order. */
-@media (max-width: 760px) and (min-height: 775px) {
-  body:not(:has(#tutorial[open])) main:has(.map:not(.explore)),
-  body:not(:has(#tutorial[open])) main:has(#target:enabled):has(#door-actions :enabled, #destination:enabled, .station-actions :enabled, #hypothermia:not(:empty)) {
-    &:has(.explore) {
-      padding-top: 2px; gap: 3px;
-      & header { gap: 2px }
-      & .map .scan { padding: 1px 3px }
-      &:has(#sample:not([hidden]), #hypothermia:not(:empty), .station-actions :enabled) #deck { height: clamp(154px,100dvh - 636px,360px) }
-    }
-    & .map .deck-head { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 1px 5px; padding: 2px 4px }
-    & .map .deck-head :is(#display,#overview) { grid-row: 1 / 3; padding-inline: 4px }
-    & .map #field-status { grid-area: 2 / 3 / 3 / 5; font-size: 10px; line-height: 1.15 }
-    & .map #location { max-width: none; font-size: 11px }
-    & .map #return-player { grid-column: 1 / -1 }
-    & #console { display: grid; grid-template-columns: auto minmax(0, 1fr) }
-    & #console h2 { padding: 2px; font-size: 0; gap: 0 }
-    & #prompt { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden }
-    & #sample, & #console:has(#sample:not([hidden])) .receiver-copy { grid-column: 1 / -1 }
-    & #receipt { padding-inline: 4px; font-size: 11.5px }
-    & .receiver-copy :is(#turn-log,#ack) { padding-inline: 3px; font-size: 11px; margin-inline: 2px }
-    & #controls { grid-column: 1 / -1; padding: 3px; gap: 4px }
-  }
-  body:not(:has(#tutorial[open])) main:has(.map:not(.explore)) #console:has(#sample:not([hidden])) .receiver-copy {
-    order: 1;
-  }
-}
 @media (min-width: 568px) and (max-width: 760px) and (max-height: 480px) {
   body:not(:has(#tutorial[open])) main:has(.map:not(.explore)) {
     grid-template-columns: minmax(0,1fr) max(40%,256px);
@@ -222,19 +97,6 @@ body:not(.split,.plain) .explore {
   body:not(:has(#tutorial[open])):is([data-view=crew],[data-view=radio]) main:has(.map:not(.explore)) #console { grid-column: 1 / -1 }
 }
 
-@media (max-width: 760px) and (min-height: 481px) and (max-height: 774px) {
-  body:not(:has(#tutorial[open])):not(:is([data-view=crew],[data-view=radio])) main:has(.map:not(.explore)) {
-    & .map { display: contents }
-    & .deck-head, & #grid { order: -2 }
-    & #grid { aspect-ratio: 1.22; width: min(92%, clamp(235px, 100dvh - 343px, 320px)) }
-    & #grid span { min-height: 0 }
-    & .legend { order: 0 }
-    & #scan { max-width: 100% }
-    & .views { order: 0 }
-    & .readouts > section { order: 2 }
-    & #console:has(#sample:not([hidden])) .receiver-copy { order: 1 }
-  }
-}
 /* The roster can be taller than the map. Keep commands in the same column
    as the chart, with any extra height below the buttons. */
 @media (min-width: 761px) and (min-height: 481px) {
@@ -257,7 +119,7 @@ body:not(.split,.plain) .explore {
     & #grid { width: min(96%, clamp(263px, 100dvh - 423px, 465px)); min-width: 0 }
     & .scan { padding: 3px 6px; min-height: 40px; flex-wrap: nowrap }
     & .legend { margin-block: 3px }
-    & #console { display: grid; grid-template-columns: auto minmax(0, 1fr); --strip-width: 100%; align-self: start }
+    & #console { display: grid; grid-template-columns: auto minmax(0, 1fr); --strip-width: 360px; align-self: start }
     & #console h2 { font-size: 0; padding: 2px 5px; gap: 0 }
     & #contact { gap: 4px }
     & #prompt { font-size: 12px }
@@ -281,6 +143,7 @@ body:not(.split,.plain) .explore {
   body:not(:has(#tutorial[open])):is(.split,:has(.map:not(.explore))) main {
     & #deck { height: clamp(182px, 100dvh - 458px, 464px) }
     & #grid { width: min(96%, clamp(234px, 100dvh - 489px, 425px)) }
+    & #console { --strip-width: 100% }
     & #sample { grid-column: 1 / -1; width: auto }
     & #console:has(#sample:not([hidden])) .receiver-copy { grid-column: 1 / -1; order: 1 }
     & #prompt { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
@@ -368,49 +231,6 @@ body:not(.split,.plain) .explore {
     & .deck-head { padding-block: 2px }
   }
 }
-
-/* Leave vent travel in place. A station command comes next, unless a
-   contact is exposed. The walkthrough must still show every control. */
-@media (max-width: 760px), (max-width: 950px) and (max-height: 480px) {
-  body:not(:has(#tutorial[open])) main:has(.station-actions :enabled, #bulletin.exposure) {
-    & #guidance { order: 1; grid-column: 1 / -1 }
-    & #controls .station-actions button:disabled,
-    & #controls .row:nth-of-type(2):not(:has(:enabled)) { display: none }
-    &:not(:has(#bulletin.exposure, #select-exposed:not([hidden]))) #controls .row:nth-of-type(2) { order: 1 }
-    & #controls .station-actions button:enabled { border-left: 3px solid var(--ink); font-weight: bold }
-
-    /* An extra vent or door row leaves room for one row of crew controls. */
-    &:has(#bulletin.exposure) #controls:has(#destination:enabled, #door-actions :enabled) .row:nth-of-type(2) {
-      display: grid; grid-template-columns: 1.24fr .92fr 1.1fr .91fr; gap: 3px;
-      & > * { min-width: 44px; padding-inline: 1px; font-size: 12px }
-      & > :disabled:not([data-key=c]) { display: none }
-      & #target { grid-column: 1; width: 100% }
-      & [data-key=c] { display: block; grid-column: 2 }
-      & [data-key=i]:enabled { grid-area: 1 / 3 }
-      & [data-key=x]:enabled { grid-area: 1 / 4 }
-    }
-    @media (min-height: 775px) {
-      & #grid { max-width: clamp(230px, 100dvh - 552px, 350px) }
-    }
-    @media (max-width: 567px) and (max-height: 689px), (max-height: 370px) {
-      &:has(#destination:enabled, #door-actions :enabled) #console:has(#sample[hidden]) #controls { order: -1 }
-    }
-  }
-  @media (min-width: 761px) {
-    body:not(:has(#tutorial[open])) main:has(.station-actions :enabled, #bulletin.exposure),
-    body:not(:has(#tutorial[open])) main:has(#target:enabled):has(#door-actions :enabled, #destination:enabled, #hypothermia:not(:empty)) {
-      & #controls { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 3px; padding: 3px }
-      & #controls .row { width: 100%; margin: 0; gap: 3px }
-      & #console:has(#sample[hidden]) { display: grid; grid-template-columns: auto minmax(0,1fr) }
-      & #console h2 { font-size: 0; padding: 2px; gap: 0 }
-      & #prompt { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden }
-      & #receipt { font-size: 12px; padding: 3px }
-      & #bulletin { font-size: 12px; gap: 5px }
-      & #signal { white-space: normal; max-width: 11ch; padding: 5px }
-    }
-  }
-}
-
 /* Guided phones already have the latest message in the live receiver.
    Keep the action, its cost and that single reading close to the map.
    Exposures and station duty use the priority layout above. */
@@ -443,27 +263,6 @@ body:not(.split,.plain) .explore {
   }
 }
 
-/* Keep Release in the active row for a restrained target. The disabled
-   Accuse slot remains in place for an exposed contact. */
-@media (max-width: 950px), (max-height: 480px) {
-  body:not(:has(#tutorial[open])) main:has(.map) #controls .row:nth-of-type(2):has([data-key=l]:enabled) [data-key=c]:disabled {
-    display: none;
-  }
-}
-/* Reserve the first screen for the map and commands on short phones
-   with a second travel row or a cold warning. The toolbar follows. */
-@media (max-width: 760px) and (min-height: 481px) and (max-height: 635px) {
-  body:not(:has(#tutorial[open])):not(:is([data-view=crew],[data-view=radio]))
-  main:has(#destination:enabled, #door-actions :enabled, #hypothermia:not(:empty), #select-exposed:not([hidden])) {
-    & header { display: contents }
-    & .mast { order: -6 }
-    & nav { width: 100%; order: 0 }
-    & .explore #deck { height: clamp(130px, 100dvh - 430px, 166px) }
-    & #hypothermia { padding: 4px; font-size: 12px }
-    & #grid { max-width: clamp(205px, 100dvh - 354px, 270px) }
-  }
-}
-
 /* A choice of target never dispatches a turn. */
 #select-exposed {
   flex: none; margin: 2px 4px 2px auto; border-color: #ff9c83; font-size: 12px;
@@ -483,42 +282,211 @@ body:not(.split,.plain) .explore {
   body:not(.emergency) #bulletin:has(#select-exposed:not([hidden])) #signal { display: none }
   body:not(.emergency) #bulletin:has(#select-exposed:not([hidden])) #orders { padding-left: 5px }
 }
-@media (min-width: 568px) and (max-width: 760px) and (max-height: 480px) {
-  body:not(:has(#tutorial[open])) main:has(.map) .receiver:has(#select-exposed:not([hidden]), #bulletin.exposure) {
-    grid-template-columns: 1fr;
+/* Keep the same travel and crew keys under a thumb for the entire watch.
+   A door, vent or station order gets its own row below those keys. Heat
+   and Apply still dock in the instrument, including at the short edge.
+   Leave all controls in their original order for the tutorial. */
+body:not(:has(#tutorial[open])) main:has(#controls) {
+  & #console { container-type: inline-size }
+  & #controls {
+    display: grid; grid-template-columns: repeat(5, minmax(0,1fr));
+    padding: 4px; gap: 4px; grid-column: 1 / -1;
   }
-  .receiver:has(#select-exposed:not([hidden]), #bulletin.exposure) #crew-trust { padding-block: 1px }
-}
-@media (max-width: 760px) and (min-height: 775px) {
-  body:not(:has(#tutorial[open])) main:has(#bulletin.exposure):has(.station-actions :enabled) {
-    & .explore #deck { height: clamp(161px,100dvh - 636px,min(88vw,440px)) }
-    & #grid { max-width: clamp(219px, 100dvh - 592px, 350px) }
+  & #controls .row { margin: 0; gap: 4px }
+  & #controls :is(.row:first-child,.directions) { display: contents }
+  & #controls :is(button,select) { font-size: 12px; padding: 3px 2px; min-width: 44px }
+  & #controls kbd { display: none }
+  & #controls .row:nth-of-type(2) {
+    display: grid; grid-template-columns: repeat(4, minmax(0,1fr));
+    grid-column: 1 / -1;
+    & :is(button,select) { display: block; min-height: 44px; order: 0 }
+    & #target { width: 100%; grid-column: span 2 }
+    & :is([data-key=h],[data-key=a]):disabled { display: none }
+    & [data-key=x]:enabled { grid-area: 2 / 4 }
+  }
+  & #controls :is(#destination,[data-key=v]) { order: 1 }
+  & #controls #destination { grid-column: span 3; width: 100% }
+  & #controls [data-key=v] { grid-column: span 2 }
+  & #controls :is(#door-actions,.station-actions) { grid-column: 1 / -1; order: 1; margin: 0 }
+  & #controls #door-actions > div { gap: 4px; padding-block: 2px }
+  & #controls #door-actions button { min-width: 5em }
+  & #controls :is(#destination,[data-key=v],.station-actions button):disabled,
+  & #controls .station-actions:not(:has(:enabled)) { display: none }
+  & #controls .station-actions button:enabled { border-left: 3px solid var(--ink); font-weight: bold }
+
+  /* Use the actual console width. Split and CRT share their column with
+     the chart even on a large display. The tour uses the original rows. */
+  @container (min-width: 565px) {
+    & #controls { grid-template-columns: repeat(5,minmax(0,1fr)) repeat(2,minmax(0,2.4fr)) }
+    & #controls .row:nth-of-type(2) {
+      grid-area: 2 / 1 / 3 / -1;
+      grid-template-columns: minmax(94px,1.3fr) repeat(2,1.05fr) 1.12fr repeat(3,minmax(0,1fr));
+      & #target, & [data-key=x]:enabled { grid-area: auto }
+      & :is(button,select) { min-height: 32px }
+    }
+    & #controls :is(#destination,[data-key=v]) { grid-column: span 1 }
+    & #controls :is(#door-actions, .station-actions) { grid-column: span 2 }
+    & #controls #door-actions > div { font-size: 11px; padding-block: 0 }
+    & #controls #door-actions button { min-width: 4.5em }
+    @media (pointer: coarse), (max-width: 950px) {
+      & #controls .row:nth-of-type(2) :is(button,select) { min-height: 44px }
+    }
+  }
+  @container (min-width: 1030px) {
+    & #controls { grid-template-columns: repeat(5,minmax(0,1fr)) 63% }
+    & #controls :is(button,select) { font-size: 13px; padding: 5px 3px }
+    & #controls .row:nth-of-type(2) { grid-area: 1 / 6 }
+    & #controls #destination { grid-column: span 3 }
+    & #controls :is([data-key=v],#door-actions,.station-actions) { grid-column: span 2 }
+    & #controls #door-actions { grid-column: span 5 }
+    & #controls .station-actions { grid-column: 6 }
+  }
+  @container (min-width: 1300px) {
+    & #controls kbd { display: inline }
   }
 }
 
-/* On a shallow display a contact can fit the canvas but fall below
-   the screen. Keep the field and target controls in the same band. */
-@media (min-width: 568px) and (max-width: 760px) and (max-height: 480px) {
-  body:not(:has(#tutorial[open])) main:has(#select-exposed:not([hidden]), #bulletin.exposure) {
+@media (min-width: 761px) and (min-height: 481px) {
+  body:not(:has(#tutorial[open])) main:has(#controls) {
+    & #console h2 { min-height: 49px }
+    & #console .receiver-copy { min-height: 55px }
+    & #console #receipt { max-height: 54px; overflow-y: auto }
+    & #console #controls :is([data-key=h],[data-key=a]) kbd { display: none }
+    & .explore { --deck-clearance: 325px }
+    @media (pointer: coarse) { & .explore { --deck-clearance: 384px } }
+    @media (max-width: 1050px) { & .explore { --deck-clearance: 410px } }
+    @media (max-height: 620px) {
+      & .explore { --deck-min: 140px }
+      & .map #grid { max-width: clamp(200px,100dvh - 340px,280px) }
+      & .map #grid span { min-height: 0 }
+    }
+  }
+}
+
+@media (max-width: 760px), (max-width: 950px) and (max-height: 480px) {
+  body:not(:has(#tutorial[open])) main:has(#controls) {
+    & #bulletin { min-height: 50px; gap: 5px }
+    & #signal { font-size: 11px; line-height: 1.25; max-width: 11ch; padding: 4px; white-space: normal }
+    & #orders { font-size: 12px; line-height: 1.22; padding-block: 2px; max-height: 48px; overflow-y: auto }
+    & #scan { line-height: 1.2; max-height: 44px; overflow-y: auto }
+    & #console #receipt { max-height: 54px; overflow-y: auto }
+    & #console { align-self: start; --strip-width: 100% }
+    & #console h2 { min-height: 49px; padding-block: 2px }
+    & #sample { width: auto }
+    & #receipt { font-size: 12px; line-height: 1.25; padding: 3px 5px; min-height: 0 }
+    & .receiver-copy { min-height: 55px }
+    & .receiver-copy :is(#turn-log,#ack,#recall) { padding-inline: 3px; font-size: 11px; margin: 2px }
+    & .readouts > :first-child { order: 0 }
+    &:has(#bulletin.exposure,.station-actions :enabled) #guidance { order: 1; grid-column: 1 / -1 }
+    @media (max-width: 359px), (max-height: 480px) {
+      & #controls :is(button,select) { font-size: 11px; padding-inline: 1px }
+      & #receipt, & #orders { font-size: 11.5px }
+    }
+  }
+}
+
+/* The sample and contact share one fixed-height strip with the receiver
+   on a short terminal. Keep the text available below an active sample. */
+@media (max-width: 760px) and (max-height: 774px), (max-width: 950px) and (max-height: 480px) {
+  body:not(:has(#tutorial[open])) main:has(#controls) {
+    & #console { display: grid; grid-template-columns: auto minmax(0,1fr) }
+    & #console h2 { padding: 2px; font-size: 0; gap: 0 }
+    & #prompt { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden }
+    & #sample { grid-column: 1 / -1; min-height: 55px }
+    & #console:has(#sample:not([hidden])) .receiver-copy { grid-column: 1 / -1; order: 1 }
+  }
+}
+@media (max-width: 567px), (max-width: 760px) and (min-height: 481px) {
+  body:not(:has(#tutorial[open])) main:has(.map) {
+    --clearance: 620px;
+    padding-top: 2px; gap: 3px;
+    & header { gap: 2px }
+    & .map .deck-head { display: grid; grid-template-columns: auto auto minmax(0,1fr) auto; gap: 1px 5px; padding: 2px 4px }
+    & .map .deck-head :is(#display,#overview) { grid-row: 1 / 3; padding-inline: 4px }
+    & .map #field-status { grid-area: 2 / 3 / 3 / 5; font-size: 10px; line-height: 1.15 }
+    & .map #location { max-width: none; font-size: 11px }
+    & .map #return-player { grid-column: 1 / -1 }
+    & .map #grid { width: min(94%, clamp(204px,100dvh - var(--clearance) + 23px, 360px)) }
+    & .map .scan { padding: 1px 3px; min-height: 48px; gap: 4px; font-size: 11px }
+    @media (max-width: 359px) {
+      & .mast { min-height: 29px }
+      & .map #location { font-size: 10px; letter-spacing: -.035em; line-height: 1.12 }
+      & .map #field-status { letter-spacing: -.02em; line-height: 1.05 }
+    }
+    & .explore #deck { height: clamp(140px,100dvh - var(--clearance),min(88vw,440px)) }
+    & #hypothermia { min-height: 44px; padding: 2px 5px; font-size: 11px; line-height: 1.2 }
+    @media (max-height: 774px) {
+      --clearance: 573px;
+      & .map #grid { aspect-ratio: 1.15 }
+      & #grid span { min-height: 0 }
+    }
+    @media (max-height: 710px) {
+      --clearance: 526px;
+      & .mast h1 { font-size: 17px }
+    }
+    @media (max-height: 660px) { --clearance: 478px }
+  }
+  body:not(:has(#tutorial[open])):not(:is([data-view=crew],[data-view=radio])) main:has(.map) {
+    &:has(#hypothermia:not(:empty)) .views { order: 0 }
+    @media (max-height: 710px) {
+      & .views { order: 0 }
+      & .readouts > section { order: 2 }
+    }
+    @media (max-height: 660px) {
+      & header { display: contents }
+      & .mast { order: -6 }
+      & nav { width: 100%; order: 0 }
+      & .map:not(.explore) { display: contents }
+      & .deck-head, & #grid { order: -2 }
+      & .map #grid { aspect-ratio: 1.24; width: min(94%, clamp(218px,100dvh - 348px,280px)) }
+      & #grid span { min-height: 0 }
+    }
+  }
+}
+
+/* One strip for navigation leaves the second column free in landscape. */
+@media (min-width: 568px) and (max-width: 950px) and (max-height: 480px) {
+  body:not(:has(#tutorial[open])) main:has(.map) {
+    padding: 0; gap: 3px;
+    & .receiver { grid-template-columns: minmax(0,1fr) max(42%,276px) }
+    & #crew-trust { padding-block: 1px }
+    & #controls { gap: 3px; padding: 3px }
+    & #controls .row { gap: 3px }
+    & #controls #door-actions > div { font-size: 11px }
+    & #controls #door-actions button { min-width: 50px }
+    & .explore .scan { padding: 1px 3px; min-height: 48px; gap: 4px; font-size: 11px }
     & .explore .deck-head { display: grid; grid-template-columns: auto auto minmax(0,1fr) auto; gap: 1px 4px; padding: 2px 4px }
     & .explore .deck-head :is(#display,#overview) { grid-row: 1 / 3; padding-inline: 3px; font-size: 11px }
     & .explore #field-status { grid-area: 2 / 3 / 3 / 5; font-size: 10px; line-height: 1.15 }
     & .explore #location { max-width: none; font-size: 11px }
     & .explore #return-player { grid-column: 1 / -1 }
-    & .explore #deck { height: clamp(128px, 100dvh - 207px, 209px) }
+    & .explore #deck { height: clamp(116px,100dvh - 211px,264px) }
+    @media (max-width: 760px) {
+      & header { display: contents }
+      & .mast { display: flex; justify-content: space-between; align-items: center; grid-column: 1 / -1; order: -8; padding-inline: 3px }
+      & .mast h1 { font-size: 14px }
+      & nav { grid-column: 1; order: -7; width: 100% }
+      & nav button { font-size: 10px }
+      & .views { grid-column: 2; order: -7; gap: 3px }
+      & .views button { font-size: 11px }
+    }
+    @media (max-height: 380px) and (max-width: 760px) { & .mast { order: 2 } }
   }
 }
-@media (min-width: 568px) and (max-width: 950px) and (max-height: 480px) {
-  body:not(:has(#tutorial[open])) main:has(#select-exposed:not([hidden]), #bulletin.exposure),
-  body:not(.guided):not(:has(#tutorial[open])) main:has(#target:enabled):has(#door-actions :enabled, #destination:enabled, #hypothermia:not(:empty)) {
+
+/* Just above landscape-phone height, the chart and commands fit side by
+   side. Keep the roster below them and preserve the full-width camera. */
+@media (min-width: 761px) and (max-width: 950px) and (min-height: 481px) and (max-height: 620px) {
+  body:not(:has(#tutorial[open])):is(.split,:has(.map:not(.explore))) main:has(#controls) {
+    & .panels { grid-template: auto auto / minmax(0,1fr) 46% }
+    & .readouts { grid-area: 2 / 1 / 3 / -1 }
+    & #console { grid-area: 1 / 2 }
+    & .map #grid { max-width: 256px }
+    & .map #deck { height: clamp(180px, 100dvh - 229px, 346px) }
+  }
+  body:not(.split):not(:has(#tutorial[open])) main:has(.explore) {
+    & .explore { --deck-min: 128px }
     & #console:has(#sample[hidden]) #controls { order: -1 }
-    & #console:has(#sample:not([hidden])) { display: grid; grid-template-columns: minmax(0,1fr) }
-    & #console:has(#sample:not([hidden])) .receiver-copy { order: 1 }
-    & #controls .row:nth-of-type(2) { display: grid; grid-template-columns: 1.24fr .92fr 1.1fr .91fr }
-    & #controls .row:nth-of-type(2) > * { min-width: 44px; padding-inline: 1px; font-size: 11px }
-    & #controls .row:nth-of-type(2) :is(#target, [data-key=c]) { grid-column: span 1 }
-    & #controls .row:nth-of-type(2) [data-key=x]:enabled { grid-area: 1 / 4 }
-    & #controls .row:nth-of-type(2) [data-key=i]:enabled { grid-area: 1 / 3 }
   }
 }
 

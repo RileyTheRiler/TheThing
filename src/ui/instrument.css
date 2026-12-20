@@ -58,18 +58,22 @@
   .sample-dial b { font-size: 13px }
   #lab-record { font-size: 11px }
 }
-/* Dock the real Heat or Apply control in the instrument on smaller displays.
+/* Dock the real Heat or Apply control in the instrument.
    No proxy button, extra handler or second turn path. */
-@media (max-width: 1050px) {
-  #console { position: relative; --lab-key: clamp(55px, 17vw, 92px) }
-  body:not(:has(#tutorial[open])) #console:has(#controls :is([data-key=h], [data-key=a]):enabled) #sample {
-    padding-right: calc(var(--lab-key) + 8px);
-  }
-  body:not(:has(#tutorial[open])) #console:has(#sample:not([hidden])) #controls :is([data-key=h], [data-key=a]):enabled {
-    position: absolute; top: 2px; right: calc(100% - var(--strip-width, 100%) + 3px);
-    width: var(--lab-key); height: 44px;
-    font-weight: bold; font-size: 13px; padding: 0; text-align: center;
-  }
+#console { position: relative; --lab-key: clamp(55px, 17vw, 72px) }
+@media (min-width: 1051px) {
+  #console #sample { gap: 5px }
+  #sample-file { font-size: 12px }
+  .sample-dial { width: 106px; font-size: 11px }
+  .sample-dial b { font-size: 13px }
+}
+body:not(:has(#tutorial[open])) #console:has(#controls :is([data-key=h], [data-key=a]):enabled) #sample {
+  padding-right: calc(var(--lab-key) + 8px);
+}
+body:not(:has(#tutorial[open])) #console:has(#sample:not([hidden])) #controls :is([data-key=h], [data-key=a]):enabled {
+  position: absolute; top: 2px; right: calc(100% - var(--strip-width, 100%) + 3px);
+  width: var(--lab-key); height: 44px;
+  font-weight: bold; font-size: 13px; padding: 0; text-align: center;
 }
 @media (max-width: 359px) {
   #sample { grid-template-columns: max-content minmax(0, 1fr) auto; gap: 3px }
