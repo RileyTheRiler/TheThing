@@ -1,5 +1,6 @@
 import type { CrewId } from '../sim/types';
-import { type FieldDesk, contact, persons } from './field-data';
+import { checkStory, said } from './account';
+import { type FieldDesk, chapter, contact, persons } from './field-data';
 import { byId, link, type Choice } from './sheet';
 import { pad } from './watch';
 import { visibleThreat } from './pursuit';
@@ -35,13 +36,16 @@ export function conversations(desk: FieldDesk) {
     const line = reply && (recent.find(e => e.type === 'INTERROGATE' && e.subjectId === id)
       ?? recent.find(e => e.type === 'TELL' && e.subjectId === id)
       ?? recent.find(e => e.type === 'OBSERVE' && e.subjectId === id && !e.partnerId));
-    const statement = line && line.type === 'INTERROGATE' && m.statements.find(s =>
-      s.turn === line.turn && line.message === m.name + ': ' + s.text);
+    const statement = line && said(data, line);
     const conflict = reply && recent.find(e => e.type === 'CONTRADICTION');
     const seen = reply && recent.find(e => e.partnerId);
     const details = [m.role, m.restrained && 'Restrained', !near && (m.inSight ? 'Out of reach' : 'Out of sight')];
-    const observe = order('observe', 'Observe', command('OBSERVE'), 'Watch for a tell', !data.observed ? 'primary' : undefined);
-    const question = order('ask', 'Ask where they were', command('INTERROGATE'), undefined, data.observed ? 'primary' : undefined);
+    const primer = chapter(data) === 0 && data.questioned && view.player.room === 'lab'
+      && !view.crew.some(c => c.bloodTest) && !view.bloodTest.targetId;
+    const questionFirst = data.observed && (!data.questioned || !!reply);
+    const observe = order('observe', 'Observe', command('OBSERVE'), 'Watch for a tell', !questionFirst ? 'primary' : undefined);
+    const question = order('ask', 'Ask where they were', command('INTERROGATE'), undefined,
+      questionFirst && !primer ? 'primary' : undefined);
     const sample = command('BLOOD_TEST_START');
     const challenge = command('ACCUSE');
     const attack = command('ATTACK');
@@ -63,22 +67,36 @@ export function conversations(desk: FieldDesk) {
         choices: [order('confirm', o.label, o, undefined, 'risk'), file(id)] });
     }
     const lead = statement && link('compare', 'Check this story',
-      leave(() => desk.compare(statement.aboutTurn)), 'Compare T' + pad(statement.aboutTurn));
+      () => checkStory(desk, statement, () => talk(id, true)), 'Compare with what you saw', 'primary');
     const askMore = near && actions.some(Boolean) && link('more', 'More actions', () => talk(id, false, true));
     const message = line ? line.message.replace(m.name + ': ', '') : reply ? 'No new reading.' : '';
     const followup = conflict ? conflict.message : seen ? seen.message : '';
-    const info = m.exposed ? 'Exposed. You can still be hit.' : !near ? 'Move closer to talk.'
-      : extra ? 'These choices advance the watch. Opening a file is free.'
-        : !data.observed ? 'Observe first, or ask for an account of the last shift.'
-          : !data.questioned ? 'Ask what they remember. Then check their account.' : '';
+    const info = m.exposed ? 'Exposed. You can still be hit.' : !m.alive ? 'Death reported.' : !near ? 'Move closer to talk.'
+      : extra ? 'These orders take time. Reading a file is free.'
+        : !data.observed && !data.questioned ? 'Watch for a tell, or ask about the last shift.'
+          : !data.questioned && !reply ? 'Ask what they remember. Then check their account.' : '';
+    const code = m.bloodTest;
+    const checks = code ? (code.verdict === 'THING' ? 'Positive' : 'Negative') + ' at T' + pad(code.turn) : '';
+    const claim = m.statements.at(-1);
+    const prior = claim && link('prior', 'Last account',
+      () => checkStory(desk, claim, () => talk(id, false, true)), 'T' + pad(claim.turn));
+    const testNow = !extra && primer && !!sample && !statement && reply && !conflict;
+    const title = extra ? 'Options' : statement ? 'Statement' : seen ? 'Within earshot' : reply ? 'Observation' : 'Contact';
     show({
-      kind: extra ? 'more' : 'talk', tag: reply ? 'Field report' : 'Contact',
-      title: m.name, face: id, sub: details.filter(Boolean).join(' · '),
+      kind: extra ? 'more' : 'talk', tag: title,
+      title: m.name, face: id, sub: [...details, checks].filter(Boolean).join(' · '),
       message: [message, followup].filter(Boolean).join('\n\n') || info,
-      tip: message && info ? info : !reply && !extra && near ? 'Reading is free. Asking or observing advances the watch.' : '',
+      tip: testNow ? 'A blood test can expose an imitation. Stay nearby until the wire is ready.'
+        : message && info ? info : !reply && !extra && near ? 'Reading is free. Asking or observing takes time.' : '',
       back: extra ? () => talk(id) : undefined, alert: !!conflict || m.exposed,
-      choices: extra ? [...actions, file(id)] : [
-        lead, data.observed ? question : observe, data.observed ? observe : question,
+      choices: extra ? [...actions, prior, file(id)] : lead ? [
+        lead, near && link('again', 'Keep talking', () => talk(id)), file(id),
+        reply && recent.length > 1 && records(view.turn),
+      ] : testNow ? [
+        link('test', 'Test a sample', () => test(id), undefined, 'primary'),
+        question, askMore, records(view.turn),
+      ] : [
+        questionFirst ? question : observe, questionFirst ? observe : question,
         m.exposed && near && link('danger', 'Face the threat', () => fight(id), undefined, 'risk'),
         askMore, file(id), reply && recent.length > 1 && records(view.turn),
       ],

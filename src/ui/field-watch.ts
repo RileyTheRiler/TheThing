@@ -39,6 +39,7 @@ export function createFieldWatch(controls: FieldControls) {
 
   const desk: FieldDesk = {
     ...controls, show: sheet.show, close: sheet.close,
+    destination: room => routes.destination(room),
     leave: run => () => { sheet.close(); run(); },
     order(key, label, item, detail, tone) {
       if (!item) return;

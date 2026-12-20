@@ -5,7 +5,7 @@ import type { CrewDossier, PlayerView } from '../sim/perception';
 import type { CrewId, RoomId } from '../sim/types';
 import type { Goal, Walk } from './navigation';
 import type { Choice, Page } from './sheet';
-import type { Entry } from './watch';
+import type { Entry, Sighting } from './watch';
 
 // The field interface has no tape, random source, or simulation handle.
 // These are the same live readings and deliberate orders as the terminal.
@@ -28,6 +28,7 @@ export interface FieldControls {
   read(): FieldReading;
   choose(id: CrewId): void;
   file(id: CrewId): void;
+  sighting(turn: number): Sighting | undefined;
   review(turn: number): void;
   compare(turn: number): void;
   route(goal?: Goal, depart?: boolean): void;
@@ -39,6 +40,7 @@ export interface FieldControls {
 
 export interface FieldDesk extends FieldControls {
   show(page: Page): void;
+  destination(room: RoomId): void;
   close(): void;
   leave(run: () => void): () => void;
   order(key: string, label: string, item: ActionOption | { action: DoorAction; label: string } | undefined,

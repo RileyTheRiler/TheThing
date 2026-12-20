@@ -185,8 +185,9 @@ body.in-field main { display: none !important }
   gap: 2px;
 }
 #field-steer button {
-  display: grid;
-  place-items: center;
+  display: flex;
+  justify-content: center;
+  align-items: center;
   width: 100%;
   height: 100%;
   font-size: 0;
@@ -211,6 +212,7 @@ body.in-field main { display: none !important }
 #field-steer [data-key=s] { grid-area: 3 / 2; --angle: 135deg; padding-bottom: 5px }
 #field-steer .directions::before {
   grid-area: 2 / 2;
+  align-self: stretch;
   content: "";
   border: 1px solid var(--key);
   background: radial-gradient(circle closest-side, var(--key) 0 21%, transparent 25%) var(--panel);
@@ -337,12 +339,16 @@ body.in-field main { display: none !important }
 #sheet-options small { display: block; font-size: .83em; font-weight: 400; margin-top: .2em; color: var(--small) }
 #sheet-options [data-tone=primary] small { color: inherit }
 #sheet-options [data-tone=risk] { border-color: #b56952; background: #441c13; color: #ffcfad }
-#sheet-options button:last-child:nth-child(odd),
-#field-sheet:is([data-page=intro],[data-page=confirm],[data-page=destination],[data-page=cases],[data-page=fight],[data-page=wire],[data-page=closing]) #sheet-options button:first-child,
-#sheet-options [data-pick=compare] { grid-column: 1 / -1 }
-#sheet-options button:first-child[data-pick=compare] ~ button:last-child:nth-child(odd),
-#field-sheet:is([data-page=confirm],[data-page=destination],[data-page=cases],[data-page=fight],[data-page=wire],[data-page=closing]) #sheet-options button:not(:first-child):last-child:nth-child(odd) { grid-column: auto }
+#sheet-options button:last-child:nth-child(odd) { grid-column: 1 / -1 }
 #field-sheet:is([data-page=intro],[data-page=cases],[data-page=confirm]) #sheet-options { grid-template-columns: 1fr }
+#field-sheet:is([data-page=destination],[data-page=fight],[data-page=wire],[data-page=closing]) #sheet-options,
+#sheet-options:has([data-pick=compare]:first-child,[data-pick=lab][data-tone=primary]:first-child) {
+  & button:first-child, & button:last-child:nth-child(even) { grid-column: 1 / -1 }
+  & button:not(:first-child):last-child:nth-child(odd) { grid-column: auto }
+}
+#field-sheet .story { display: grid; gap: 4px; padding-block: 4px; text-wrap: pretty }
+#field-sheet .story b { color: var(--ink); font-size: .85em; letter-spacing: .05em; text-transform: uppercase }
+#field-sheet .story span + b { border-top: 1px solid var(--key); padding-top: 11px; margin-top: 7px }
 #field-sheet[data-page=intro] {
   --pad: clamp(18px, 5vw, 36px);
   border-top-color: var(--flash);
@@ -424,13 +430,20 @@ body.in-field main { display: none !important }
   }
   #field-input { gap: 7px }
   #field-keys button { padding-inline: 5px }
-  #field-sheet:not([data-page=intro]) { bottom: max(10px,env(safe-area-inset-bottom)) }
+  #field-sheet:not([data-page=intro]) {
+    bottom: max(10px,env(safe-area-inset-bottom));
+    --pad: 12px;
+    & #sheet-photo { flex-basis: 60px }
+    & #sheet-title { font-size: 22px }
+    & #sheet-message:not(:empty), & #sheet-options, & #sheet-tip:not(:empty) { margin-top: 9px }
+    & #sheet-options button { min-height: 44px }
+  }
   #field-sheet[data-page=intro] #sheet-head { padding-top: 10px }
   #field-sheet[data-page=intro] #sheet-scroll { padding-block: 12px }
   #field-sheet[data-page=intro] #sheet-title { font-size: 32px }
   #field-sheet[data-page=intro] #sheet-message, #field-sheet[data-page=intro] #sheet-options { margin-top: 12px }
   #field-sheet[data-page=intro] #sheet-options { grid-template-columns: 1fr 1fr }
-  #field-sheet[data-page=intro] #sheet-options button:first-child { grid-column: auto }
+  #field-sheet[data-page=intro] #sheet-options button { grid-column: auto }
 }
 @media (forced-colors: active) {
   #field-hud, #field-stage, #field-board { border-color: CanvasText }

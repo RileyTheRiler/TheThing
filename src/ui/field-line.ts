@@ -4,6 +4,7 @@ import type { CrewId } from '../sim/types';
 import { chapter, contact, introText, persons, type FieldReading } from './field-data';
 import { visibleThreat, type Accent } from './pursuit';
 import { contactChange, pad, sectorName, type Entry } from './watch';
+import { suggestLab } from './account';
 import { arrows } from './field';
 
 export type Pace = { moving: boolean; reason: string; recorded: boolean; warning?: string };
@@ -44,12 +45,13 @@ export function heard(data: FieldReading, before: PlayerView, action: PlayerActi
     ?? list.find(e => e.type === 'CONTRADICTION' || e.type === 'TELL')
     ?? list.find(e => e.partnerId || e.type === 'EVIDENCE_FOUND')
     ?? list.find(e => e.category === 'Evidence');
+  if (priority?.type === 'INTERROGATE' && suggestLab(data)) return;
   if (priority) return event(data, priority, cue);
   if (view.powerOn !== before.powerOn) return {
     source: 'Station', text: view.powerOn ? 'Power restored.' : 'The power is out. Check the station readings.', kind: 'station',
   };
   if (view.player.hp !== before.player.hp) return { source: 'Health', kind: 'station',
-    text: 'HP ' + before.player.hp + ' → ' + view.player.hp + '. Check station readings.' };
+    text: 'HP ' + before.player.hp + ' → ' + view.player.hp + '. Check your condition.' };
   if (fresh) return {
     source: fresh.name, face: fresh.id, kind: 'talk',
     text: fresh.inReach ? 'Close enough to talk.' : 'In sight. Move closer to talk.',
@@ -83,12 +85,13 @@ export function caption(data: FieldReading, pace: Pace, last?: Caption): Caption
     (data.walking ? ' · Choose Walk to continue.' : ' · Follow the arrow.'), kind: 'travel' };
   if (!view.powerOn || view.hypothermia.active) return { source: 'Station', text: 'Check the temperature and power.', kind: 'station' };
   const near = persons(data)[0];
+  if (near && data.questioned && view.player.room === 'lab') return {
+    source: near.name, face: near.id, text: 'Observe, ask a question or test a sample.', kind: 'talk' };
   const first = chapter(data) === 0;
   if (first && !data.questioned && near) return { source: near.name, face: near.id,
     text: data.observed ? 'Ask where they were last shift.' : 'Tap ' + near.name + ' or choose Talk to start.', kind: 'talk' };
   if (!view.turn && !first) return { source: 'On watch', text: introText(data), kind: 'guide' };
-  if (first && data.questioned && view.player.room === 'rec_room') return {
-    source: 'Next stop', text: 'Try the Lab. Listen for crew checking in with each other.', kind: 'lab' };
+  if (suggestLab(data)) return { source: 'Next stop', text: 'Head to the Lab. Listen for a conversation.', kind: 'lab' };
   if (near) return { source: near.name, face: near.id, text: 'Close enough to talk or test a sample.', kind: 'talk' };
   return { source: 'Explore', text: data.walking ? 'Hold an arrow or choose a room in Go to.' : 'Use the arrows to walk.', kind: 'travel' };
 }

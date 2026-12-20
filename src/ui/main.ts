@@ -1453,6 +1453,7 @@ const fieldWatch = createFieldWatch({
     target.value = id;
     chooseTarget();
   },
+  sighting: turn => watch.sightings().find(s => s.turn === turn),
   file: openFile, review: turn => reviewTimeline({ turn }), compare: turn => notebook.review(turn),
   route: setRoute, plan: room => plan.show(room), issue: dispatch,
   setup: (seed, preset, mode) => initialize(start(seed, preset, mode)),
