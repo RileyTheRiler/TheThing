@@ -273,6 +273,21 @@ body:not(.split,.plain) .explore {
 #grid .current-target { text-decoration: underline; text-underline-offset: .09em }
 #recall { margin: 2px 4px; font-size: 12px; white-space: nowrap }
 .receiver-copy:has(#recall:not([hidden])) #receipt { color: #ffb593 }
+/* A person can leave between two commands. Mark the new selection for
+   this turn, even in a short pane that only fits the portrait. */
+#controls #target[data-switched] {
+  background: var(--bright); color: var(--bg); border-color: var(--bright);
+  font-weight: bold; text-shadow: none;
+}
+#console:has(#target[data-switched]) {
+  & #contact-file { position: relative; border-color: var(--bright) }
+  & #contact-file::after {
+    content: 'Now'; position: absolute; inset: auto 0 0;
+    font: bold 11px/1.1 Consolas, monospace; letter-spacing: 1px;
+    background: var(--bright); color: var(--bg); text-shadow: none;
+  }
+  & #prompt { color: var(--bright); font-weight: bold }
+}
 #receipt:focus-visible { outline: 1px solid var(--ink); outline-offset: -2px }
 @media (max-width: 760px), (max-height: 480px), (any-pointer: coarse) {
   #recall, #select-exposed { min-width: 44px; min-height: 44px; padding: 3px 6px }

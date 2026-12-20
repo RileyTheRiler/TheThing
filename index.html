@@ -137,7 +137,7 @@
     <section id="console">
       <h2>Command input
         <span id="contact"><button id="contact-file" class="photo" aria-haspopup="dialog" aria-controls="file" hidden></button>
-          <span id="prompt" role="status"></span>
+          <span id="prompt" role="status" aria-atomic="true"></span>
         </span>
       </h2>
       <div id="sample" hidden role="group" aria-label="Blood test">
@@ -182,14 +182,14 @@
         </div>
         <aside id="door-actions" aria-label="Nearby doors" hidden></aside>
         <div class="row">
-          <select id="target" aria-label="Nearby crew target"></select>
-          <button data-key="o">Observe</button>
-          <button data-key="i">Question</button>
-          <button data-key="b">Start test</button>
+          <select id="target" aria-label="Nearby crew target" aria-describedby="prompt"></select>
+          <button data-key="o" aria-describedby="prompt">Observe</button>
+          <button data-key="i" aria-describedby="prompt">Question</button>
+          <button data-key="b" aria-describedby="prompt">Start test</button>
           <button data-key="h">Heat</button>
           <button data-key="a">Apply</button>
-          <button data-key="c">Accuse</button>
-          <button data-key="l">Release</button>
+          <button data-key="c" aria-describedby="prompt">Accuse</button>
+          <button data-key="l" aria-describedby="prompt">Release</button>
           <button data-key="x" aria-describedby="prompt">Attack</button>
         </div>
         <div class="row station-actions" aria-label="Station actions" role="group">

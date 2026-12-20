@@ -533,6 +533,7 @@ function drawHypothermia() {
 }
 
 const drawSample = createInstrument(openFile);
+let previousTarget = '';
 function render(change?: SampleChange) {
   drawHypothermia();
   const pos = view.player.pos;
@@ -575,11 +576,15 @@ function render(change?: SampleChange) {
       exits.push(new Option(getRoomNameAt(vent.coord), vent.id));
     }
   }
+  // Only warn about a forced switch between two actual contacts. The
+  // first target on a new or restored watch has no previous selection.
+  const prior = view.crew.find(m => m.id === target.value);
   options(target, [...nearby].map(id => {
     const member = dossier(id);
     const alert = nearby.size > 1 && member.inSight && member.exposed;
     return new Option((alert ? '! ' : '') + member.name, id);
   }), 'No target');
+  previousTarget = prior && target.value && prior.id !== target.value ? prior.name : '';
   options(destination, exits, 'Off vent');
   if (controls.disabled !== view.ended) {
     controls.disabled = view.ended;
@@ -615,7 +620,7 @@ selectExposed.onclick = () => {
   if (!other) return;
   if (document.body.dataset.view) views[0]!.click();
   target.value = other.id;
-  guideAction();
+  chooseTarget();
   contactFile.focus({ preventScroll: true });
   target.scrollIntoView({ block: 'nearest' });
 };
@@ -651,7 +656,11 @@ function guideAction() {
   contactFile.style.backgroundPosition = '';
   if (selected) portrait(contactFile, selected.id);
   const restraint = selected?.restrained ? ' / Restrained' : '';
-  show('prompt', view.endReason?.replaceAll('_', ' ') ?? (target.value ? 'In range / ' + person + restraint : 'No crew in range'));
+  const switched = !!(previousTarget && selected);
+  target.toggleAttribute('data-switched', switched);
+  target.title = switched ? 'Target changed from ' + previousTarget + ' to ' + person : '';
+  const prefix = switched ? previousTarget + ' → ' : 'In range / ';
+  show('prompt', view.endReason?.replaceAll('_', ' ') ?? (selected ? prefix + person + restraint : 'No crew in range'));
   selectExposed.hidden = !other;
   show('select-exposed', other ? 'Select ' + other.name : '');
   selectExposed.title = other ? 'Select exposed ' + other.name + ' · no turn' : '';
@@ -665,7 +674,11 @@ function guideAction() {
   byId('bulletin').classList.toggle('exposure', !!selected?.exposed && !view.ended);
   document.body.classList.toggle('emergency', !view.powerOn);
 }
-target.onchange = guideAction;
+function chooseTarget() {
+  previousTarget = '';
+  guideAction();
+}
+target.onchange = chooseTarget;
 destination.onchange = () => {
   guideAction();
   if (walk?.duct) inspect();
@@ -1085,7 +1098,7 @@ function openFile(id: CrewId, category: Selection = 'ALL') {
   pick.textContent = distant ? 'In sight · Out of reach' : pick.disabled ? 'Unavailable' : 'Select ' + member.name;
   pick.onclick = () => {
     target.value = id;
-    guideAction();
+    chooseTarget();
     file.close();
     timeline.panel.close();
     notebook.close();
