@@ -6,7 +6,7 @@ import { strideTime } from './motion';
 import { guardCommandPress } from './keys';
 import type { Walk } from './navigation';
 import { notice, threshold } from './notice';
-import { bindWalking, type Gesture } from './walking';
+import { bindWalking, holdTime, walkTimer, type Gesture } from './walking';
 import { pad, type Entry } from './watch';
 
 interface Reading {
@@ -97,7 +97,7 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
     const caution = threshold(after.view, onward, pauseDoors.checked);
     if (caution) return stop(arrows[onward] + ' ' + caution);
 
-    timer = window.setTimeout(() => step(false), starting ? 350 : strideTime);
+    timer = walkTimer(starting ? holdTime : strideTime, () => step(false), () => stop('Stopped'));
   }
 
   function start(gesture: Gesture) {

@@ -1,4 +1,5 @@
 import type { Direction } from '../sim/types';
+import { strideTime } from './motion';
 
 export type Gesture = { kind: 'route' }
   | { kind: 'key'; key: string; dir: Direction }
@@ -8,6 +9,20 @@ const keyId = (e: KeyboardEvent) => e.code || e.key;
 function consume(event: Event) {
   event.preventDefault();
   event.stopImmediatePropagation();
+}
+
+export const holdTime = 350;
+
+// A suspended page can wake with a timeout already due and a release
+// still waiting in the input queue. A missed stride expires the gesture.
+// Use wall time here because the animation clock can pause during sleep.
+export function walkTimer(delay: number, fire: () => void, expire: () => void) {
+  const started = Date.now();
+  return window.setTimeout(() => {
+    const elapsed = Date.now() - started;
+    if (elapsed < 0 || elapsed >= delay + strideTime) expire();
+    else fire();
+  }, delay);
 }
 
 // A tap still uses the original native click. Only a deliberate hold takes
@@ -56,11 +71,11 @@ export function bindWalking(ready: () => boolean, active: () => Gesture | undefi
       dir: button.dataset.key!.toUpperCase() as Direction };
     press = pending;
     if (button.hasPointerCapture(e.pointerId) || e.isTrusted) button.setPointerCapture(e.pointerId);
-    delay = window.setTimeout(() => {
+    delay = walkTimer(holdTime, () => {
       if (press !== pending) return;
       cancelPress();
       if (ready() && !button.disabled) start(pending);
-    }, 350);
+    }, cancel);
   }, true);
   window.addEventListener('pointermove', e => {
     const p = held();
@@ -114,6 +129,8 @@ export function bindWalking(ready: () => boolean, active: () => Gesture | undefi
   window.addEventListener('resize', cancel);
   window.addEventListener('wheel', cancel, { passive: true });
   document.addEventListener('visibilitychange', cancel);
+  document.addEventListener('freeze', cancel);
+  document.addEventListener('resume', cancel);
   document.addEventListener('beforetoggle', e => {
     if (e.target instanceof HTMLDialogElement && e.newState === 'open') cancel();
   }, true);

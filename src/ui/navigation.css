@@ -59,7 +59,7 @@ body:has(#walking:checked) .directions button {
   border-color: var(--bright); padding-inline: 5px;
 }
 #walk:disabled, #plan-walk:disabled, #survey-walk:disabled { background: var(--fill); color: var(--dim); border-color: var(--line) }
-#walk-notice:not(:empty) + #walk:enabled:not(:hover,:focus-visible) {
+#walk-notice:not(:empty) ~ #walk:enabled:not(:hover,:focus-visible) {
   color: var(--bright); background: var(--fill);
 }
 .walking #walk { color: #210c05; background: #ffb79b; border-color: #ffdacb }
