@@ -1,5 +1,5 @@
 import type { CrewDossier } from '../sim/perception';
-import { inBounds, tileIndex } from '../sim/map';
+import { doorBetween, inBounds, tileIndex } from '../sim/map';
 import type { Coord, CrewId } from '../sim/types';
 import { buildFloor, center, drawRim, rim, station, tile } from './station';
 import type { Field } from './traces';
@@ -127,6 +127,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
   let parked: Coord | undefined;
   let frame = 0, scale = 1, progress = 1;
   let striding = false;
+  let sill: { id: string; direction: number } | undefined;
   let signals: ReturnType<typeof signalsFor> = [];
   const readout = document.getElementById('route-readout')!;
   let route: ReturnType<typeof routeTo>;
@@ -303,7 +304,12 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       ctx.stroke();
       ctx.restore();
     }
-    field.draw(ctx);
+    // Make room for the passing coat, then let the leaves swing shut.
+    // Sight, interaction and map readings always use the actual snapshot.
+    const open = t < 1 && me?.step ? Math.min(1, t/.34, (1-t)/.33) : 0;
+    field.draw(ctx, open && sill ? {
+      id: sill.id, angle: sill.direction * 1.48 * open*open*(3-2*open),
+    } : undefined);
     if (reference) {
       // A record marks a tile. Only the live sight list can place a coat.
       ctx.save();
@@ -349,7 +355,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     for (const sprite of hits) {
       const id = sprite.actor.id;
       const direction = (t < .12 ? previousHeading.get(id) : undefined) ?? facing.get(id) ?? 0;
-      paintCoat(ctx, sprite, sprites, poses, direction, t, id === target, ink);
+      paintCoat(ctx, sprite, sprites, poses, direction, t, id === target, ink, striding);
       if (hover === id) {
         ctx.strokeStyle = '#ecffff';
         ctx.lineWidth = Math.max(scale, 2);
@@ -548,6 +554,13 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       if (changed || !frame) draw(frame ? progress : 1);
     },
     update(living: CrewDossier[], pos: Coord, snapshot: Field, fresh: readonly Entry[], injuries: readonly Injury[]) {
+      // Only a recorded step across an unchanged closed door animates
+      // the threshold. No cue for unseen travel or a change of watch.
+      const crossed = crew.length && snapshot.view.turn === field.view.turn + 1
+        ? doorBetween(player, pos) : null;
+      sill = crossed && field.doors[crossed.id] === 'CLOSED' && snapshot.doors[crossed.id] === 'CLOSED'
+        ? { id: crossed.id, direction: crossed.orientation === 'NS' ? pos.y - player.y : player.x - pos.x }
+        : undefined;
       switched = !!crew.length && field.view.powerOn !== snapshot.view.powerOn;
       field = snapshot;
       // A parked pointer over a moving camera would replace the reason

@@ -222,7 +222,40 @@ const lights: Record<DoorState, string> = {
   OPEN: '#63ffd2', CLOSED: '#ffbd55', LOCKED: '#ff524a', BROKEN: '#cfdae2',
 };
 
-export function paintDoor(ctx: Brush, door: DoorView) {
+function barrier(ctx: Brush, color: string, locked: boolean) {
+  ctx.fillStyle = '#040d17';
+  ctx.fillRect(-34,-11,68,22);
+  ctx.fillStyle = locked ? '#842f37' : '#856032';
+  ctx.fillRect(-33,-8,66,16);
+  ctx.fillStyle = color;
+  for (let x = -32; x <= 16; x += 16) {
+    ctx.beginPath();
+    ctx.moveTo(x,7); ctx.lineTo(x+7,-7);
+    ctx.lineTo(x+15,-7); ctx.lineTo(x+8,7);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#0a131f';
+  ctx.fillRect(-2,-10,4,20);
+}
+
+// Both leaves move on their own hinge. Keep the amber jamb lights on
+// throughout a crossing. They still describe a closed, sight-blocking door.
+function pushThrough(ctx: Brush, angle: number) {
+  for (const side of [-1, 1]) {
+    const hinge = side*34;
+    ctx.save();
+    ctx.translate(hinge, 0);
+    ctx.rotate(-side*angle);
+    ctx.translate(-hinge, 0);
+    ctx.beginPath();
+    ctx.rect(Math.min(hinge, 0), -11, 34, 22);
+    ctx.clip();
+    barrier(ctx, lights.CLOSED, false);
+    ctx.restore();
+  }
+}
+
+export function paintDoor(ctx: Brush, door: DoorView, angle = 0) {
   ctx.save();
   alignEdge(ctx, door);
   const color = lights[door.state];
@@ -243,20 +276,10 @@ export function paintDoor(ctx: Brush, door: DoorView) {
     ctx.fillRect(36,-9,7,18);
     ctx.restore();
   }
-  if (door.state === 'CLOSED' || locked) {
-    ctx.fillStyle = '#040d17';
-    ctx.fillRect(-34,-11,68,22);
-    ctx.fillStyle = locked ? '#842f37' : '#856032';
-    ctx.fillRect(-33,-8,66,16);
-    ctx.fillStyle = color;
-    for (let x = -32; x <= 16; x += 16) {
-      ctx.beginPath();
-      ctx.moveTo(x,7); ctx.lineTo(x+7,-7);
-      ctx.lineTo(x+15,-7); ctx.lineTo(x+8,7);
-      ctx.fill();
-    }
-    ctx.fillStyle = '#0a131f';
-    ctx.fillRect(-2,-10,4,20);
+  if (door.state === 'CLOSED' && angle) {
+    pushThrough(ctx, angle);
+  } else if (door.state === 'CLOSED' || locked) {
+    barrier(ctx, color, locked);
     if (locked) {
       if (door.orientation === 'EW') ctx.rotate(-Math.PI/2);
       ctx.fillRect(-15,-16,30,32);

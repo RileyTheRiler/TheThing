@@ -50,7 +50,7 @@ export function positionCast(crew: Actor[], before: Actor[], t: number, continuo
 }
 
 export function paintCoat(ctx: CanvasRenderingContext2D, sprite: Sprite, sprites: HTMLCanvasElement,
-  poses: HTMLImageElement[], heading: number, t: number, selected: boolean, ink: string) {
+  poses: HTMLImageElement[], heading: number, t: number, selected: boolean, ink: string, continuous: boolean) {
   const { actor: a, x, y, step } = sprite;
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
@@ -76,9 +76,13 @@ export function paintCoat(ctx: CanvasRenderingContext2D, sprite: Sprite, sprites
   const walking = step && t < 1;
   // A small shift of weight as the turn settles. No vapor or behavioural
   // tells. Only an observed one-cell step gets a stride and return pose.
-  const phase = walking ? Math.floor(t * 5) : 0;
-  const lift = Math.round(walking ? 4*Math.sin(t*Math.PI*2)**2
-    : a.restrained ? 0 : 2*Math.sin(t*Math.PI)**2);
+  // Match a continuous walk to its single boot sound per tile. The
+  // leading foot switches on every adjacent tile, including corners.
+  const glide = continuous && walking && a.isPlayer;
+  const leading = (a.x + a.y) % 2 ? 1 : 3;
+  const phase = glide ? (t >= .18 && t < .82 ? leading : 0) : walking ? Math.floor(t * 5) : 0;
+  const lift = Math.round(glide ? 3*Math.sin(t*Math.PI)**2
+    : walking ? 4*Math.sin(t*Math.PI*2)**2 : a.restrained ? 0 : 2*Math.sin(t*Math.PI)**2);
   if (vertical ? phase === 3 : Math.cos(heading) < 0) ctx.scale(-1,1);
   const resting = vertical && phase % 2 === 0;
   const pose = resting ? poses[3] : phase % 2 ? poses[vertical ? (heading < 0 ? 1 : 2) : 0] : undefined;

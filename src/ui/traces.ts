@@ -132,11 +132,11 @@ export function projectField(env: EnvironmentView, player: PlayerView) {
     [...new Map(items.map(item => [item.kind, item])).values()].map((item, i) => ({
       item, x: center(item.x) + (i%2 ? -26 : 26), y: center(item.y) - 26 + Math.floor(i/2)*28,
     })));
-  function draw(ctx: CanvasRenderingContext2D) {
+  function draw(ctx: CanvasRenderingContext2D, crossing?: { id: string; angle: number }) {
     ctx.save();
     for (const door of view.doors) {
       ctx.globalAlpha = lit.has(tileIndex(door.a)) || lit.has(tileIndex(door.b)) ? 1 : .38;
-      paintDoor(ctx, door);
+      paintDoor(ctx, door, crossing?.id === door.id ? crossing.angle : 0);
     }
     ctx.globalAlpha = 1;
     // The view is oldest first. Show the most recent tread on an overlapping tile;
