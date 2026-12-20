@@ -91,6 +91,8 @@ function deckContext(canvas: HTMLCanvasElement) {
   try { return canvas.getContext('2d'); } catch { return null; }
 }
 
+type Aim = Pick<MouseEvent, 'offsetX' | 'offsetY' | 'shiftKey'>;
+
 interface DeckControls {
   display: { overhead: boolean; setOverhead(active: boolean): void };
   open(id: CrewId): void;
@@ -121,15 +123,19 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
   let ink = phosphor(), target = '';
   let plates: Plate[] = [];
   let hover: CrewId | undefined;
+  let parked: Coord | undefined;
   let frame = 0, scale = 1, progress = 1;
   let signals: ReturnType<typeof signalsFor> = [];
   const readout = document.getElementById('route-readout')!;
   let route: ReturnType<typeof routeTo>;
+  let pressed: typeof route;
   let ox = 0, oy = 0, hoverFrame = 0;
   let signalStart = 0, still = false;
   let expiry = 0;
   let settling = 1, switched = false;
   function clearHover() {
+    parked = undefined;
+    pressed = undefined;
     hover = undefined;
     route = undefined;
     readout.textContent = canvas.title = '';
@@ -364,7 +370,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       ctx.restore();
     }
   }
-  function hit(event: MouseEvent) {
+  function hit(event: Aim) {
     const x = event.offsetX*canvas.width/canvas.clientWidth;
     const y = event.offsetY*canvas.height/canvas.clientHeight;
     const name = plates.find(b => x >= b.left && x < b.right && y >= b.top && y < b.bottom);
@@ -402,13 +408,13 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     }
     return closest;
   }
-  function locate(event: MouseEvent) {
+  function locate(event: Aim) {
     return {
       x: Math.floor((ox + event.offsetX*scale)/tile),
       y: Math.floor((oy + event.offsetY*canvas.height/canvas.clientHeight)/tile),
     };
   }
-  canvas.onmousemove = event => {
+  function preview(event: Aim) {
     if (event.shiftKey) {
       const changed = hover || route;
       clearHover();
@@ -444,12 +450,44 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
         : 'Blocked / ' + route.reason);
     } else readout.textContent = '';
     repaint();
+  }
+  function screenPoint(event: MouseEvent) {
+    // MouseEvent.clientX/Y can lose a fractional pixel at a tile boundary.
+    // Preserve the same canvas offset used for picking and clicking.
+    const rect = canvas.getBoundingClientRect();
+    return { x: rect.left+canvas.clientLeft+event.offsetX, y: rect.top+canvas.clientTop+event.offsetY };
+  }
+  // A stationary mouse won't send another move after a step. Re-read
+  // the point against the settled camera, never reuse the previous route.
+  function refreshPreview() {
+    if (!parked || progress !== 1) return;
+    const { x, y } = parked;
+    parked = undefined;
+    if (document.hidden || canvas.hidden || document.elementFromPoint(x, y) !== canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    preview({
+      offsetX: Math.round(x-rect.left-canvas.clientLeft),
+      offsetY: Math.round(y-rect.top-canvas.clientTop),
+      shiftKey: false,
+    });
+  }
+  canvas.onmousemove = event => {
+    parked = undefined;
+    if (progress < 1 && !event.shiftKey && matchMedia('(any-hover:hover)').matches) {
+      parked = screenPoint(event);
+    }
+    // The coat under the pointer is already visible during a stride.
+    // Only a walking preview needs the settled camera.
+    preview(event);
   };
   canvas.onmouseleave = () => {
     clearHover();
     repaint();
   };
+  canvas.onmousedown = () => { pressed = route; };
   canvas.onclick = event => {
+    const started = pressed;
+    pressed = undefined;
     const to = locate(event);
     if (!event.shiftKey) {
       const actor = hit(event);
@@ -461,11 +499,15 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       if (progress === 1) inspect(to);
       return;
     }
-    // Only a displayed preview can spend a turn.
-    if (!route) return;
+    // A press during a stride must not accept a preview that appeared
+    // after the button went down or changed while the pointer was held.
+    if (!route || route !== started) return;
     if (route.to.x !== to.x || route.to.y !== to.y) return;
-    if (route.dir) move(route.dir.toLowerCase());
-    else bump(route.reason);
+    if (!route.dir) return bump(route.reason);
+    const mouse = screenPoint(event);
+    move(route.dir.toLowerCase());
+    parked = mouse;
+    refreshPreview();
   };
   return {
     reset() { stop(); plates = []; crew = []; facing.clear(); angle = 0; },
@@ -547,6 +589,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
         // residual light and signal decay. No animation loop while idle.
         nextFrame = now + (t < 1 ? 32 : 80);
         frame = settling<1 || signals.length ? requestAnimationFrame(animate) : 0;
+        refreshPreview();
       }
       animate(signalStart);
     },
