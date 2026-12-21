@@ -108,7 +108,8 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
     const eta = view.station.rescueEta;
     alert.hidden = view.ended || (!urgent && eta === null) || inspecting;
     const degrees = view.hypothermia.active ? view.localTemp : view.stationTemp;
-    write(alert, urgent ? urgent + ' · ' + degrees + '°C' : eta !== null ? 'Rescue · ETA T' + eta : '');
+    const reading = degrees + '°C' + (view.hypothermia.active ? ' here' : '');
+    write(alert, urgent ? urgent + ' · ' + reading : eta !== null ? 'Rescue · ETA T' + eta : '');
     back.hidden = !inspecting;
     stick.hidden = !data.walking || inspecting || view.ended;
     label(act, view.ended ? 'Watch report' : danger ? 'Face danger' : view.bloodTest.targetId ? 'Check wire'

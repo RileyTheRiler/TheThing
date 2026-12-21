@@ -92,7 +92,7 @@ export function createSheet(attend: (id?: CrewId, listening?: boolean) => void, 
     opener = undefined;
     options.replaceChildren();
     byId('sheet-extra').replaceChildren();
-    for (const id of ['sheet-message', 'sheet-title', 'sheet-sub', 'sheet-tip', 'sheet-tag']) write(byId(id));
+    for (const id of ['sheet-message', 'sheet-title', 'sheet-sub', 'sheet-tip', 'sheet-tag', 'sheet-outlook']) write(byId(id));
     photo.style.backgroundPosition = '';
     delete panel.dataset.page;
   }
@@ -147,6 +147,10 @@ export function createSheet(attend: (id?: CrewId, listening?: boolean) => void, 
     back.hidden = page.kind === 'intro';
     write(back, page.close ?? (page.back ? '← Back' : 'Close'));
     write(byId('sheet-tag'), page.tag ?? 'Outpost 31');
+    // Keep the current reading with the choice. A button under a modal
+    // can't be used and can cover the coat you're trying to identify.
+    const alert = byId('field-alert');
+    write(byId('sheet-outlook'), alert.hidden || page.kind === 'intro' ? '' : alert.textContent ?? '');
     write(byId('sheet-title'), page.title);
     write(byId('sheet-sub'), page.sub);
     write(byId('sheet-message'), page.message);

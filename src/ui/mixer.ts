@@ -5,6 +5,7 @@ import type { Entry } from './watch';
 import { createFoley, createOutput } from './audio';
 import { accent, visibleThreat, type Accent } from './pursuit';
 import { createScore } from './music';
+import { coldStrikeNext } from './notice';
 
 type Foley = ReturnType<typeof createFoley>;
 
@@ -133,6 +134,7 @@ export function createMixer(current: () => PlayerView) {
       sync(cue);
       const moved = action === 'MOVE' && (before.player.pos.x !== now.player.pos.x || before.player.pos.y !== now.player.pos.y);
       score?.stride(moved && !cue);
+      score?.exposure(!now.ended && coldStrikeNext(now));
       foley?.turn(lines, action, before.powerOn, now, sample, now.player.hp < before.player.hp);
       return cue;
     },

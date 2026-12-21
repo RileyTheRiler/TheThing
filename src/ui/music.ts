@@ -20,12 +20,14 @@ export function createScore(ctx: BaseAudioContext, output: AudioNode) {
   const backing = ctx.createGain();
   const rhythm = ctx.createGain();
   const signal = ctx.createGain();
+  const ice = ctx.createGain();
   const master = ctx.createGain();
   master.gain.value = 0;
   master.connect(output);
   bed.connect(backing).connect(master);
   rhythm.connect(master);
   signal.connect(master);
+  ice.connect(master);
   // A dark, dotted-eighth tape echo for the high notes.
   let delay: DelayNode | undefined;
   const feedback = ctx.createGain();
@@ -67,7 +69,7 @@ export function createScore(ctx: BaseAudioContext, output: AudioNode) {
       osc.stop(at + attack + decay);
     };
   }
-  const note = voice(bed), synth = voice(rhythm), chime = voice(signal);
+  const note = voice(bed), synth = voice(rhythm), chime = voice(signal), glass = voice(ice);
   function kick(at: number) {
     const drum = ctx.createOscillator();
     const env = ctx.createGain();
@@ -234,6 +236,21 @@ export function createScore(ctx: BaseAudioContext, output: AudioNode) {
     previous = call;
   }
 
+  // Three falling chimes on the last decision before a forecast strike.
+  // Leave the downbeat to any concurrent alert. Advancing, muting or
+  // changing watch cancels the tail, even before its first note.
+  function exposure(due: boolean) {
+    retire(ice);
+    if (!due || timer === undefined) return;
+    const now = ctx.currentTime;
+    const at = now + (now - lastCall < .24 ? .36 : .024);
+    [89, 84, 78].forEach((pitch, i) => {
+      const t = at + i * .135;
+      glass(t, pitch, .082, .004, .46, .06, 8);
+      glass(t, pitch - 12, .063, .011, .53, -.06, -7, false, 'triangle');
+    });
+  }
+
   function clear() {
     clearInterval(timer);
     timer = undefined;
@@ -252,7 +269,7 @@ export function createScore(ctx: BaseAudioContext, output: AudioNode) {
     step = next = strideIndex = 0;
   }
   return {
-    setScene, stride, clear,
+    setScene, stride, exposure, clear,
     update(enabled: boolean, volume: number) {
       if (!enabled || volume <= 0) {
         if (timer !== undefined) clear();

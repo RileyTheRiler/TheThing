@@ -167,8 +167,8 @@ export function encounter(desk: FieldDesk, talk: (id: CrewId) => void, id?: Crew
   const alone = hit && target && !seenCrew(view).some(m => m.id !== target.id && m.inReach);
   show({
     kind: 'fight', title: positive ? 'Positive test' : ambush ? 'Ambush' : target ? target.name + ' exposed' : 'Combat',
-    tag: nearby.length > 1 ? 'Danger · ' + nearby.length + ' threats in sight'
-      : alone ? 'Danger · No one else in reach' : 'Danger',
+    tag: nearby.length > 1 ? nearby.length + ' threats in sight'
+      : alone ? 'No one else in reach' : 'Danger',
     alert: true, opponent: target?.id, extra: fighters(data, live, target),
     message: words.join('\n') || (hit ? 'Close enough to strike.' : 'Out of reach. Look before moving closer.'),
     tip: step ? 'One step takes time. You can still be hit.' : undefined,

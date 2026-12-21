@@ -348,6 +348,14 @@ body.in-field main { display: none !important }
   font-weight: bold;
   text-transform: uppercase;
 }
+#sheet-outlook:not(:empty) {
+  display: block;
+  color: #ffca8b;
+  font-size: .83em;
+  font-weight: bold;
+  line-height: 1.28;
+}
+#field-watch:has(+ #field-sheet[open]) #field-stage > #field-alert { visibility: hidden }
 #sheet-head #sheet-back { flex: none; font-size: .93em; color: var(--ink); background: transparent }
 #sheet-scroll { padding: var(--pad); overflow: auto; overscroll-behavior: contain; scrollbar-color: var(--dim) transparent }
 #sheet-lead { display: flex; align-items: center; gap: var(--pad) }
