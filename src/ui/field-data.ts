@@ -36,6 +36,7 @@ export interface FieldControls {
   sighting(turn: number): Sighting | undefined;
   review(turn: number): void;
   compare(turn: number): void;
+  overheard(id: CrewId): Entry | undefined;
   hunches(): Hunch[];
   reviewHunches(): ReturnType<typeof reviewHunches>;
   playback(): Moment[];

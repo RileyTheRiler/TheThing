@@ -5,12 +5,14 @@ import { type FieldDesk, chapter, contact, persons, seenCrew } from './field-dat
 import { byId, link } from './sheet';
 import { pad } from './watch';
 import { pocketFile } from './pocket-file';
+import { checkIn, interviews, type Connection } from './interviews';
 import { sightings } from './sightings';
 import { encounter, reportText, urgentReport } from './encounter';
 import type { SampleChange } from './sample';
 
 export function conversations(desk: FieldDesk) {
   const { read, show, leave, order } = desk;
+  const interview = interviews(desk);
   const leads = sightings(desk, talk, () => crew(true));
   function profile(id: CrewId, back?: () => void) {
     pocketFile(desk, id, {
@@ -38,17 +40,19 @@ export function conversations(desk: FieldDesk) {
 
   // A name in a statement is a lead. Its own public sighting or file
   // is the only destination, even when the speaker gives a room.
-  function named(id: CrewId, back: () => void) {
+  function named(id: CrewId, back: () => void, from?: Connection) {
     const data = read();
     const m = contact(data.view, id);
     if (!m || m.isPlayer) return;
     const key = 'contact-' + id;
-    if (persons(data).includes(m)) return link(key, 'Talk to ' + m.name, () => talk(id, false, false, back));
+    if (persons(data).includes(m)) return {
+      ...link(key, 'Talk to ' + m.name, () => talk(id, false, false, back, from)), face: m.id,
+    };
     if (m.alive && locationRecord(data.view, m)) return link(key, 'Find ' + m.name, () => leads.visit(id, back));
     return link(key, m.name + '’s file', () => profile(id, back), m.alive ? 'No sighting' : 'Death reported');
   }
 
-  function talk(id: CrewId, reply = false, extra = false, back?: () => void) {
+  function talk(id: CrewId, reply = false, extra = false, back?: () => void, from?: Connection) {
     const data = read();
     const { view, available, recent } = data;
     const m = contact(view, id);
@@ -56,21 +60,24 @@ export function conversations(desk: FieldDesk) {
     const near = persons(data).includes(m);
     if (!near && !reply && !extra) return leads.visit(id);
     if (near) desk.choose(id);
+    const restore = (): void => talk(id, reply, extra, back, context?.pair);
+    const context = interview.context(id, restore, from);
     const command = (type: string) => available.find(({ action: a }) => a.type === type && 'targetId' in a && a.targetId === id);
     const line = reply && (recent.find(e => e.type === 'INTERROGATE' && e.subjectId === id)
       ?? recent.find(e => e.type === 'TELL' && e.subjectId === id)
       ?? recent.find(e => e.type === 'OBSERVE' && e.subjectId === id && !e.partnerId));
     const statement = line && said(data, line);
     const conflict = reply && recent.find(e => e.type === 'CONTRADICTION');
-    const seen = reply && recent.find(e => e.partnerId);
+    const seen = reply && (recent.find(e => e.partnerId && (e.subjectId === id || e.partnerId === id))
+      ?? recent.find(e => e.partnerId));
     const details = [m.role, m.restrained && 'Restrained', !near && (m.inSight ? 'Out of reach' : 'Out of sight')];
     const primer = chapter(data) === 0 && data.questioned && view.player.room === 'lab'
       && !view.crew.some(c => c.bloodTest) && !view.bloodTest.targetId;
     const refused = !!line && line.type === 'INTERROGATE' && !statement;
     const questionFirst = data.observed && (!data.questioned || reply && !refused);
     const observe = order('observe', 'Observe', command('OBSERVE'), undefined, !questionFirst ? 'primary' : undefined);
-    const question = order('ask', 'Ask where they were', command('INTERROGATE'), undefined,
-      questionFirst && !primer ? 'primary' : undefined);
+    const question = interview.asking(order('ask', 'Ask where they were', command('INTERROGATE'), undefined,
+      questionFirst && !primer ? 'primary' : undefined), id, context?.pair);
     const sample = command('BLOOD_TEST_START');
     const challenge = command('ACCUSE');
     const attack = command('ATTACK');
@@ -92,12 +99,13 @@ export function conversations(desk: FieldDesk) {
         choices: [order('confirm', o.label, o, undefined, 'risk'), file(id)] });
     }
     const lead = statement && link('compare', 'Check this story',
-      () => checkStory(desk, statement, () => talk(id, true), named), 'Compare with what you saw', 'primary');
-    const askMore = near && actions.some(Boolean) && link('more', 'More actions', () => talk(id, false, true));
+      () => checkStory(desk, statement, restore, named), 'Compare with what you saw', 'primary');
+    const askMore = near && actions.some(Boolean) && link('more', 'More actions', () => talk(id, false, true, back, context?.pair));
     const other = reply && urgentReport(recent.filter(e => e !== line));
     const partner = seen && !conflict && !other &&
       (seen.subjectId === id ? seen.partnerId : seen.partnerId === id ? seen.subjectId : undefined);
-    const follow = partner ? named(partner, () => talk(id, true)) : undefined;
+    const follow = partner && seen ? named(partner, restore, checkIn(seen)) : undefined;
+    const pair = !other && !follow && !m.exposed && context?.choice;
     const message = line ? reportText(line).replace(m.name + ': ', '') : reply ? 'You notice nothing new.' : '';
     const followup = other && other.type === 'DEATH' ? other.message : conflict ? conflict.message
       : other ? reportText(other) : seen ? seen.message : '';
@@ -108,29 +116,30 @@ export function conversations(desk: FieldDesk) {
     const code = m.bloodTest;
     const checks = code ? (code.verdict === 'THING' ? 'Positive' : 'Negative') + ' at T' + pad(code.turn) : '';
     const claim = m.statements.at(-1);
-    const detailsLink = file(id, () => talk(id, reply, extra, back));
+    const detailsLink = file(id, restore);
     const prior = claim && link('prior', 'Last account',
       () => checkStory(desk, claim, () => talk(id, false, true), named), 'T' + pad(claim.turn));
     const testNow = !extra && primer && !!sample && !statement && reply && !conflict;
     const title = extra ? 'Options' : statement ? 'Statement' : refused ? 'Question' :
-      seen && !other ? 'Within earshot' : reply ? 'Observation' : 'Contact';
+      seen && !other ? 'Within earshot' : reply ? 'Observation' : !m.exposed && context?.tag || 'Contact';
     show({
       kind: extra ? 'more' : 'talk', tag: title,
       title: m.name, face: id, sub: [...details, checks].filter(Boolean).join(' · '),
-      message: [message, followup].filter(Boolean).join('\n\n') || info,
+      message: [message, followup].filter(Boolean).join('\n\n') ||
+        (!extra && !m.exposed && context?.message) || info,
       tip: testNow ? 'A blood test can expose an imitation. Stay nearby until the wire is ready.'
         : message && info ? info : !reply && !extra && near ? 'Reading takes no time. The crew moves when you act.' : '',
-      back: extra ? () => talk(id) : back, alert: !!conflict || !!other && other.type !== 'REPAIR' || m.exposed,
+      back: extra ? () => talk(id, false, false, back, context?.pair) : back, alert: !!conflict || !!other && other.type !== 'REPAIR' || m.exposed,
       choices: extra ? [...actions, prior, detailsLink] : lead ? [
-        lead, near && link('again', 'Keep talking', () => talk(id)), detailsLink,
+        lead, pair, near && link('again', 'Keep talking', () => talk(id, false, false, undefined, context?.pair)), detailsLink,
         follow ?? (reply && recent.length > 1 && records(view.turn)),
       ] : testNow ? [
         link('test', 'Test a sample', () => test(id), undefined, 'primary'),
-        question, askMore, follow ?? records(view.turn),
+        question, askMore, follow ?? records(view.turn), pair,
       ] : [
         questionFirst ? question : observe, questionFirst ? observe : question,
         m.exposed && near && link('danger', 'Face the threat', () => fight(id), undefined, 'risk'),
-        askMore, refused && prior, follow ?? detailsLink, !follow && reply && recent.length > 1 && records(view.turn),
+        askMore, refused && prior, follow ?? detailsLink, pair, !follow && reply && recent.length > 1 && records(view.turn),
       ],
     });
   }
@@ -191,5 +200,5 @@ export function conversations(desk: FieldDesk) {
     encounter(desk, talk, id, live);
   }
 
-  return { crew, talk, wire, fight, profile, find: leads.list };
+  return { crew, talk, wire, fight, profile, find: leads.list, pair: interview.show };
 }

@@ -125,7 +125,7 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
         case 'talk': return signal.face ? people.talk(signal.face) : act.click();
         case 'travel': return routes.travel();
         case 'here': return routes.here();
-        case 'record': return dispatches(desk, signal, people.talk, routes.status);
+        case 'record': return dispatches(desk, signal, people.talk, routes.status, people.pair);
         case 'station': return routes.status();
         case 'guide': return book.basics();
         case 'wire': return people.wire();

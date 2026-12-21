@@ -448,6 +448,45 @@ body.in-field main { display: none !important }
   & button:first-child, & button:last-child:nth-child(even) { grid-column: 1 / -1 }
   & button:not(:first-child):last-child:nth-child(odd) { grid-column: auto }
 }
+#field-sheet .pair-notes > div {
+  display: grid;
+  grid-template: auto auto / 54px minmax(0, 1fr);
+  align-content: start;
+  column-gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--key);
+  align-items: center;
+  & .photo { grid-row: span 2; width: 54px; aspect-ratio: 1; border: 1px solid var(--key) }
+  & b { color: var(--ink); text-transform: uppercase; letter-spacing: .04em }
+  & small { color: var(--small) }
+  & p { margin-top: 7px; grid-column: 1 / -1; line-height: 1.36; text-wrap: pretty }
+}
+#field-sheet[data-page=pair] #sheet-options { margin-top: 4px }
+@media (min-width: 700px) {
+  #field-sheet[open][data-page=pair] {
+    width: min(94%, 794px);
+    @media (min-width: 964px) { width: min(46vw, 710px); --pad: 16px }
+    & .pair-notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(246px, 100%), 1fr)); column-gap: 20px }
+  }
+}
+/* Keep both names and the choice of interviewee together on short
+   screens. Longer quotes follow below, in the same left-to-right order. */
+@media (max-height: 710px) {
+  #field-sheet[data-page=pair] {
+    & #sheet-scroll { display: flex; flex-direction: column }
+    & #sheet-extra { order: 1 }
+    & #sheet-options { margin-top: 12px }
+  }
+}
+@media (min-width: 700px) and (max-width: 963px) and (max-height: 540px) {
+  #field-sheet[open][data-page=pair] {
+    & #sheet-scroll { display: grid; grid-template-columns: 39% minmax(0, 1fr); column-gap: 22px; align-content: start }
+    & #sheet-extra { grid-column: 2; grid-row: 1 / span 5; margin-top: 0 }
+    & .pair-notes > div:first-child { border-top: 0; padding-top: 0 }
+    & .pair-notes .photo { width: 40px }
+    & .pair-notes > div { grid-template-columns: 40px minmax(0, 1fr); padding-block: 6px }
+  }
+}
 #field-sheet .story { display: grid; gap: 4px; padding-block: 4px; text-wrap: pretty }
 #field-sheet .story b { color: var(--ink); font-size: .85em; letter-spacing: .05em; text-transform: uppercase }
 #field-sheet .story span + b { border-top: 1px solid var(--key); padding-top: 11px; margin-top: 7px }

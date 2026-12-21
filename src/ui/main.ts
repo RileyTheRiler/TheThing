@@ -1461,6 +1461,7 @@ const fieldWatch = createFieldWatch({
   attend(id) { deck.attend(id); mixer.listen(!!id); },
   sighting: turn => watch.sightings().find(s => s.turn === turn),
   file: openFile, review: turn => reviewTimeline({ turn }), compare: turn => notebook.review(turn),
+  overheard: id => watch.lines.filter(e => e.partnerId && (e.subjectId === id || e.partnerId === id)).at(-1),
   hunches: () => watch.hunches,
   reviewHunches: () => view.ended === true ? reviewHunches(watch.report, watch.hunches) : [],
   playback: () => view.ended ? playback(view, watch.reconstruction) : [],

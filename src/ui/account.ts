@@ -1,6 +1,7 @@
 import type { CrewStatement } from '../sim/types';
 import { type FieldDesk, type FieldReading, chapter, contact } from './field-data';
 import { type Choice, link, story } from './sheet';
+import { mentioned, type Connection } from './interviews';
 import { hunch } from './hunches';
 import { station } from './station';
 import { pad, sectorName, type Entry } from './watch';
@@ -35,7 +36,7 @@ export function said({ view }: FieldReading, line?: Entry) {
 // Show the speaker's words beside the actual sighting at the time described.
 // An old save has gaps. A room named in testimony is never a sighting.
 export function checkStory(desk: FieldDesk, claim: CrewStatement, back: () => void,
-    named: (id: CrewStatement['speakerId'], restore: () => void) => Choice | undefined) {
+    named: (id: CrewStatement['speakerId'], restore: () => void, from?: Connection) => Choice | undefined) {
   const data = desk.read();
   const id = claim.speakerId;
   const speaker = contact(data.view, id);
@@ -67,7 +68,7 @@ export function checkStory(desk: FieldDesk, claim: CrewStatement, back: () => vo
       'Even an imitation can remember a room.',
     choices: [
       lead && link('lab', 'Head to the Lab', () => desk.destination('lab'), 'Plan your walk', 'primary'),
-      ...people.map(c => named(c, restore)),
+      ...people.map(c => named(c, restore, mentioned(claim, c))),
       hunch(desk, id, restore, claim),
       link('compare', 'All accounts', desk.leave(() => desk.compare(about)), 'Notebook'),
       link('map', 'Back to map', desk.close),
