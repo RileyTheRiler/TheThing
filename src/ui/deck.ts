@@ -312,7 +312,10 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     ctx.drawImage(floor,0,0);
     // Looking costs no time. A coat can turn toward the speaker, or
     // follow a cursor over lit floor. Neither changes aim for an order.
-    const here = !fieldScreen.hidden && !field.ended && !pin && t === 1;
+    // Do not blink the resting light or the next arrow for one frame
+    // while holding a direction or following a route.
+    const restingFrame = t === 1 && (still || !striding || fieldScreen.hidden || !document.body.classList.contains('walking'));
+    const here = !fieldScreen.hidden && !field.ended && !pin && restingFrame;
     const speaker = here && moving.find(m => !m.actor.isPlayer && m.actor.id === attention && m.actor.inReach);
     const person = speaker || here && moving.find(m => !m.actor.isPlayer && m.actor.id === hover);
     const spot = here && route?.to;
@@ -383,14 +386,14 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       markers.push({ left: x-30, right: x+30, top: y-18, bottom: y+18 });
     }
     const follow = !pin && me && t === 1 ? { x: me.cx-ox, y: me.cy-oy } : undefined;
-    plates = nameplates(ctx, camera, hits, scale, target, markers, follow);
+    plates = hits.some(s => !s.actor.isPlayer) ? nameplates(ctx, camera, hits, scale, target, markers, follow) : [];
     const age = !signals.length || still ? 0 : clamp((performance.now()-signalStart)/1350, 1);
     const exchange = here && age > 0 && age < .82 ? exchangeLook(signals, hits, camera) : undefined;
     if (signals.length && t > .55) {
       const fade = Math.min(1, (1-age)*3);
       paintSignals(ctx, signals, hits, [...plates, ...markers], camera, scale, fade*(t-.55)/.45, age);
     }
-    paintNames(ctx, plates, ink, hover);
+    if (plates.length) paintNames(ctx, plates, ink, hover);
     const settled = here && settling === 1 && !signals.length && !document.hidden && !stillFrames();
     const rest = settled ? resting.place(hits, camera, sprites, poses) : undefined;
     if (!rest) resting.clear();
@@ -412,7 +415,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
         ctx.strokeRect(sprite.x-w, sprite.y-2*w, w*2, w*3);
       }
     }
-    if (me && bearing && !route && t === 1) {
+    if (me && bearing && !route && restingFrame) {
       // Keep the pointer off the centre of the coat and clear of the lock
       // symbols on the sills. Never illuminate remote tiles on this deck.
       const dir = bearing.dir;
@@ -699,14 +702,17 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
         return draw(1);
       }
       signalStart = performance.now();
-      let nextFrame = signalStart;
+      // A frame already in progress can have a timestamp just before
+      // signalStart. Show the shared boundary on that refresh. Skipping
+      // it costs a frame between otherwise continuous steps.
+      let nextFrame = 0;
       const settleTime = switched || field.storm || field.room === 'generator' || field.room === 'radio_room' ? 760 : 380;
       function animate(now: number) {
         if (now < nextFrame) {
           frame = requestAnimationFrame(animate);
           return;
         }
-        const elapsed = now-signalStart;
+        const elapsed = Math.max(0, now-signalStart);
         const t = clamp(elapsed / (striding ? strideTime : 285), 1);
         settling = clamp(elapsed/settleTime, 1);
         if (elapsed >= 1350) clearSignals();

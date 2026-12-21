@@ -123,10 +123,13 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
 
     // A quick key tap is the usual immediate step. Show the Stop button
     // only once the player keeps holding through the initial delay.
+    // Subsequent steps already have a Stop button. The render for
+    // this step refreshes its route, label and live Field caption.
+    const refresh = first || starting;
     starting = first && run.kind === 'key' && fieldScreen.hidden;
     reason = '';
     report = false;
-    display();
+    if (refresh) display();
     const startTime = performance.now();
     const fresh = send(offered);
     const after = read();

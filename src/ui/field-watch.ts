@@ -255,7 +255,9 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
         }
       }
     }
-    paint();
+    // The stride readout was already drawn for this view. A stop will
+    // switch to the new caption in pace(), after the safety checks.
+    if (!pace.moving) paint();
     if (view.ended) return book.finish();
     if (cue === 'danger' && (visibleThreat(view) || before.player.hp > view.player.hp || sample?.verdict === 'THING')) {
       if (distant) return;
