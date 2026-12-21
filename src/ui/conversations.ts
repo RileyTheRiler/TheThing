@@ -8,7 +8,7 @@ import { pad } from './watch';
 import { pocketFile } from './pocket-file';
 import { checkIn, interviews, type Connection } from './interviews';
 import { sightings } from './sightings';
-import { encounter, personalIncident, reportText, urgentReport } from './encounter';
+import { encounter, incoming, reportText, urgentReport } from './encounter';
 import type { SampleChange } from './sample';
 
 export function conversations(desk: FieldDesk) {
@@ -109,7 +109,7 @@ export function conversations(desk: FieldDesk) {
       () => checkStory(desk, statement, restore, named), 'Compare with what you saw', 'primary');
     const askMore = near && actions.some(Boolean) && link('more', 'More actions', () => talk(id, false, true, back, context?.pair));
     const others = reply ? recent.filter(e => e !== line) : [];
-    const direct = data.injuries.some(hit => hit.isPlayer) && personalIncident(others, view);
+    const direct = data.injuries.some(hit => hit.isPlayer) && incoming(others, view)[0];
     const other = direct || urgentReport(others);
     const partner = seen && !conflict && !other &&
       (seen.subjectId === id ? seen.partnerId : seen.partnerId === id ? seen.subjectId : undefined);

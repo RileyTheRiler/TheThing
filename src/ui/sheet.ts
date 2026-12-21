@@ -39,6 +39,7 @@ export interface Page {
   tip?: string;
   face?: CrewId;
   extra?: Node;
+  opponent?: CrewId;
   arrange?(menu: HTMLElement): void;
   choices: (Choice | undefined | false)[];
   back?: () => void;
@@ -72,7 +73,7 @@ function closestButton(list: HTMLButtonElement[], from: HTMLButtonElement, key: 
 
 // A single, keyboard-contained surface. Replace the entire list when a
 // contact changes, so no pending press can carry over to another target.
-export function createSheet(attend: (id?: CrewId, pair?: boolean) => void, frame: () => void) {
+export function createSheet(attend: (id?: CrewId, listening?: boolean) => void, frame: () => void) {
   const panel = byId('field-sheet') as HTMLDialogElement;
   const back = button('sheet-back');
   const scroller = byId('sheet-scroll');
@@ -139,7 +140,8 @@ export function createSheet(attend: (id?: CrewId, pair?: boolean) => void, frame
   function show(page: Page) {
     current = page;
     const speaking = page.kind === 'talk' || page.kind === 'more' || page.kind === 'draw';
-    attend(speaking ? page.face : undefined, page.kind === 'pair');
+    const speaker = speaking ? page.face : undefined;
+    attend(speaker ?? page.opponent, !!speaker || page.kind === 'pair');
     panel.dataset.page = page.kind;
     panel.classList.toggle('urgent', !!page.alert);
     back.hidden = page.kind === 'intro';

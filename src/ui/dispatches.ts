@@ -101,7 +101,8 @@ export function dispatches(desk: FieldDesk, signal: Caption, talk: (id: CrewId) 
     entry?.type === 'REPAIR' || entry?.type === 'THERMAL';
   const conversation = checkIn(entry);
   const back = () => dispatches(desk, signal, talk, status, compare);
-  const headline = death ? death.message : entry?.event?.message ?? entry?.message ?? signal.text;
+  const combat = entry?.type === 'ATTACK' || entry?.type === 'ASSIMILATION';
+  const headline = death ? death.message : combat ? signal.text : entry?.event?.message ?? entry?.message ?? signal.text;
   const message = signal.related ? reportText(signal.related) + '\n' + headline : headline;
   const alert = entry?.category === 'Alerts';
   const response = lead(desk, entry, death);

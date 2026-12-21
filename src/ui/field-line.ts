@@ -5,7 +5,7 @@ import { chapter, contact, introText, persons, seenCrew, type FieldReading } fro
 import { visibleThreat, type Accent } from './pursuit';
 import type { SampleChange } from './sample';
 import { pad, position, sectorName, type Entry } from './watch';
-import { bulletinText, personalIncident, reportText, urgentReport } from './encounter';
+import { bulletinText, incoming, reportText, urgentReport } from './encounter';
 import { firstStop, suggestLab } from './account';
 import { instrument } from './equipment';
 import { arrows, bearings } from './field';
@@ -53,7 +53,8 @@ export function heard(data: FieldReading, before: PlayerView, action: PlayerActi
   const { view, recent } = data;
   if (view.ended) return;
   const list = recent.filter(e => e.turn === view.turn);
-  const direct = before.player.hp > view.player.hp && personalIncident(list, view);
+  const attacks = incoming(list, view);
+  const direct = attacks[0];
   if (cue === 'withdraw') {
     const former = visibleThreat(before);
     const death = list.find(e => e.type === 'DEATH' && e.subjectId === former?.id);
@@ -88,7 +89,13 @@ export function heard(data: FieldReading, before: PlayerView, action: PlayerActi
     ?? list.find(e => e.type === 'EVIDENCE_FOUND')
     ?? list.find(e => e !== result && e.category === 'Evidence');
   if (priority?.type === 'INTERROGATE' && suggestLab(data)) return;
-  if (priority) return event(data, priority, cleared && cue === 'clear' ? undefined : cue);
+  if (priority) {
+    if (priority === direct && attacks.length > 1) {
+      return { kind: 'record', source: 'Danger · ' + attacks.length + ' attacks',
+        text: attacks.map(reportText).join(' '), entry: priority };
+    }
+    return event(data, priority, cleared && cue === 'clear' ? undefined : cue);
+  }
   if (cleared) {
     const nearby = persons(data).filter(m => m !== cleared);
     const next = nearby.length === 1 ? nearby[0]!.name + ' is in reach.' : 'Check other sightings.';

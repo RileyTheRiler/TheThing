@@ -9,6 +9,8 @@ import { type FieldDesk, type FieldReading, contact, seenCrew } from './field-da
 import { link } from './sheet';
 import type { Entry } from './watch';
 
+const strike = /^(.+) attacks (.+) \([^)]*, (\w+)\) for (\d+) dmg\.$/;
+
 // The receiver keeps the full resolution. Read the already reported
 // result for the compact fight caption. Unknown formats pass through.
 export function reportText(entry: Entry) {
@@ -18,7 +20,7 @@ export function reportText(entry: Entry) {
     return 'Nothing unusual stands out.';
   }
   if (entry.type !== 'ATTACK') return entry.message;
-  const hit = /^(.+) attacks (.+) \([^)]*, (\w+)\) for (\d+) dmg\.$/.exec(entry.message);
+  const hit = strike.exec(entry.message);
   if (!hit) return entry.message;
   const [, actor, target, result, damage] = hit;
   if (result === 'MISS') return actor + ' misses ' + target + '.';
@@ -36,11 +38,15 @@ export function bulletinText(view: PlayerView, entry: Entry) {
 
 // A report about another fight can arrive first. Only the public
 // attack target or an explicit mention can identify our own incident.
-export function personalIncident(lines: readonly Entry[], view: PlayerView) {
+export function incoming(lines: readonly Entry[], view: PlayerView) {
   const me = view.crew.find(m => m.isPlayer);
-  if (!me) return;
-  return lines.find(e => e.type === 'ATTACK' && e.subjectId === me.id ||
-    e.type === 'ASSIMILATION' && e.message.startsWith(me.name + ' '));
+  if (!me) return [];
+  const attacks = lines.filter(e => (e.type === 'ATTACK' && e.subjectId === me.id) ||
+    (e.type === 'ASSIMILATION' && e.message.startsWith(me.name + ' ')));
+  // A miss must not displace a reported hit in the one-line space.
+  // The full transmission stays in chronological order in Timeline.
+  const missed = (e: Entry) => strike.exec(e.message)?.[3] === 'MISS';
+  return attacks.sort((a, b) => Number(missed(a)) - Number(missed(b)));
 }
 
 // A weather change can coincide with a death. Prefer the urgent
@@ -133,33 +139,48 @@ export function encounter(desk: FieldDesk, talk: (id: CrewId) => void, id?: Crew
   const { view, available, recent } = data;
   if (view.ended) return;
   const nearby = view.crew.filter(m => !m.isPlayer && m.inSight && m.exposed && m.alive && !m.restrained);
-  const target = nearby.find(m => m.id === id) ?? nearby.find(m => m.inReach) ?? nearby[0];
+  const target = nearby.find(m => m.id === id) ?? nearby.find(m => m.inReach && m.id === data.selected?.id)
+    ?? nearby.find(m => m.inReach) ?? nearby[0];
   const hit = target && available.find(o => o.action.type === 'ATTACK' && o.action.targetId === target.id);
+  // Only an explicit choice of opponent changes the terminal target.
+  // An automatic alert can frame a threat without switching an order.
+  if (!live && id && target?.id === id && hit) desk.choose(id);
   const test = recent.find(e => e.type === 'BLOOD_TEST_RESULT');
   const positive = test && contact(view, test.subjectId)?.bloodTest?.verdict === 'THING';
   const scuffle = recent.filter(e => e.type === 'ATTACK' || e.type === 'ASSIMILATION');
-  const ambush = scuffle.some(e => e.type === 'ASSIMILATION' && (!target || target.id === e.subjectId));
+  const personal = incoming(scuffle, view);
+  const player = view.crew.find(m => m.isPlayer);
+  // Keep the player's exchange together. An unrelated fight can
+  // otherwise fill a phone screen before you see your own attacker.
+  const own = scuffle.filter(e => personal.includes(e) ||
+    (player && e.type === 'ATTACK' && strike.exec(e.message)?.[1] === player.name));
+  const shown = own.length ? own : scuffle.slice(0, 1);
+  const other = scuffle.length - shown.length;
+  const ambush = shown.some(e => e.type === 'ASSIMILATION' && (!target || target.id === e.subjectId));
   // A counterattack and a separate emergency can arrive with the result.
   const alert = urgentReport(recent.filter(e => !scuffle.includes(e)));
   const extra = alert && bulletinText(view, alert);
   const power = alert?.type === 'SABOTAGE' && extra?.startsWith('Power cuts out');
   const reaction = positive ? test.message.replace(/^POSITIVE! /, '') : test?.message;
-  const words = [reaction, ...scuffle.map(reportText), power ? 'Power cuts out.' : extra].filter(Boolean);
+  const words = [reaction, ...shown.map(reportText), power ? 'Power cuts out.' : extra].filter(Boolean);
   const step = singleStep(desk, data);
   const alone = hit && target && !seenCrew(view).some(m => m.id !== target.id && m.inReach);
   show({
     kind: 'fight', title: positive ? 'Positive test' : ambush ? 'Ambush' : target ? target.name + ' exposed' : 'Combat',
-    tag: alone ? 'Danger · No one else in reach' : 'Danger', alert: true, extra: fighters(data, live, target),
+    tag: nearby.length > 1 ? 'Danger · ' + nearby.length + ' threats in sight'
+      : alone ? 'Danger · No one else in reach' : 'Danger',
+    alert: true, opponent: target?.id, extra: fighters(data, live, target),
     message: words.join('\n') || (hit ? 'Close enough to strike.' : 'Out of reach. Look before moving closer.'),
     tip: step ? 'One step takes time. You can still be hit.' : undefined,
     choices: [
       target && order('fight', 'Attack ' + target.name, hit, 'They can hit back', 'risk'),
       step,
-      link('move', 'Move away', close, 'Choose on map'),
-      target?.inReach && link('speak', 'Talk', () => talk(target.id)),
       ...nearby.filter(m => m !== target).map(m => link('face-' + m.id, 'Face ' + m.name,
-        () => encounter(desk, talk, m.id))),
-      link('record', 'Full report', leave(() => desk.review(view.turn))),
+        () => encounter(desk, talk, m.id), m.inReach ? 'In reach' : 'Out of reach')),
+      link('move', 'Back to map', close, 'Pick a step'),
+      target?.inReach && link('speak', 'Talk', () => talk(target.id)),
+      link('record', 'Full report', leave(() => desk.review(view.turn)),
+        other ? other === 1 ? '1 more exchange' : other + ' more exchanges' : undefined),
     ],
   });
 }

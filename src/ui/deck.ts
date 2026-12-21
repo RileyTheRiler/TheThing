@@ -386,7 +386,8 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       markers.push({ left: x-30, right: x+30, top: y-18, bottom: y+18 });
     }
     const follow = !pin && me && t === 1 ? { x: me.cx-ox, y: me.cy-oy } : undefined;
-    plates = hits.some(s => !s.actor.isPlayer) ? nameplates(ctx, camera, hits, scale, target, markers, follow) : [];
+    const focus = attention ?? target;
+    plates = hits.some(s => !s.actor.isPlayer) ? nameplates(ctx, camera, hits, scale, focus, markers, follow) : [];
     const age = !signals.length || still ? 0 : clamp((performance.now()-signalStart)/1350, 1);
     const exchange = here && age > 0 && age < .82 ? exchangeLook(signals, hits, camera) : undefined;
     if (signals.length && t > .55) {
@@ -406,7 +407,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
         const quarter = Math.round(look / (Math.PI/2));
         direction = (quarter === 3 ? -1 : quarter) * Math.PI/2;
       }
-      paintFooting(ctx, sprite, id === target, ink);
+      paintFooting(ctx, sprite, id === focus, ink);
       if (!rest?.(sprite, direction)) paintCoat(ctx, sprite, sprites, poses, direction, t, striding);
       if (hover === id) {
         ctx.strokeStyle = '#ecffff';

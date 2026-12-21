@@ -474,7 +474,7 @@ body.in-field main { display: none !important }
 .boot-mark b { display: block; color: var(--ink); margin-bottom: 5px }
 .boot-mark span { display: block; font-size: .9em }
 #field-sheet:is([data-page=dispatch],[data-page=print]) #sheet-options:has([data-pick=scene],[data-pick=power],[data-pick=follow]),
-#field-sheet:is([data-page=destination],[data-page=fight],[data-page=wire],[data-page=closing],[data-page=sighting]) #sheet-options,
+#field-sheet:is([data-page=destination],[data-page=wire],[data-page=closing],[data-page=sighting]) #sheet-options,
 #sheet-options:has([data-pick=compare]:first-child,[data-pick=lab][data-tone=primary]:first-child) {
   & button:first-child, & button:last-child:nth-child(even) { grid-column: 1 / -1 }
   & button:not(:first-child):last-child:nth-child(odd) { grid-column: auto }
@@ -654,13 +654,7 @@ body.in-field main { display: none !important }
   #field-watch:has(+ #field-sheet[open]) #field-stage > button { visibility: hidden }
 }
 
-@media (max-height: 540px) {
-  #field-sheet[data-page=fight] #sheet-options:has([data-pick=fight]:first-child):has(button:nth-child(4):last-child) button {
-    grid-column: auto;
-  }
-}
-
-/* Encounter. Health beyond arm's reach is never plotted. */
+/* Encounter. Use only visible health readings. */
 #field-sheet[data-page=fight] {
   --flash: #ff765e;
   --ink: #ffb495;
@@ -681,11 +675,13 @@ body.in-field main { display: none !important }
   & [data-pick=fight] { background: #e56444; border-color: #ffa78d; color: #120a09 }
   & [data-pick=fight] small { color: inherit }
 }
-#field-sheet[data-page=fight] #sheet-options:has([data-pick=step]) {
-  & button:nth-child(n) { grid-column: auto }
-  & button:last-child:nth-child(odd) { grid-column: 1 / -1 }
-  & [data-pick=step] { background: #193438; color: #e2fffc; border-color: #81b9bd }
-  & [data-pick=step] small { color: #bdeddf }
+#field-sheet[data-page=fight] #sheet-options {
+  & [data-pick=step], &:not(:has([data-pick=step])) [data-pick=move] {
+    background: #193438;
+    color: #e2fffc;
+    border-color: #81b9bd;
+    & small { color: #bdeddf }
+  }
 }
 #field-sheet[data-page=fight] #sheet-tip { order: 4 }
 #field-sheet .fighters { display: flex; gap: 10px }
