@@ -46,6 +46,20 @@ export function createSheet(attend: (id?: CrewId) => void) {
   const scroller = byId('sheet-scroll');
   const options = byId('sheet-options');
   const photo = byId('sheet-photo');
+  const stage = byId('field-stage');
+  // On phones, keep the player in the band above a conversation.
+  // Shift the two inert layers together, without resizing the canvas.
+  function frame() {
+    stage.style.removeProperty('--lift');
+    if (!panel.open || panel.dataset.page === 'intro') return;
+    const map = stage.getBoundingClientRect();
+    const sheet = panel.getBoundingClientRect();
+    const overlap = map.bottom - sheet.top;
+    if (sheet.left > map.left + map.width / 2 || overlap <= 0 || sheet.top - map.top < 78) return;
+    const lift = Math.min(overlap / 2, map.top + map.height / 2 + 104 - sheet.top);
+    if (lift > 0) stage.style.setProperty('--lift', '0 ' + -Math.round(lift) + 'px');
+  }
+  window.addEventListener('resize', frame);
   let current: Page | undefined;
   let opener: HTMLElement | undefined;
 
@@ -53,6 +67,7 @@ export function createSheet(attend: (id?: CrewId) => void) {
     current = undefined;
     attend();
     if (panel.open) panel.close();
+    stage.style.removeProperty('--lift');
     if (opener?.isConnected && opener.getClientRects().length) opener.focus({ preventScroll: true });
     opener = undefined;
     options.replaceChildren();
@@ -143,6 +158,7 @@ export function createSheet(attend: (id?: CrewId) => void) {
     }
     (back.hidden ? options.querySelector('button') : back)?.focus({ preventScroll: true });
     panel.scrollTop = scroller.scrollTop = 0;
+    frame();
   }
   return { show, close, get opened() { return panel.open; }, get kind() { return current?.kind; } };
 }

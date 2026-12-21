@@ -94,6 +94,12 @@ body.in-field main { display: none !important }
   background: #030b11;
   overflow: hidden;
 }
+#field-stage > :is(.map, #field-air) { translate: var(--lift, none) }
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.plain) #field-watch:has(+ #field-sheet[open]) #field-stage > :is(.map, #field-air) {
+    transition: translate .18s ease-out;
+  }
+}
 #field-stage .map {
   position: absolute;
   inset: 0;
@@ -455,7 +461,29 @@ body.in-field main { display: none !important }
   #sheet-options button { padding: 6px; font-size: 14px; gap: 5px }
   #sheet-options .photo { width: 28px }
 }
+@media (max-width: 457px) and (max-height: 620px), (min-width: 458px) and (max-height: 390px) {
+  #field-sheet:not([data-page=intro]) {
+    --pad: 10px;
+    & #sheet-head { padding-block: 2px }
+    & #sheet-photo { flex-basis: 50px }
+    & #sheet-title { font-size: 21px }
+    & #sheet-message:not(:empty), & #sheet-options, & #sheet-extra:not(:empty), & #sheet-tip:not(:empty) {
+      margin-top: 8px;
+      line-height: 1.32;
+    }
+    & #sheet-options { gap: 5px }
+    & #sheet-options button { min-height: 44px; padding-block: 5px }
+    & .story span + b { padding-top: 7px; margin-top: 3px }
+  }
+}
 @media (orientation: landscape) and (max-height: 540px) and (min-width: 458px) {
+  #field-watch:has(+ #field-sheet[open]:not([data-page=intro])) {
+    & #field-menu { visibility: hidden }
+    & #field-life { margin-left: 12px }
+    @media (max-width: 710px) {
+      & #field-life { visibility: hidden }
+    }
+  }
   #field-watch {
     --unit: 44px;
     --gutter: 6px;
@@ -477,10 +505,15 @@ body.in-field main { display: none !important }
   #field-keys button { padding-inline: 5px }
   #field-sheet:not([data-page=intro]) {
     bottom: max(10px,env(safe-area-inset-bottom));
-    --pad: 12px;
-    & #sheet-photo { flex-basis: 60px }
-    & #sheet-title { font-size: 22px }
-    & #sheet-message:not(:empty), & #sheet-options, & #sheet-tip:not(:empty) { margin-top: 9px }
+    right: max(10px,env(safe-area-inset-right));
+    left: auto;
+    width: clamp(294px,54vw,506px);
+    @media (min-height: 391px) {
+      --pad: 12px;
+      & #sheet-photo { flex-basis: 60px }
+      & #sheet-title { font-size: 22px }
+      & #sheet-message:not(:empty), & #sheet-options, & #sheet-tip:not(:empty) { margin-top: 9px }
+    }
     & #sheet-options button { min-height: 44px }
   }
 }
