@@ -6,7 +6,7 @@ import type { CrewId, RoomId } from '../sim/types';
 import type { Goal, Walk } from './navigation';
 import type { Moment } from './playback';
 import type { Choice, Page } from './sheet';
-import type { Entry, Sighting } from './watch';
+import type { Entry, Injury, Sighting } from './watch';
 
 // The field interface has no tape, random source, or simulation handle.
 // These are the same live readings and deliberate orders as the terminal.
@@ -16,6 +16,7 @@ export interface FieldReading {
   available: ActionOption[];
   selected?: CrewDossier;
   recent: Entry[];
+  injuries: readonly Injury[];
   walk?: Walk;
   walking: boolean;
   inspecting: boolean;

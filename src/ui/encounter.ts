@@ -20,6 +20,15 @@ export function reportText(entry: Entry) {
   return actor + ' hits ' + target + ' for ' + damage + ' HP.';
 }
 
+// A weather change can coincide with a death. Prefer the urgent
+// report in both the one-line caption and a speaker's reply.
+export function urgentReport(lines: readonly Entry[]) {
+  return lines.find(e => e.type === 'ATTACK' || e.type === 'ASSIMILATION')
+    ?? lines.find(e => e.type === 'DEATH' || e.type === 'MUTINY')
+    ?? lines.find(e => e.type === 'THERMAL')
+    ?? lines.find(e => e.category === 'Alerts');
+}
+
 export function finalContact({ view, recent }: FieldReading) {
   if (!view.ended) return;
   const me = view.crew.find(m => m.isPlayer);
@@ -48,6 +57,15 @@ function fighters(data: FieldReading, target?: CrewDossier) {
     portrait(face, who.id);
     const label = document.createElement('strong');
     label.textContent = who.isPlayer ? 'You' : who.name;
+    const injury = data.injuries.find(hit => hit.id === who.id);
+    if (injury && life !== null) {
+      // Net visible health change includes counters. Don't attribute
+      // the entire change to a single attacker in a crowded room.
+      const loss = document.createElement('small');
+      loss.textContent = '−' + (injury.from - injury.to);
+      loss.setAttribute('aria-label', 'Lost ' + (injury.from - injury.to) + ' HP');
+      label.append(loss);
+    }
     const value = document.createElement('span');
     value.textContent = life === null ? 'Out of reach' : life + '/' + full + ' HP';
     group.append(face, label, value);
@@ -77,7 +95,7 @@ export function encounter(desk: FieldDesk, talk: (id: CrewId) => void, id?: Crew
   const test = recent.find(e => e.type === 'BLOOD_TEST_RESULT');
   const positive = test && contact(view, test.subjectId)?.bloodTest?.verdict === 'THING';
   const scuffle = recent.filter(e => e.type === 'ATTACK' || e.type === 'ASSIMILATION');
-  const ambush = scuffle.some(e => e.type === 'ASSIMILATION');
+  const ambush = scuffle.some(e => e.type === 'ASSIMILATION' && (!target || target.id === e.subjectId));
   const words = [test?.message, ...scuffle.map(reportText)].filter(Boolean);
   show({
     kind: 'fight', title: positive ? 'Positive test' : ambush ? 'Ambush' : target ? target.name + ' exposed' : 'Combat',

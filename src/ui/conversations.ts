@@ -6,7 +6,7 @@ import { byId, link } from './sheet';
 import { pad } from './watch';
 import { pocketFile } from './pocket-file';
 import { sightings } from './sightings';
-import { encounter, reportText } from './encounter';
+import { encounter, reportText, urgentReport } from './encounter';
 import type { SampleChange } from './sample';
 
 export function conversations(desk: FieldDesk) {
@@ -93,12 +93,13 @@ export function conversations(desk: FieldDesk) {
     const lead = statement && link('compare', 'Check this story',
       () => checkStory(desk, statement, () => talk(id, true), named), 'Compare with what you saw', 'primary');
     const askMore = near && actions.some(Boolean) && link('more', 'More actions', () => talk(id, false, true));
-    const other = reply && recent.find(e => e !== line && e.category === 'Alerts');
+    const other = reply && urgentReport(recent.filter(e => e !== line));
     const partner = seen && !conflict && !other &&
       (seen.subjectId === id ? seen.partnerId : seen.partnerId === id ? seen.subjectId : undefined);
     const follow = partner ? named(partner, () => talk(id, true)) : undefined;
-    const message = line ? reportText(line).replace(m.name + ': ', '') : reply ? 'No new observation on file.' : '';
-    const followup = conflict ? conflict.message : other ? reportText(other) : seen ? seen.message : '';
+    const message = line ? reportText(line).replace(m.name + ': ', '') : reply ? 'You notice nothing new.' : '';
+    const followup = other && other.type === 'DEATH' ? other.message : conflict ? conflict.message
+      : other ? reportText(other) : seen ? seen.message : '';
     const info = m.exposed ? 'Exposed. You can still be hit.' : !m.alive ? 'Death reported.' : !near ? 'Move closer to talk.'
       : extra ? 'These orders take time. Reading a file is free.'
         : !data.observed && !data.questioned ? 'Watch for a tell, or ask where they were.'
@@ -118,7 +119,7 @@ export function conversations(desk: FieldDesk) {
       message: [message, followup].filter(Boolean).join('\n\n') || info,
       tip: testNow ? 'A blood test can expose an imitation. Stay nearby until the wire is ready.'
         : message && info ? info : !reply && !extra && near ? 'Reading takes no time. The crew moves when you act.' : '',
-      back: extra ? () => talk(id) : back, alert: !!conflict || !!other || m.exposed,
+      back: extra ? () => talk(id) : back, alert: !!conflict || !!other && other.type !== 'REPAIR' || m.exposed,
       choices: extra ? [...actions, prior, detailsLink] : lead ? [
         lead, near && link('again', 'Keep talking', () => talk(id)), detailsLink,
         follow ?? (reply && recent.length > 1 && records(view.turn)),

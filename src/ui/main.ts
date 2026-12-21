@@ -1448,7 +1448,7 @@ form.onsubmit = event => {
 };
 const fieldWatch = createFieldWatch({
   read: () => ({
-    view, environment: watch.environment, available, selected: desk().selected, recent, walk, walking: stride.enabled,
+    view, environment: watch.environment, available, selected: desk().selected, injuries: watch.injuries, recent, walk, walking: stride.enabled,
     inspecting: !!sector.value || !!reference, observed: watch.progress.observed,
     questioned: watch.progress.questioned, seed: watch.seed, preset: watch.preset, mode: watch.mode,
   }),

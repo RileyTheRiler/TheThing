@@ -4,7 +4,7 @@ import type { CrewId, RoomId } from '../sim/types';
 import { chapter, contact, introText, persons, type FieldReading } from './field-data';
 import { visibleThreat, type Accent } from './pursuit';
 import { contactChange, sectorName, type Entry } from './watch';
-import { reportText } from './encounter';
+import { reportText, urgentReport } from './encounter';
 import { firstStop, suggestLab } from './account';
 import { instrument } from './equipment';
 import { arrows } from './field';
@@ -69,8 +69,7 @@ export function heard(data: FieldReading, before: PlayerView, action: PlayerActi
       source: 'Out of sight', face: former.id, text: 'You lost sight of ' + former.name + '.', kind: 'record',
     };
   }
-  const alert = list.find(e => e.type === 'ATTACK' || e.type === 'ASSIMILATION')
-    ?? list.find(e => e.category === 'Alerts');
+  const alert = urgentReport(list);
   const priority = list.find(e => e.type === 'BLOOD_TEST_RESULT') ?? alert
     ?? list.find(e => e.type === 'CONTRADICTION' || e.type === 'TELL')
     ?? list.find(e => e.type === 'OBSERVE' && e.channel === 'PHYSICAL')

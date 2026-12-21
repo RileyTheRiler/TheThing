@@ -525,7 +525,8 @@ body.in-field main { display: none !important }
   font-size: .88em;
   &[data-side=player] { --strip: #a1ffef }
   & .photo { grid-row: span 3; width: clamp(52px, 15vw, 76px); aspect-ratio: 1; border: 1px solid var(--key) }
-  & strong { color: var(--paper); font-size: 1.1em }
+  & strong { color: var(--paper); font-size: 1.1em; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px }
+  & strong small { font-size: .88em; color: #ffb79b; white-space: nowrap }
   & i {
     height: 8px;
     background: linear-gradient(90deg, var(--strip) var(--health), #533f42 var(--health));
