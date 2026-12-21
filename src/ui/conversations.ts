@@ -4,6 +4,7 @@ import { checkStory, said } from './account';
 import { type FieldDesk, chapter, contact, persons } from './field-data';
 import { byId, link } from './sheet';
 import { pad } from './watch';
+import { pocketFile } from './pocket-file';
 import { sightings } from './sightings';
 import { encounter, reportText } from './encounter';
 import type { SampleChange } from './sample';
@@ -11,7 +12,13 @@ import type { SampleChange } from './sample';
 export function conversations(desk: FieldDesk) {
   const { read, show, leave, order } = desk;
   const leads = sightings(desk, talk, () => crew(true));
-  const file = (id: CrewId) => link('file', 'Open file', leave(() => desk.file(id)));
+  function profile(id: CrewId, back?: () => void) {
+    pocketFile(desk, id, {
+      talk: () => talk(id), sighting: () => leads.visit(id, () => profile(id, back)),
+      story: (claim, restore) => checkStory(desk, claim, restore, named),
+    }, back);
+  }
+  const file = (id: CrewId, back?: () => void) => link('file', 'Open file', () => profile(id, back));
   const records = (turn: number) => link('record', 'Read full report', leave(() => desk.review(turn)));
   function crew(all = false) {
     const data = read();
@@ -23,7 +30,7 @@ export function conversations(desk: FieldDesk) {
       choices: list.map(m => {
         const label = !m.alive ? 'Dead' : m.exposed ? 'Exposed' : m.restrained ? 'Restrained'
           : m.inReach ? 'In reach' : m.inSight ? 'In sight' : m.role;
-        return { ...link(m.id, m.name, all ? leave(() => desk.file(m.id)) : () => talk(m.id), label), face: m.id };
+        return { ...link(m.id, m.name, all ? () => profile(m.id, () => crew(true)) : () => talk(m.id), label), face: m.id };
       }),
     });
   }
@@ -37,7 +44,7 @@ export function conversations(desk: FieldDesk) {
     const key = 'contact-' + id;
     if (persons(data).includes(m)) return link(key, 'Talk to ' + m.name, () => talk(id, false, false, back));
     if (m.alive && locationRecord(data.view, m)) return link(key, 'Find ' + m.name, () => leads.visit(id, back));
-    return link(key, m.name + '’s file', leave(() => desk.file(id)), m.alive ? 'No sighting' : 'Death reported');
+    return link(key, m.name + '’s file', () => profile(id, back), m.alive ? 'No sighting' : 'Death reported');
   }
 
   function talk(id: CrewId, reply = false, extra = false, back?: () => void) {
@@ -99,6 +106,7 @@ export function conversations(desk: FieldDesk) {
     const code = m.bloodTest;
     const checks = code ? (code.verdict === 'THING' ? 'Positive' : 'Negative') + ' at T' + pad(code.turn) : '';
     const claim = m.statements.at(-1);
+    const detailsLink = file(id, () => talk(id, reply, extra, back));
     const prior = claim && link('prior', 'Last account',
       () => checkStory(desk, claim, () => talk(id, false, true), named), 'T' + pad(claim.turn));
     const testNow = !extra && primer && !!sample && !statement && reply && !conflict;
@@ -111,8 +119,8 @@ export function conversations(desk: FieldDesk) {
       tip: testNow ? 'A blood test can expose an imitation. Stay nearby until the wire is ready.'
         : message && info ? info : !reply && !extra && near ? 'Reading takes no time. The crew moves when you act.' : '',
       back: extra ? () => talk(id) : back, alert: !!conflict || !!other || m.exposed,
-      choices: extra ? [...actions, prior, file(id)] : lead ? [
-        lead, near && link('again', 'Keep talking', () => talk(id)), file(id),
+      choices: extra ? [...actions, prior, detailsLink] : lead ? [
+        lead, near && link('again', 'Keep talking', () => talk(id)), detailsLink,
         follow ?? (reply && recent.length > 1 && records(view.turn)),
       ] : testNow ? [
         link('test', 'Test a sample', () => test(id), undefined, 'primary'),
@@ -120,7 +128,7 @@ export function conversations(desk: FieldDesk) {
       ] : [
         questionFirst ? question : observe, questionFirst ? observe : question,
         m.exposed && near && link('danger', 'Face the threat', () => fight(id), undefined, 'risk'),
-        askMore, refused && prior, follow ?? file(id), !follow && reply && recent.length > 1 && records(view.turn),
+        askMore, refused && prior, follow ?? detailsLink, !follow && reply && recent.length > 1 && records(view.turn),
       ],
     });
   }
@@ -131,7 +139,7 @@ export function conversations(desk: FieldDesk) {
     if (!draw) return;
     show({ kind: 'draw', tag: 'Hot wire test', title: draw.label, face: id,
       message: 'Draw a sample, then heat the copper wire. Stay nearby until the wire is ready.',
-      choices: [order('draw', 'Draw sample', draw, undefined, 'primary'), file(id)],
+      choices: [order('draw', 'Draw sample', draw, undefined, 'primary'), file(id, () => test(id))],
       tip: 'Each step advances the watch.', back: () => talk(id, false, true) });
   }
 
@@ -170,7 +178,7 @@ export function conversations(desk: FieldDesk) {
       alert: !!report && data.recent.some(e => e.category === 'Alerts'), choices: [
         order('heat', 'Heat wire', heat, 'Tap once or hold', 'primary'),
         order('apply', 'Apply wire', apply, undefined, 'primary'),
-        stopped && next, (stopped || !!report) && records(view.turn), file(id),
+        stopped && next, (stopped || !!report) && records(view.turn), file(id, () => wire(result, report)),
       ], tip: heat ? 'Lift to stop heating. Each pulse advances the watch.' :
         ready ? 'Apply when you choose. The crew moves when you do.' : '' });
   }
@@ -179,5 +187,5 @@ export function conversations(desk: FieldDesk) {
     encounter(desk, talk, id);
   }
 
-  return { crew, talk, wire, fight, find: leads.list };
+  return { crew, talk, wire, fight, profile, find: leads.list };
 }

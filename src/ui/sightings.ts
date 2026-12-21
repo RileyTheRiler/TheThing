@@ -37,10 +37,8 @@ export function sightings(desk: FieldDesk, talk: (id: CrewId) => void, files: ()
     const m = contact(view, id);
     if (!m || m.isPlayer) return;
     const record = locationRecord(view, m);
-    if (!record || !m.alive || view.ended) {
-      desk.close();
-      return desk.file(id);
-    }
+    if (!record || !m.alive) return desk.profile(id, back);
+    if (view.ended) return;
     const { pos, turn, label } = record;
     const near = persons(data).includes(m);
     const cold = !m.inSight && m.lastSeen?.searched;
@@ -48,7 +46,7 @@ export function sightings(desk: FieldDesk, talk: (id: CrewId) => void, files: ()
     const route = !near && !cold && chart(view, available, goal);
     const depart = walking && !!route && !route.next?.unlock;
     const meet = depart && m.inSight && !m.exposed && !view.bloodTest.targetId;
-    const file = link('file', 'Open file', leave(() => desk.file(id)));
+    const file = link('file', 'Open file', () => desk.profile(id, () => visit(id, back)));
     const message = near ? 'Close enough to talk.' : meet
       ? 'Walk toward ' + m.name + '. You’ll stop if you lose sight of them.'
       : m.inSight ? 'You can see ' + m.name + ' from here.'

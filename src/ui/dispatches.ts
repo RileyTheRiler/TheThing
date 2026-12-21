@@ -32,7 +32,7 @@ export function dispatches(desk: FieldDesk, signal: Caption, talk: (id: CrewId) 
     choices: [
       ...names.map(m => {
         const nearby = reach.includes(m);
-        const open = nearby ? () => talk(m.id) : leave(() => desk.file(m.id));
+        const open = nearby ? () => talk(m.id) : () => desk.profile(m.id, () => dispatches(desk, signal, talk, status));
         const text = nearby ? 'Talk to ' + m.name : m.name + ' · File';
         return { ...link('contact-' + m.id, text, open), face: names.length > 1 ? m.id : undefined };
       }),

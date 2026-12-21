@@ -47,6 +47,7 @@ export interface FieldControls {
 export interface FieldDesk extends FieldControls {
   show(page: Page): void;
   destination(room: RoomId): void;
+  profile(id: CrewId, back?: () => void): void;
   approach(goal: Goal, id: CrewId): void;
   close(): void;
   leave(run: () => void): () => void;

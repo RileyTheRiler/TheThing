@@ -50,6 +50,7 @@ export function createFieldWatch(controls: FieldControls) {
   const desk: FieldDesk = {
     ...controls, show: sheet.show, close: sheet.close,
     destination: room => routes.destination(room),
+    profile: (id, back) => people.profile(id, back),
     approach(goal, id) {
       meetings.set(goal, id);
       controls.route(goal, true);
@@ -171,7 +172,7 @@ export function createFieldWatch(controls: FieldControls) {
     if (data.view.ended) return m.isPlayer ? book.finish() : controls.file(id);
     if (m.isPlayer) return routes.here();
     if (m.exposed && m.inSight && m.alive && !m.restrained) return people.fight(id);
-    if (!m.alive) return controls.file(id);
+    if (!m.alive) return desk.profile(id);
     people.talk(id);
   }
 
