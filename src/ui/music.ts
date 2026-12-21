@@ -12,7 +12,7 @@ const phrases = [
   [[0, 70], [6, 69], [7, 64], [12, 61]],
 ] as const;
 const eighth = 30 / 64;
-export type Scene = 'watch' | 'danger' | 'test' | 'outage' | 'closed';
+export type Scene = 'watch' | 'danger' | 'test' | 'outage' | 'closed' | 'conversation' | 'flight';
 
 export function createScore(ctx: BaseAudioContext, output: AudioNode) {
   const playing = new Map<OscillatorNode, { bus: GainNode; env: GainNode }>();
@@ -107,6 +107,26 @@ export function createScore(ctx: BaseAudioContext, output: AudioNode) {
           slot % 3 ? .044 : .08, .009, .41, slot % 2 ? .3 : -.3, 0, true, 'triangle');
       }
     }
+    if (scene === 'conversation') {
+      // A quiet two-voice exchange on the same pulse. Let each phrase
+      // answer the one above, then leave some air for reading.
+      if (slot === 0 || slot === 3 || slot === 8 || slot === 10) {
+        const pitch = slot === 0 ? high + 12 : slot === 3 ? middle + 12 : slot === 8 ? low + 12 : high;
+        note(at, pitch, .073, .021, 1.65, slot < 8 ? -.19 : .22, 3, true);
+        note(at, pitch - 12, .043, .012, .94, 0, -4, false, 'triangle');
+      }
+      return;
+    }
+    if (scene === 'flight') {
+      // A rotating low figure and a distant, syncopated reply from the
+      // receiver. The rhythm is musical and carries no countdown data.
+      if (slot % 2 === 0) {
+        note(at, (slot % 4 ? middle : bass) + 12, .086, .018, .58, .12, 0, false, 'triangle');
+        note(at + eighth / 2, high, .037, .025, .24, -.2, -4);
+      }
+      if ([1, 4, 11].includes(slot)) note(at, slot === 4 ? 76 : 69, .047, .01, .57, -.22, 4, true);
+      return;
+    }
     if (cycle === 2 || section % 2 !== (cycle % 2)) return;
     const phrase = phrases[(Math.floor(section / 2) + cycle) % phrases.length]!;
     for (const [position, pitch] of phrase) {
@@ -121,6 +141,7 @@ export function createScore(ctx: BaseAudioContext, output: AudioNode) {
   let next = 0;
   let timer: number | undefined;
   let lastCall = -Infinity;
+  let lightCue = false;
   function schedule() {
     // Only the music runs on wall time. A stalled page never catches up.
     if (next < ctx.currentTime) next = ctx.currentTime + .025;
@@ -168,12 +189,15 @@ export function createScore(ctx: BaseAudioContext, output: AudioNode) {
     // Sustain the piece through successive hits. Do not retrigger its
     // opening phrase for every swing or stack a clue under a louder cue.
     if (!call || (fighting && !entered && call !== 'clear')) return;
-    if (value !== 'closed' && !entered && now - lastCall < (call === 'evidence' ? 1.4 : .35)) return;
-    if (entered || value === 'closed') {
+    const light = call === 'question' || call === 'look' || call === 'evidence';
+    const promote = !light && lightCue;
+    if (!change && !promote && now - lastCall < (light ? .92 : .35)) return;
+    if (change || (promote && now - lastCall < .55)) {
       retire(signal);
     }
     playCall(chime, call, now + (entered || value === 'closed' ? .062 : .016));
     lastCall = now;
+    lightCue = light;
   }
 
   function clear() {

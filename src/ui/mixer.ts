@@ -46,11 +46,13 @@ export function createMixer(current: () => PlayerView) {
   }
 
   let cue: Accent | undefined;
+  let listening = false;
   function sync(signal?: Accent) {
     const view = current();
     foley?.update(sound.checked && live(), volume.valueAsNumber / 100, view);
     score?.setScene(view.ended ? 'closed' : cue === 'danger' || visibleThreat(view) ? 'danger' :
-      !view.powerOn ? 'outage' : view.bloodTest.phase !== 'IDLE' ? 'test' : 'watch', signal);
+      !view.powerOn ? 'outage' : view.bloodTest.phase !== 'IDLE' ? 'test' :
+        listening ? 'conversation' : view.station.rescueEta !== null ? 'flight' : 'watch', signal);
   }
   function mix() {
     if (!ctx) return;
@@ -110,7 +112,13 @@ export function createMixer(current: () => PlayerView) {
   document.getElementById('display')!.addEventListener('click', relay);
   return {
     relay,
+    listen(open: boolean) {
+      if (listening === open) return;
+      listening = open;
+      sync();
+    },
     reset() {
+      listening = false;
       cue = undefined;
       foley?.clear();
       score?.clear();

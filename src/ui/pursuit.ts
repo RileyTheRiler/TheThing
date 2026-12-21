@@ -5,7 +5,7 @@ import type { SampleChange } from './sample';
 import type { Entry } from './watch';
 
 export type Accent = 'danger' | 'alarm' | 'dark' | 'power' | 'evidence' | 'conflict' |
-  'sample' | 'ready' | 'clear' | 'radio' | 'loss' | 'return';
+  'sample' | 'ready' | 'clear' | 'radio' | 'loss' | 'return' | 'withdraw' | 'question' | 'look' | 'online';
 
 export function visibleThreat(view: PlayerView) {
   return view.crew.find(m => !m.isPlayer && m.inSight && m.alive && m.exposed && !m.restrained);
@@ -16,8 +16,15 @@ export function visibleThreat(view: PlayerView) {
 export function accent(before: PlayerView, now: PlayerView, lines: readonly Entry[], sample?: SampleChange): Accent | undefined {
   if (now.ended) return now.endReason === 'HUMANS_WIN' ? 'return' : 'loss';
   const has = (type: Entry['type']) => lines.some(e => e.turn === now.turn && e.type === type);
-  if (has('ATTACK') || has('ASSIMILATION') || sample?.verdict === 'THING' ||
-      (visibleThreat(now) && !visibleThreat(before))) return 'danger';
+  const previous = visibleThreat(before);
+  const opponent = visibleThreat(now);
+  const lost = previous && !opponent;
+  const death = lost && lines.some(e => e.turn === now.turn && e.type === 'DEATH' && e.subjectId === previous.id);
+  if (has('ASSIMILATION') || sample?.verdict === 'THING' || (opponent && !previous)) return 'danger';
+  // A witnessed last hit and death can share a transmission. Land the
+  // ending chord now, even when the player stays here to read the file.
+  if (death && now.player.hp >= before.player.hp) return 'withdraw';
+  if (has('ATTACK')) return 'danger';
   if (has('DEATH') || has('MUTINY') || now.player.hp < before.player.hp || has('THERMAL')) return 'alarm';
   if (before.powerOn !== now.powerOn) return now.powerOn ? 'power' : 'dark';
   if (now.station.rescueEta !== before.station.rescueEta) return 'radio';
@@ -25,15 +32,22 @@ export function accent(before: PlayerView, now: PlayerView, lines: readonly Entr
   if (has('CONTRADICTION') || has('TELL')) return 'conflict';
   if (sample?.kind === 'ready') return 'ready';
   if (sample?.kind === 'draw') return 'sample';
+  const radio = now.station.readings.radio;
+  if (has('REPAIR') && radio?.turn === now.turn && radio.value === 'ONLINE' &&
+      before.station.readings.radio?.value === 'SABOTAGED') return 'online';
   if (has('EVIDENCE_FOUND') || lines.some(e => e.turn === now.turn &&
       (e.partnerId || (e.type === 'OBSERVE' && e.channel === 'PHYSICAL')))) return 'evidence';
   if (has('SABOTAGE') || lines.some(e => e.event?.kind === 'DOOR_BROKEN')) return 'alarm';
+  if (lost) return 'withdraw';
+  if (has('INTERROGATE')) return 'question';
+  if (has('OBSERVE')) return 'look';
 }
 
 export type Voice = (time: number, pitch: number, volume: number, attack: number, tail: number,
   pan?: number, cents?: number, echo?: boolean, wave?: OscillatorType) => void;
 
 const calls: Record<Accent, readonly number[]> = {
+  withdraw: [70, 69, 64, 62], question: [69, 72, 64], look: [65, 69], online: [62, 69, 76],
   danger: [74, 75, 69, 62], alarm: [63, 57, 51], dark: [62, 57, 51, 38],
   power: [50, 57, 62, 65], evidence: [76, 81], conflict: [77, 76, 68],
   sample: [57, 58, 69], ready: [69, 81], clear: [69, 65, 72],
@@ -42,9 +56,9 @@ const calls: Record<Accent, readonly number[]> = {
 
 export function playCall(note: Voice, what: Accent, at: number) {
   const close = what === 'return' || what === 'loss';
-  const soft = what === 'evidence';
+  const soft = what === 'evidence' || what === 'question' || what === 'look';
   const loud = what === 'alarm' || what === 'danger';
-  const pace = close ? .28 : what === 'danger' ? beat : soft ? .095 : .14;
+  const pace = close ? .28 : what === 'withdraw' ? .19 : what === 'question' ? .154 : what === 'danger' ? beat : soft ? .095 : .14;
   calls[what].forEach((key, index, line) => {
     const time = at + index * pace;
     const tail = index === line.length - 1 ? close ? 4.8 : .94 : close ? 2 : pace * 2.4;

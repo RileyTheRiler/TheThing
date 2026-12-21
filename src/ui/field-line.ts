@@ -20,6 +20,7 @@ export type Caption = {
 };
 
 const headlines: Record<Accent, string> = {
+  withdraw: 'Contact', question: 'Statement', look: 'Observation', online: 'Radio online',
   danger: 'Danger', alarm: 'Alert', dark: 'Power lost', power: 'Power restored',
   evidence: 'Evidence', conflict: 'New lead', sample: 'Sample taken', ready: 'Wire ready',
   clear: 'Negative test', radio: 'Rescue', loss: 'Watch closed', return: 'Watch closed',
@@ -48,6 +49,14 @@ export function heard(data: FieldReading, before: PlayerView, action: PlayerActi
   if (view.ended) return;
   const list = recent.filter(e => e.turn === view.turn);
   const fresh = view.crew.find(m => contactChange(before, m));
+  if (cue === 'withdraw') {
+    const former = visibleThreat(before);
+    const death = list.find(e => e.type === 'DEATH' && e.subjectId === former?.id);
+    if (death) return event(data, death);
+    if (former && !contact(view, former.id)?.inSight) return {
+      source: 'Out of sight', face: former.id, text: 'You lost sight of ' + former.name + '.', kind: 'record',
+    };
+  }
   const alert = list.find(e => e.type === 'ATTACK' || e.type === 'ASSIMILATION')
     ?? list.find(e => e.category === 'Alerts');
   const priority = list.find(e => e.type === 'BLOOD_TEST_RESULT') ?? alert
