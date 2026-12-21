@@ -125,7 +125,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
   let signals: ReturnType<typeof signalsFor> = [];
   const readout = document.getElementById('route-readout')!;
   let route: ReturnType<typeof routeTo>;
-  let landed: { to: Coord; field: Field } | undefined;
+  let landed: { to: Coord; field: Field; who?: CrewId; x: number; y: number; still: boolean } | undefined;
   let pressed: { route: typeof route; to: Coord; inspect: boolean } | undefined;
   let hoverFrame = 0;
   let camera: Camera = { x: 0, y: 0, width: 0, height: 0 };
@@ -467,6 +467,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     };
   }
   function preview(event: Aim) {
+    if (!fieldScreen.hidden && document.body.classList.contains('walking')) return;
     if (event.shiftKey) {
       const changed = hover || route;
       clearHover();
@@ -484,7 +485,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       hover = actor?.id;
       repaint();
     }
-    canvas.style.cursor = actor ? 'pointer' : 'default';
+    canvas.style.cursor = actor?.isPlayer && controls.direct() ? 'grab' : actor ? 'pointer' : 'default';
     const to = locate(event);
     if (!actor && route && route.to.x === to.x && route.to.y === to.y) {
       canvas.style.cursor = route.dir ? 'crosshair' : 'not-allowed';
@@ -527,6 +528,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     });
   }
   canvas.onpointermove = event => {
+    if (landed && Math.hypot(event.clientX - landed.x, event.clientY - landed.y) > 12) landed = undefined;
     // Compatibility mouse events after a tap must never park a route.
     mouse = event.pointerType === 'mouse' && !event.shiftKey ? screenPoint(event) : undefined;
     parked = progress < 1 ? mouse : undefined;
@@ -540,8 +542,9 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
   // A floor tap can authorize a walk only against the still image the
   // player touched. A later mouse compatibility event cannot restore it.
   canvas.onpointerdown = event => {
-    landed = controls.direct() && progress === 1 && event.button === 0 && event.isPrimary
-      ? { to: locate(event), field } : undefined;
+    landed = controls.direct() && event.button === 0 && event.isPrimary
+      ? { to: locate(event), field, who: hit(event)?.id, x: event.clientX, y: event.clientY, still: progress === 1 }
+      : undefined;
   };
   canvas.onpointercancel = () => { landed = undefined; };
   canvas.onmousedown = event => {
@@ -561,11 +564,14 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     const examine = started?.inspect || event.shiftKey;
     if (!examine) {
       const actor = hit(event);
+      // A coat and a walkable tile can occupy the same square. A drag
+      // off a coat must not turn its release into a floor command.
+      if (controls.direct() && (!start || start.field !== field || start.who !== actor?.id)) return;
       if (actor) return open(actor.id);
     }
     if (!inBounds(to)) return;
     if (!examine && controls.direct()) {
-      if (!start || start.field !== field || progress !== 1 || tileIndex(start.to) !== tileIndex(to)) return;
+      if (!start?.still || progress !== 1 || tileIndex(start.to) !== tileIndex(to)) return;
       const trip = routeTo(field, player, to);
       if (trip?.dir) return controls.go(to);
       if (trip?.reason) bump(trip.reason);
@@ -586,6 +592,10 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
   };
   return {
     compose,
+    grip(e: PointerEvent) {
+      return e.target === canvas && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey &&
+        progress === 1 && controls.direct() && !!hit(e)?.isPlayer;
+    },
     attend(id?: CrewId) {
       if (attention === id) return;
       attention = id;

@@ -21,7 +21,7 @@ interface Reading {
 // One timeout, one current public MOVE option. There is never a queue of
 // steps to drain or a timer to catch up with after a slow frame.
 export function createStride(read: () => Reading, send: (option: ActionOption) => readonly Entry[],
-  review: (turn: number) => void) {
+  review: (turn: number) => void, grip: (e: PointerEvent) => boolean) {
   const enabled = document.querySelector<HTMLInputElement>('#walking')!;
   const pauseDoors = document.querySelector<HTMLInputElement>('#pause-doors')!;
   const button = document.querySelector<HTMLButtonElement>('#walk')!;
@@ -29,7 +29,8 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
   const map = document.getElementById('overview')!;
   const fieldScreen = document.getElementById('field-watch')!;
   const mapControl = () => fieldScreen.hidden ? map : document.getElementById('field-menu')!;
-  const stick = document.getElementById('field-stick')!;
+  const stick = document.querySelector<HTMLButtonElement>('#field-stick')!;
+  const compass = document.getElementById('field-compass')!;
   const deck = document.getElementById('deck')!;
   const grid = document.getElementById('grid')!;
   const main = document.querySelector('main')!;
@@ -44,6 +45,7 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
     const { view, route, following } = read();
     const active = run && !starting;
     if (!active && stick.dataset.steer) delete stick.dataset.steer;
+    if (!active) compass.hidden = true;
     const visible = following && enabled.checked && !view.ended;
     const next = route?.next;
     const warning = next && !next.unlock && threshold(view, next.dir, pauseDoors.checked);
@@ -163,7 +165,8 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
 
   // Never scroll a held button away from a finger. Outside the chart's
   // viewport, a press remains the ordinary single step on release.
-  const input = bindWalking(() => ready() && mapVisible(), () => run, start, () => stop('Stopped'), () => stop());
+  const input = bindWalking(() => ready() && mapVisible(), () => run, start, () => stop('Stopped'), () => stop(),
+    { stick, compass, grip });
   function reset() {
     input.cancelPress();
     stop();

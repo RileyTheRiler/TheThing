@@ -144,7 +144,8 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
     people.crew();
   }
   stick.onclick = () => sheet.show({ kind: 'movement', title: 'Drag to steer',
-    message: 'Hold the centre and slide toward an arrow to walk. Slide around the pad to turn. Lift to stop.',
+    message: (byId('deck').hidden ? 'Drag the centre of the pad' : 'Drag your orange coat or the centre of the pad') +
+      ' to walk. Slide around to turn. Lift to stop.',
     tip: 'Tap an arrow for a single step, or tap lit floor to walk there. A new sighting or alert stops the walk.',
     choices: [link('map', 'Back to map', sheet.close, undefined, 'primary'), link('go', 'Choose a room', routes.travel)],
   });

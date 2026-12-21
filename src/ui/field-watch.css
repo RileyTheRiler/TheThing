@@ -125,6 +125,24 @@ body.in-field main { display: none !important }
   margin: 0;
   touch-action: manipulation;
 }
+#field-watch:has(#field-stick:not([hidden])) #deck { touch-action: pinch-zoom }
+#field-compass {
+  position: absolute;
+  z-index: 3;
+  width: 96px;
+  height: 96px;
+  translate: -50% -50%;
+  pointer-events: none;
+  color: var(--ink);
+  filter: drop-shadow(0 1px 3px #01070f);
+}
+#field-compass svg { display: block; width: 100%; height: 100% }
+#field-compass[data-heading=E] { rotate: 90deg }
+#field-compass[data-heading=S] { rotate: 180deg }
+#field-compass[data-heading=W] { rotate: 270deg }
+#field-compass circle { stroke: currentColor; fill: none; stroke-dasharray: 2 5; opacity: .8 }
+#field-watch:has(#field-compass:not([hidden])) #deck { cursor: grabbing !important }
+#field-compass path { fill: none; stroke: currentColor; stroke-width: 5 }
 #field-stage #grid {
   width: min(96cqw, calc(100cqh - 22px));
   min-width: 0;

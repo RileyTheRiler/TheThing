@@ -43,7 +43,7 @@ export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => v
       choices: [
         !silent && link('start', level ? 'Play with sound · ' + level + '%' : 'Play with sound', enter, 'Music and station cues', 'primary'),
         link('quiet', silent ? 'Play' : 'Play quietly', begin, undefined, silent ? 'primary' : undefined),
-      ], tip: 'Drag the circle or hold an arrow to walk. The station waits while you read.' });
+      ], tip: 'Drag the pad or hold an arrow to walk. The station waits while you read.' });
   }
 
   // A phone can interrupt or reject the device after the menu was
@@ -99,7 +99,8 @@ export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => v
       choices: [
         link('walk', 'Movement', () => show({ kind: 'guide', tag: 'Field guide', title: 'Getting around', back: basics,
           message: read().walking
-            ? 'Drag the centre of the pad, hold an arrow, or tap lit floor. Choose Go to for longer walks. Sightings and alerts interrupt the walk. Tap anywhere to stop.'
+            ? (byId('deck').hidden ? 'Drag the pad or hold an arrow.' : 'Drag your coat, steer with the pad or tap lit floor.') +
+              ' Choose Go to for longer walks. Sightings and alerts interrupt the walk. Tap anywhere to stop.'
             : 'Tap an arrow to take a step. Turn on Continuous walk in Station to walk to a destination.',
           tip: 'An unlocked door can swing shut behind you. You can choose to stop at every closed door in Station.',
           choices: [link('station', 'Station', station)] })),
