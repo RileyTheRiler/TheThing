@@ -60,10 +60,10 @@ export function createMixer(current: () => PlayerView) {
     if (ctx.state === 'closed') return lost();
     sync();
     score?.update(music.checked && live(), volume.valueAsNumber / 100);
-    message(wanted() && !live() ? 'Audio paused. Switch a channel off and on to retry.' : '');
+    message(wanted() && !live() ? 'Audio paused. Tap or press a key to resume.' : '');
   }
 
-  function reconcile() {
+  function reconcile(returning = false) {
     const device = ctx;
     if (!device) return;
     clearTimeout(timer);
@@ -72,7 +72,13 @@ export function createMixer(current: () => PlayerView) {
     if (wanted()) {
       // The page may have returned from a phone call or the back/forward
       // cache. A rejected request on an old device must not mute a retry.
-      void device.resume().catch(() => { if (ctx === device && wanted()) lost(); });
+      void device.resume().catch(error => {
+        if (ctx !== device || !wanted()) return;
+        // A foreground transition alone may not carry user activation.
+        // Leave the existing opt-in intact until the next real gesture.
+        if (returning && error?.name === 'NotAllowedError') return mix();
+        lost();
+      });
     } else {
       // Allow the wind and room fades to finish on the audio clock before
       // freezing it. This also keeps short mute/unmute cycles click-free.
@@ -83,6 +89,19 @@ export function createMixer(current: () => PlayerView) {
       }, 560);
     }
   }
+
+  // A phone can interrupt an already opted-in device while the page
+  // stays visible. Resume only that device, never create one here.
+  function wake(event: PointerEvent | KeyboardEvent) {
+    if (!event.isTrusted || !ctx || !wanted() || ctx.state === 'running' || ctx.state === 'closed') return;
+    if ('key' in event ? event.repeat || event.metaKey || event.altKey || event.ctrlKey :
+        event.button !== 0 || !event.isPrimary) return;
+    if (event.target instanceof Element && event.target.closest(
+      '#field-sheet[data-page=sound] #sheet-options, label')) return;
+    reconcile();
+  }
+  window.addEventListener('pointerup', wake, true);
+  window.addEventListener('keydown', wake, true);
 
   sound.onchange = music.onchange = event => {
     try {
@@ -105,9 +124,9 @@ export function createMixer(current: () => PlayerView) {
     document.getElementById('gain-readout')!.textContent = volume.value + '%';
     reconcile();
   };
-  document.addEventListener('visibilitychange', reconcile);
+  document.addEventListener('visibilitychange', () => reconcile(true));
   window.addEventListener('pagehide', () => { leaving = true; reconcile(); });
-  window.addEventListener('pageshow', () => { leaving = false; reconcile(); });
+  window.addEventListener('pageshow', () => { leaving = false; reconcile(true); });
 
   const relay = () => foley?.relay();
   document.getElementById('display')!.addEventListener('click', relay);
