@@ -69,6 +69,10 @@ export function chapter(data: FieldReading) {
 }
 
 export const contact = (view: PlayerView, id?: string | null) => view.crew.find(m => m.id === id);
+export function seenCrew(view: PlayerView) {
+  return view.crew.filter(m => !m.isPlayer && m.inSight && m.alive && m.pos);
+}
+
 export function persons({ available, view }: FieldReading) {
   return view.crew.filter(m => !m.isPlayer && m.inSight && m.inReach &&
     available.some(o => 'targetId' in o.action && o.action.targetId === m.id));

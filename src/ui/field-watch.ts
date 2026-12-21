@@ -6,7 +6,7 @@ import { conversations } from './conversations';
 import { handled, instrument } from './equipment';
 import { dispatches } from './dispatches';
 import { excursions } from './excursions';
-import { type FieldControls, type FieldDesk, contact, persons } from './field-data';
+import { type FieldControls, type FieldDesk, contact, persons, seenCrew } from './field-data';
 import { caption, heard, type Caption, type Pace } from './field-line';
 import { bindHeater } from './heater';
 import { guardCommandPress } from './keys';
@@ -85,6 +85,7 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
     const threat = visibleThreat(view);
     const danger = !view.ended && !!threat;
     const near = persons(data);
+    const seen = seenCrew(view);
     root.classList.toggle('danger', danger);
     root.classList.toggle('closed', view.ended);
     label(zone, sectorName(player.pos));
@@ -101,7 +102,8 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
     back.hidden = !inspecting;
     stick.hidden = !data.walking || inspecting || view.ended;
     label(act, view.ended ? 'Watch report' : danger ? 'Face danger' : view.bloodTest.targetId ? 'Check wire'
-      : near.length === 1 ? 'Talk to ' + near[0]!.name : near.length ? 'Talk' : 'Find crew');
+      : near.length === 1 ? 'Talk to ' + near[0]!.name : near.length ? 'Talk'
+        : seen.length === 1 ? 'See ' + seen[0]!.name : seen.length ? 'In sight · ' + seen.length : 'Find crew');
     const use = data.walk?.next?.unlock ? undefined : instrument(view);
     label(look, view.ended ? 'Timeline' : use || 'Look around');
     const locked = data.walking && data.walk?.next?.unlock;
@@ -111,6 +113,8 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
       : locked ? 'travel' : lookFirst ? 'equipment'
         : near.length ? 'contact' : data.walking && data.walk?.next ? 'walk' : 'travel';
     const signal = caption(data, pace, last);
+    const warning = signal.kind === 'fight' || signal.entry?.category === 'Alerts' && signal.entry.type !== 'REPAIR';
+    line.classList.toggle('urgent', warning);
     face.hidden = !signal.face;
     if (signal.face) portrait(face, signal.face);
     write(byId('field-source'), signal.source);
@@ -140,7 +144,11 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
     if (view.bloodTest.targetId) return people.wire();
     const near = persons(data);
     if (near.length === 1) return people.talk(near[0]!.id);
-    if (!near.length) return people.find();
+    if (!near.length) {
+      const seen = seenCrew(view);
+      if (!seen.length) return people.find();
+      if (seen.length === 1) return people.talk(seen[0]!.id);
+    }
     people.crew();
   }
   stick.onclick = () => sheet.show({ kind: 'movement', title: 'Drag to steer',
@@ -191,6 +199,14 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
     const pause = heating && notice(before, view, data.environment, data.recent.filter(e => e.type !== 'BLOOD_TEST_HEAT'));
     if (!heating || pause || visibleThreat(view)) stopHeat();
     last = heard(data, before, action, cue);
+    const threat = visibleThreat(view);
+    const distant = action.type === 'MOVE' && threat && before.player.hp === view.player.hp &&
+      !seenCrew(view).some(m => m.exposed && !m.restrained && m.inReach);
+    // Keep an out-of-reach sighting on the map. The walk still stops,
+    // the alarm still sounds, and Face danger opens the full encounter.
+    if (cue === 'danger' && distant && last?.entry && last.entry.category !== 'Alerts') {
+      last = { ...last, source: threat.name + ' exposed' };
+    }
     const goal = data.walk?.goal;
     const meeting = goal && meetings.get(goal);
     if (goal && meeting) {
@@ -223,6 +239,7 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
     paint();
     if (view.ended) return book.finish();
     if (cue === 'danger' && (visibleThreat(view) || before.player.hp > view.player.hp || sample?.verdict === 'THING')) {
+      if (distant) return;
       // The first encounter takes the foreground. Moving away from the
       // same threat keeps the controls available. Each hit still interrupts
       // walking and reports in the caption, including damage and misses.

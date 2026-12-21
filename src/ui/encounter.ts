@@ -1,7 +1,11 @@
+import { stepBlocker } from '../sim/environment';
+import { stepCoord, tileIndex } from '../sim/map';
 import type { CrewDossier } from '../sim/perception';
 import type { CrewId } from '../sim/types';
 import { portrait } from './cast';
-import { type FieldDesk, type FieldReading, contact } from './field-data';
+import { arrows, bearings } from './field';
+import { threshold } from './notice';
+import { type FieldDesk, type FieldReading, contact, seenCrew } from './field-data';
 import { link } from './sheet';
 import type { Entry } from './watch';
 
@@ -88,6 +92,22 @@ function fighters(data: FieldReading, live: boolean, target?: CrewDossier) {
   return meter;
 }
 
+// A route step or the adjacent tile just vacated is a concrete alternative
+// to striking. Never suggest the destination is safe or continue a walk.
+function singleStep(desk: FieldDesk, { view, walk, available }: FieldReading) {
+  const routed = walk && !walk.arrived;
+  const previous = !routed && desk.sighting(view.turn - 1)?.pos;
+  const next = available.find(({ action }) => action.type === 'MOVE' &&
+    (routed ? action.dir === walk.next?.dir :
+      previous && tileIndex(stepCoord(view.player.pos, action.dir)) === tileIndex(previous)));
+  if (!next || next.action.type !== 'MOVE') return;
+  const dir = next.action.dir;
+  if (stepBlocker(view.doors, view.player.pos, dir)) return;
+  const sill = threshold(view, dir, true);
+  const target = routed ? (walk.duct ? 'To vent' : 'To ' + walk.name) : 'Back one step';
+  return desk.order('step', 'Step ' + bearings[dir] + ' ' + arrows[dir], next, sill || target);
+}
+
 export function encounter(desk: FieldDesk, talk: (id: CrewId) => void, id?: CrewId, live = false) {
   const { read, show, close, leave, order } = desk;
   const data = read();
@@ -101,12 +121,16 @@ export function encounter(desk: FieldDesk, talk: (id: CrewId) => void, id?: Crew
   const scuffle = recent.filter(e => e.type === 'ATTACK' || e.type === 'ASSIMILATION');
   const ambush = scuffle.some(e => e.type === 'ASSIMILATION' && (!target || target.id === e.subjectId));
   const words = [test?.message, ...scuffle.map(reportText)].filter(Boolean);
+  const step = singleStep(desk, data);
+  const alone = hit && target && !seenCrew(view).some(m => m.id !== target.id && m.inReach);
   show({
     kind: 'fight', title: positive ? 'Positive test' : ambush ? 'Ambush' : target ? target.name + ' exposed' : 'Combat',
-    tag: 'Danger', alert: true, extra: fighters(data, live, target),
-    message: words.join('\n') || (hit ? 'Close enough to strike.' : 'Check the room before moving closer.'),
+    tag: alone ? 'Danger · No one else in reach' : 'Danger', alert: true, extra: fighters(data, live, target),
+    message: words.join('\n') || (hit ? 'Close enough to strike.' : 'Out of reach. Look before moving closer.'),
+    tip: step ? 'One step takes time. You can still be hit.' : undefined,
     choices: [
       target && order('fight', 'Attack ' + target.name, hit, 'They can hit back', 'risk'),
+      step,
       link('move', 'Move away', close, 'Choose on map'),
       target?.inReach && link('speak', 'Talk', () => talk(target.id)),
       ...nearby.filter(m => m !== target).map(m => link('face-' + m.id, 'Face ' + m.name,

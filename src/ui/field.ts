@@ -10,7 +10,7 @@ import { pad, position, type Entry } from './watch';
 import type { Field } from './traces';
 
 export const arrows: Record<Direction, string> = { N: '↑', S: '↓', W: '←', E: '→' };
-const bearings: Record<Direction, string> = { N: 'north', S: 'south', E: 'east', W: 'west' };
+export const bearings: Record<Direction, string> = { N: 'north', S: 'south', E: 'east', W: 'west' };
 export const obstacles = {
   WALL: 'Wall', FURNITURE: 'Furniture', LOCKED: 'Locked door', OUT_OF_BOUNDS: 'Exterior wall',
 };

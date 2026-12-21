@@ -1,7 +1,7 @@
 import type { PlayerAction } from '../sim/environment';
 import type { PlayerView } from '../sim/perception';
 import type { CrewId, RoomId } from '../sim/types';
-import { chapter, contact, introText, persons, type FieldReading } from './field-data';
+import { chapter, contact, introText, persons, seenCrew, type FieldReading } from './field-data';
 import { visibleThreat, type Accent } from './pursuit';
 import { contactChange, sectorName, type Entry } from './watch';
 import { reportText, urgentReport } from './encounter';
@@ -83,10 +83,17 @@ export function heard(data: FieldReading, before: PlayerView, action: PlayerActi
   };
   if (view.player.hp !== before.player.hp) return { source: 'Health', kind: 'station',
     text: 'HP ' + before.player.hp + ' → ' + view.player.hp + '. Check your condition.' };
-  if (fresh) return {
-    source: fresh.name, face: fresh.id, kind: 'talk',
-    text: fresh.inReach ? 'Close enough to talk.' : 'In sight. Move closer to talk.',
-  };
+  if (fresh) {
+    if (fresh.exposed) return {
+      source: 'Danger', face: fresh.id, kind: 'fight',
+      text: fresh.name + (fresh.inReach ? ' exposed and in reach.' : ' exposed. Out of reach.'),
+    };
+    const close = fresh.inReach && seenCrew(view).length === 1;
+    return {
+      source: fresh.name, face: fresh.id, kind: 'talk',
+      text: close ? 'In reach. No one else in sight.' : fresh.inReach ? 'Close enough to talk.' : 'In sight. Move closer to talk.',
+    };
+  }
   if (action.type !== 'MOVE') {
     const report = list.find(e => e.event) ?? list[0];
     if (report) return event(data, report, cue);

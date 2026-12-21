@@ -200,6 +200,12 @@ body.in-field main { display: none !important }
   border: 1px solid var(--key);
   border-left: 3px solid var(--ink);
 }
+#field-board #field-line.urgent {
+  --ink: #ffc480;
+  background: linear-gradient(105deg, #442018, #150f11);
+  border-left-color: var(--flash);
+  border-block-color: #945942;
+}
 #field-face { flex: 0 0 clamp(56px, 15vw, 84px); aspect-ratio: 1; border: 1px solid var(--key) }
 #field-copy { min-width: 0; flex: 1 }
 #field-source {
@@ -597,6 +603,13 @@ body.in-field main { display: none !important }
   & [data-pick=fight] { background: #e56444; border-color: #ffa78d; color: #120a09 }
   & [data-pick=fight] small { color: inherit }
 }
+#field-sheet[data-page=fight] #sheet-options:has([data-pick=step]) {
+  & button:nth-child(n) { grid-column: auto }
+  & button:last-child:nth-child(odd) { grid-column: 1 / -1 }
+  & [data-pick=step] { background: #193438; color: #e2fffc; border-color: #81b9bd }
+  & [data-pick=step] small { color: #bdeddf }
+}
+#field-sheet[data-page=fight] #sheet-tip { order: 4 }
 #field-sheet .fighters { display: flex; gap: 10px }
 #field-sheet .fighters > div {
   --strip: var(--flash);

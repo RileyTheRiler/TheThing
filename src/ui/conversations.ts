@@ -1,7 +1,7 @@
 import type { CrewId } from '../sim/types';
 import { locationRecord } from './dossier';
 import { checkStory, said } from './account';
-import { type FieldDesk, chapter, contact, persons } from './field-data';
+import { type FieldDesk, chapter, contact, persons, seenCrew } from './field-data';
 import { byId, link } from './sheet';
 import { pad } from './watch';
 import { pocketFile } from './pocket-file';
@@ -23,10 +23,11 @@ export function conversations(desk: FieldDesk) {
   function crew(all = false) {
     const data = read();
     const nearby = persons(data);
-    const list = all ? data.view.crew.filter(m => !m.isPlayer) : nearby;
+    const distant = !all && !nearby.length;
+    const list = all ? data.view.crew.filter(m => !m.isPlayer) : distant ? seenCrew(data.view) : nearby;
     show({
-      kind: 'people', title: all ? 'Crew files' : 'Who’s here?',
-      sub: all ? 'Choose a file' : 'Choose someone to talk to',
+      kind: 'people', title: all ? 'Crew files' : distant ? 'In sight' : 'Who’s here?',
+      sub: all ? 'Choose a file' : distant ? 'Check a position before moving closer.' : 'Choose someone to talk to',
       choices: list.map(m => {
         const label = !m.alive ? 'Dead' : m.exposed ? 'Exposed' : m.restrained ? 'Restrained'
           : m.inReach ? 'In reach' : m.inSight ? 'In sight' : m.role;
@@ -135,13 +136,15 @@ export function conversations(desk: FieldDesk) {
   }
 
   function test(id: CrewId) {
-    const { available } = read();
+    const { available, view } = read();
     const draw = available.find(o => o.action.type === 'BLOOD_TEST_START' && o.action.targetId === id);
     if (!draw) return;
     show({ kind: 'draw', tag: 'Hot wire test', title: draw.label, face: id,
       message: 'Draw a sample, then heat the copper wire. Stay nearby until the wire is ready.',
       choices: [order('draw', 'Draw sample', draw, undefined, 'primary'), file(id, () => test(id))],
-      tip: 'Each step advances the watch.', back: () => talk(id, false, true) });
+      tip: seenCrew(view).every(m => m.id === id)
+        ? 'No one else in sight. A positive test can put you in a fight.'
+        : 'Each step advances the watch.', back: () => talk(id, false, true) });
   }
 
   function wire(result?: SampleChange, report?: string) {
