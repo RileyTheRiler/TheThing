@@ -49,9 +49,8 @@ export function positionCast(crew: Actor[], before: Actor[], t: number, continuo
   });
 }
 
-export function paintCoat(ctx: CanvasRenderingContext2D, sprite: Sprite, sprites: HTMLCanvasElement,
-  poses: HTMLImageElement[], heading: number, t: number, selected: boolean, ink: string, continuous: boolean) {
-  const { actor: a, x, y, step } = sprite;
+export function paintFooting(ctx: CanvasRenderingContext2D, sprite: Sprite, selected: boolean, ink: string) {
+  const { actor: a, x, y } = sprite;
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
   ctx.scale(sprite.size, sprite.size);
@@ -71,6 +70,15 @@ export function paintCoat(ctx: CanvasRenderingContext2D, sprite: Sprite, sprites
     }
   }
 
+  ctx.restore();
+}
+
+export function paintCoat(ctx: CanvasRenderingContext2D, sprite: Sprite, sprites: HTMLCanvasElement,
+  poses: HTMLImageElement[], heading: number, t: number, continuous: boolean) {
+  const { actor: a, x, y, step } = sprite;
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  ctx.scale(sprite.size, sprite.size);
   const n = coats[a.id], size = sprites.width/4;
   const vertical = Math.abs(heading) === Math.PI/2;
   const walking = step && t < 1;

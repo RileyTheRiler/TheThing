@@ -94,9 +94,9 @@ body.in-field main { display: none !important }
   background: #030b11;
   overflow: hidden;
 }
-#field-stage > :is(.map, #field-air) { translate: var(--lift, none) }
+#field-stage > :is(.map, #field-cast, #field-air) { translate: var(--lift, none) }
 @media (prefers-reduced-motion: no-preference) {
-  body:not(.plain) #field-watch:has(+ #field-sheet[open]) #field-stage > :is(.map, #field-air) {
+  body:not(.plain) #field-watch:has(+ #field-sheet[open]) #field-stage > :is(.map, #field-cast, #field-air) {
     transition: translate .18s ease-out;
   }
 }
@@ -704,7 +704,41 @@ body.in-field main { display: none !important }
   body:not(.plain) .fighters [data-side=contact] { --entrance: 12px }
 }
 
-/* Only the small, clipped light layer moves on an idle map. */
+/* A slight transfer of weight over planted boots. Vary only the
+   timing of the paint order, independently of any crew data. */
+#field-stage > #field-cast {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+  &:empty { display: none }
+  & canvas {
+    position: absolute;
+    padding: 0;
+    border: 0;
+    max-width: none;
+    object-fit: cover;
+    object-position: center;
+    image-rendering: pixelated;
+  }
+}
+body.contrast #field-cast { filter: brightness(1.17) }
+@keyframes settle-coat {
+  0%, 35%, 55%, 100% { object-position: 50% 50% }
+  18%, 23% { object-position: 0% 50% }
+  77%, 82% { object-position: 100% 50% }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.plain) #field-cast canvas {
+    animation: settle-coat 6.4s steps(2, end) infinite;
+    &:nth-child(even) { animation-duration: 7.3s; animation-delay: -3.4s }
+    &:nth-child(3n) { animation-delay: -1.6s }
+    &:nth-child(4n) { animation-duration: 5.9s }
+  }
+}
+
+/* Only small layers move while the map is idle. */
 #field-stage > #field-air {
   display: block;
   position: absolute;

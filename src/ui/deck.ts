@@ -13,7 +13,8 @@ import { nameplates, paintNames, touchCenter, type Plate } from './nameplates';
 import { routeTo, arrows } from './field';
 import type { Bearing } from './navigation';
 import { position, type Entry, type Injury } from './watch';
-import { paintCoat, positionCast, type Actor, type Sprite } from './cast';
+import { createRestingCast } from './resting-cast';
+import { paintCoat, paintFooting, positionCast, type Actor, type Sprite } from './cast';
 
 const clamp = (v: number, max: number) => Math.max(0, Math.min(v, max));
 
@@ -117,6 +118,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
   let mouse: Coord | undefined;
   let parked: Coord | undefined;
   const light = createWatchLight();
+  const resting = createRestingCast(repaint);
   const fieldScreen = document.getElementById('field-watch')!;
   let attention: CrewId | undefined;
   let frame = 0, progress = 1;
@@ -164,6 +166,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
   }
   function stop(keepMouse = false) {
     light.clear();
+    resting.clear();
     cancelAnimationFrame(frame);
     frame = 0;
     progress = settling = 1;
@@ -248,7 +251,11 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       visit(i-4*sprites.width); visit(i+4*sprites.width);
     }
     sprite.putImageData(pixels,0,0);
-    new ResizeObserver(resize).observe(canvas);
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    // Rejoin the coats and floor on return to the terminal, even if
+    // both screens happen to give the map exactly the same dimensions.
+    observer.observe(fieldScreen);
     reveal(() => {
       display(controls.display.overhead);
       toggle.onclick = () => {
@@ -384,6 +391,9 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       paintSignals(ctx, signals, hits, [...plates, ...markers], camera, scale, fade*(t-.55)/.45, age);
     }
     paintNames(ctx, plates, ink, hover);
+    const settled = here && settling === 1 && !signals.length && !document.hidden && !stillFrames();
+    const rest = settled ? resting.place(hits, camera, sprites, poses) : undefined;
+    if (!rest) resting.clear();
     for (const sprite of hits) {
       const id = sprite.actor.id;
       let direction = (t < .12 ? previousHeading.get(id) : undefined) ?? facing.get(id) ?? 0;
@@ -393,7 +403,8 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
         const quarter = Math.round(look / (Math.PI/2));
         direction = (quarter === 3 ? -1 : quarter) * Math.PI/2;
       }
-      paintCoat(ctx, sprite, sprites, poses, direction, t, id === target, ink, striding);
+      paintFooting(ctx, sprite, id === target, ink);
+      if (!rest?.(sprite, direction)) paintCoat(ctx, sprite, sprites, poses, direction, t, striding);
       if (hover === id) {
         ctx.strokeStyle = '#ecffff';
         ctx.lineWidth = Math.max(scale, 2);
