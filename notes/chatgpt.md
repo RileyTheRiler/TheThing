@@ -55,6 +55,12 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 - Keep steering and heating under the player’s hand. Recheck each command, stop on a new report and leave Apply to a fresh press. Cue the first visible encounter once. Health strips use consecutive public readings. A file or replay never sounds a fresh hit.
 - Check Easy Classic 1158 from Garry’s account to the Lab, Easy Classic 1719 at the radio and Normal Classic 2167 at the Generator. Frame the actual coats above or beside a sheet at the station edges. Test mute, reduced motion and CRT fallback.
 
+## Open stride (M17)
+- Drag the orange coat to steer. Choose a room in `Walk to…` to set out. The room name opens the plan for free. `Walk past them` skips only changes of talking distance for that visible group until the next stop. Check Easy Classic 1158 from T35 to T39 and interrupt after one step.
+- Keep Observe and Ask in place. A witnessed check-in names two speakers. A claimed companion is testimony. `Look back` uses recorded sightings at the time described. Omit the sketch when the tape lacks that reading.
+- Keep hunches private to this watch. Compare each decision with the sealed report only after the watch ends. In a fight, show the reported strikes and total HP changes separately. Check Classic 22 and 209 after Wait and Attack.
+- Animate only visible coats over planted boots. Quiet steps, check-ins and imminent cold have distinct musical cues. After a phone interruption a real input can resume a device the player already enabled.
+
 ## Verification Before Handoff
 - Run `npm run typecheck`, `npm run build`, `npm test` and `npm run test:e2e`. Check portrait, landscape, split, CRT and reduced motion with temporary probes outside the checkout.
 - Run `node scripts/check-zero-spend.mjs` and `node scripts/check-pr-guardrails.mjs --branch <feature> --base origin/main`.
