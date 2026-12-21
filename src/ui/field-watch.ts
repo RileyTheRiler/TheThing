@@ -9,6 +9,7 @@ import { excursions } from './excursions';
 import { type FieldControls, type FieldDesk, contact, persons } from './field-data';
 import { caption, heard, type Caption, type Pace } from './field-line';
 import { bindHeater } from './heater';
+import { guardCommandPress } from './keys';
 import { notice } from './notice';
 import type { Goal } from './navigation';
 import { fieldMenu } from './field-menu';
@@ -147,6 +148,11 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
     tip: 'Tap an arrow for a single step, or tap lit floor to walk there. A new sighting or alert stops the walk.',
     choices: [link('map', 'Back to map', sheet.close, undefined, 'primary'), link('go', 'Choose a room', routes.travel)],
   });
+  // A held control can become a different command if a key advances
+  // the watch. Never let a release open a new target or restart a game.
+  for (const key of [act, look, go, line, zone, alert, back]) {
+    guardCommandPress(key, () => read().view);
+  }
   act.onclick = nearby;
   look.onclick = () => {
     const { view, walk } = read();

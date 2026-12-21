@@ -46,6 +46,11 @@ export function createManual(current: () => Reference, inset: (svg: SVGSVGElemen
   const now = guide.querySelector<HTMLElement>('#manual-now')!;
   const chart = guide.querySelector<SVGSVGElement>('#manual-position svg')!;
   const pages = [...paper.querySelectorAll('article')];
+  // The same manual opens from both views. Keep the terminal's keycaps
+  // intact and show the instructions for the controls the player has.
+  const variants = [...paper.querySelectorAll<HTMLElement>('[data-field-help]')].map(node => ({
+    node, terminal: [...node.childNodes], field: document.createTextNode(node.dataset.fieldHelp!),
+  }));
   const back = guide.querySelector<HTMLButtonElement>('#back')!;
   const next = guide.querySelector<HTMLButtonElement>('#next')!;
   const count = guide.querySelector('#page')!;
@@ -92,6 +97,8 @@ export function createManual(current: () => Reference, inset: (svg: SVGSVGElemen
   }
 
   document.getElementById('help')!.onclick = () => {
+    const simple = document.body.classList.contains('in-field');
+    for (const { node, terminal, field } of variants) node.replaceChildren(...(simple ? [field] : terminal));
     show(0);
     inset(chart);
     guide.showModal();

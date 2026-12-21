@@ -228,12 +228,12 @@
 </main>
 <div id="field-watch" role="main" aria-label="Field view" hidden>
   <div id="field-hud">
-    <button id="field-zone" aria-haspopup="dialog">
+    <button id="field-zone" aria-keyshortcuts="G" aria-haspopup="dialog">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16m6-14v16"/></svg>
       <span></span>
     </button>
     <div id="field-life"><span></span><b></b></div>
-    <button id="field-menu" aria-haspopup="dialog" aria-label="Menu">
+    <button id="field-menu" aria-keyshortcuts="M Escape" aria-haspopup="dialog" aria-label="Menu">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
     </button>
   </div>
@@ -676,31 +676,31 @@
       <p>Find and eliminate the Things before time runs out or the station freezes. You wear orange. On the CRT, you’re <b>@</b>.</p>
       <p class="manual-rule">Moves and actions cost a turn. Reading and planning are free.</p>
       <dl>
-        <dt>Move</dt><dd>Use arrows or compass buttons. Hover to preview a path. Click for one step.</dd>
-        <dt><kbd>Y</kbd> Walk</dt><dd>In Station or Plan, turn on Continuous walk. Hold a direction or choose Walk in Plan or Tile Detail. Keep the map in view for held buttons. Each step spends one turn. Stop with any key or tap. Select a timestamped stop to review the turn and open files for new contacts. Use Walk again to resume. Enable Pause before closed doors to check each threshold. A single visible contact beyond an open door also prompts a pause. A lock needs a separate order.</dd>
-        <dt>Doors</dt><dd>Walk through an unlocked door or open it to look ahead. Walls and furniture (<b>#</b>) block you.</dd>
-        <dt>People</dt><dd>Tap a parka or name for its file. Arrows at the edge mark crew in sight beyond the frame. Your target is highlighted. <b>Ch</b> = Childs, <b>Co</b> = Copper, <b>!</b> = exposed Thing.</dd>
-        <dt><kbd>D</kbd> Detail</dt><dd>Tap visible floor overhead or Shift-click. Inspect with arrows. Select ↩ You to check directions and blockers. In Traces, compare your prints with unknown tracks.</dd>
+        <dt>Move</dt><dd data-field-help="Tap an arrow to step. With Continuous walk on, drag the circle, hold a direction or tap lit floor to walk.">Use arrows or compass buttons. Hover to preview a path. Click for one step.</dd>
+        <dt><kbd>Y</kbd> Walk</dt><dd data-field-help="Choose Go to, pick a room and choose Walk there. A sighting or alert can stop you. Stop with any key or tap. Choose Walk to continue. Settings and Plan can switch Continuous walk off or pause at closed doors.">In Station or Plan, turn on Continuous walk. Hold a direction or choose Walk in Plan or Tile Detail. Keep the map in view for held buttons. Each step spends one turn. Stop with any key or tap. Select a timestamped stop to review the turn and open files for new contacts. Use Walk again to resume. Enable Pause before closed doors to check each threshold. A single visible contact beyond an open door also prompts a pause. A lock needs a separate order.</dd>
+        <dt>Doors</dt><dd data-field-help="Walk through unlocked doors. Tap your coat to see nearby doors and locks. Unlocking takes a separate action.">Walk through an unlocked door or open it to look ahead. Walls and furniture (<b>#</b>) block you.</dd>
+        <dt>People</dt><dd data-field-help="Tap a person to talk, see their last sighting or open their file. Edge arrows point to visible crew outside the frame. On the CRT, Ch is Childs, Co is Copper and ! marks an exposed Thing.">Tap a parka or name for its file. Arrows at the edge mark crew in sight beyond the frame. Your target is highlighted. <b>Ch</b> = Childs, <b>Co</b> = Copper, <b>!</b> = exposed Thing.</dd>
+        <dt><kbd>D</kbd> Detail</dt><dd data-field-help="Choose Inspect floor under Look around, or Shift-click a lit tile. Use the arrows to inspect without moving. Traces in the Casebook separates your prints from unknown tracks.">Tap visible floor overhead or Shift-click. Inspect with arrows. Select ↩ You to check directions and blockers. In Traces, compare your prints with unknown tracks.</dd>
         <dt><kbd>Z</kbd> Plan</dt><dd>Set route shows one step at a time. Allow a turn for locks. A dashed frame marks a past location. ↩ You returns to your position.</dd>
       </dl>
     </article>
     <article hidden data-chapter="Crew &amp; accounts" data-keys="oiclx">
       <h3>Move and observe</h3>
-      <p>Move closer until a name appears in the target menu.</p>
+      <p data-field-help="Choose Talk or tap a person. Choose a name if there’s more than one person nearby.">Move closer until a name appears in the target menu.</p>
       <dl>
-        <dt><kbd>O</kbd> Observe</dt><dd>Look for visible tells. Select a name to review what you’ve seen and when.</dd>
-        <dt><kbd>I</kbd> Question</dt><dd>Ask where they were. Select their claim below the map to compare it with your notes for that turn. Use the + count for all transmissions. Red means an alert.</dd>
+        <dt><kbd>O</kbd> Observe</dt><dd data-field-help="Look for a tell. Check Open file to see your earlier observations.">Look for visible tells. Select a name to review what you’ve seen and when.</dd>
+        <dt><kbd>I</kbd> Question</dt><dd data-field-help="Ask where they were. Choose Check this story to compare their statement to what you saw.">Ask where they were. Select their claim below the map to compare it with your notes for that turn. Use the + count for all transmissions. Red means an alert.</dd>
         <dt><kbd>J</kbd> Notebook</dt><dd>Under Alibis, compare a claim with sightings and traces from the same turn. A contradiction alone cannot confirm infection.</dd>
         <dt><kbd>T</kbd> Timeline</dt><dd>Filter by crew or source. Clear filters for your orders, even on quiet turns. Orders and sightings start when you begin or load a watch.</dd>
-        <dt><kbd>C</kbd> Accuse</dt><dd>Witnesses may restrain the suspect. A failed accusation risks mutiny. <kbd>L</kbd> releases a restrained target.</dd>
+        <dt><kbd>C</kbd> Accuse</dt><dd data-field-help="Choose More actions to accuse or untie someone. Witnesses may restrain the suspect. A failed accusation risks mutiny.">Witnesses may restrain the suspect. A failed accusation risks mutiny. <kbd>L</kbd> releases a restrained target.</dd>
       </dl>
-      <p class="manual-rule">Use Note to copy a receipt into your private notes. Save to keep them. They stay out of the exported report.</p>
+      <p class="manual-rule" data-field-help="Full file &amp; notes opens your private notes. Save to keep them. They stay out of the exported report.">Use Note to copy a receipt into your private notes. Save to keep them. They stay out of the exported report.</p>
     </article>
     <article hidden data-chapter="Vent travel" data-keys="v">
       <h3>Jump through a vent</h3>
       <p>Find a floor grate on the overhead map. A boxed <b>+</b> marks a vent on the CRT. A dashed box remains if someone stands on it.</p>
       <dl>
-        <dt>Find</dt><dd>From your starting square, step south once with <kbd>S</kbd>. The vent menu now lists connected exits.</dd>
+        <dt>Find</dt><dd data-field-help="Step south once from the starting square. Tap your coat and choose Vent exits to see where the grate leads.">From your starting square, step south once with <kbd>S</kbd>. The vent menu now lists connected exits.</dd>
         <dt>Compare</dt><dd>Choose a room in Plan. Select Via vent to trace the connections from a nearby grate. Walk ends at the grate. Set each exit and jump by hand. On foot brings back the walking chart.</dd>
         <dt>Choose</dt><dd>Open Plan with <kbd>Z</kbd>. Follow the blue links from your position. Set exit selects the destination without spending a turn.</dd>
         <dt><kbd>V</kbd> Jump</dt><dd>Check the selected exit before you jump. Read the receiver on arrival.</dd>
@@ -709,11 +709,11 @@
     </article>
     <article hidden data-chapter="Blood test" data-keys="bha">
       <h3>Run a blood test</h3>
-      <p>Check the name above the wire gauge. A drawn sample stays with its subject when you change targets.</p>
+      <p data-field-help="Choose Talk, then More actions and Test a sample. The sample stays with that person if you change targets.">Check the name above the wire gauge. A drawn sample stays with its subject when you change targets.</p>
       <dl>
-        <dt><kbd>B</kbd> Draw</dt><dd>Select someone nearby. Start test takes the sample.</dd>
-        <dt><kbd>H</kbd> Heat</dt><dd>Heat once per turn until the gauge reads READY. Other actions let the wire cool. Leaving range can cancel the test.</dd>
-        <dt><kbd>A</kbd> Apply</dt><dd>Apply the wire. Read the verdict and its turn in the receiver or the subject’s crew file.</dd>
+        <dt><kbd>B</kbd> Draw</dt><dd data-field-help="Choose Draw sample when you’re close enough. Watch the name above the wire.">Select someone nearby. Start test takes the sample.</dd>
+        <dt><kbd>H</kbd> Heat</dt><dd data-field-help="Tap Heat wire or hold and release. A new alert can interrupt heating. The wire cools during other actions. Leaving range can cancel the test.">Heat once per turn until the gauge reads READY. Other actions let the wire cool. Leaving range can cancel the test.</dd>
+        <dt><kbd>A</kbd> Apply</dt><dd data-field-help="Apply the wire when ready. Check the result here or in the crew file.">Apply the wire. Read the verdict and its turn in the receiver or the subject’s crew file.</dd>
       </dl>
       <p class="manual-rule">A positive result exposes a Thing. A negative result clears the subject only at the time of the test.</p>
     </article>
@@ -723,16 +723,16 @@
       <dl>
         <dt>Power</dt><dd>Check the tank at the Generator. Fetch a drum in Storage with <kbd>F</kbd>. Return to the Generator, refuel with <kbd>U</kbd> and repair with <kbd>R</kbd>.</dd>
         <dt>Radio</dt><dd>In the Radio Room, repair with <kbd>P</kbd> or call rescue with <kbd>K</kbd>. The call is final. Restrain all surviving Things before landing. Check the ETA during storms.</dd>
-        <dt><kbd>X</kbd> Attack</dt><dd>Check your HP and confirm the target. You can take damage on the turn you attack. If someone else is exposed, Select changes your target for free. Attacking a human raises paranoia.</dd>
+        <dt><kbd>X</kbd> Attack</dt><dd data-field-help="Check your health. Choose Face danger to see your options. Striking can get you hurt. Attacking a human raises paranoia.">Check your HP and confirm the target. You can take damage on the turn you attack. If someone else is exposed, Select changes your target for free. Attacking a human raises paranoia.</dd>
         <dt><kbd>.</kbd> Wait</dt><dd>Pass one turn. Check the log before your next move.</dd>
       </dl>
-      <p class="manual-rule">After a blocked step, use the ↩ turn stamp to recall the last transmission.</p>
+      <p class="manual-rule" data-field-help="Tap your coat for nearby controls. Tap the warning above the map for station readings.">After a blocked step, use the ↩ turn stamp to recall the last transmission.</p>
     </article>
     <article hidden data-chapter="Shortcuts">
       <h3>Keyboard shortcuts</h3>
-      <p>Switch game shortcuts on or off in Station. Press Tab on entry to skip to the turn controls. Select a button with Enter or Space.</p>
+      <p data-field-help="Turn game shortcuts on or off under Menu → Settings. Use Enter or Space to select a button, and the arrows to move between choices.">Switch game shortcuts on or off in Station. Press Tab on entry to skip to the turn controls. Select a button with Enter or Space.</p>
       <dl>
-        <dt>Arrows / N S E W</dt><dd>Move one square</dd>
+        <dt>Arrows / N S E W</dt><dd data-field-help="Tap to step or hold to walk when Continuous walk is on.">Move one square</dd>
         <dt>V</dt><dd>Jump to the selected vent</dd>
         <dt>O / I / X</dt><dd>Observe / Question / Attack</dd>
         <dt>C / L</dt><dd>Accuse / release</dd>
@@ -741,12 +741,12 @@
         <dt>P / K / .</dt><dd>Repair radio / call rescue / wait</dd>
         <dt>Z / D / Y</dt><dd>Station plan / tile detail / walk marked route (if enabled)</dd>
         <dt>J / T</dt><dd>Notebook / timeline</dd>
-        <dt>M</dt><dd>Station settings and saves</dd>
-        <dt>G</dt><dd>New game. Set ID in Advanced.</dd>
+        <dt>M</dt><dd data-field-help="Open the field menu for settings, saves and files.">Station settings and saves</dd>
+        <dt>G</dt><dd data-field-help="Go to a room. To start over, use Menu → Change watch.">New game. Set ID in Advanced.</dd>
         <dt>? / Esc</dt><dd>Manual / close. Sections 1–6.</dd>
       </dl>
-      <p class="manual-rule">Arrows scroll a focused log or change a menu. Esc returns to movement. Press once per turn.</p>
-      <p>Hard starts in Adaptive, Easy and Normal in Classic. Change modes at setup. Replay keeps your settings. Recover the last watch in Station until you reload or replace it.</p>
+      <p class="manual-rule" data-field-help="Esc closes a panel or goes back. On the map, Esc opens the menu. A key during a walk stops you.">Arrows scroll a focused log or change a menu. Esc returns to movement. Press once per turn.</p>
+      <p data-field-help="The three suggested watches are independent. Custom incident lets you choose difficulty, mode and incident ID. Save before switching watches.">Hard starts in Adaptive, Easy and Normal in Classic. Change modes at setup. Replay keeps your settings. Recover the last watch in Station until you reload or replace it.</p>
     </article>
   </div>
   <footer>
