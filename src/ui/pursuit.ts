@@ -2,10 +2,11 @@
 // groups of 3+3+2 eighths against a four-beat drum machine. No samples.
 import type { PlayerView } from '../sim/perception';
 import type { SampleChange } from './sample';
-import type { Entry } from './watch';
+import { contactChange, type Entry } from './watch';
 
 export type Accent = 'danger' | 'alarm' | 'dark' | 'power' | 'evidence' | 'conflict' |
-  'sample' | 'ready' | 'clear' | 'radio' | 'loss' | 'return' | 'withdraw' | 'question' | 'look' | 'online';
+  'sample' | 'ready' | 'clear' | 'radio' | 'loss' | 'return' | 'withdraw' | 'question' | 'look' | 'online' |
+  'sighting' | 'arrival';
 
 export function visibleThreat(view: PlayerView) {
   return view.crew.find(m => !m.isPlayer && m.inSight && m.alive && m.exposed && !m.restrained);
@@ -41,12 +42,14 @@ export function accent(before: PlayerView, now: PlayerView, lines: readonly Entr
   if (lost) return 'withdraw';
   if (has('INTERROGATE')) return 'question';
   if (has('OBSERVE')) return 'look';
+  if (now.crew.some(m => contactChange(before, m) === 'in sight')) return 'sighting';
 }
 
 export type Voice = (time: number, pitch: number, volume: number, attack: number, tail: number,
   pan?: number, cents?: number, echo?: boolean, wave?: OscillatorType) => void;
 
 const calls: Record<Accent, readonly number[]> = {
+  sighting: [71, 72, 67], arrival: [57, 64, 69],
   withdraw: [70, 69, 64, 62], question: [69, 72, 64], look: [65, 69], online: [62, 69, 76],
   danger: [74, 75, 69, 62], alarm: [63, 57, 51], dark: [62, 57, 51, 38],
   power: [50, 57, 62, 65], evidence: [76, 81], conflict: [77, 76, 68],
@@ -54,11 +57,15 @@ const calls: Record<Accent, readonly number[]> = {
   radio: [74, 69, 81, 86], loss: [62, 61, 58, 52, 50], return: [50, 57, 64, 66, 74],
 };
 
+export function lightCall(what: Accent) {
+  return what === 'evidence' || what === 'question' || what === 'look' || what === 'sighting' || what === 'arrival';
+}
+
 export function playCall(note: Voice, what: Accent, at: number) {
   const close = what === 'return' || what === 'loss';
-  const soft = what === 'evidence' || what === 'question' || what === 'look';
+  const soft = lightCall(what);
   const loud = what === 'alarm' || what === 'danger';
-  const pace = close ? .28 : what === 'withdraw' ? .19 : what === 'question' ? .154 : what === 'danger' ? beat : soft ? .095 : .14;
+  const pace = close ? .28 : what === 'withdraw' ? .19 : what === 'question' || what === 'arrival' ? .154 : what === 'danger' ? beat : soft ? .095 : .14;
   calls[what].forEach((key, index, line) => {
     const time = at + index * pace;
     const tail = index === line.length - 1 ? close ? 4.8 : .94 : close ? 2 : pace * 2.4;

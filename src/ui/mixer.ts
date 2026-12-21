@@ -125,8 +125,11 @@ export function createMixer(current: () => PlayerView) {
       mix();
     },
     bump: () => foley?.bump(),
-    turn(before: PlayerView, lines: Entry[], action: PlayerAction['type'], now: PlayerView, sample?: SampleChange) {
-      cue = accent(before, now, lines, sample);
+    turn(before: PlayerView, lines: Entry[], action: PlayerAction['type'], now: PlayerView,
+      sample?: SampleChange, arrived = false) {
+      // Navigation never masks an event and never sounds on a mere map
+      // selection, restore, or detour to consult a record.
+      cue = accent(before, now, lines, sample) ?? (arrived && action === 'MOVE' ? 'arrival' : undefined);
       sync(cue);
       foley?.turn(lines, action, before.powerOn, now, sample);
       return cue;

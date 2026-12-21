@@ -1,4 +1,4 @@
-import { beat, playCall, pursuit, type Accent, type Voice } from './pursuit';
+import { beat, lightCall, playCall, pursuit, type Accent, type Voice } from './pursuit';
 
 /** Whiteout, 64 BPM. Each voicing lasts two bars. Pitches are MIDI notes. */
 const changes = [
@@ -189,7 +189,7 @@ export function createScore(ctx: BaseAudioContext, output: AudioNode) {
     // Sustain the piece through successive hits. Do not retrigger its
     // opening phrase for every swing or stack a clue under a louder cue.
     if (!call || (fighting && !entered && call !== 'clear')) return;
-    const light = call === 'question' || call === 'look' || call === 'evidence';
+    const light = lightCall(call);
     const promote = !light && lightCue;
     if (!change && !promote && now - lastCall < (light ? .92 : .35)) return;
     if (change || (promote && now - lastCall < .55)) {

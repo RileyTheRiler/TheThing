@@ -871,7 +871,7 @@ function dispatch(action: PlayerAction, label?: string, walking = false) {
   ack.hidden = view.ended || !priority || priority.category === 'Station';
   ack.disabled = false;
   ack.textContent = 'Ack';
-  const cue = mixer.turn(before, recent, action.type, view, sample);
+  const cue = mixer.turn(before, recent, action.type, view, sample, walk?.arrived);
   if (view.ended) incident();
   if (fieldWatch.active) return fieldWatch.after(before, action, sample, cue);
   if (!view.ended && keyboard && (document.activeElement === document.body ||
