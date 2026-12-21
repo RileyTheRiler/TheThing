@@ -184,8 +184,8 @@ export function conversations(desk: FieldDesk) {
         ready ? 'Apply when you choose. The crew moves when you do.' : '' });
   }
 
-  function fight(id?: CrewId) {
-    encounter(desk, talk, id);
+  function fight(id?: CrewId, live = false) {
+    encounter(desk, talk, id, live);
   }
 
   return { crew, talk, wire, fight, profile, find: leads.list };

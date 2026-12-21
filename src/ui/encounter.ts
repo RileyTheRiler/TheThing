@@ -46,7 +46,7 @@ export function finalContact({ view, recent }: FieldReading) {
   return event && reportText(event);
 }
 
-function fighters(data: FieldReading, target?: CrewDossier) {
+function fighters(data: FieldReading, live: boolean, target?: CrewDossier) {
   const meter = document.createElement('div');
   meter.className = 'fighters';
   function side(who: CrewDossier, life: number | null, full: number) {
@@ -73,6 +73,10 @@ function fighters(data: FieldReading, target?: CrewDossier) {
       const strip = document.createElement('i');
       strip.style.setProperty('--health', 100 * life / full + '%');
       strip.style.setProperty('--hearts', String(full));
+      if (live && injury) {
+        strip.className = 'impact';
+        strip.style.setProperty('--loss', 100 * (injury.from - injury.to) / full + '%');
+      }
       group.append(strip);
     }
     meter.append(group);
@@ -84,7 +88,7 @@ function fighters(data: FieldReading, target?: CrewDossier) {
   return meter;
 }
 
-export function encounter(desk: FieldDesk, talk: (id: CrewId) => void, id?: CrewId) {
+export function encounter(desk: FieldDesk, talk: (id: CrewId) => void, id?: CrewId, live = false) {
   const { read, show, close, leave, order } = desk;
   const data = read();
   const { view, available, recent } = data;
@@ -99,7 +103,7 @@ export function encounter(desk: FieldDesk, talk: (id: CrewId) => void, id?: Crew
   const words = [test?.message, ...scuffle.map(reportText)].filter(Boolean);
   show({
     kind: 'fight', title: positive ? 'Positive test' : ambush ? 'Ambush' : target ? target.name + ' exposed' : 'Combat',
-    tag: 'Danger', alert: true, extra: fighters(data, target),
+    tag: 'Danger', alert: true, extra: fighters(data, live, target),
     message: words.join('\n') || (hit ? 'Close enough to strike.' : 'Check the room before moving closer.'),
     choices: [
       target && order('fight', 'Attack ' + target.name, hit, 'They can hit back', 'risk'),

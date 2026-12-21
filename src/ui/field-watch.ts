@@ -223,7 +223,7 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
         !before.crew.some(old => old.id === m.id && old.inSight && old.exposed && !old.restrained));
       if (action.type === 'MOVE' && visibleThreat(before) && !fresh) return;
       const focus = sample?.verdict === 'THING' ? sample.subject : action.type === 'ATTACK' ? action.targetId : undefined;
-      return people.fight(focus);
+      return people.fight(focus, true);
     }
     if (handled(action) && instrument(view)) return routes.work(true);
     if (action.type === 'OBSERVE' || action.type === 'INTERROGATE') return people.talk(action.targetId, true);

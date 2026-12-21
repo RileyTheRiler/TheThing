@@ -131,7 +131,7 @@ export function createMixer(current: () => PlayerView) {
       // selection, restore, or detour to consult a record.
       cue = accent(before, now, lines, sample) ?? (arrived && action === 'MOVE' ? 'arrival' : undefined);
       sync(cue);
-      foley?.turn(lines, action, before.powerOn, now, sample);
+      foley?.turn(lines, action, before.powerOn, now, sample, now.player.hp < before.player.hp);
       return cue;
     },
   };

@@ -151,10 +151,17 @@ export function createFoley(ctx: BaseAudioContext, output: AudioNode) {
   }
 
   function turn(lines: readonly Entry[], action: PlayerAction['type'], wasOn: boolean,
-    view: PlayerView, sample?: SampleChange) {
+    view: PlayerView, sample?: SampleChange, hurt = false) {
     if (!active) return;
     const now = ctx.currentTime;
     receiver.turn(lines, action === 'MOVE', wasOn, view.powerOn);
+    // One close, low impact for a loss of your own HP during a
+    // reported exchange. No count, position or attacker is implied.
+    if (hurt && lines.some(e => e.turn === view.turn && (e.type === 'ATTACK' || e.type === 'ASSIMILATION'))) {
+      hit(now + .02, 1430, .13, .22);
+      tone(now + .028, 241, 53, .24, .147);
+      hit(now + .069, 472, .34, .18);
+    }
     if (action === 'MOVE') footfall(now, view.player);
     if (action === 'VENT_MOVE') {
       hit(now, 380, .46, .205);
