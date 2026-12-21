@@ -6,7 +6,7 @@ import { contactChange, type Entry } from './watch';
 
 export type Accent = 'danger' | 'alarm' | 'dark' | 'power' | 'evidence' | 'conflict' |
   'sample' | 'ready' | 'clear' | 'radio' | 'loss' | 'return' | 'withdraw' | 'question' | 'look' | 'online' |
-  'sighting' | 'arrival';
+  'sighting' | 'arrival' | 'overheard';
 
 export function visibleThreat(view: PlayerView) {
   return view.crew.find(m => !m.isPlayer && m.inSight && m.alive && m.exposed && !m.restrained);
@@ -36,9 +36,10 @@ export function accent(before: PlayerView, now: PlayerView, lines: readonly Entr
   const radio = now.station.readings.radio;
   if (has('REPAIR') && radio?.turn === now.turn && radio.value === 'ONLINE' &&
       before.station.readings.radio?.value === 'SABOTAGED') return 'online';
-  if (has('EVIDENCE_FOUND') || lines.some(e => e.turn === now.turn &&
-      (e.partnerId || (e.type === 'OBSERVE' && e.channel === 'PHYSICAL')))) return 'evidence';
-  if (has('SABOTAGE') || lines.some(e => e.event?.kind === 'DOOR_BROKEN')) return 'alarm';
+  if (has('SABOTAGE') || lines.some(e => e.turn === now.turn && e.event?.kind === 'DOOR_BROKEN')) return 'alarm';
+  if (lines.some(e => e.turn === now.turn && e.type === 'OBSERVE' && e.channel === 'PHYSICAL')) return 'evidence';
+  if (lines.some(e => e.turn === now.turn && e.partnerId && e.subjectId)) return 'overheard';
+  if (has('EVIDENCE_FOUND')) return 'evidence';
   if (lost) return 'withdraw';
   if (has('INTERROGATE')) return 'question';
   if (has('OBSERVE')) return 'look';
@@ -49,7 +50,7 @@ export type Voice = (time: number, pitch: number, volume: number, attack: number
   pan?: number, cents?: number, echo?: boolean, wave?: OscillatorType) => void;
 
 const calls: Record<Accent, readonly number[]> = {
-  sighting: [71, 72, 67], arrival: [57, 64, 69],
+  sighting: [71, 72, 67], arrival: [57, 64, 69], overheard: [69, 72, 76, 74],
   withdraw: [70, 69, 64, 62], question: [69, 72, 64], look: [65, 69], online: [62, 69, 76],
   danger: [74, 75, 69, 62], alarm: [63, 57, 51], dark: [62, 57, 51, 38],
   power: [50, 57, 62, 65], evidence: [76, 81], conflict: [77, 76, 68],
@@ -58,10 +59,23 @@ const calls: Record<Accent, readonly number[]> = {
 };
 
 export function lightCall(what: Accent) {
-  return what === 'evidence' || what === 'question' || what === 'look' || what === 'sighting' || what === 'arrival';
+  return what === 'evidence' || what === 'question' || what === 'look' ||
+    what === 'sighting' || what === 'arrival' || what === 'overheard';
 }
 
 export function playCall(note: Voice, what: Accent, at: number) {
+  if (what === 'overheard') {
+    // Two short voices across the receiver. The response has its own
+    // register and attack so the phrase also reads on one phone speaker.
+    calls[what].forEach((key, index) => {
+      const reply = index > 1;
+      const time = at + index * .145 + (reply ? .135 : 0);
+      const side = reply ? .36 : -.36;
+      note(time, key, .118, reply ? .024 : .009, index === 3 ? 1.24 : .54, side, 4, false, 'triangle');
+      note(time, key + (reply ? -12 : 7), .052, .017, .56, side, -6);
+    });
+    return;
+  }
   const close = what === 'return' || what === 'loss';
   const soft = lightCall(what);
   const loud = what === 'alarm' || what === 'danger';
@@ -69,7 +83,7 @@ export function playCall(note: Voice, what: Accent, at: number) {
   calls[what].forEach((key, index, line) => {
     const time = at + index * pace;
     const tail = index === line.length - 1 ? close ? 4.8 : .94 : close ? 2 : pace * 2.4;
-    note(time, key, loud ? .217 : soft ? .079 : .147, .008, tail, -.12, 4, false, 'triangle');
+    note(time, key, loud ? .217 : soft ? .108 : .147, .008, tail, -.12, 4, false, 'triangle');
     note(time, key + (loud || close ? 12 : 7), loud ? .068 : .037, .017, tail * .8, .21, -6);
     if (close) note(time, key - 12, .13, .065, tail * 1.4);
   });

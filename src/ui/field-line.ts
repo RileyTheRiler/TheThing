@@ -20,7 +20,7 @@ export type Caption = {
 };
 
 const headlines: Record<Accent, string> = {
-  arrival: 'Arrived', sighting: 'In sight',
+  arrival: 'Arrived', sighting: 'In sight', overheard: 'Overheard',
   withdraw: 'Contact', question: 'Statement', look: 'Observation', online: 'Radio online',
   danger: 'Danger', alarm: 'Alert', dark: 'Power lost', power: 'Power restored',
   evidence: 'Evidence', conflict: 'New lead', sample: 'Sample taken', ready: 'Wire ready',

@@ -17,12 +17,13 @@ export type Scene = 'watch' | 'danger' | 'test' | 'outage' | 'closed' | 'convers
 export function createScore(ctx: BaseAudioContext, output: AudioNode) {
   const playing = new Map<OscillatorNode, { bus: GainNode; env: GainNode }>();
   const bed = ctx.createGain();
+  const backing = ctx.createGain();
   const rhythm = ctx.createGain();
   const signal = ctx.createGain();
   const master = ctx.createGain();
   master.gain.value = 0;
   master.connect(output);
-  bed.connect(master);
+  bed.connect(backing).connect(master);
   rhythm.connect(master);
   signal.connect(master);
   // A dark, dotted-eighth tape echo for the high notes.
@@ -141,7 +142,31 @@ export function createScore(ctx: BaseAudioContext, output: AudioNode) {
   let next = 0;
   let timer: number | undefined;
   let lastCall = -Infinity;
-  let lightCue = false;
+  let previous: Accent | undefined;
+  let lastStep = -Infinity;
+  let strideIndex = 0;
+  // Borrow the current chord for a plucked counter-line. Each quiet
+  // step after the first plays one note. No click track, predicted
+  // movement or scheduled steps to survive a pause.
+  function stride(quiet: boolean) {
+    const now = ctx.currentTime;
+    const gap = now - lastStep;
+    if (!quiet || timer === undefined || (scene !== 'watch' && scene !== 'outage')) {
+      lastStep = -Infinity;
+      return;
+    }
+    lastStep = now;
+    if (gap > .46) { strideIndex = 0; return; }
+    if (gap < .115 || now - lastCall < .34) return;
+    const [root, low, middle, high] = changes[Math.floor(Math.max(0, step - 1) / 16) % changes.length]!;
+    const pulse = strideIndex++ % 8;
+    const shape = [root + 12, middle, high, low + 12, middle, root + 24, high, middle + 12];
+    const pitch = shape[pulse]!;
+    const side = pulse % 2 ? .14 : -.14;
+    const accent = pulse === 0 || pulse === 3 || pulse === 5;
+    note(now + .008, pitch, accent ? .135 : .085, .009, .39, side, 3, false, 'triangle');
+    note(now + .016, pitch + 12, accent ? .071 : .044, .012, .24, -side, -4);
+  }
   function schedule() {
     // Only the music runs on wall time. A stalled page never catches up.
     if (next < ctx.currentTime) next = ctx.currentTime + .025;
@@ -190,20 +215,31 @@ export function createScore(ctx: BaseAudioContext, output: AudioNode) {
     // opening phrase for every swing or stack a clue under a louder cue.
     if (!call || (fighting && !entered && call !== 'clear')) return;
     const light = lightCall(call);
-    const promote = !light && lightCue;
-    if (!change && !promote && now - lastCall < (light ? .92 : .35)) return;
-    if (change || (promote && now - lastCall < .55)) {
-      retire(signal);
+    // A quick question can follow an observation, and a check-in can
+    // immediately follow a sighting. Hand off the melody instead of
+    // muting the new event. Preserve priority for safety calls.
+    const handoff = previous && lightCall(previous) && previous !== call;
+    if (!change && !handoff && now - lastCall < (light ? .92 : .35)) return;
+    if (change || (handoff && now - lastCall < .85)) retire(signal);
+    // Leave space for the cue on small speakers. Duck only the backing
+    // pad and pulse, keeping the encounter downbeat at full strength.
+    if (!fighting && value !== 'closed') {
+      backing.gain.cancelScheduledValues(now);
+      fade(backing, .68, .019);
+      const hold = call === 'overheard' ? .64 : light ? .28 : .46;
+      backing.gain.setTargetAtTime(1, now + hold, .13);
     }
     playCall(chime, call, now + (entered || value === 'closed' ? .062 : .016));
     lastCall = now;
-    lightCue = light;
+    previous = call;
   }
 
   function clear() {
     clearInterval(timer);
     timer = undefined;
     fade(master, 0, .012);
+    backing.gain.cancelScheduledValues(ctx.currentTime);
+    fade(backing, 1, .014);
     retire();
     if (delay) {
       delay.disconnect();
@@ -211,11 +247,12 @@ export function createScore(ctx: BaseAudioContext, output: AudioNode) {
       feedback.disconnect();
       delay = undefined;
     }
-    lastCall = -Infinity;
-    step = next = 0;
+    previous = undefined;
+    lastStep = lastCall = -Infinity;
+    step = next = strideIndex = 0;
   }
   return {
-    setScene, clear,
+    setScene, stride, clear,
     update(enabled: boolean, volume: number) {
       if (!enabled || volume <= 0) {
         if (timer !== undefined) clear();

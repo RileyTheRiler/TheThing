@@ -1458,7 +1458,7 @@ const fieldWatch = createFieldWatch({
     target.value = id;
     chooseTarget();
   },
-  attend(id) { deck.attend(id); mixer.listen(!!id); },
+  attend(id, pair) { deck.attend(id); mixer.listen(!!id || !!pair); },
   sighting: turn => watch.sightings().find(s => s.turn === turn),
   file: openFile, review: turn => reviewTimeline({ turn }), compare: turn => notebook.review(turn),
   overheard: id => watch.lines.filter(e => e.partnerId && (e.subjectId === id || e.partnerId === id)).at(-1),
