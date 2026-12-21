@@ -3,8 +3,9 @@ import type { PlayerView } from '../sim/perception';
 import type { CrewId, RoomId } from '../sim/types';
 import { chapter, contact, introText, persons, seenCrew, type FieldReading } from './field-data';
 import { visibleThreat, type Accent } from './pursuit';
-import { contactChange, position, sectorName, type Entry } from './watch';
-import { reportText, urgentReport } from './encounter';
+import type { SampleChange } from './sample';
+import { contactChange, pad, position, sectorName, type Entry } from './watch';
+import { bulletinText, reportText, urgentReport } from './encounter';
 import { firstStop, suggestLab } from './account';
 import { instrument } from './equipment';
 import { arrows, bearings } from './field';
@@ -16,6 +17,7 @@ export type Caption = {
   text: string;
   kind: 'guide' | 'talk' | 'fight' | 'wire' | 'travel' | 'here' | 'record' | 'station' | 'finish' | 'destination' | 'equipment';
   print?: PlayerView['tracks'][number];
+  sample?: SampleChange;
   face?: CrewId;
   entry?: Entry;
   room?: RoomId;
@@ -36,11 +38,7 @@ function event(data: FieldReading, entry: Entry, cue?: Accent): Caption {
     entry.type === 'OBSERVE' && entry.channel === 'PHYSICAL' ? 'Witnessed' : cue ? headlines[cue] :
     entry.type === 'DOOR' ? 'Door' : entry.category;
   const reply = entry.type === 'INTERROGATE' && subject;
-  const death = entry.type === 'DEATH' && data.view.deathReports.find(d =>
-    d.victimId === subject?.id && d.turn === entry.turn);
-  const text = reply ? reportText(entry).replace(reply.name + ': ', '')
-    : death && subject ? subject.name + ' found dead · ' + death.location.roomName
-      : entry.event?.message ?? reportText(entry);
+  const text = reply ? reportText(entry).replace(reply.name + ': ', '') : bulletinText(data.view, entry);
   return { source: reply ? reply.name : source, entry,
     text,
     face: subject?.id, kind: 'record' };
@@ -48,7 +46,8 @@ function event(data: FieldReading, entry: Entry, cue?: Accent): Caption {
 
 // One headline from the latest public changes. Full concurrent reports
 // live in Timeline and are never inferred from where people used to be.
-export function heard(data: FieldReading, before: PlayerView, action: PlayerAction, cue?: Accent): Caption | undefined {
+export function heard(data: FieldReading, before: PlayerView, action: PlayerAction, cue?: Accent,
+    sample?: SampleChange): Caption | undefined {
   const { view, recent } = data;
   if (view.ended) return;
   const list = recent.filter(e => e.turn === view.turn);
@@ -72,14 +71,24 @@ export function heard(data: FieldReading, before: PlayerView, action: PlayerActi
     };
   }
   const alert = urgentReport(list);
-  const priority = list.find(e => e.type === 'BLOOD_TEST_RESULT') ?? alert
+  // A negative gets its own result sheet. Keep simultaneous news visible
+  // on the map after the sheet closes. A positive still leads the fight.
+  const cleared = sample?.verdict === 'HUMAN' && contact(view, sample.subject);
+  const result = list.find(e => e.type === 'BLOOD_TEST_RESULT');
+  const priority = (cleared ? undefined : result) ?? alert
     ?? list.find(e => e.type === 'CONTRADICTION' || e.type === 'TELL')
     ?? list.find(e => e.type === 'OBSERVE' && e.channel === 'PHYSICAL')
     ?? list.find(e => e.partnerId)
     ?? list.find(e => e.type === 'EVIDENCE_FOUND')
-    ?? list.find(e => e.category === 'Evidence');
+    ?? list.find(e => e !== result && e.category === 'Evidence');
   if (priority?.type === 'INTERROGATE' && suggestLab(data)) return;
-  if (priority) return event(data, priority, cue);
+  if (priority) return event(data, priority, cleared && cue === 'clear' ? undefined : cue);
+  if (cleared) {
+    const nearby = persons(data).filter(m => m !== cleared);
+    const next = nearby.length === 1 ? nearby[0]!.name + ' is in reach.' : 'Check other sightings.';
+    return { source: cleared.name + ' · T' + pad(view.turn), text: 'Negative test. ' + next,
+      face: cleared.id, kind: 'wire', sample };
+  }
   if (view.powerOn !== before.powerOn) return {
     source: 'Station', text: view.powerOn ? 'Power restored.' : 'The power is out. Check the station readings.', kind: 'station',
   };

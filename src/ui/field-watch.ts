@@ -77,6 +77,7 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
   const routes = excursions(desk);
   const book = fieldMenu(desk, () => people.crew(true), routes.status, people.find);
   const label = (el: HTMLElement, value: string) => write(el.querySelector('span')!, value);
+  const report = (signal: Caption) => dispatches(desk, signal, people.talk, routes.status, people.pair);
   function paint() {
     if (!active()) return;
     const data = read();
@@ -125,10 +126,10 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
         case 'talk': return signal.face ? people.talk(signal.face) : act.click();
         case 'travel': return routes.travel();
         case 'here': return routes.here();
-        case 'record': return dispatches(desk, signal, people.talk, routes.status, people.pair);
+        case 'record': return report(signal);
         case 'station': return routes.status();
         case 'guide': return book.basics();
-        case 'wire': return people.wire();
+        case 'wire': return people.wire(signal.sample);
         case 'finish': return book.finish();
         case 'equipment': return routes.work();
         case 'destination': return signal.room && routes.destination(signal.room);
@@ -197,7 +198,7 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
     const heating = action.type === 'BLOOD_TEST_HEAT';
     const pause = heating && notice(before, view, data.environment, data.recent.filter(e => e.type !== 'BLOOD_TEST_HEAT'));
     if (!heating || pause || visibleThreat(view)) stopHeat();
-    last = heard(data, before, action, cue);
+    last = heard(data, before, action, cue, sample);
     const threat = visibleThreat(view);
     const distant = action.type === 'MOVE' && threat && before.player.hp === view.player.hp &&
       !seenCrew(view).some(m => m.exposed && !m.restrained && m.inReach);
@@ -251,9 +252,11 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
     if (handled(action) && instrument(view)) return routes.work(true);
     if (action.type === 'OBSERVE' || action.type === 'INTERROGATE') return people.talk(action.targetId, true);
     if (sample && (action.type.startsWith('BLOOD_TEST_') || sample.kind === 'interrupted')) {
-      const other = last?.entry && !last.entry.type?.startsWith('BLOOD_TEST_') ? last.text : undefined;
-      const news = pause && sample.kind === 'heat' ? pause : undefined;
-      return people.wire(sample, other ?? news);
+      const other = last?.entry && !last.entry.type?.startsWith('BLOOD_TEST_') ? last : undefined;
+      const news = other && sample.verdict === 'HUMAN'
+        ? link('news', 'Open field report', () => report(other), other.source, 'primary') : undefined;
+      const reason = pause && sample.kind === 'heat' ? pause : undefined;
+      return people.wire(sample, other?.text ?? reason, news);
     }
     if (heating && sheet.kind === 'wire') sheet.close();
   }

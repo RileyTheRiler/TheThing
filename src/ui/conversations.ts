@@ -2,7 +2,8 @@ import type { CrewId } from '../sim/types';
 import { locationRecord } from './dossier';
 import { checkStory, said } from './account';
 import { type FieldDesk, chapter, contact, persons, seenCrew } from './field-data';
-import { byId, link } from './sheet';
+import { hunch } from './hunches';
+import { byId, link, type Choice } from './sheet';
 import { pad } from './watch';
 import { pocketFile } from './pocket-file';
 import { checkIn, interviews, type Connection } from './interviews';
@@ -21,7 +22,7 @@ export function conversations(desk: FieldDesk) {
     }, back);
   }
   const file = (id: CrewId, back?: () => void) => link('file', 'Open file', () => profile(id, back));
-  const records = (turn: number) => link('record', 'Read full report', leave(() => desk.review(turn)));
+  const records = (turn: number) => link('record', 'Timeline', leave(() => desk.review(turn)), 'T' + pad(turn));
   function crew(all = false) {
     const data = read();
     const nearby = persons(data);
@@ -156,7 +157,7 @@ export function conversations(desk: FieldDesk) {
         : 'Each step advances the watch.', back: () => talk(id, false, true) });
   }
 
-  function wire(result?: SampleChange, report?: string) {
+  function wire(result?: SampleChange, report?: string, news?: Choice) {
     const data = read();
     const { view, available } = data;
     const id = result?.subject ?? view.bloodTest.targetId;
@@ -176,22 +177,25 @@ export function conversations(desk: FieldDesk) {
     bench.append(tube, dial);
     const stopped = !apply && !heat;
     const clear = result?.verdict === 'HUMAN';
+    const restore = () => wire(result, report, news);
+    const revisit = clear && desk.hunches().some(c => c.id === id) && hunch(desk, id, restore);
     const nearby = persons(data).filter(person => person !== m);
     const someone = nearby[0];
+    const tone = news ? undefined : 'primary';
     const next = someone ? link('continue', nearby.length === 1 ? 'Talk to ' + someone.name : 'Who else is here?',
-      () => nearby.length === 1 ? talk(someone.id) : crew(), 'In reach', 'primary')
-      : link('continue', 'Check sightings', leads.list, 'Find someone else', 'primary');
-    const message = clear ? 'No reaction. The result only clears ' + m.name + ' at the time of this test.'
+      () => nearby.length === 1 ? talk(someone.id) : crew(), 'In reach', tone)
+      : link('continue', 'Check sightings', leads.list, 'Find someone else', tone);
+    const message = clear ? 'No reaction. Human for now.'
       : stopped ? 'The test has stopped. Check the report for details.'
         : ready ? 'The wire is hot. Apply it to ' + m.name + '’s sample.'
           : 'Keep heating the wire. Stay close to ' + m.name + '.';
     show({ kind: 'wire', tag: 'Hot wire test', title: m.name,
-      sub: stopped ? clear ? 'Negative' : 'Test stopped' : (ready ? 'Ready · ' : '') + byId('heat').textContent,
+      sub: stopped ? clear ? 'Negative · T' + pad(view.turn) : 'Test stopped' : (ready ? 'Ready · ' : '') + byId('heat').textContent,
       face: id, message: [message, report].filter(Boolean).join('\n\n'), extra: stopped ? undefined : bench,
       alert: !!report && data.recent.some(e => e.category === 'Alerts'), choices: [
         order('heat', 'Heat wire', heat, 'Tap once or hold', 'primary'),
         order('apply', 'Apply wire', apply, undefined, 'primary'),
-        stopped && next, (stopped || !!report) && records(view.turn), file(id, () => wire(result, report)),
+        news, stopped && next, (stopped || !!report) && records(view.turn), file(id, restore), revisit,
       ], tip: heat ? 'Lift to stop heating. Each pulse advances the watch.' :
         ready ? 'Apply when you choose. The crew moves when you do.' : '' });
   }

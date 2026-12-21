@@ -691,6 +691,12 @@ body.in-field main { display: none !important }
   #field-sheet .fighters > div .photo { width: 47px }
   #field-sheet[data-page=fight] #sheet-message { margin-top: 10px }
 }
+@media (max-height: 360px) {
+  #field-sheet[data-page=fight] {
+    & #sheet-title { font-size: 22px }
+    & #sheet-options { margin-top: 8px }
+  }
+}
 /* A short afterimage of the segments just lost. The number and the
    settled strip are correct from the first paint, even if dismissed. */
 @keyframes lost-health {

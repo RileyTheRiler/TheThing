@@ -1,6 +1,6 @@
 import { stepBlocker } from '../sim/environment';
 import { stepCoord, tileIndex } from '../sim/map';
-import type { CrewDossier } from '../sim/perception';
+import type { CrewDossier, PlayerView } from '../sim/perception';
 import type { CrewId } from '../sim/types';
 import { portrait } from './cast';
 import { arrows, bearings } from './field';
@@ -22,6 +22,15 @@ export function reportText(entry: Entry) {
   const [, actor, target, result, damage] = hit;
   if (result === 'MISS') return actor + ' misses ' + target + '.';
   return actor + ' hits ' + target + ' for ' + damage + ' HP.';
+}
+
+export function bulletinText(view: PlayerView, entry: Entry) {
+  if (entry.type === 'DEATH') {
+    const subject = contact(view, entry.subjectId);
+    const death = view.deathReports.find(d => d.victimId === subject?.id && d.turn === entry.turn);
+    if (subject && death) return subject.name + ' found dead · ' + death.location.roomName;
+  }
+  return entry.event?.message ?? reportText(entry);
 }
 
 // A weather change can coincide with a death. Prefer the urgent
@@ -120,7 +129,12 @@ export function encounter(desk: FieldDesk, talk: (id: CrewId) => void, id?: Crew
   const positive = test && contact(view, test.subjectId)?.bloodTest?.verdict === 'THING';
   const scuffle = recent.filter(e => e.type === 'ATTACK' || e.type === 'ASSIMILATION');
   const ambush = scuffle.some(e => e.type === 'ASSIMILATION' && (!target || target.id === e.subjectId));
-  const words = [test?.message, ...scuffle.map(reportText)].filter(Boolean);
+  // A counterattack and a separate emergency can arrive with the result.
+  const alert = urgentReport(recent.filter(e => !scuffle.includes(e)));
+  const extra = alert && bulletinText(view, alert);
+  const power = alert?.type === 'SABOTAGE' && extra?.startsWith('Power cuts out');
+  const reaction = positive ? test.message.replace(/^POSITIVE! /, '') : test?.message;
+  const words = [reaction, ...scuffle.map(reportText), power ? 'Power cuts out.' : extra].filter(Boolean);
   const step = singleStep(desk, data);
   const alone = hit && target && !seenCrew(view).some(m => m.id !== target.id && m.inReach);
   show({
