@@ -1,6 +1,6 @@
 import type { FieldDesk } from './field-data';
 import { chapter, stations } from './field-data';
-import { button, check, byId, link } from './sheet';
+import { button, check, byId, link, write } from './sheet';
 import { pad } from './watch';
 import { finalContact } from './encounter';
 import { fieldTapes } from './field-tapes';
@@ -19,13 +19,21 @@ export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => v
   };
   function intro() {
     const silent = music.disabled && sound.disabled;
+    const level = volume.valueAsNumber === 0 ? volume.defaultValue : undefined;
     function begin() {
       close();
       button('field-act').focus({ preventScroll: true });
     }
     function enter() {
+      // Only the explicit sound choice can lift a previously muted fader.
+      if (level && volume.valueAsNumber === 0) {
+        volume.value = level;
+        volume.dispatchEvent(new Event('input'));
+        volume.dispatchEvent(new Event('change'));
+      }
       if (!music.checked && !music.disabled) music.click();
       if (!sound.checked && !sound.disabled) sound.click();
+      if (!music.checked && !sound.checked) return soundMenu();
       begin();
     }
     show({ kind: 'intro', tag: 'Outpost 31   /   Antarctica   /   1982',
@@ -33,10 +41,30 @@ export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => v
       sub: 'First watch',
       message: 'Something here can pass for human. You’re MacReady, in orange. Who can you trust?',
       choices: [
-        !silent && link('start', 'Play with sound', enter, 'Music and station cues', 'primary'),
+        !silent && link('start', level ? 'Play with sound · ' + level + '%' : 'Play with sound', enter, 'Music and station cues', 'primary'),
         link('quiet', silent ? 'Play' : 'Play quietly', begin, undefined, silent ? 'primary' : undefined),
       ], tip: 'Drag the circle or hold an arrow to walk. The station waits while you read.' });
   }
+
+  // A phone can interrupt or reject the device after the menu was
+  // painted. Reflect the terminal mixer without moving keyboard focus.
+  const device = byId('audio-status');
+  const channels = [['music', 'Music', music], ['sound', 'Effects', sound]] as const;
+  function soundStatus() {
+    if (byId('field-sheet').dataset.page !== 'sound') return;
+    const hint = volume.valueAsNumber === 0 ? 'Raise the volume to hear enabled channels.'
+      : 'Music changes when a fight breaks out. Sound starts off each time you open the game.';
+    write(byId('sheet-tip'), device.textContent || hint);
+    for (const [id, label, channel] of channels) {
+      const item = byId('sheet-options').querySelector<HTMLButtonElement>('[data-pick="' + id + '"]');
+      if (!item) continue;
+      item.setAttribute('aria-pressed', String(channel.checked));
+      if (channel.checked) item.dataset.tone = 'primary';
+      else delete item.dataset.tone;
+      write(item.querySelector('span')!, label + ' · ' + (channel.checked ? 'On' : 'Off'));
+    }
+  }
+  new MutationObserver(soundStatus).observe(device, { childList: true });
 
   function soundMenu() {
     const slider = document.createElement('label');
@@ -51,19 +79,16 @@ export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => v
     control.oninput = () => {
       volume.value = control.value;
       volume.dispatchEvent(new Event('input'));
+      soundStatus();
       label.textContent = 'Volume · ' + volume.value + '%';
     };
     control.onchange = () => volume.dispatchEvent(new Event('change'));
     slider.append(label, control);
     const toggle = (id: string, label: string, source: HTMLInputElement) =>
-      !source.disabled && link(id, label + ' · ' + (source.checked ? 'On' : 'Off'), () => {
-        source.click();
-        soundMenu();
-        byId('sheet-options').querySelector<HTMLButtonElement>('[data-pick="' + id + '"]')?.focus();
-      }, undefined, source.checked ? 'primary' : undefined);
+      !source.disabled && link(id, label, () => { source.click(); soundStatus(); });
     show({ kind: 'sound', title: 'Sound', back: menu, extra: slider,
-      choices: [toggle('music', 'Music', music), toggle('sound', 'Effects', sound)],
-      tip: byId('audio-status').textContent || 'Music changes when a fight breaks out. Sound starts off each time you open the game.' });
+      choices: channels.map(([id, label, input]) => toggle(id, label, input)) });
+    soundStatus();
   }
 
   function basics() {

@@ -126,11 +126,22 @@ body.in-field main { display: none !important }
   touch-action: manipulation;
 }
 #field-stage #grid {
-  width: min(96cqw,96cqh);
+  width: min(96cqw, calc(100cqh - 22px));
+  min-width: 0;
   height: auto;
   max-width: none;
   aspect-ratio: 1;
   margin: 0;
+}
+#field-stage #grid div::before {
+  white-space: nowrap;
+  font-size: clamp(8px,2.95cqw,18px);
+}
+@container (max-width: 320px) {
+  #field-stage #grid [data-room=sleeping_quarters]::before { left: 30% }
+  #field-stage #grid [data-room=infirmary]::before { content: 'Med' }
+  #field-stage #grid [data-room=generator]::before { content: 'Gen' }
+  #field-stage #grid [data-room=storage]::before { content: 'Store' }
 }
 #field-stage > button {
   position: absolute;
