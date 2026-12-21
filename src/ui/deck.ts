@@ -183,9 +183,9 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     else draw(1);
   });
   let hits: Sprite[] = [];
-  const compose = createFraming(canvas, () => ({
+  const { compose, covers } = createFraming(canvas, () => ({
     cast: sector || reference ? [] : hits, focus: attention ?? target,
-  }));
+  }), () => { if (signals.length || hits.some(s => !s.actor.isPlayer)) repaint(); });
   // Reserve the display button's slot before the first paint. If the
   // renderer fails, return the space to the permanent CRT fallback.
   toggle.hidden = !ctx;
@@ -388,13 +388,18 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     const follow = !pin && me && t === 1 ? { x: me.cx-ox, y: me.cy-oy } : undefined;
     const focus = attention ?? target;
     plates = hits.some(s => !s.actor.isPlayer) ? nameplates(ctx, camera, hits, scale, focus, markers, follow) : [];
+    // A name cut through by an open sheet stays in its normal hit
+    // area. Leave it out of the picture until the coat returns.
+    const covered = covers();
+    const names = covered.length ? plates.filter(p => !covered.some(b =>
+      p.left < b.right && p.right > b.left && p.top < b.bottom && p.bottom > b.top)) : plates;
     const age = !signals.length || still ? 0 : clamp((performance.now()-signalStart)/1350, 1);
     const exchange = here && age > 0 && age < .82 ? exchangeLook(signals, hits, camera) : undefined;
     if (signals.length && t > .55) {
       const fade = Math.min(1, (1-age)*3);
-      paintSignals(ctx, signals, hits, [...plates, ...markers], camera, scale, fade*(t-.55)/.45, age);
+      paintSignals(ctx, signals, hits, [...names, ...markers, ...covered], camera, scale, fade*(t-.55)/.45, age);
     }
-    if (plates.length) paintNames(ctx, plates, ink, hover);
+    if (names.length) paintNames(ctx, names, ink, hover);
     const settled = here && settling === 1 && !signals.length && !document.hidden && !stillFrames();
     const rest = settled ? resting.place(hits, camera, sprites, poses) : undefined;
     if (!rest) resting.clear();

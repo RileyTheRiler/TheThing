@@ -592,6 +592,22 @@ body.in-field main { display: none !important }
   #sheet-options button { padding: 6px; font-size: 14px; gap: 5px }
   #sheet-options .photo { width: 28px }
 }
+/* A short screen can fit the lead and the sketch on one line, with
+   three choices below. Give the longer Lab title the wider half. */
+@media (max-height: 780px) {
+  #field-sheet[data-page=account]:has(#sheet-options [data-pick=lab] + [data-pick=recall]) {
+    --pad: 10px;
+    --room-strip: 156px;
+    & #sheet-tip:not(:empty) { margin-top: 5px }
+    & #sheet-options {
+      grid-template-columns: repeat(3, minmax(0, 4fr) minmax(0, 3fr));
+      gap: 5px;
+      & button, & button:last-child { grid-column: span 2; padding-inline: 3px; font-size: 14px; min-height: 44px }
+      & button:nth-child(-n+2) { grid-column: span 3 }
+      & [data-pick=compare] small { display: none }
+    }
+  }
+}
 /* The room above a sheet can be short even on a wide or square screen. */
 @media (max-height: 660px) {
   #field-sheet:not([data-page=intro]) {
@@ -610,7 +626,7 @@ body.in-field main { display: none !important }
       & #sheet-scroll { padding-block: 7px }
       & .story { padding-block: 0; gap: 2px }
       & .story span + b { padding-top: 5px; margin-top: 2px }
-      @media (max-height: 490px) {
+      @media (max-height: 520px) {
         & #sheet-photo { flex-basis: 44px }
         & #sheet-sub:not(:empty) { margin-top: 2px }
         & #sheet-scroll { padding-block: 4px }
@@ -677,7 +693,7 @@ body.in-field main { display: none !important }
        (min-height: 541px) and (max-width: 963px) {
   #field-sheet:is([data-page=talk],[data-page=more],[data-page=fight],[data-page=account],
       [data-page=equipment],[data-page=draw],[data-page=wire],[data-page=profile]) {
-    max-height: calc(100dvh - clamp(166px, 26dvh, 220px) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - clamp(var(--room-strip, 166px), 26dvh, 220px) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
 }
 @container (max-width: 185px) {

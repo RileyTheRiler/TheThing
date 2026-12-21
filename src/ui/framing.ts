@@ -1,11 +1,14 @@
 import type { Sprite } from './cast';
+import type { Box } from './nameplates';
 
 // The station camera stops at a wall. Even in follow mode, a coat can
 // end up near any edge. Move only the inert map and its light layer
 // while the sheet is open. Leave the walking camera and picking alone.
-export function createFraming(canvas: HTMLCanvasElement, read: () => { cast: Sprite[]; focus: string }) {
+export function createFraming(canvas: HTMLCanvasElement, read: () => { cast: Sprite[]; focus: string },
+  repaintTags: () => void) {
   const panel = document.getElementById('field-sheet') as HTMLDialogElement;
   const stage = document.getElementById('field-stage')!;
+  let covered: Box[] = [];
   function compose() {
     if (!panel.open || panel.dataset.page === 'intro') return;
     const map = stage.getBoundingClientRect();
@@ -14,7 +17,6 @@ export function createFraming(canvas: HTMLCanvasElement, read: () => { cast: Spr
     const span = side ? map.width : map.height;
     const space = side ? sheet.left - map.left : sheet.top - map.top;
     const overlap = span - space;
-    if (space < 72 || overlap <= 0) return stage.style.removeProperty('--lift');
 
     const { cast, focus } = read();
     const me = cast.find(s => s.actor.isPlayer);
@@ -46,11 +48,25 @@ export function createFraming(canvas: HTMLCanvasElement, read: () => { cast: Spr
       }
       return 0;
     }
-    const offset = Math.round(lift());
+    const offset = space < 72 || overlap <= 0 ? 0 : Math.round(lift());
     if (!offset) stage.style.removeProperty('--lift');
     else stage.style.setProperty('--lift', side ? -offset + 'px 0' : '0 ' + -offset + 'px');
+    // Names and temporary tags live on the canvas. Moving it under a dialog
+    // also hides a strip along the opposite edge. Reserve both before
+    // choosing a side for a tag, without changing the map's hit areas.
+    if (canvas.hidden || !map.width || !map.height) return;
+    const dx = side ? offset : 0, dy = side ? 0 : offset;
+    const x = canvas.width/map.width, y = canvas.height/map.height;
+    covered = [{
+      left: (sheet.left-map.left+dx-3)*x, top: (sheet.top-map.top+dy-3)*y,
+      right: (sheet.right-map.left+dx+3)*x, bottom: (sheet.bottom-map.top+dy+3)*y,
+    }];
+    if (offset) covered.push({ left: 0, top: 0,
+      right: side ? (dx+3)*x : canvas.width, bottom: side ? canvas.height : (dy+3)*y });
+    repaintTags();
   }
+  panel.addEventListener('close', () => { if (!panel.open) repaintTags(); });
   window.addEventListener('resize', compose);
   if (typeof ResizeObserver === 'function') new ResizeObserver(compose).observe(panel);
-  return compose;
+  return { compose, covers: () => panel.open && panel.dataset.page !== 'intro' ? covered : [] };
 }

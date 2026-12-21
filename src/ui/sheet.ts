@@ -134,7 +134,13 @@ export function createSheet(attend: (id?: CrewId, listening?: boolean) => void, 
       const down = e.key === 'ArrowDown';
       const other = list.filter(b => down ? b.offsetTop > row : b.offsetTop < row);
       const nearest = down ? other[0] : other.at(-1);
-      next = other.find(b => b.offsetTop === nearest?.offsetTop && b.offsetLeft === column) ?? nearest;
+      const choices = other.filter(b => b.offsetTop === nearest?.offsetTop);
+      // A compact row of two can sit above three. When the edges
+      // don't match, follow the current button's centre into that row.
+      const centre = column + e.target.offsetWidth / 2;
+      next = choices.find(b => b.offsetLeft === column)
+        ?? choices.find(b => b.offsetLeft <= centre && b.offsetLeft + b.offsetWidth >= centre)
+        ?? nearest;
       if (!down && !next && !back.hidden) next = back;
     }
     next?.focus();

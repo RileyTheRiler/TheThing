@@ -67,7 +67,7 @@ export function checkStory(desk: FieldDesk, claim: CrewStatement, back: () => vo
     tag: 'Check the story', sub: 'About T' + pad(about) + ' · Told T' + pad(claim.turn),
     extra: details, alert: !!conflict, back,
     tip: conflict ? 'A conflict gives you something to investigate.' :
-      'Even an imitation can remember a room.',
+      'An imitation can recall a room.',
     choices: [
       lead && link('lab', 'Head to the Lab', () => desk.destination('lab'), 'Plan your walk', 'primary'),
       ...people.map(c => named(c, restore, mentioned(claim, c))),
