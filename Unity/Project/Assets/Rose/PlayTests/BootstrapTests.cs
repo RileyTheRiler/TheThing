@@ -10,9 +10,9 @@ namespace Rose.Tests
     public sealed class BootstrapTests
     {
         [UnityTest]
-        public IEnumerator EmptyPlayer()
+        public IEnumerator RoomPlayer()
         {
-            yield return SceneManager.LoadSceneAsync("Assets/PhaseZero/Empty.unity");
+            yield return SceneManager.LoadSceneAsync("Assets/RecRoom/Room.unity");
             yield return null;
             Assert.IsTrue(Camera.main.orthographic);
             var shell = Camera.main.GetComponent<Bootstrap>();

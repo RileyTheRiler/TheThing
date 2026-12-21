@@ -9,6 +9,7 @@ namespace Rose.Tests
         [Test] public void Presentation() => Checks.Presentation();
         [Test] public void Topics() => Checks.Topics();
         [Test] public void Save() => Checks.Save();
-        [Test] public void EmptyScene() => Rose.Editor.Preparation.Verify();
+        [Test] public void Room() => Checks.Room();
+        [Test] public void RoomScene() => Rose.Editor.Preparation.Verify();
     }
 }

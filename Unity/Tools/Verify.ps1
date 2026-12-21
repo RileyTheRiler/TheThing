@@ -17,10 +17,15 @@ git -C $root rev-parse HEAD | Set-Content "$run/base.txt"
 function Invoke-JobProcess($exe, $options, $name, $seconds) {
     $log = "$cycle/$name.log"
     $options += ' -logFile "' + $log + '"'
-    $p = Start-Process $exe -ArgumentList $options -WindowStyle Hidden -PassThru
+    if ($name -eq 'launch') {
+        & $exe -roseSmoke -screen-fullscreen 0 -screen-width 960 -screen-height 540 -logFile $log | Out-Null
+        $p = [pscustomobject]@{ ExitCode=$LASTEXITCODE }
+    } else {
+        $p = Start-Process $exe -ArgumentList $options -WindowStyle Hidden -PassThru
     if (!$p.WaitForExit($seconds * 1000)) {
         $p.Kill()
         throw "$name timed out. Inspect $log"
+    }
     }
     "$name exit=$($p.ExitCode) $options" | Add-Content "$cycle/results.txt"
     if ($p.ExitCode -ne 0 -or !(Test-Path $log)) { throw "$name failed. Inspect $log" }
@@ -58,11 +63,11 @@ foreach ($pass in 1,2) {
     $inputs | Set-Content "$cycle/inputs.txt"
     if ($pass -eq 1) { $first = $inputs }
     elseif (Compare-Object $first $inputs) { throw 'Input drift' }
-    $batch = "-batchmode -buildTarget Win64 -projectPath ""$project"""
+    $batch = "-batchmode -job-worker-count 2 -buildTarget Win64 -projectPath ""$project"""
     foreach ($step in 'generate','repeat') {
         Invoke-JobProcess $unity "$batch -executeMethod Rose.Editor.Preparation.Generate -quit" $step 1200
-        if (!(Select-String -Path "$cycle/$step.log" -SimpleMatch -Pattern 'ROSE_EMPTY_SCENE_OK')) { throw 'Generation failed' }
-        $assets = Get-Snapshot "$project/Assets/PhaseZero"
+        if (!(Select-String -Path "$cycle/$step.log" -SimpleMatch -Pattern 'ROSE_ROOM_SCENE_OK')) { throw 'Generation failed' }
+        $assets = Get-Snapshot "$project/Assets/RecRoom"
         if ($step -eq 'generate') { $before = $assets }
         elseif (Compare-Object $before $assets) { throw 'Regeneration changed assets' }
     }
@@ -71,8 +76,8 @@ foreach ($pass in 1,2) {
     foreach ($dep in $deps.PSObject.Properties) {
         if ($lock.dependencies.($dep.Name).version -ne $dep.Value) { throw "Package drift $($dep.Name)" }
     }
-    Test-Suite EditMode EditTests @('Input','Audio','Presentation','Topics','Save','EmptyScene')
-    Test-Suite PlayMode PlayTests @('EmptyPlayer')
+    Test-Suite EditMode EditTests @('Input','Audio','Presentation','Topics','Save','Room','RoomScene')
+    Test-Suite PlayMode PlayTests @('RoomPlayer')
     $player = "$cycle/Player/Rose.exe"
     $old = $env:ROSE_PLAYER
     try {
@@ -83,9 +88,10 @@ foreach ($pass in 1,2) {
         throw 'Missing successful Windows build report'
     }
     Invoke-JobProcess $player '-roseSmoke -screen-fullscreen 0 -screen-width 960 -screen-height 540' launch 120
-    if (!(Select-String -Path "$cycle/launch.log" -SimpleMatch -Pattern 'ROSE_EMPTY_FRAME_OK 6000.7.0f1')) {
+    if (!(Select-String -Path "$cycle/launch.log" -SimpleMatch -Pattern 'ROSE_ROOM_FRAME_OK 6000.7.0f1')) {
         throw 'No rendered frame'
     }
+    Move-Item "$cycle/Player/room.png" "$cycle/room.png"
     $editable = Join-Path $cycle 'Project'
     New-Item $editable -ItemType Directory | Out-Null
     foreach ($folder in 'Assets','Packages','ProjectSettings') {

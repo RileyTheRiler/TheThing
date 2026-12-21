@@ -10,6 +10,25 @@ namespace Rose.Tests
 {
     public static class Checks
     {
+        public static void Room()
+        {
+            foreach(var path in new[]{"000000000000","000010000000","00000010000","000000200000","001000100000","10000000"})
+            {
+                var game=new Rehearsal();
+                foreach(char c in path)
+                {
+                    if(game.Offers.Length==0) break;
+                    int i=c-'0';
+                    while(game.X!=game.Targets[i]) Require(game.Step(game.X<game.Targets[i]?9:8));
+                    Require(game.Step(i));
+                    var restored=new Rehearsal(game.History);
+                    Require(restored.Caption==game.Caption);
+                    game=restored;
+                }
+                Require(game.Offers.Length==0);
+                Require(game.Glove==(path.Contains("2")||path.StartsWith("001")));
+            }
+        }
         static void Require(bool ok)
         {
             if (!ok) throw new Exception("Contract check failed");

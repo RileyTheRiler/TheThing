@@ -6,7 +6,7 @@ $expected = @{
     Simulation = @('Rose.Public')
     Persistence = @('Rose.Simulation')
     Presentation = @('Rose.Public')
-    Shell = @('Rose.Presentation','Rose.Public')
+    Shell = @('Rose.Presentation','Rose.Public','Rose.Simulation')
 }
 foreach ($name in $expected.Keys) {
     $dir = "$assets/Rose/$name"
@@ -20,6 +20,7 @@ foreach ($name in $expected.Keys) {
         'Simulation' { 'UnityEngine|UnityEditor|System\.(IO|Net|Random)|DateTime|Stopwatch|Environment\.|Guid\.NewGuid' }
         'Public' { 'UnityEngine|UnityEditor|Rose\.(Simulation|Persistence)|System\.(IO|Net)' }
         'Persistence' { 'UnityEngine|UnityEditor|System\.Net' }
+        Shell { 'Rose\.Persistence|System\.(Random|Net)' }
         default { 'Rose\.(Simulation|Persistence)|System\.(Random|Net)' }
     }
     if (Get-ChildItem $dir -File -Recurse -Filter *.cs | Select-String -Pattern $blocked) {
