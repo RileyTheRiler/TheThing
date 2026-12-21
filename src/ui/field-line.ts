@@ -1,20 +1,22 @@
 import type { PlayerAction } from '../sim/environment';
 import type { PlayerView } from '../sim/perception';
-import type { CrewId } from '../sim/types';
+import type { CrewId, RoomId } from '../sim/types';
 import { chapter, contact, introText, persons, type FieldReading } from './field-data';
 import { visibleThreat, type Accent } from './pursuit';
 import { contactChange, sectorName, type Entry } from './watch';
 import { reportText } from './encounter';
-import { suggestLab } from './account';
+import { firstStop, suggestLab } from './account';
+import { instrument } from './equipment';
 import { arrows } from './field';
 
 export type Pace = { moving: boolean; reason: string; recorded: boolean; warning?: string };
 export type Caption = {
   source: string;
   text: string;
-  kind: 'guide' | 'talk' | 'fight' | 'wire' | 'travel' | 'here' | 'record' | 'station' | 'finish' | 'lab' | 'trace';
+  kind: 'guide' | 'talk' | 'fight' | 'wire' | 'travel' | 'here' | 'record' | 'station' | 'finish' | 'destination' | 'trace' | 'equipment';
   face?: CrewId;
   entry?: Entry;
+  room?: RoomId;
 };
 
 const headlines: Record<Accent, string> = {
@@ -91,6 +93,7 @@ export function caption(data: FieldReading, pace: Pace, last?: Caption): Caption
   if (walk?.next?.unlock) return { source: walk.name, text: 'Locked door. Look around to unlock it.', kind: 'here' };
   if (pace.reason || pace.warning) return { source: walk?.name ?? 'Paused',
     text: pace.reason || pace.warning!, kind: 'here' };
+  if (walk?.arrived && instrument(view)) return { source: 'Arrived', text: 'You reached ' + walk.name + '. Check the equipment.', kind: 'equipment' };
   if (walk?.arrived) return { source: 'Arrived', text: 'You reached ' + walk.name + '. Look around.', kind: 'here' };
   if (walk?.next) return { source: walk.name, text: arrows[walk.next.dir] + '  ' + walk.distance +
     (data.walking ? ' · Choose Walk to continue.' : ' · Follow the arrow.'), kind: 'travel' };
@@ -101,8 +104,12 @@ export function caption(data: FieldReading, pace: Pace, last?: Caption): Caption
   const first = chapter(data) === 0;
   if (first && !data.questioned && near) return { source: near.name, face: near.id,
     text: data.observed ? 'Ask where they were last shift.' : 'Tap ' + near.name + ' or choose Talk to start.', kind: 'talk' };
+  const goal = firstStop(data);
+  if (goal) return {
+    source: 'Next stop', text: first ? 'Head to the Lab. Listen for a conversation.' : introText(data),
+    room: goal, kind: 'destination',
+  };
   if (!view.turn && !first) return { source: 'On watch', text: introText(data), kind: 'guide' };
-  if (suggestLab(data)) return { source: 'Next stop', text: 'Head to the Lab. Listen for a conversation.', kind: 'lab' };
   if (near) return { source: near.name, face: near.id, text: 'Close enough to talk or test a sample.', kind: 'talk' };
   return { source: 'Explore', text: data.walking ? 'Hold an arrow or choose a room in Go to.' : 'Use the arrows to walk.', kind: 'travel' };
 }

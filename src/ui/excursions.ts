@@ -3,7 +3,9 @@ import { getRoomNameAt, getRoomIdAt, VENT_BY_ID } from '../sim/map';
 import type { RoomId } from '../sim/types';
 import { chart } from './navigation';
 import { type FieldDesk, persons } from './field-data';
-import { link, button, type Choice } from './sheet';
+import { firstStop } from './account';
+import { equipment, instrument } from './equipment';
+import { link, button } from './sheet';
 import { station } from './station';
 import { position } from './watch';
 
@@ -11,17 +13,18 @@ export function excursions(desk: FieldDesk) {
   const { read, show, leave, order } = desk;
   function travel() {
     const { view, walk, available, walking } = read();
+    const suggestion = firstStop(read());
     const routes = station.rooms.flatMap(room => {
       const course = chart(view, available, { room: room.id });
       if (!course?.next) return [];
       return [{ id: room.id, name: room.name, distance: course.distance, length: course.path.length }];
-    }).sort((a, b) => a.length - b.length);
+    }).sort((a, b) => Number(b.id === suggestion) - Number(a.id === suggestion) || a.length - b.length);
     show({
       kind: 'travel', tag: 'Station', title: 'Where to?',
       sub: walking ? 'Choose a route before you walk.' : 'Choose a route to mark.',
       choices: [
         walk && !walk.arrived && link('cancel', 'Clear route', leave(() => desk.route())),
-        ...routes.map(r => link(r.id, r.name, () => destination(r.id), r.distance)),
+        ...routes.map(r => link(r.id, r.name, () => destination(r.id), r.distance, r.id === suggestion && !walk ? 'primary' : undefined)),
         link('map', 'Full map', leave(() => desk.plan())),
       ],
     });
@@ -66,20 +69,10 @@ export function excursions(desk: FieldDesk) {
       }),
     });
   }
+  function work(result = false) { equipment(desk, here, result); }
   function here() {
     const { view, available, walk } = read();
-    const stationCommands: (Choice | undefined)[] = [];
-    for (const o of available) {
-      switch (o.action.type) {
-        case 'CALL_RESCUE': stationCommands.push(link('call', 'Call rescue', () => show({
-          kind: 'confirm', tag: 'Radio Room', title: 'Call McMurdo?', back: here,
-          message: 'The call is final. Restrain every surviving Thing before the helicopter lands.',
-          choices: [order('send', 'Send the call', o, undefined, 'risk')],
-        }))); break;
-        case 'REPAIR_GENERATOR': case 'FETCH_FUEL': case 'REFUEL': case 'REPAIR_RADIO':
-          stationCommands.push(order(o.action.type, o.label, o, undefined, 'primary')); break;
-      }
-    }
+    const unit = instrument(view);
     const doors = getDoorActions(view).map(o => order(o.action.doorId + '-' + o.action.op,
       o.label, o, undefined, o.action.op === 'UNLOCK' && walk?.next?.unlock === o.action.doorId ? 'primary' : undefined));
     const vent = available.some(o => o.action.type === 'VENT_MOVE');
@@ -87,7 +80,7 @@ export function excursions(desk: FieldDesk) {
       kind: 'near', tag: 'Around you', title: view.player.room ? getRoomNameAt(view.player.pos) : 'Corridor',
       sub: view.localTemp + '°C' + (view.station.carryingFuel ? ' · Carrying fuel' : ''),
       choices: [
-        ...stationCommands,
+        unit && link('work', unit, () => work(), undefined, 'primary'),
         vent && link('vent', 'Vent exits', vents, walk?.duct?.exit ? 'Marked route' : undefined),
         ...doors,
         link('tile', 'Inspect floor', leave(() => button('survey-open').click())),
@@ -100,7 +93,7 @@ export function excursions(desk: FieldDesk) {
 
   function status() {
     const { view, walk } = read();
-    const equipment = read().available.some(o => ['REPAIR_GENERATOR', 'FETCH_FUEL', 'REFUEL', 'REPAIR_RADIO', 'CALL_RESCUE'].includes(o.action.type));
+    const unit = instrument(view);
     const links = persons(read()).length;
     const details = [
       view.hypothermia.active && document.getElementById('hypothermia')!.textContent,
@@ -117,7 +110,7 @@ export function excursions(desk: FieldDesk) {
       message: details.filter(Boolean).join('\n') ||
         'Crew ' + view.crewMood.toLowerCase() + ' · ' + links + ' in reach',
       choices: [
-        equipment && link('work', 'Use equipment', here, undefined, 'primary'),
+        unit && link('work', unit, () => work(), undefined, 'primary'),
         powerGoal && link('power', 'Route to ' + station.rooms.find(r => r.id === powerGoal)!.name,
           () => destination(powerGoal), undefined, 'primary'),
         link('go', 'Choose route', travel), link('map', 'Full map', leave(() => desk.plan())),
@@ -138,5 +131,5 @@ export function excursions(desk: FieldDesk) {
     show({ kind: 'details', tag: 'Station', title: 'Readings', back: status,
       sub: getRoomNameAt(view.player.pos) + ' · ' + position(view.player.pos), extra, choices: [] });
   }
-  return { travel, here, vents, status, destination };
+  return { travel, here, work, vents, status, destination };
 }

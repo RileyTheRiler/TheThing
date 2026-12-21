@@ -232,6 +232,7 @@ body.in-field main { display: none !important }
   box-shadow: 0 2px 0 #02090a;
 }
 [data-prefer=contact] #field-keys #field-act,
+[data-prefer=equipment] #field-keys #field-look,
 [data-prefer=travel] #field-keys #field-go,
 [data-prefer=walk] #field-keys #walk:enabled,
 #sheet-options [data-tone=primary] {
@@ -334,6 +335,45 @@ body.in-field main { display: none !important }
 @media (prefers-reduced-motion: no-preference) {
   #field-sheet.heating .copper { animation: hot-wire .5s ease both }
   @keyframes hot-wire { 45% { stroke: #ff7950; filter: drop-shadow(0 0 4px #ff5e43) } }
+}
+/* The dial is stamped with an actual instrument reading. Knobs and
+   speaker holes are decorative parts of the panel, never extra controls. */
+#field-sheet[data-page=equipment] #sheet-message { white-space: pre-line }
+.faceplate {
+  border-radius: 3px;
+  background: linear-gradient(160deg, #48535b, #242b31 68%, #38464b);
+  border: 1px solid #728782;
+  box-shadow: inset 0 2px #a5b6b542, inset 0 -3px #090e13aa;
+  padding: 10px 12px;
+  display: grid;
+  grid-template-columns: auto 1fr 32px;
+  align-items: center;
+  gap: 12px;
+}
+.faceplate b {
+  font-size: .94em;
+  padding: 7px 10px;
+  text-transform: uppercase;
+  letter-spacing: .03em;
+  color: #ffca8e;
+  background: #210f05;
+  box-shadow: 0 1px #acc7c557, 0 -1px #020508, inset 0 0 8px #000;
+  white-space: nowrap;
+}
+.faceplate i:first-of-type {
+  height: 32px;
+  background: radial-gradient(circle, #050b10 1.3px, #748d94 1.6px, transparent 2px) center / 5px 5px;
+}
+.faceplate i:last-child {
+  border-radius: 50%;
+  aspect-ratio: 1;
+  background: conic-gradient(from 25deg, #f8eed7 0 9deg, transparent 10deg), radial-gradient(circle, #333d43, #060c12);
+  box-shadow: 0 3px 4px #0009, 0 -2px #7f8686, inset 0 0 0 2px #030607;
+}
+.faceplate[data-unit=storage] i:first-of-type { background: repeating-linear-gradient(130deg,#d39043 0 6px,#121818 6px 12px) }
+@media (max-width: 360px), (max-height: 480px) {
+  .faceplate { grid-template-columns: auto 1fr 26px; padding: 7px 9px; gap: 8px }
+  .faceplate b { font-size: 13px }
 }
 #sheet-extra dl { grid-template-columns: auto 1fr; gap: 6px 12px }
 #sheet-extra dt { text-transform: capitalize }

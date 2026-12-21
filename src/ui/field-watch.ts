@@ -3,6 +3,7 @@ import type { PlayerView } from '../sim/perception';
 import type { CrewId } from '../sim/types';
 import { portrait } from './cast';
 import { conversations } from './conversations';
+import { handled, instrument } from './equipment';
 import { dispatches } from './dispatches';
 import { excursions } from './excursions';
 import { type FieldControls, type FieldDesk, contact, persons } from './field-data';
@@ -83,17 +84,21 @@ export function createFieldWatch(controls: FieldControls) {
     const urgent = view.hypothermia.lethalForPlayer ? 'Lethal cold' : view.hypothermia.active ? 'Hypothermia'
       : !view.powerOn ? 'Power out' : view.mutiny !== 'NONE' ? view.mutiny
         : view.station.stormActive ? 'Blizzard' : '';
-    alert.hidden = view.ended || !urgent || inspecting;
-    write(alert, urgent ? urgent + ' · ' + view.localTemp + '°C' : '');
+    const eta = view.station.rescueEta;
+    alert.hidden = view.ended || (!urgent && eta === null) || inspecting;
+    const degrees = view.hypothermia.active ? view.localTemp : view.stationTemp;
+    write(alert, urgent ? urgent + ' · ' + degrees + '°C' : eta !== null ? 'Rescue · ETA T' + eta : '');
     back.hidden = !inspecting;
     stick.hidden = !data.walking || inspecting || view.ended;
     label(act, view.ended ? 'Watch report' : danger ? 'Face danger' : view.bloodTest.targetId ? 'Check wire'
       : near.length === 1 ? 'Talk to ' + near[0]!.name : near.length ? 'Talk' : 'Crew');
-    label(look, view.ended ? 'Timeline' : 'Look around');
+    const use = data.walk?.next?.unlock ? undefined : instrument(view);
+    label(look, view.ended ? 'Timeline' : use || 'Look around');
     const locked = data.walking && data.walk?.next?.unlock;
     label(go, view.ended ? 'Try again' : locked ? 'At the lock' : 'Go to…');
-    root.dataset.prefer = view.ended || danger || view.bloodTest.targetId || near.length ? 'contact'
-      : locked ? 'travel' : data.walking && data.walk?.next ? 'walk' : 'travel';
+    root.dataset.prefer = view.ended || danger || view.bloodTest.targetId ? 'contact'
+      : locked ? 'travel' : use && (!data.walk || data.walk.arrived) ? 'equipment'
+        : near.length ? 'contact' : data.walking && data.walk?.next ? 'walk' : 'travel';
     const signal = caption(data, pace, last);
     face.hidden = !signal.face;
     if (signal.face) portrait(face, signal.face);
@@ -110,7 +115,8 @@ export function createFieldWatch(controls: FieldControls) {
         case 'guide': return book.basics();
         case 'wire': return people.wire();
         case 'finish': return book.finish();
-        case 'lab': return routes.destination('lab');
+        case 'equipment': return routes.work();
+        case 'destination': return signal.room && routes.destination(signal.room);
         case 'trace': return button('traces').click();
       }
     };
@@ -131,7 +137,12 @@ export function createFieldWatch(controls: FieldControls) {
     choices: [link('map', 'Back to map', sheet.close, undefined, 'primary'), link('go', 'Choose a room', routes.travel)],
   });
   act.onclick = nearby;
-  look.onclick = () => read().view.ended ? button('ledger').click() : routes.here();
+  look.onclick = () => {
+    const { view, walk } = read();
+    if (view.ended) return button('ledger').click();
+    if (instrument(view) && !walk?.next?.unlock) return routes.work();
+    routes.here();
+  };
   go.onclick = () => {
     const { view, walk, walking } = read();
     if (view.ended) return button('replay').click();
@@ -174,6 +185,7 @@ export function createFieldWatch(controls: FieldControls) {
       const focus = sample?.verdict === 'THING' ? sample.subject : action.type === 'ATTACK' ? action.targetId : undefined;
       return people.fight(focus);
     }
+    if (handled(action) && instrument(view)) return routes.work(true);
     if (action.type === 'OBSERVE' || action.type === 'INTERROGATE') return people.talk(action.targetId, true);
     if (sample && (action.type.startsWith('BLOOD_TEST_') || sample.kind === 'interrupted')) {
       const other = last?.entry && !last.entry.type?.startsWith('BLOOD_TEST_') ? last.text : undefined;

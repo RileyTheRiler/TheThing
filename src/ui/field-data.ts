@@ -53,10 +53,10 @@ export interface FieldDesk extends FieldControls {
 export const stations = [
   { id: 1158, preset: 'easy', mode: 'classic', title: 'First watch',
     brief: 'Someone at the station is copying the crew. Start by talking to Garry.' },
-  { id: 1205, preset: 'easy', mode: 'classic', title: 'The radio',
-    brief: 'The Radio Room is north of the Lab. Check the set there. A rescue call commits you to a landing.' },
-  { id: 14, preset: 'normal', mode: 'classic', title: 'Deep winter',
-    brief: 'Check the people you meet against their stories. Find and eliminate the imitations.' },
+  { id: 1719, preset: 'easy', mode: 'classic', title: 'The radio',
+    brief: 'Check the Radio Room. You decide when to call for help.' },
+  { id: 2167, preset: 'normal', mode: 'classic', title: 'Deep winter',
+    brief: 'Check the Generator. Keep power on and look for the imitations.' },
 ] as const;
 export function chapter(data: FieldReading) {
   return stations.findIndex(s => s.id === data.seed && s.preset === data.preset && s.mode === data.mode);

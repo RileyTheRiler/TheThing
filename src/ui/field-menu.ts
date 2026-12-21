@@ -127,7 +127,7 @@ export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => v
         link('cases', 'Change watch', choose),
         link('station', 'Settings', station, 'Full terminal'),
       ],
-      tip: gameKeys() ? 'Arrows move between choices. Esc goes back.' : 'Reading and menus take no time.' });
+      tip: gameKeys() && matchMedia('(any-hover:hover)').matches ? 'Arrows move between choices. Esc goes back.' : 'Reading and menus take no time.' });
   }
 
   function finish() {

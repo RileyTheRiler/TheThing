@@ -13,6 +13,18 @@ export function suggestLab(data: FieldReading) {
     !view.crew.some(m => m.inSight && m.exposed && m.alive);
 }
 
+// Optional destinations for the three independent watches. A visit,
+// active emergency or player choice supersedes the opening suggestion.
+export function firstStop(data: FieldReading) {
+  const { view } = data;
+  if (view.ended || !view.powerOn || view.hypothermia.active || view.bloodTest.targetId ||
+      view.crew.some(m => m.inSight && m.exposed && m.alive)) return;
+  const i = chapter(data);
+  if (i === 1 && view.roomVisits.radio_room === undefined) return 'radio_room';
+  if (i === 2 && view.roomVisits.generator === undefined) return 'generator';
+  if (suggestLab(data)) return 'lab';
+}
+
 export function said({ view }: FieldReading, line?: Entry) {
   const speaker = contact(view, line?.subjectId);
   if (!speaker || line?.type !== 'INTERROGATE') return;
