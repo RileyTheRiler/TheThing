@@ -8,7 +8,7 @@ import { pad } from './watch';
 import { pocketFile } from './pocket-file';
 import { checkIn, interviews, type Connection } from './interviews';
 import { sightings } from './sightings';
-import { encounter, reportText, urgentReport } from './encounter';
+import { encounter, personalIncident, reportText, urgentReport } from './encounter';
 import type { SampleChange } from './sample';
 
 export function conversations(desk: FieldDesk) {
@@ -23,18 +23,20 @@ export function conversations(desk: FieldDesk) {
   }
   const file = (id: CrewId, back?: () => void) => link('file', 'Open file', () => profile(id, back));
   const records = (turn: number) => link('record', 'Timeline', leave(() => desk.review(turn)), 'T' + pad(turn));
-  function crew(all = false) {
+  function crew(all = false, group?: CrewId[]) {
     const data = read();
     const nearby = persons(data);
     const distant = !all && !nearby.length;
-    const list = all ? data.view.crew.filter(m => !m.isPlayer) : distant ? seenCrew(data.view) : nearby;
+    const list = group ? seenCrew(data.view).filter(m => group.includes(m.id))
+      : all ? data.view.crew.filter(m => !m.isPlayer) : distant ? seenCrew(data.view) : nearby;
+    const back = group ? () => crew(false, group) : undefined;
     show({
-      kind: 'people', title: all ? 'Crew files' : distant ? 'In sight' : 'Who’s here?',
-      sub: all ? 'Choose a file' : distant ? 'Check a position before moving closer.' : 'Choose someone to talk to',
+      kind: 'people', title: group ? 'New in sight' : all ? 'Crew files' : distant ? 'In sight' : 'Who’s here?',
+      sub: group ? 'Check a sighting or talk to someone in reach.' : all ? 'Choose a file' : distant ? 'Check a position before moving closer.' : 'Choose someone to talk to',
       choices: list.map(m => {
         const label = !m.alive ? 'Dead' : m.exposed ? 'Exposed' : m.restrained ? 'Restrained'
           : m.inReach ? 'In reach' : m.inSight ? 'In sight' : m.role;
-        return { ...link(m.id, m.name, all ? () => profile(m.id, () => crew(true)) : () => talk(m.id), label), face: m.id };
+        return { ...link(m.id, m.name, all ? () => profile(m.id, () => crew(true)) : () => talk(m.id, false, false, back), label), face: m.id };
       }),
     });
   }
@@ -59,7 +61,7 @@ export function conversations(desk: FieldDesk) {
     const m = contact(view, id);
     if (!m || m.isPlayer) return;
     const near = persons(data).includes(m);
-    if (!near && !reply && !extra) return leads.visit(id);
+    if (!near && !reply && !extra) return leads.visit(id, back);
     if (near) desk.choose(id);
     const restore = (): void => talk(id, reply, extra, back, context?.pair);
     const context = interview.context(id, restore, from);
@@ -106,7 +108,9 @@ export function conversations(desk: FieldDesk) {
     const lead = statement && link('compare', 'Check this story',
       () => checkStory(desk, statement, restore, named), 'Compare with what you saw', 'primary');
     const askMore = near && actions.some(Boolean) && link('more', 'More actions', () => talk(id, false, true, back, context?.pair));
-    const other = reply && urgentReport(recent.filter(e => e !== line));
+    const others = reply ? recent.filter(e => e !== line) : [];
+    const direct = data.injuries.some(hit => hit.isPlayer) && personalIncident(others, view);
+    const other = direct || urgentReport(others);
     const partner = seen && !conflict && !other &&
       (seen.subjectId === id ? seen.partnerId : seen.partnerId === id ? seen.subjectId : undefined);
     const follow = partner && seen ? named(partner, restore, checkIn(seen)) : undefined;

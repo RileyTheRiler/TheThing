@@ -4,12 +4,12 @@ import type { CrewId, RoomId } from '../sim/types';
 import { chapter, contact, introText, persons, seenCrew, type FieldReading } from './field-data';
 import { visibleThreat, type Accent } from './pursuit';
 import type { SampleChange } from './sample';
-import { contactChange, pad, position, sectorName, type Entry } from './watch';
-import { bulletinText, reportText, urgentReport } from './encounter';
+import { pad, position, sectorName, type Entry } from './watch';
+import { bulletinText, personalIncident, reportText, urgentReport } from './encounter';
 import { firstStop, suggestLab } from './account';
 import { instrument } from './equipment';
 import { arrows, bearings } from './field';
-import { trackLabel } from './notice';
+import { contacts, trackLabel } from './notice';
 
 export type Pace = { moving: boolean; routed?: boolean; reason: string; recorded: boolean; warning?: string };
 export type Caption = {
@@ -19,7 +19,9 @@ export type Caption = {
   print?: PlayerView['tracks'][number];
   sample?: SampleChange;
   face?: CrewId;
+  group?: CrewId[];
   entry?: Entry;
+  related?: Entry;
   room?: RoomId;
 };
 
@@ -51,7 +53,7 @@ export function heard(data: FieldReading, before: PlayerView, action: PlayerActi
   const { view, recent } = data;
   if (view.ended) return;
   const list = recent.filter(e => e.turn === view.turn);
-  const fresh = view.crew.find(m => contactChange(before, m));
+  const direct = before.player.hp > view.player.hp && personalIncident(list, view);
   if (cue === 'withdraw') {
     const former = visibleThreat(before);
     const death = list.find(e => e.type === 'DEATH' && e.subjectId === former?.id);
@@ -63,6 +65,10 @@ export function heard(data: FieldReading, before: PlayerView, action: PlayerActi
       if (before.player.hp !== view.player.hp) {
         reading.source = 'Your HP ' + before.player.hp + ' → ' + view.player.hp;
         if (note?.witnessed && note.cause) reading.text = note.cause;
+        if (direct) {
+          reading.related = direct;
+          reading.text = reportText(direct) + ' ' + reading.text;
+        }
       }
       return reading;
     }
@@ -70,7 +76,7 @@ export function heard(data: FieldReading, before: PlayerView, action: PlayerActi
       source: 'Out of sight', face: former.id, text: 'You lost sight of ' + former.name + '.', kind: 'record',
     };
   }
-  const alert = urgentReport(list);
+  const alert = direct || urgentReport(list);
   // A negative gets its own result sheet. Keep simultaneous news visible
   // on the map after the sheet closes. A positive still leads the fight.
   const cleared = sample?.verdict === 'HUMAN' && contact(view, sample.subject);
@@ -94,15 +100,21 @@ export function heard(data: FieldReading, before: PlayerView, action: PlayerActi
   };
   if (view.player.hp !== before.player.hp) return { source: 'Health', kind: 'station',
     text: 'HP ' + before.player.hp + ' → ' + view.player.hp + '. Check your condition.' };
+  const { seen, exposed, close } = contacts(before, view);
+  if (!exposed && seen.length > 1) {
+    return { source: 'New in sight · ' + seen.length, text: seen.map(m => m.name).join(' · '),
+      kind: 'talk', group: seen.map(m => m.id), face: seen[0]!.id };
+  }
+  const fresh = exposed ?? seen[0] ?? close;
   if (fresh) {
     if (fresh.exposed) return {
       source: 'Danger', face: fresh.id, kind: 'fight',
       text: fresh.name + (fresh.inReach ? ' exposed and in reach.' : ' exposed. Out of reach.'),
     };
-    const close = fresh.inReach && seenCrew(view).length === 1;
+    const alone = fresh.inReach && seenCrew(view).length === 1;
     return {
       source: fresh.name, face: fresh.id, kind: 'talk',
-      text: close ? 'In reach. No one else in sight.' : fresh.inReach ? 'Close enough to talk.' : 'In sight. Move closer to talk.',
+      text: alone ? 'In reach. No one else in sight.' : fresh.inReach ? 'Close enough to talk.' : 'In sight. Move closer to talk.',
     };
   }
   if (action.type !== 'MOVE') {
@@ -116,6 +128,9 @@ export function heard(data: FieldReading, before: PlayerView, action: PlayerActi
 // approach at the very moment they come into reach.
 export function interruption(view: PlayerView, reason: string): Caption {
   const label = reason.replace(/^Here · /, '');
+  if (label === 'Cold strike next' || label === 'Lethal cold' || label === 'Hypothermia') {
+    return { source: 'Exposure', text: label + '. Check station readings.', kind: 'station' };
+  }
   const print = view.tracks.find(t => !t.mine && t.tread !== 'BOOT' && trackLabel(t) === label);
   if (print) {
     const name = print.tread === 'BLOOD' ? 'Blood' : 'Snow';

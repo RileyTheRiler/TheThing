@@ -79,6 +79,7 @@ body.in-field main { display: none !important }
 #field-menu::after { content: 'Menu' }
 #field-zone span { color: var(--paper) }
 #field-life { margin-left: auto; font-size: 13px; white-space: nowrap; letter-spacing: .03em }
+#field-life.hurt { color: #ffba97; --ink: #ff9477 }
 #field-life b {
   display: block;
   background: linear-gradient(90deg, var(--ink) var(--health), var(--key) var(--health));
@@ -206,7 +207,19 @@ body.in-field main { display: none !important }
   border-left-color: var(--flash);
   border-block-color: #945942;
 }
-#field-face { flex: 0 0 clamp(56px, 15vw, 84px); aspect-ratio: 1; border: 1px solid var(--key) }
+.field-photos {
+  position: relative;
+  flex: 0 0 clamp(56px, 15vw, 84px);
+  aspect-ratio: 1;
+  &:has(#field-face[hidden]) { display: none }
+  & .photo { position: absolute; inset: 0; border: 1px solid var(--key) }
+  &:has(#field-partner:not([hidden])) {
+    flex-basis: clamp(84px, min(22vw, 14dvh), 122px);
+    aspect-ratio: 1.5;
+    & #field-face { inset: 0 46% 19% 0 }
+    & #field-partner { inset: 19% 0 0 46%; box-shadow: -2px -2px 0 var(--glass) }
+  }
+}
 #field-copy { min-width: 0; flex: 1 }
 #field-source {
   display: block;
@@ -555,7 +568,7 @@ body.in-field main { display: none !important }
 @media (max-width: 359px), (max-height: 480px) {
   #field-watch { --unit: 44px; --gutter: 7px }
   #field-watch #field-board #field-line { height: 81px; font-size: 14px; padding: 4px 7px; gap: 7px }
-  #field-face { flex-basis: 52px }
+  .field-photos { flex-basis: 52px }
   #field-keys { font-size: 14px }
   #field-keys svg, #field-menu::after { display: none }
   #field-sheet { font-size: 15px }

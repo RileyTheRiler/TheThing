@@ -34,6 +34,15 @@ export function bulletinText(view: PlayerView, entry: Entry) {
   return entry.event?.message ?? reportText(entry);
 }
 
+// A report about another fight can arrive first. Only the public
+// attack target or an explicit mention can identify our own incident.
+export function personalIncident(lines: readonly Entry[], view: PlayerView) {
+  const me = view.crew.find(m => m.isPlayer);
+  if (!me) return;
+  return lines.find(e => e.type === 'ATTACK' && e.subjectId === me.id ||
+    e.type === 'ASSIMILATION' && e.message.startsWith(me.name + ' '));
+}
+
 // A weather change can coincide with a death. Prefer the urgent
 // report in both the one-line caption and a speaker's reply.
 export function urgentReport(lines: readonly Entry[]) {

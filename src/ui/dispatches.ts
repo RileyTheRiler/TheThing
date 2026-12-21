@@ -7,6 +7,7 @@ import { arrows, bearings, printAge } from './field';
 import { button, link } from './sheet';
 import { pad, position, sectorName, type Entry } from './watch';
 import { chart } from './navigation';
+import { reportText } from './encounter';
 import { visibleThreat } from './pursuit';
 import { routeNote, sightingRoute } from './sightings';
 import { imprint } from './traces';
@@ -100,7 +101,8 @@ export function dispatches(desk: FieldDesk, signal: Caption, talk: (id: CrewId) 
     entry?.type === 'REPAIR' || entry?.type === 'THERMAL';
   const conversation = checkIn(entry);
   const back = () => dispatches(desk, signal, talk, status, compare);
-  const message = death ? death.message : entry?.event?.message ?? entry?.message ?? signal.text;
+  const headline = death ? death.message : entry?.event?.message ?? entry?.message ?? signal.text;
+  const message = signal.related ? reportText(signal.related) + '\n' + headline : headline;
   const alert = entry?.category === 'Alerts';
   const response = lead(desk, entry, death);
   desk.show({

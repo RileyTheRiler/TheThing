@@ -10,7 +10,7 @@ import { type FieldControls, type FieldDesk, contact, persons, seenCrew } from '
 import { caption, heard, interruption, type Caption, type Pace } from './field-line';
 import { bindHeater } from './heater';
 import { guardCommandPress } from './keys';
-import { notice } from './notice';
+import { coldStrikeNext, notice } from './notice';
 import type { Goal } from './navigation';
 import { fieldMenu } from './field-menu';
 import { visibleThreat, type Accent } from './pursuit';
@@ -27,6 +27,7 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
   const sheet = createSheet(controls.attend, compose);
   const stopHeat = bindHeater(read);
   const face = byId('field-face');
+  const partner = byId('field-partner');
   const deck = byId('deck');
   const line = button('field-line');
   const act = button('field-act');
@@ -91,10 +92,17 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
     root.classList.toggle('danger', danger);
     root.classList.toggle('closed', view.ended);
     label(zone, sectorName(player.pos));
-    write(life.querySelector('span')!, 'HP ' + player.hp + '/' + player.maxHp);
+    // Keep the net change separate from the headline. A simultaneous
+    // incident elsewhere need not be the cause of the player's injury.
+    const hurt = data.injuries.find(hit => hit.isPlayer);
+    life.classList.toggle('hurt', !!hurt);
+    const loss = hurt ? ' −' + (hurt.from - hurt.to) : '';
+    write(life.querySelector('span')!, 'HP ' + player.hp + '/' + player.maxHp + loss);
     life.style.setProperty('--health', 100 * player.hp / player.maxHp + '%');
     life.style.setProperty('--hearts', String(player.maxHp));
-    const urgent = view.hypothermia.lethalForPlayer ? 'Lethal cold' : view.hypothermia.active ? 'Hypothermia'
+    const cold = coldStrikeNext(view);
+    const urgent = view.hypothermia.lethalForPlayer ? (cold ? 'Lethal cold next' : 'Lethal cold')
+      : cold ? 'Cold strike next' : view.hypothermia.active ? 'Hypothermia'
       : !view.powerOn ? 'Power out' : view.mutiny !== 'NONE' ? view.mutiny
         : view.station.stormActive ? 'Blizzard' : '';
     const eta = view.station.rescueEta;
@@ -115,16 +123,22 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
       : locked ? 'travel' : lookFirst ? 'equipment'
         : near.length ? 'contact' : data.walking && data.walk?.next ? 'walk' : 'travel';
     const signal = caption(data, pace, last, !deck.hidden);
-    const warning = signal.kind === 'fight' || signal.entry?.category === 'Alerts' && signal.entry.type !== 'REPAIR';
+    const warning = signal.kind === 'fight' || !!hurt ||
+      signal.entry?.category === 'Alerts' && signal.entry.type !== 'REPAIR';
     line.classList.toggle('urgent', warning);
     face.hidden = !signal.face;
     if (signal.face) portrait(face, signal.face);
+    const second = signal.face && (signal.entry?.partnerId ?? signal.group?.[1]);
+    partner.hidden = !second;
+    if (second) portrait(partner, second);
     write(byId('field-source'), signal.source);
     write(byId('field-text'), signal.text);
     line.onclick = () => {
       switch (signal.kind) {
         case 'fight': return people.fight(signal.face);
-        case 'talk': return signal.face ? people.talk(signal.face) : act.click();
+        case 'talk':
+          if (signal.group) return people.crew(false, signal.group);
+          return signal.face ? people.talk(signal.face) : act.click();
         case 'travel': return routes.travel();
         case 'here': return routes.here();
         case 'record': return report(signal);
@@ -229,11 +243,11 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
           last = line;
           // Only a quiet arrival can open a conversation. An alert,
           // another new face or a fresh clue keeps the map in front.
-          if (interrupt && (!line || line.kind === 'talk' && line.face === meeting)) {
+          if (interrupt && (!line || line.kind === 'talk' && !line.group && line.face === meeting)) {
             last = interruption(view, interrupt);
           } else if (who && lost && !line) {
             last = { source: 'Out of sight', face: who.id, text: 'You lost sight of ' + who.name + '.', kind: 'record' };
-          } else if (who && !lost && line?.kind === 'talk' && line.face === meeting &&
+          } else if (who && !lost && line?.kind === 'talk' && !line.group && line.face === meeting &&
               persons(data).includes(who) && !visibleThreat(view) && !view.bloodTest.targetId) {
             paint();
             return people.talk(meeting);
