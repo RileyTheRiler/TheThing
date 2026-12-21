@@ -105,7 +105,7 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
     const use = data.walk?.next?.unlock ? undefined : instrument(view);
     label(look, view.ended ? 'Timeline' : use || 'Look around');
     const locked = data.walking && data.walk?.next?.unlock;
-    label(go, view.ended ? 'Try again' : locked ? 'At the lock' : 'Go to…');
+    label(go, view.ended ? 'Try again' : locked ? 'At the lock' : data.walking ? 'Walk to…' : 'Plan route');
     const lookFirst = use && !data.walk || data.walk?.arrived && (use || !near.length);
     root.dataset.prefer = view.ended || danger || view.bloodTest.targetId ? 'contact'
       : locked ? 'travel' : lookFirst ? 'equipment'
@@ -165,7 +165,7 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
     const { view, walk, walking } = read();
     if (view.ended) return button('replay').click();
     if (walking && walk?.next?.unlock) return routes.here();
-    routes.travel();
+    routes.travel(true);
   };
   zone.onclick = () => read().view.ended ? book.finish() : routes.travel();
   alert.onclick = routes.status;

@@ -60,8 +60,11 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
       : next?.unlock ? 'Unlock by hand to continue'
         : [warning, route?.text, 'One turn per step'].filter(Boolean).join(' · ');
     button.setAttribute('aria-label', button.textContent + ' · ' + button.title);
-    if (!hide && !active && route?.next && !route.next.unlock) button.dataset.left = route.path.length + ' left';
-    else delete button.dataset.left;
+    if (!hide && !active && route?.next && !route.next.unlock) {
+      const room = route.name === 'Sleeping Quarters' ? 'Bunks' : route.name;
+      const goal = route.duct ? 'Vent' : room;
+      button.dataset.left = fieldScreen.hidden ? route.path.length + ' left' : goal + ' · ' + route.path.length + ' left';
+    } else delete button.dataset.left;
     const label = visible && !active ? reason || warning : '';
     caption.classList.toggle('paused', reason === 'Stopped');
     const line = label ? 'T' + pad(view.turn) + ' · ' + label : '';

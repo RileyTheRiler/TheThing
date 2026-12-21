@@ -4,6 +4,7 @@ import type { RoomId } from '../sim/types';
 import { chart } from './navigation';
 import { type FieldDesk, persons } from './field-data';
 import { firstStop } from './account';
+import { roomMenu } from './room-map';
 import { equipment, instrument } from './equipment';
 import { link, button } from './sheet';
 import { station } from './station';
@@ -11,23 +12,8 @@ import { position } from './watch';
 
 export function excursions(desk: FieldDesk) {
   const { read, show, leave, order } = desk;
-  function travel() {
-    const { view, walk, available, walking } = read();
-    const suggestion = firstStop(read());
-    const routes = station.rooms.flatMap(room => {
-      const course = chart(view, available, { room: room.id });
-      if (!course?.next) return [];
-      return [{ id: room.id, name: room.name, distance: course.distance, length: course.path.length }];
-    }).sort((a, b) => Number(b.id === suggestion) - Number(a.id === suggestion) || a.length - b.length);
-    show({
-      kind: 'travel', tag: 'Station', title: 'Where to?',
-      sub: walking ? 'Choose a route before you walk.' : 'Choose a route to mark.',
-      choices: [
-        walk && !walk.arrived && link('cancel', 'Clear route', leave(() => desk.route())),
-        ...routes.map(r => link(r.id, r.name, () => destination(r.id), r.distance, r.id === suggestion && !walk ? 'primary' : undefined)),
-        link('map', 'Full map', leave(() => desk.plan())),
-      ],
-    });
+  function travel(depart = false) {
+    show(roomMenu(desk, firstStop(read()), depart));
   }
 
   function destination(room: RoomId) {

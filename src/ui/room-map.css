@@ -1,0 +1,112 @@
+/* Every room owns its real footprint. Keep the labels short enough for
+   the smallest room at 320px, with its full name on the accessible key. */
+.room-board {
+  width: min(100%, max(246px, 100dvh - 252px), 432px);
+  aspect-ratio: 1;
+  display: grid;
+  position: relative;
+  grid-column: 1 / -1;
+  justify-self: center;
+  container-type: inline-size;
+  background: #041624;
+  border: 1px solid var(--key);
+}
+.room-board .diagram {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-color: transparent;
+  --plan-grid: #497c9630;
+}
+.room-board .room-shell { fill: #193644; opacity: .8 }
+.room-board .bulkhead { stroke: #8dbaa9; stroke-width: .08 }
+.room-board .duct { display: none }
+.room-board .walk-line { stroke: var(--bright); stroke-width: .2 }
+#field-sheet #sheet-options .room-key {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 3px;
+  border: 1px solid #59939775;
+  border-radius: 2px;
+  background: linear-gradient(165deg, #194c517a, #07141c40);
+  padding: 0;
+  text-align: center;
+  font-size: clamp(12px, 3.8cqw, 17px);
+  font-weight: bold;
+  line-height: 1.18;
+  & svg { width: 5.2cqw; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; color: var(--ink) }
+  & > span {
+    color: var(--paper);
+    text-shadow: 0 1px 3px #00181b, 0 0 6px #00181b;
+    white-space: nowrap;
+  }
+  & b { color: inherit }
+  & small { color: var(--small); font-size: max(.84em, 11px); margin-top: 2px }
+  &.at-lock { border-color: #ff8878 }
+  @container (max-width: 339.99px) {
+    & small span { display: none }
+  }
+  @container (max-width: 312px) {
+    & svg, & b { display: none }
+    & > span::before { content: attr(data-brief) }
+    margin: 1px;
+  }
+  &.present {
+    border: 1px dashed #ffbf74;
+    background: #4a2d1abe;
+    & > span, & svg { color: #ffc98a }
+    & small { font-weight: bold; color: inherit; text-transform: uppercase; letter-spacing: .12em }
+  }
+  &.unavailable { opacity: .64 }
+  &:is(:focus-visible,[data-tone=primary]) {
+    background: var(--ink);
+    border-color: var(--bright);
+    & > span, & svg, & small { color: var(--bg); text-shadow: none }
+  }
+  &:focus-visible { outline-offset: -2px }
+}
+#field-sheet[data-page=travel] {
+  & #sheet-options { margin-top: 12px; row-gap: 10px }
+  & #sheet-options > button { justify-content: center; grid-column: auto }
+  & #sheet-options > button:last-child:nth-child(even) { grid-column: 1 / -1 }
+}
+@media (min-width: 458px) and (max-height: 620px) {
+  #field-sheet[data-page=travel]:not([hidden]) {
+    width: min(96vw, 676px);
+    inset: 0;
+    margin: auto;
+    --pad: 10px;
+    & #sheet-scroll {
+      display: grid;
+      grid-template-columns: minmax(0, auto) minmax(140px, 1fr);
+      grid-template-rows: 1fr auto auto 1fr;
+      column-gap: var(--pad);
+      align-items: center;
+      row-gap: 6px;
+    }
+    & #sheet-scroll > :empty { display: none }
+    & #sheet-scroll #sheet-lead, & #sheet-options > button:nth-child(n) { grid-column: 2 }
+    & #sheet-scroll #sheet-lead { align-self: end; padding-bottom: 4px }
+    & #sheet-options > button:last-child { align-self: start }
+    & #sheet-options { display: contents }
+    & #sheet-options > button { min-height: 44px; padding-block: 4px }
+    & .room-board { grid-area: 1 / 1 / span 4; width: clamp(234px, min(58vw, 100dvh - 106px), 420px) }
+    @media (max-height: 350px) {
+      --pad: 6px;
+      max-height: calc(100dvh - 8px);
+      & .room-board { width: clamp(234px, 100dvh - 80px, 270px) }
+    }
+    & #sheet-title { font-size: 21px }
+  }
+}
+@media (forced-colors: active) {
+  #field-sheet #sheet-options .room-key { border-color: ButtonText }
+  #field-sheet #sheet-options .room-key.present { border: 2px dashed Highlight }
+  .room-board .diagram .walk-line { stroke: Highlight }
+}

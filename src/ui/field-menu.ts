@@ -100,7 +100,7 @@ export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => v
         link('walk', 'Movement', () => show({ kind: 'guide', tag: 'Field guide', title: 'Getting around', back: basics,
           message: read().walking
             ? (byId('deck').hidden ? 'Drag the pad or hold an arrow.' : 'Drag your coat, steer with the pad or tap lit floor.') +
-              ' Choose Go to for longer walks. Sightings and alerts interrupt the walk. Tap anywhere to stop.'
+              ' Use Walk to for longer trips. Tap your room name to plan first. Sightings and alerts interrupt the walk. Tap anywhere to stop.'
             : 'Tap an arrow to take a step. Turn on Continuous walk in Station to walk to a destination.',
           tip: 'An unlocked door can swing shut behind you. You can choose to stop at every closed door in Station.',
           choices: [link('station', 'Station', station)] })),

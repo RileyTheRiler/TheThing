@@ -27,6 +27,7 @@ export interface Page {
   tip?: string;
   face?: CrewId;
   extra?: Node;
+  arrange?(menu: HTMLElement): void;
   choices: (Choice | undefined | false)[];
   back?: () => void;
   alert?: boolean;
@@ -36,6 +37,25 @@ export interface Page {
 export function link(key: string, label: string, run: () => void,
   detail?: string, tone?: Choice['tone']): Choice {
   return { key, label, run, detail, tone };
+}
+
+function closestButton(list: HTMLButtonElement[], from: HTMLButtonElement, key: string) {
+  const horizontal = key === 'ArrowLeft' || key === 'ArrowRight';
+  const sign = key === 'ArrowUp' || key === 'ArrowLeft' ? -1 : 1;
+  const rect = from.getBoundingClientRect();
+  let best: HTMLButtonElement | undefined;
+  let distance = Infinity;
+  for (const option of list) {
+    const to = option.getBoundingClientRect();
+    const x = to.left - rect.left + (to.width - rect.width) / 2;
+    const y = to.top - rect.top + (to.height - rect.height) / 2;
+    const ahead = sign * (horizontal ? x : y);
+    const across = Math.abs(horizontal ? y : x);
+    if (ahead <= 0 || ahead < across / 2) continue;
+    const score = ahead + across * 2;
+    if (score < distance) { distance = score; best = option; }
+  }
+  return best;
 }
 
 // A single, keyboard-contained surface. Replace the entire list when a
@@ -85,7 +105,12 @@ export function createSheet(attend: (id?: CrewId) => void, frame: () => void) {
     if (e.key === 'Home') next = list[0];
     else if (e.key === 'End') next = list.at(-1);
     else if (index < 0) next = e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? list.at(-1) : list[0];
-    else if (e.key === 'ArrowRight') next = list[index + 1];
+    else if (current?.arrange) {
+      // A room is a footprint, not a row number. Use the actual layout,
+      // including a side column when the phone is rotated.
+      next = closestButton(list, e.target, e.key);
+      if (!next && e.key === 'ArrowUp') next = back;
+    } else if (e.key === 'ArrowRight') next = list[index + 1];
     else if (e.key === 'ArrowLeft') next = list[index - 1];
     else {
       const row = list[index]!.offsetTop;
@@ -139,6 +164,7 @@ export function createSheet(attend: (id?: CrewId) => void, frame: () => void) {
       };
       options.append(option);
     }
+    page.arrange?.(options);
     if (!panel.open) {
       opener = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
       panel.showModal();

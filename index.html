@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-  <title>The Sick Rose • M16 • U.S. Outpost 31</title>
+  <title>The Sick Rose • M17 • U.S. Outpost 31</title>
   <link rel="stylesheet" href="/src/ui/crt.css">
   <link rel="stylesheet" href="/src/ui/notebook.css">
   <link rel="stylesheet" href="/src/ui/plan.css">
@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="/src/ui/navigation.css">
   <link rel="stylesheet" href="/src/ui/exchange.css">
   <link rel="stylesheet" href="/src/ui/field-watch.css">
+  <link rel="stylesheet" href="/src/ui/room-map.css">
   <script type="module" src="/src/ui/main.ts"></script>
 </head>
 <body>
@@ -269,7 +270,7 @@
         </button>
         <button id="field-go" aria-haspopup="dialog">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h14l4 4-4 4H3ZM11 13v9m0-20v3"/></svg>
-          <span>Go to…</span>
+          <span>Walk to…</span>
         </button>
       </div>
     </div>
@@ -292,7 +293,7 @@
   </div>
 </dialog>
 <dialog id="station-menu" aria-labelledby="watch-title">
-  <h2 id="watch-title">Station command <span>Terminal M16</span></h2>
+  <h2 id="watch-title">Station command <span>Terminal M17</span></h2>
   <div class="paper" tabindex="0" role="region" aria-label="Watch settings and briefing">
     <div class="switches">
       <section class="tape-slot">
@@ -682,8 +683,8 @@
       <p>Find and eliminate the Things before time runs out or the station freezes. You wear orange. On the CRT, you’re <b>@</b>.</p>
       <p class="manual-rule">Moves and actions cost a turn. Reading and planning are free.</p>
       <dl>
-        <dt>Move</dt><dd data-field-help="Tap an arrow to step. With Continuous walk on, drag the circle, hold a direction or tap lit floor to walk.">Use arrows or compass buttons. Hover to preview a path. Click for one step.</dd>
-        <dt><kbd>Y</kbd> Walk</dt><dd data-field-help="Choose Go to, pick a room and choose Walk there. A sighting or alert can stop you. Stop with any key or tap. Choose Walk to continue. Settings and Plan can switch Continuous walk off or pause at closed doors.">In Station or Plan, turn on Continuous walk. Hold a direction or choose Walk in Plan or Tile Detail. Keep the map in view for held buttons. Each step spends one turn. Stop with any key or tap. Select a timestamped stop to review the turn and open files for new contacts. Use Walk again to resume. Enable Pause before closed doors to check each threshold. A single visible contact beyond an open door also prompts a pause. A lock needs a separate order.</dd>
+        <dt>Move</dt><dd data-field-help="Tap an arrow to step. With Continuous walk on, drag the circle or your coat, hold a direction or tap lit floor to walk.">Use arrows or compass buttons. Hover to preview a path. Click for one step.</dd>
+        <dt><kbd>Y</kbd> Walk</dt><dd data-field-help="Choose Walk to, then a room to start. Tap your room name to plan first. A sighting or alert can stop you. Stop with any key or tap. Choose Walk to continue. Settings and Plan can switch Continuous walk off or pause at closed doors.">In Station or Plan, turn on Continuous walk. Hold a direction or choose Walk in Plan or Tile Detail. Keep the map in view for held buttons. Each step spends one turn. Stop with any key or tap. Select a timestamped stop to review the turn and open files for new contacts. Use Walk again to resume. Enable Pause before closed doors to check each threshold. A single visible contact beyond an open door also prompts a pause. A lock needs a separate order.</dd>
         <dt>Doors</dt><dd data-field-help="Walk through unlocked doors. Tap your coat to see nearby doors and locks. Unlocking takes a separate action.">Walk through an unlocked door or open it to look ahead. Walls and furniture (<b>#</b>) block you.</dd>
         <dt>People</dt><dd data-field-help="Tap a person to talk, see their last sighting or open their file. Edge arrows point to visible crew outside the frame. On the CRT, Ch is Childs, Co is Copper and ! marks an exposed Thing.">Tap a parka or name for its file. Arrows at the edge mark crew in sight beyond the frame. Your target is highlighted. <b>Ch</b> = Childs, <b>Co</b> = Copper, <b>!</b> = exposed Thing.</dd>
         <dt><kbd>D</kbd> Detail</dt><dd data-field-help="Choose Inspect floor under Look around, or Shift-click a lit tile. Use the arrows to inspect without moving. Traces in the Casebook separates your prints from unknown tracks.">Tap visible floor overhead or Shift-click. Inspect with arrows. Select ↩ You to check directions and blockers. In Traces, compare your prints with unknown tracks.</dd>
@@ -748,7 +749,7 @@
         <dt>Z / D / Y</dt><dd>Station plan / tile detail / walk marked route (if enabled)</dd>
         <dt>J / T</dt><dd>Notebook / timeline</dd>
         <dt>M</dt><dd data-field-help="Open the field menu for settings, saves and files.">Station settings and saves</dd>
-        <dt>G</dt><dd data-field-help="Go to a room. To start over, use Menu → Change watch.">New game. Set ID in Advanced.</dd>
+        <dt>G</dt><dd data-field-help="Plan how to go to a room. To start over, use Menu → Change watch.">New game. Set ID in Advanced.</dd>
         <dt>? / Esc</dt><dd>Manual / close. Sections 1–6.</dd>
       </dl>
       <p class="manual-rule" data-field-help="Esc closes a panel or goes back. On the map, Esc opens the menu. A key during a walk stops you.">Arrows scroll a focused log or change a menu. Esc returns to movement. Press once per turn.</p>

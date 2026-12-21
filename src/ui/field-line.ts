@@ -131,5 +131,5 @@ export function caption(data: FieldReading, pace: Pace, last?: Caption): Caption
   };
   if (!view.turn && !first) return { source: 'On watch', text: introText(data), kind: 'guide' };
   if (near) return { source: near.name, face: near.id, text: 'Close enough to talk or test a sample.', kind: 'talk' };
-  return { source: 'Explore', text: data.walking ? 'Hold an arrow or choose a room in Go to.' : 'Use the arrows to walk.', kind: 'travel' };
+  return { source: 'Explore', text: data.walking ? 'Hold an arrow or use Walk to for longer trips.' : 'Use the arrows to walk.', kind: 'travel' };
 }

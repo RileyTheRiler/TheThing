@@ -277,7 +277,8 @@ body.in-field main { display: none !important }
 }
 #field-keys:has(#walk:enabled:not([hidden])) #field-go, #field-keys #walk:disabled { display: none }
 #field-keys #walk { justify-content: center }
-#field-keys #walk[data-left]::after { content: attr(data-left); font-size: .84em; font-weight: normal }
+#field-keys #walk[data-left] { flex-direction: column; gap: 1px; justify-content: center; padding-inline: 2px }
+#field-keys #walk[data-left]::after { content: attr(data-left); font-size: .82em; font-weight: normal }
 .walking #field-keys #walk:enabled, .danger #field-keys #field-act {
   background: var(--flash);
   color: #27100a;
