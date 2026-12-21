@@ -37,7 +37,8 @@ export function said({ view }: FieldReading, line?: Entry) {
 // Show the speaker's words beside the actual sighting at the time described.
 // An old save has gaps. A room named in testimony is never a sighting.
 export function checkStory(desk: FieldDesk, claim: CrewStatement, back: () => void,
-    named: (id: CrewStatement['speakerId'], restore: () => void, from?: Connection) => Choice | undefined) {
+    named: (id: CrewStatement['speakerId'], restore: () => void, from?: Connection) => Choice | undefined,
+    prepare?: (restore: () => void) => Choice) {
   const data = desk.read();
   const id = claim.speakerId;
   const speaker = contact(data.view, id);
@@ -59,7 +60,7 @@ export function checkStory(desk: FieldDesk, claim: CrewStatement, back: () => vo
     : frame ? name + ' was out of sight.' : 'No sighting saved for this time.');
   if (conflict) row('Conflict on file', conflict.message);
   const lead = suggestLab(data);
-  const restore = () => checkStory(desk, claim, back, named);
+  const restore = () => checkStory(desk, claim, back, named, prepare);
   const people = claim.claimedCompanions.filter(c => c !== id && !contact(data.view, c)?.isPlayer);
   desk.show({
     kind: 'account', title: name + '’s account', face: id,
@@ -73,7 +74,7 @@ export function checkStory(desk: FieldDesk, claim: CrewStatement, back: () => vo
       recall(desk, claim, restore, (who, returnTo) => named(who, returnTo, mentioned(claim, who))),
       hunch(desk, id, restore, claim),
       link('compare', 'All accounts', desk.leave(() => desk.compare(about)), 'Notebook'),
-      link('map', 'Back to map', desk.close),
+      !lead && prepare ? prepare(restore) : link('map', 'Back to map', desk.close),
     ],
   });
 }

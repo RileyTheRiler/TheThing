@@ -76,6 +76,7 @@ function closestButton(list: HTMLButtonElement[], from: HTMLButtonElement, key: 
 export function createSheet(attend: (id?: CrewId, listening?: boolean) => void, frame: () => void) {
   const panel = byId('field-sheet') as HTMLDialogElement;
   const back = button('sheet-back');
+  const exit = button('sheet-exit');
   const scroller = byId('sheet-scroll');
   const options = byId('sheet-options');
   const photo = byId('sheet-photo');
@@ -94,6 +95,7 @@ export function createSheet(attend: (id?: CrewId, listening?: boolean) => void, 
     byId('sheet-extra').replaceChildren();
     for (const id of ['sheet-message', 'sheet-title', 'sheet-sub', 'sheet-tip', 'sheet-tag', 'sheet-outlook']) write(byId(id));
     photo.style.backgroundPosition = '';
+    exit.hidden = true;
     delete panel.dataset.page;
   }
   function leave() {
@@ -103,6 +105,7 @@ export function createSheet(attend: (id?: CrewId, listening?: boolean) => void, 
   }
   panel.oncancel = event => { event.preventDefault(); leave(); };
   back.onclick = leave;
+  exit.onclick = close;
 
   // Match the visible choice grid, including a full-width primary action.
   // Leave range controls, browser shortcuts and the normal Tab order alone.
@@ -145,6 +148,9 @@ export function createSheet(attend: (id?: CrewId, listening?: boolean) => void, 
     panel.dataset.page = page.kind;
     panel.classList.toggle('urgent', !!page.alert);
     back.hidden = page.kind === 'intro';
+    // A report can be several files deep. Keep Escape and Back
+    // local and provide a direct exit unless the page has one.
+    exit.hidden = !page.back || page.choices.some(item => item && item.run === close);
     write(back, page.close ?? (page.back ? '← Back' : 'Close'));
     write(byId('sheet-tag'), page.tag ?? 'Outpost 31');
     // Keep the current reading with the choice. A button under a modal

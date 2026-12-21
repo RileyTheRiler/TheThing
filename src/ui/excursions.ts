@@ -8,7 +8,7 @@ import { roomMenu } from './room-map';
 import { equipment, instrument } from './equipment';
 import { link, button } from './sheet';
 import { station } from './station';
-import { position } from './watch';
+import { position, sectorName } from './watch';
 
 export function excursions(desk: FieldDesk) {
   const { read, show, leave, order } = desk;
@@ -114,7 +114,7 @@ export function excursions(desk: FieldDesk) {
       extra.append(dt, dd);
     }
     show({ kind: 'details', tag: 'Station', title: 'Readings', back: status,
-      sub: getRoomNameAt(view.player.pos) + ' · ' + position(view.player.pos), extra, choices: [] });
+      sub: sectorName(view.player.pos) + ' · ' + position(view.player.pos), extra, choices: [] });
   }
   return { travel, here, work, vents, status, destination };
 }

@@ -348,15 +348,26 @@ body.in-field main { display: none !important }
   font-weight: bold;
   text-transform: uppercase;
 }
+#sheet-head > div { flex: 1; text-wrap: balance }
 #sheet-outlook:not(:empty) {
   display: block;
   color: #ffca8b;
-  font-size: .83em;
+  font-size: clamp(12px,3.25vw,.83em);
   font-weight: bold;
   line-height: 1.28;
 }
 #field-watch:has(+ #field-sheet[open]) #field-stage > #field-alert { visibility: hidden }
-#sheet-head #sheet-back { flex: none; font-size: .93em; color: var(--ink); background: transparent }
+#sheet-head :is(#sheet-back,#sheet-exit) {
+  flex: none;
+  font-size: .93em;
+  color: var(--ink);
+  background: transparent;
+  text-align: center;
+}
+#sheet-head #sheet-exit { font-size: 24px; padding: 3px; width: 44px }
+@media (max-width: 412px), (max-height: 480px) {
+  #sheet-head #sheet-back { padding-inline: 6px }
+}
 #sheet-scroll { padding: var(--pad); overflow: auto; overscroll-behavior: contain; scrollbar-color: var(--dim) transparent }
 #sheet-lead { display: flex; align-items: center; gap: var(--pad) }
 #sheet-photo {
@@ -583,7 +594,8 @@ body.in-field main { display: none !important }
   #sheet-options button { padding: 6px; font-size: 14px; gap: 5px }
   #sheet-options .photo { width: 28px }
 }
-@media (max-width: 457px) and (max-height: 620px), (min-width: 458px) and (max-height: 390px) {
+/* The room above a sheet can be short even on a wide or square screen. */
+@media (max-height: 660px) {
   #field-sheet:not([data-page=intro]) {
     --pad: 10px;
     & #sheet-head { padding-block: 2px }
@@ -596,6 +608,18 @@ body.in-field main { display: none !important }
     & #sheet-options { gap: 5px }
     & #sheet-options button { min-height: 44px; padding-block: 5px }
     & .story span + b { padding-top: 7px; margin-top: 3px }
+    &[data-page=account] {
+      & #sheet-scroll { padding-block: 7px }
+      & .story { padding-block: 0; gap: 2px }
+      & .story span + b { padding-top: 5px; margin-top: 2px }
+      @media (max-height: 490px) {
+        & #sheet-photo { flex-basis: 44px }
+        & #sheet-sub:not(:empty) { margin-top: 2px }
+        & #sheet-scroll { padding-block: 4px }
+        & #sheet-extra:not(:empty), & #sheet-options { margin-top: 4px }
+        & .story { line-height: 1.22 }
+      }
+    }
   }
 }
 @media (orientation: landscape) and (max-height: 540px) and (min-width: 458px) {
@@ -889,6 +913,7 @@ body.contrast #field-cast { filter: brightness(1.17) }
   border: none;
   background: transparent;
   box-shadow: none;
+  & #sheet-head > div { flex: initial }
   & #sheet-head { border: 0; justify-content: center; padding-block: 8px; padding-inline: var(--pad); color: var(--flash) }
   & .station-stamp { display: block; width: 36px; flex: none }
   & #sheet-tag { font-size: clamp(11px,3vw,13px); letter-spacing: .12em }

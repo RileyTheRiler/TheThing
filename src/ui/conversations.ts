@@ -105,8 +105,11 @@ export function conversations(desk: FieldDesk) {
       show({ kind: 'confirm', title: o.label + '?', face: id, message, back: () => talk(id, false, true),
         choices: [order('confirm', o.label, o, undefined, 'risk'), file(id)] });
     }
+    // A checked reply can go straight to preparation. Reading the
+    // instructions costs nothing. Drawing still takes an explicit order.
+    const prepare = sample ? (back: () => void) => link('test', 'Test ' + m.name, () => test(id, back), 'Prepare wire') : undefined;
     const lead = statement && link('compare', 'Check this story',
-      () => checkStory(desk, statement, restore, named), 'Compare with what you saw', 'primary');
+      () => checkStory(desk, statement, restore, named, prepare), 'Compare with what you saw', 'primary');
     const askMore = near && actions.some(Boolean) && link('more', 'More actions', () => talk(id, false, true, back, context?.pair));
     const others = reply ? recent.filter(e => e !== line) : [];
     const direct = data.injuries.some(hit => hit.isPlayer) && incoming(others, view)[0];
@@ -164,16 +167,16 @@ export function conversations(desk: FieldDesk) {
     });
   }
 
-  function test(id: CrewId) {
+  function test(id: CrewId, back = () => talk(id, false, true)) {
     const { available, view } = read();
     const draw = available.find(o => o.action.type === 'BLOOD_TEST_START' && o.action.targetId === id);
     if (!draw) return;
     show({ kind: 'draw', tag: 'Hot wire test', title: draw.label, face: id,
       message: 'Draw a sample, then heat the copper wire. Stay nearby until the wire is ready.',
-      choices: [order('draw', 'Draw sample', draw, undefined, 'primary'), file(id, () => test(id))],
+      choices: [order('draw', 'Draw sample', draw, undefined, 'primary'), file(id, () => test(id, back))],
       tip: seenCrew(view).every(m => m.id === id)
         ? 'No one else in sight. A positive test can put you in a fight.'
-        : 'Each step advances the watch.', back: () => talk(id, false, true) });
+        : 'Each step advances the watch.', back });
   }
 
   function wire(result?: SampleChange, report?: string, news?: Choice) {
