@@ -1,0 +1,78 @@
+/* A short public recollection. Keep its markers flat and separate
+   from the live coats, even where several people shared one tile. */
+#field-sheet .witness-sketch {
+  position: relative;
+  aspect-ratio: 2;
+  outline: 1px solid var(--key);
+  background: #07171f;
+  overflow: hidden;
+  & .diagram {
+    aspect-ratio: 2;
+    background: #081827;
+    & .tiles { stroke: #9dcfe22b; stroke-width: .025 }
+    & .duct { stroke-width: .045 }
+    & .bulkhead { stroke: #70acbe; stroke-width: .045 }
+    & .room-shell { fill: #204152; opacity: .46 }
+  }
+  & > span {
+    display: grid;
+    align-items: center;
+    position: absolute;
+    transform: translate(-50%, -50%);
+    max-width: 62px;
+    background: #0c202a;
+    outline: 2px solid #b6fffa;
+    box-shadow: 0 2px 6px #000;
+  }
+  & .photo { position: relative; container-type: inline-size; aspect-ratio: 1; background-color: #132d37 }
+  & > span.own { outline-color: #ffb256 }
+  & .own i:first-child { box-shadow: inset 0 0 0 2px #ffb256 }
+}
+#field-sheet[data-page=recall] #sheet-options {
+  margin-top: 12px;
+  & [aria-pressed] { justify-content: center; min-height: 44px }
+  & [aria-pressed=true] {
+    background: var(--ink);
+    color: #04110c;
+    text-decoration: underline;
+    text-underline-offset: .2em;
+  }
+}
+
+@media (max-height: 540px) and (min-width: 600px) {
+  #field-sheet[open][data-page=recall] {
+    width: min(94%, 748px);
+    & #sheet-scroll {
+      display: grid;
+      grid-template-columns: 45% minmax(0, 1fr);
+      column-gap: 16px;
+      align-items: start;
+      align-content: start;
+    }
+    & #sheet-extra { grid-column: 2; grid-row: 1 / span 3; margin-top: 0 }
+    & #sheet-options, & #sheet-tip { grid-column: 1 }
+  }
+}
+@media (max-height: 450px) and (max-width: 599px) {
+  #field-sheet[open][data-page=recall] .witness-sketch { max-width: 65dvh; margin-inline: auto }
+}
+#field-sheet .witness-sketch .photo::after {
+  content: attr(data-call);
+  font: bold 12px/1 Consolas, monospace;
+  color: #eefffa;
+  background-color: #020b10ef;
+  padding-inline: 2px;
+  position: absolute;
+  bottom: 0;
+  right: 0;
+}
+#field-sheet .witness-sketch .own .photo:first-child::after { background: #ffb256; color: #230e00 }
+@container (min-width: 49px) {
+  #field-sheet .witness-sketch .photo::after { content: attr(data-name) }
+}
+@container (max-width: 27px) {
+  #field-sheet .witness-sketch .photo::after { display: none }
+}
+@media (forced-colors: active) {
+  #field-sheet .witness-sketch { forced-color-adjust: none }
+}

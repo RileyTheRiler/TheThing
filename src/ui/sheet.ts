@@ -117,7 +117,7 @@ export function createSheet(attend: (id?: CrewId, pair?: boolean) => void, frame
     if (e.key === 'Home') next = list[0];
     else if (e.key === 'End') next = list.at(-1);
     else if (index < 0) next = e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? list.at(-1) : list[0];
-    else if (current?.arrange) {
+    else if (current?.kind === 'travel') {
       // A room is a footprint, not a row number. Use the actual layout,
       // including a side column when the phone is rotated.
       next = closestButton(list, e.target, e.key);

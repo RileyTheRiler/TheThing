@@ -2,6 +2,7 @@ import type { CrewStatement } from '../sim/types';
 import { type FieldDesk, type FieldReading, chapter, contact } from './field-data';
 import { type Choice, link, story } from './sheet';
 import { mentioned, type Connection } from './interviews';
+import { recall } from './recall';
 import { hunch } from './hunches';
 import { station } from './station';
 import { pad, sectorName, type Entry } from './watch';
@@ -69,6 +70,7 @@ export function checkStory(desk: FieldDesk, claim: CrewStatement, back: () => vo
     choices: [
       lead && link('lab', 'Head to the Lab', () => desk.destination('lab'), 'Plan your walk', 'primary'),
       ...people.map(c => named(c, restore, mentioned(claim, c))),
+      recall(desk, claim, restore, (who, returnTo) => named(who, returnTo, mentioned(claim, who))),
       hunch(desk, id, restore, claim),
       link('compare', 'All accounts', desk.leave(() => desk.compare(about)), 'Notebook'),
       link('map', 'Back to map', desk.close),
