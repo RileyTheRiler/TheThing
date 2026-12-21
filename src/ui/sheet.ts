@@ -40,26 +40,13 @@ export function link(key: string, label: string, run: () => void,
 
 // A single, keyboard-contained surface. Replace the entire list when a
 // contact changes, so no pending press can carry over to another target.
-export function createSheet(attend: (id?: CrewId) => void) {
+export function createSheet(attend: (id?: CrewId) => void, frame: () => void) {
   const panel = byId('field-sheet') as HTMLDialogElement;
   const back = button('sheet-back');
   const scroller = byId('sheet-scroll');
   const options = byId('sheet-options');
   const photo = byId('sheet-photo');
   const stage = byId('field-stage');
-  // On phones, keep the player in the band above a conversation.
-  // Shift the two inert layers together, without resizing the canvas.
-  function frame() {
-    stage.style.removeProperty('--lift');
-    if (!panel.open || panel.dataset.page === 'intro') return;
-    const map = stage.getBoundingClientRect();
-    const sheet = panel.getBoundingClientRect();
-    const overlap = map.bottom - sheet.top;
-    if (sheet.left > map.left + map.width / 2 || overlap <= 0 || sheet.top - map.top < 78) return;
-    const lift = Math.min(overlap / 2, map.top + map.height / 2 + 104 - sheet.top);
-    if (lift > 0) stage.style.setProperty('--lift', '0 ' + -Math.round(lift) + 'px');
-  }
-  window.addEventListener('resize', frame);
   let current: Page | undefined;
   let opener: HTMLElement | undefined;
 

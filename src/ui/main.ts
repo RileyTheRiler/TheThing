@@ -1470,7 +1470,7 @@ const fieldWatch = createFieldWatch({
   setup: (seed, preset, mode) => initialize(start(seed, preset, mode)),
   previewTapes: () => checkTapes(previous),
   resetStride: stride.reset,
-});
+}, deck.compose);
 stride.listen(fieldWatch.pace);
 initialize(watch);
 if (fieldStart) fieldWatch.enter(true);

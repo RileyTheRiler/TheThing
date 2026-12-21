@@ -537,6 +537,26 @@ body.in-field main { display: none !important }
   #field-watch button:focus-visible, #field-sheet button:focus-visible { outline-color: Highlight }
 }
 
+/* Keep a strip of the room in view on portrait phones. Long reports
+   scroll inside the sheet. The repeated alert on the inert map must
+   not cover a coat when the exposed part of the room is very short. */
+@media (orientation: portrait) and (min-height: 470px) and (max-width: 963px),
+       (min-height: 541px) and (max-width: 963px) {
+  #field-sheet:is([data-page=talk],[data-page=more],[data-page=fight],[data-page=account],
+      [data-page=equipment],[data-page=draw],[data-page=wire],[data-page=profile]) {
+    max-height: calc(100dvh - clamp(166px, 26dvh, 220px) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+}
+@media (orientation: portrait) and (max-height: 660px) {
+  #field-watch:has(+ #field-sheet[open]) #field-stage > button { visibility: hidden }
+}
+
+@media (max-height: 540px) {
+  #field-sheet[data-page=fight] #sheet-options:has([data-pick=fight]:first-child):has(button:nth-child(4):last-child) button {
+    grid-column: auto;
+  }
+}
+
 /* Encounter. Health beyond arm's reach is never plotted. */
 #field-sheet[data-page=fight] {
   --flash: #ff765e;

@@ -20,10 +20,10 @@ import { sectorName } from './watch';
 // The field screen borrows the map, direction buttons and walking control.
 // One set of bindings handles held keys, touches, interruptions and blockers
 // in both views. The terminal stays available at the same place in the watch.
-export function createFieldWatch(controls: FieldControls) {
+export function createFieldWatch(controls: FieldControls, compose: () => void) {
   const { read, resetStride } = controls;
   const root = byId('field-watch');
-  const sheet = createSheet(controls.attend);
+  const sheet = createSheet(controls.attend, compose);
   const stopHeat = bindHeater(read);
   const face = byId('field-face');
   const line = button('field-line');

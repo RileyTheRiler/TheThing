@@ -5,6 +5,7 @@ import { buildFloor, center, drawRim, station, tile } from './station';
 import { frameCast, minRows, pan, rowsFor, type Camera } from './camera';
 import type { Field } from './traces';
 import { stillFrames, onMotionChange, strideTime } from './motion';
+import { createFraming } from './framing';
 import { createWatchLight } from './watchlight';
 import { paintLight, paintWeather } from './atmosphere';
 import { paintSignals, signalsFor } from './activity';
@@ -179,6 +180,9 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     else draw(1);
   });
   let hits: Sprite[] = [];
+  const compose = createFraming(canvas, () => ({
+    cast: sector || reference ? [] : hits, focus: attention ?? target,
+  }));
   // Reserve the display button's slot before the first paint. If the
   // renderer fails, return the space to the permanent CRT fallback.
   toggle.hidden = !ctx;
@@ -210,6 +214,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     invalidateAim();
     if (!measure()) return stop();
     draw(frame ? progress : 1);
+    compose();
   }
   const reveal = ctx && protectFirstPress();
   if (ctx && reveal) Promise.all([
@@ -280,6 +285,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
 
   function draw(t: number) {
     if (!ctx || !floor || canvas.hidden || !canvas.clientWidth || !canvas.clientHeight) return;
+    const landedFrame = progress < 1 && t === 1;
     progress = t;
     const {width:w,height:h} = canvas;
     const room = station.rooms.find(r => r.id === sector);
@@ -361,6 +367,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     }
     ctx.restore();
     hits = moving.sort((a,b) => a.y-b.y).map(m => ({ ...m, x: m.x-ox, y: m.y-oy }));
+    if (landedFrame) compose();
     const markers = field.tags.map(({ x, y }) => ({
       left: x-ox-17, top: y-oy-17, right: x-ox+17, bottom: y-oy+17,
     }));
@@ -578,6 +585,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     move(route.dir.toLowerCase());
   };
   return {
+    compose,
     attend(id?: CrewId) {
       if (attention === id) return;
       attention = id;
