@@ -1,6 +1,7 @@
 import type { CrewStatement } from '../sim/types';
 import { type FieldDesk, type FieldReading, chapter, contact } from './field-data';
-import { type Choice, link } from './sheet';
+import { type Choice, link, story } from './sheet';
+import { hunch } from './hunches';
 import { station } from './station';
 import { pad, sectorName, type Entry } from './watch';
 
@@ -46,14 +47,7 @@ export function checkStory(desk: FieldDesk, claim: CrewStatement, back: () => vo
   const name = speaker.name;
   const place = station.rooms.find(r => r.id === claim.claimedRoom)?.name ?? 'Corridor';
   const companions = claim.claimedCompanions.map(c => contact(data.view, c)?.name).filter(Boolean);
-  const details = document.createElement('div');
-  details.className = 'story';
-  function row(label: string, value: string) {
-    const dt = document.createElement('b'), dd = document.createElement('span');
-    dt.textContent = label;
-    dd.textContent = value;
-    details.append(dt, dd);
-  }
+  const { details, row } = story();
   row('What ' + name + ' said', [place, companions.length ? 'with ' + companions.join(', ') : 'no companions named'].join(' · '));
   const spotted = witness && sectorName(witness.pos);
   const position = frame && sectorName(frame.pos);
@@ -74,6 +68,7 @@ export function checkStory(desk: FieldDesk, claim: CrewStatement, back: () => vo
     choices: [
       lead && link('lab', 'Head to the Lab', () => desk.destination('lab'), 'Plan your walk', 'primary'),
       ...people.map(c => named(c, restore)),
+      hunch(desk, id, restore, claim),
       link('compare', 'All accounts', desk.leave(() => desk.compare(about)), 'Notebook'),
       link('map', 'Back to map', desk.close),
     ],

@@ -41,6 +41,12 @@ export interface Entry {
   subjectId?: CrewId;
 }
 export interface Note { text: string; flagged: boolean }
+export interface Hunch {
+  id: CrewId;
+  trust: boolean;
+  turn: number;
+  clue?: { label: string; text: string; turn: number };
+}
 
 const categories: Record<PlayerLogEntry['type'], Category> = {
   MOVE: 'Movement', VENT: 'Movement',
@@ -219,6 +225,9 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
   const selection = { target: '', exit: '' };
   const progress = { observed: false, questioned: false, reviewed: false };
   const notes = new Map<CrewId, Note>();
+  // Private to this in-memory watch, like the operator's sighting history.
+  // Never send to the simulation, save envelope, archive or transcript.
+  const hunches: Hunch[] = [];
   const lines: Entry[] = [
     { turn: 0, category: 'Station', channel: 'SYSTEM', message: `Station link established. ${ROOMS.length} rooms / ${VENTS.length} vents.` },
     { turn: 0, category: 'Station', channel: 'SYSTEM', message: 'Find and eliminate the Things. Select nearby crew to observe or test.' },
@@ -310,7 +319,7 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
         lessons: mode === 'adaptive' ? { testsSeen, vaporLearned, alibiDiscipline } : null,
       };
     },
-    selection, progress, advance, lines, notes, tape,
+    selection, progress, advance, lines, notes, tape, hunches,
   };
 }
 

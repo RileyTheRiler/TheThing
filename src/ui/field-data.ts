@@ -6,7 +6,8 @@ import type { CrewId, RoomId } from '../sim/types';
 import type { Goal, Walk } from './navigation';
 import type { Moment } from './playback';
 import type { Choice, Page } from './sheet';
-import type { Entry, Injury, Sighting } from './watch';
+import type { Entry, Hunch, Injury, Sighting } from './watch';
+import type { reviewHunches } from './hunches';
 
 // The field interface has no tape, random source, or simulation handle.
 // These are the same live readings and deliberate orders as the terminal.
@@ -35,6 +36,8 @@ export interface FieldControls {
   sighting(turn: number): Sighting | undefined;
   review(turn: number): void;
   compare(turn: number): void;
+  hunches(): Hunch[];
+  reviewHunches(): ReturnType<typeof reviewHunches>;
   playback(): Moment[];
   replayAt(turn: number): void;
   route(goal?: Goal, depart?: boolean): void;

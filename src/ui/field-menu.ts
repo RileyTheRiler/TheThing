@@ -5,6 +5,7 @@ import { pad } from './watch';
 import { finalContact } from './encounter';
 import { fieldTapes } from './field-tapes';
 import { gameKeys } from './keys';
+import { hunchList } from './hunches';
 
 export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => void, sightings: () => void) {
   const { read, show, close, leave } = desk;
@@ -136,7 +137,8 @@ export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => v
         link('traces', 'Traces', activate('traces'), 'Tracks and evidence'),
         link('map', 'Station plan', leave(() => desk.plan()), 'Rooms and routes'),
         link('sightings', 'Find crew', sightings, 'Last sightings'),
-      ], tip: 'Reading takes no time. Use Crew files to write a private note.',
+        hunchList(desk, records),
+      ], tip: 'Reading is free. Open a crew file to record a private hunch or note.',
     });
   }
   function menu() {
@@ -202,6 +204,7 @@ export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => v
       choices: [
         link('last', 'What happened?', explain, 'Review key moments'),
         link('report', 'Full report', activate('review')),
+        hunchList(desk, finish),
         next && link('next', 'Next · ' + next.title, () => select(i + 1), 'New incident', 'primary'),
         link('replay', 'Try again', activate('replay')),
         !next && link('new', 'New watch', activate('new-watch'), undefined, 'primary'),

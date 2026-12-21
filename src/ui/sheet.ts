@@ -9,6 +9,18 @@ export function write(node: HTMLElement, value = '') {
   if (node.textContent !== value) node.textContent = value;
 }
 
+export function story() {
+  const details = document.createElement('div');
+  details.className = 'story';
+  function row(label: string, value: string) {
+    const dt = document.createElement('b'), dd = document.createElement('span');
+    dt.textContent = label;
+    dd.textContent = value;
+    details.append(dt, dd);
+  }
+  return { details, row };
+}
+
 export type Choice = {
   label: string;
   key: string;

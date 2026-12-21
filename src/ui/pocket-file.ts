@@ -2,7 +2,8 @@ import { buildEvidenceReceipt, type EvidenceReceiptKind } from '../sim/perceptio
 import type { CrewId, CrewStatement } from '../sim/types';
 import { type FieldDesk, contact, persons } from './field-data';
 import { locationRecord } from './dossier';
-import { link } from './sheet';
+import { link, story } from './sheet';
+import { hunch } from './hunches';
 import { pad, receiptOrigin, sectorName } from './watch';
 
 const headings: Record<EvidenceReceiptKind, string> = {
@@ -41,14 +42,7 @@ export function pocketFile(desk: FieldDesk, id: CrewId, links: Links, back?: () 
   const page = (index?: number): void => {
     const history = index !== undefined;
     const item = receipt[index ?? 0];
-    const details = document.createElement('div');
-    details.className = 'story';
-    function row(label: string, value: string) {
-      const dt = document.createElement('b'), dd = document.createElement('span');
-      dt.textContent = label;
-      dd.textContent = value;
-      details.append(dt, dd);
-    }
+    const { details, row } = story();
     if (!history) {
       if (death) row('Death reported · T' + pad(death.turn), death.message);
       else row('Location', place);
@@ -76,6 +70,7 @@ export function pocketFile(desk: FieldDesk, id: CrewId, links: Links, back?: () 
       ] : [
         lead, compare,
         receipt.length > 1 && link('history', 'Earlier clues', () => page(1), receipt.length + ' on file'),
+        hunch(desk, id, () => page()),
         full,
       ],
       tip: item?.kind === 'BLOOD_TEST_RESULT' && test?.verdict === 'HUMAN'

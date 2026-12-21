@@ -22,7 +22,8 @@ export function fieldTapes(desk: FieldDesk, menu: () => void) {
         link('library', 'Other tapes', leave(() => button('open-library').click()), 'A · B · C'),
         !undo.hidden && link('recover', 'Recover previous', () => confirm('undo'), byId('previous-reading').textContent!),
       ],
-      tip: 'Saves stay in this browser. You can keep different watches on tapes A, B and C.',
+      tip: desk.hunches().length ? 'Tapes include notes. Your hunches stay with this watch and won’t load from tape.'
+        : 'Saves stay in this browser. You can keep different watches on tapes A, B and C.',
     });
   }
 

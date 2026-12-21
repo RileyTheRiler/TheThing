@@ -21,6 +21,7 @@ import { chart, createNavigator, type Walk, type Goal } from './navigation';
 import { createStride } from './stride';
 import { createFieldWatch } from './field-watch';
 import { stations } from './field-data';
+import { reviewHunches } from './hunches';
 import { createDeck } from './deck';
 import { createDisplay } from './display';
 import { bindGameKeys, gameKeys, guardCommandPress, keyHints } from './keys';
@@ -1323,7 +1324,7 @@ function initialize(nextWatch: typeof watch) {
     if (document.body.dataset.view) views[0]!.click();
     window.scrollTo(0, 0);
     rememberSelection();
-    if (view.turn || watch.notes.size) previous = watch;
+    if (view.turn || watch.notes.size || watch.hunches.length) previous = watch;
     else if (nextWatch === previous) previous = undefined;
     byId('undo').hidden = !previous;
   }
@@ -1460,6 +1461,8 @@ const fieldWatch = createFieldWatch({
   attend(id) { deck.attend(id); mixer.listen(!!id); },
   sighting: turn => watch.sightings().find(s => s.turn === turn),
   file: openFile, review: turn => reviewTimeline({ turn }), compare: turn => notebook.review(turn),
+  hunches: () => watch.hunches,
+  reviewHunches: () => view.ended === true ? reviewHunches(watch.report, watch.hunches) : [],
   playback: () => view.ended ? playback(view, watch.reconstruction) : [],
   replayAt(turn) {
     if (!view.ended) return;
