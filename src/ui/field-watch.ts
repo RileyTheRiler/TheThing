@@ -65,7 +65,7 @@ export function createFieldWatch(controls: FieldControls) {
   };
   const people = conversations(desk);
   const routes = excursions(desk);
-  const book = fieldMenu(desk, () => people.crew(true), routes.status);
+  const book = fieldMenu(desk, () => people.crew(true), routes.status, people.find);
   const label = (el: HTMLElement, value: string) => write(el.querySelector('span')!, value);
   function paint() {
     if (!active()) return;
@@ -91,7 +91,7 @@ export function createFieldWatch(controls: FieldControls) {
     back.hidden = !inspecting;
     stick.hidden = !data.walking || inspecting || view.ended;
     label(act, view.ended ? 'Watch report' : danger ? 'Face danger' : view.bloodTest.targetId ? 'Check wire'
-      : near.length === 1 ? 'Talk to ' + near[0]!.name : near.length ? 'Talk' : 'Crew');
+      : near.length === 1 ? 'Talk to ' + near[0]!.name : near.length ? 'Talk' : 'Find crew');
     const use = data.walk?.next?.unlock ? undefined : instrument(view);
     label(look, view.ended ? 'Timeline' : use || 'Look around');
     const locked = data.walking && data.walk?.next?.unlock;
@@ -129,7 +129,8 @@ export function createFieldWatch(controls: FieldControls) {
     if (view.bloodTest.targetId) return people.wire();
     const near = persons(data);
     if (near.length === 1) return people.talk(near[0]!.id);
-    people.crew(!near.length);
+    if (!near.length) return people.find();
+    people.crew();
   }
   stick.onclick = () => sheet.show({ kind: 'movement', title: 'Drag to steer',
     message: 'Hold the centre and slide toward an arrow to walk. Slide around the pad to turn. Lift to stop.',

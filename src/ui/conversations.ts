@@ -3,11 +3,13 @@ import { checkStory, said } from './account';
 import { type FieldDesk, chapter, contact, persons } from './field-data';
 import { byId, link } from './sheet';
 import { pad } from './watch';
-import { encounter } from './encounter';
+import { sightings } from './sightings';
+import { encounter, reportText } from './encounter';
 import type { SampleChange } from './sample';
 
 export function conversations(desk: FieldDesk) {
   const { read, show, leave, order } = desk;
+  const leads = sightings(desk, talk, () => crew(true));
   const file = (id: CrewId) => link('file', 'Open file', leave(() => desk.file(id)));
   const records = (turn: number) => link('record', 'Read full report', leave(() => desk.review(turn)));
   function crew(all = false) {
@@ -31,6 +33,7 @@ export function conversations(desk: FieldDesk) {
     const m = contact(view, id);
     if (!m || m.isPlayer) return;
     const near = persons(data).includes(m);
+    if (!near && !reply && !extra) return leads.visit(id);
     if (near) desk.choose(id);
     const command = (type: string) => available.find(({ action: a }) => a.type === type && 'targetId' in a && a.targetId === id);
     const line = reply && (recent.find(e => e.type === 'INTERROGATE' && e.subjectId === id)
@@ -43,7 +46,7 @@ export function conversations(desk: FieldDesk) {
     const primer = chapter(data) === 0 && data.questioned && view.player.room === 'lab'
       && !view.crew.some(c => c.bloodTest) && !view.bloodTest.targetId;
     const questionFirst = data.observed && (!data.questioned || !!reply);
-    const observe = order('observe', 'Observe', command('OBSERVE'), 'Watch for a tell', !questionFirst ? 'primary' : undefined);
+    const observe = order('observe', 'Observe', command('OBSERVE'), undefined, !questionFirst ? 'primary' : undefined);
     const question = order('ask', 'Ask where they were', command('INTERROGATE'), undefined,
       questionFirst && !primer ? 'primary' : undefined);
     const sample = command('BLOOD_TEST_START');
@@ -69,11 +72,11 @@ export function conversations(desk: FieldDesk) {
     const lead = statement && link('compare', 'Check this story',
       () => checkStory(desk, statement, () => talk(id, true)), 'Compare with what you saw', 'primary');
     const askMore = near && actions.some(Boolean) && link('more', 'More actions', () => talk(id, false, true));
-    const message = line ? line.message.replace(m.name + ': ', '') : reply ? 'No new reading.' : '';
+    const message = line ? reportText(line).replace(m.name + ': ', '') : reply ? 'No new reading.' : '';
     const followup = conflict ? conflict.message : seen ? seen.message : '';
     const info = m.exposed ? 'Exposed. You can still be hit.' : !m.alive ? 'Death reported.' : !near ? 'Move closer to talk.'
       : extra ? 'These orders take time. Reading a file is free.'
-        : !data.observed && !data.questioned ? 'Watch for a tell, or ask about the last shift.'
+        : !data.observed && !data.questioned ? 'Watch for a tell, or ask where they were.'
           : !data.questioned && !reply ? 'Ask what they remember. Then check their account.' : '';
     const code = m.bloodTest;
     const checks = code ? (code.verdict === 'THING' ? 'Positive' : 'Negative') + ' at T' + pad(code.turn) : '';
@@ -87,7 +90,7 @@ export function conversations(desk: FieldDesk) {
       title: m.name, face: id, sub: [...details, checks].filter(Boolean).join(' · '),
       message: [message, followup].filter(Boolean).join('\n\n') || info,
       tip: testNow ? 'A blood test can expose an imitation. Stay nearby until the wire is ready.'
-        : message && info ? info : !reply && !extra && near ? 'Reading is free. Asking or observing takes time.' : '',
+        : message && info ? info : !reply && !extra && near ? 'Reading takes no time. The crew moves when you act.' : '',
       back: extra ? () => talk(id) : undefined, alert: !!conflict || m.exposed,
       choices: extra ? [...actions, prior, file(id)] : lead ? [
         lead, near && link('again', 'Keep talking', () => talk(id)), file(id),
@@ -137,7 +140,7 @@ export function conversations(desk: FieldDesk) {
     const someone = nearby[0];
     const next = someone ? link('continue', nearby.length === 1 ? 'Talk to ' + someone.name : 'Who else is here?',
       () => nearby.length === 1 ? talk(someone.id) : crew(), 'In reach', 'primary')
-      : link('continue', 'Back to map', desk.close, undefined, 'primary');
+      : link('continue', 'Check sightings', leads.list, 'Find someone else', 'primary');
     const message = clear ? 'No reaction. The result only clears ' + m.name + ' at the time of this test.'
       : stopped ? 'The test has stopped. Check the report for details.'
         : ready ? 'The wire is hot. Apply it to ' + m.name + '’s sample.'
@@ -157,5 +160,5 @@ export function conversations(desk: FieldDesk) {
     encounter(desk, talk, id);
   }
 
-  return { crew, talk, wire, fight };
+  return { crew, talk, wire, fight, find: leads.list };
 }

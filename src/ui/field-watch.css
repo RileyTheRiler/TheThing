@@ -401,7 +401,7 @@ body.in-field main { display: none !important }
 #sheet-options [data-tone=risk] { border-color: #b56952; background: #441c13; color: #ffcfad }
 #sheet-options button:last-child:nth-child(odd) { grid-column: 1 / -1 }
 #field-sheet:is([data-page=intro],[data-page=cases],[data-page=confirm]) #sheet-options { grid-template-columns: 1fr }
-#field-sheet:is([data-page=destination],[data-page=fight],[data-page=wire],[data-page=closing]) #sheet-options,
+#field-sheet:is([data-page=destination],[data-page=fight],[data-page=wire],[data-page=closing],[data-page=sighting]) #sheet-options,
 #sheet-options:has([data-pick=compare]:first-child,[data-pick=lab][data-tone=primary]:first-child) {
   & button:first-child, & button:last-child:nth-child(even) { grid-column: 1 / -1 }
   & button:not(:first-child):last-child:nth-child(odd) { grid-column: auto }

@@ -6,7 +6,7 @@ import { finalContact } from './encounter';
 import { fieldTapes } from './field-tapes';
 import { gameKeys } from './keys';
 
-export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => void) {
+export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => void, sightings: () => void) {
   const { read, show, close, leave } = desk;
   const sound = check('sound'), music = check('soundtrack'), volume = check('volume');
   const activate = (id: string) => leave(() => button(id).click());
@@ -109,6 +109,7 @@ export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => v
         link('log', 'Timeline', activate('ledger'), 'Review events'),
         link('traces', 'Traces', activate('traces'), 'Tracks and evidence'),
         link('map', 'Station plan', leave(() => desk.plan()), 'Rooms and routes'),
+        link('sightings', 'Find crew', sightings, 'Last sightings'),
       ], tip: 'Reading takes no time. Use Crew files to write a private note.',
     });
   }

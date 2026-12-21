@@ -8,6 +8,10 @@ import type { Entry } from './watch';
 // The receiver keeps the full resolution. Read the already reported
 // result for the compact fight caption. Unknown formats pass through.
 export function reportText(entry: Entry) {
+  if (entry.type === 'INTERROGATE') return entry.message.replace(/ \([^()]*=\d+\)(?=[.!]?$)/, '');
+  if (entry.type === 'OBSERVE' && entry.message.endsWith(' (behavior appears normal).')) {
+    return 'Nothing unusual stands out.';
+  }
   if (entry.type !== 'ATTACK') return entry.message;
   const hit = /^(.+) attacks (.+) \([^)]*, (\w+)\) for (\d+) dmg\.$/.exec(entry.message);
   if (!hit) return entry.message;

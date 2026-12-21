@@ -35,10 +35,11 @@ function event(data: FieldReading, entry: Entry, cue?: Accent): Caption {
   const reply = entry.type === 'INTERROGATE' && subject;
   const death = entry.type === 'DEATH' && data.view.deathReports.find(d =>
     d.victimId === subject?.id && d.turn === entry.turn);
-  const text = reply ? entry.message.replace(reply.name + ': ', '')
+  const text = reply ? reportText(entry).replace(reply.name + ': ', '')
     : death && subject ? subject.name + ' found dead · ' + death.location.roomName
       : entry.event?.message ?? reportText(entry);
-  return { source: reply ? reply.name : source, entry, text,
+  return { source: reply ? reply.name : source, entry,
+    text,
     face: subject?.id, kind: 'record' };
 }
 
