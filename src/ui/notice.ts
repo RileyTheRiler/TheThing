@@ -1,7 +1,7 @@
 import type { EnvironmentView } from '../sim/environment';
 import { doorBetween, getRoomIdAt, stepCoord, tileIndex } from '../sim/map';
 import type { CrewDossier, PlayerView } from '../sim/perception';
-import type { Direction } from '../sim/types';
+import type { CrewId, Direction } from '../sim/types';
 import { labels } from './timeline';
 import { contactChange, pad, position, type Entry } from './watch';
 
@@ -19,14 +19,14 @@ export function threshold(view: PlayerView, dir: Direction, pauseDoors: boolean)
   if (seen.length === 1) return seen[0]!.name + ' in sight';
 }
 
-function firstContact(before: PlayerView, now: PlayerView) {
+function firstContact(before: PlayerView, now: PlayerView, meeting?: CrewId) {
   const seen: CrewDossier[] = [];
   let close: CrewDossier | undefined;
   for (const m of now.crew) {
     const change = contactChange(before, m);
     if (change === 'exposed') return m.name + ' exposed';
     if (change === 'in sight') seen.push(m);
-    else if (change === 'in reach') close ??= m;
+    else if (change === 'in reach' && m.id !== meeting) close ??= m;
   }
   if (seen.length) return seen[0]!.name + (seen.length === 1 ? ' in sight' : ' + ' + (seen.length - 1) + ' in sight');
   if (close) return close.name + ' in reach';
@@ -35,7 +35,7 @@ function firstContact(before: PlayerView, now: PlayerView) {
 // Compare two public readings and the intervening receiver lines. The
 // caption names one reason to look up. All simultaneous reports stay in
 // the receiver and Timeline. A sighting can arrive without a log entry.
-export function notice(before: PlayerView, now: PlayerView, field: EnvironmentView, lines: readonly Entry[]) {
+export function notice(before: PlayerView, now: PlayerView, field: EnvironmentView, lines: readonly Entry[], meeting?: CrewId) {
   if (now.ended) return 'Watch closed';
   if (before.player.hp !== now.player.hp) return 'HP ' + before.player.hp + ' → ' + now.player.hp;
   if (before.powerOn !== now.powerOn) return now.powerOn ? 'Power restored' : 'Power lost';
@@ -52,7 +52,7 @@ export function notice(before: PlayerView, now: PlayerView, field: EnvironmentVi
   if (now.station.rescueEta !== before.station.rescueEta) {
     return now.station.rescueEta === null ? 'Check rescue' : 'Rescue T' + pad(now.station.rescueEta);
   }
-  const contact = firstContact(before, now);
+  const contact = firstContact(before, now, meeting);
   if (contact) return contact;
   const report = fresh.find(e => e.channel !== 'SYSTEM' || e.category === 'Evidence');
   if (report?.partnerId) return 'Crew check-in';

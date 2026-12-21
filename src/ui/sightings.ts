@@ -47,16 +47,19 @@ export function sightings(desk: FieldDesk, talk: (id: CrewId) => void, files: ()
     const goal = { pos: { ...pos }, label: m.name + ' · ' + label };
     const route = !near && !cold && chart(view, available, goal);
     const depart = walking && !!route && !route.next?.unlock;
+    const meet = depart && m.inSight && !m.exposed && !view.bloodTest.targetId;
     const file = link('file', 'Open file', leave(() => desk.file(id)));
-    const message = near ? 'Close enough to talk.' : m.inSight ? 'You can see ' + m.name + ' from here.'
+    const message = near ? 'Close enough to talk.' : meet
+      ? 'Walk toward ' + m.name + '. You’ll stop if you lose sight of them.'
+      : m.inSight ? 'You can see ' + m.name + ' from here.'
       : cold ? 'You’ve already checked that spot. The trail is cold.' : 'The crew can move. This is where you last saw ' + m.name + '.';
     show({
       kind: 'sighting', tag: label, title: m.name, face: id, back,
       sub: sectorName(pos) + ' · ' + position(pos), message, alert: m.exposed,
       choices: [
         near && link('talk', 'Talk to ' + m.name, () => talk(id), undefined, 'primary'),
-        route && route.next && link('follow', depart ? 'Walk to this spot' : 'Mark this spot',
-          leave(() => desk.route(goal, depart)), route.distance, 'primary'),
+        route && route.next && link('follow', meet ? 'Walk over to talk' : depart ? 'Walk to this spot' : 'Mark this spot',
+          leave(() => meet ? desk.approach(goal, id) : desk.route(goal, depart)), route.distance, 'primary'),
         file,
         link('record', 'Timeline', leave(() => desk.review(turn)), 'T' + pad(turn)),
       ],

@@ -33,7 +33,7 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
   const deck = document.getElementById('deck')!;
   const grid = document.getElementById('grid')!;
   const main = document.querySelector('main')!;
-  let tell: ((pace: { moving: boolean; reason: string; recorded: boolean; warning?: string }) => void) | undefined;
+  let tell: ((pace: { moving: boolean; routed: boolean; reason: string; recorded: boolean; warning?: string }) => void) | undefined;
   let run: Gesture | undefined;
   let timer: number | undefined;
   let reason = '';
@@ -76,7 +76,7 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
     const screen = fieldScreen.hidden ? main : fieldScreen;
     if (active) screen.setAttribute('aria-busy', 'true');
     else screen.removeAttribute('aria-busy');
-    tell?.({ moving: !!active, reason: visible ? reason : '', recorded: report, warning: visible && warning || undefined });
+    tell?.({ moving: !!active, routed: !!active && run?.kind === 'route', reason: visible ? reason : '', recorded: report, warning: visible && warning || undefined });
   }
 
   function stop(message = '', recorded = false) {

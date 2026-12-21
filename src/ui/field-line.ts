@@ -9,7 +9,7 @@ import { firstStop, suggestLab } from './account';
 import { instrument } from './equipment';
 import { arrows } from './field';
 
-export type Pace = { moving: boolean; reason: string; recorded: boolean; warning?: string };
+export type Pace = { moving: boolean; routed?: boolean; reason: string; recorded: boolean; warning?: string };
 export type Caption = {
   source: string;
   text: string;

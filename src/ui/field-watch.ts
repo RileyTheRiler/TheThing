@@ -10,6 +10,7 @@ import { type FieldControls, type FieldDesk, contact, persons } from './field-da
 import { caption, heard, type Caption, type Pace } from './field-line';
 import { bindHeater } from './heater';
 import { notice } from './notice';
+import type { Goal } from './navigation';
 import { fieldMenu } from './field-menu';
 import { visibleThreat, type Accent } from './pursuit';
 import type { SampleChange } from './sample';
@@ -43,9 +44,16 @@ export function createFieldWatch(controls: FieldControls) {
   let pace: Pace = { moving: false, reason: '', recorded: false };
   let undo: (() => void)[] = [];
 
+  // Bind an invitation to one fixed, deliberately chosen destination.
+  // Never update a route from a later position or follow an unseen coat.
+  const meetings = new WeakMap<Goal, CrewId>();
   const desk: FieldDesk = {
     ...controls, show: sheet.show, close: sheet.close,
     destination: room => routes.destination(room),
+    approach(goal, id) {
+      meetings.set(goal, id);
+      controls.route(goal, true);
+    },
     leave: run => () => { sheet.close(); run(); },
     order(key, label, item, detail, tone) {
       if (!item) return;
@@ -96,8 +104,9 @@ export function createFieldWatch(controls: FieldControls) {
     label(look, view.ended ? 'Timeline' : use || 'Look around');
     const locked = data.walking && data.walk?.next?.unlock;
     label(go, view.ended ? 'Try again' : locked ? 'At the lock' : 'Go to…');
+    const lookFirst = use && !data.walk || data.walk?.arrived && (use || !near.length);
     root.dataset.prefer = view.ended || danger || view.bloodTest.targetId ? 'contact'
-      : locked ? 'travel' : use && (!data.walk || data.walk.arrived) ? 'equipment'
+      : locked ? 'travel' : lookFirst ? 'equipment'
         : near.length ? 'contact' : data.walking && data.walk?.next ? 'walk' : 'travel';
     const signal = caption(data, pace, last);
     face.hidden = !signal.face;
@@ -174,6 +183,35 @@ export function createFieldWatch(controls: FieldControls) {
     const pause = heating && notice(before, view, data.environment, data.recent.filter(e => e.type !== 'BLOOD_TEST_HEAT'));
     if (!heating || pause || visibleThreat(view)) stopHeat();
     last = heard(data, before, action, cue);
+    const goal = data.walk?.goal;
+    const meeting = goal && meetings.get(goal);
+    if (goal && meeting) {
+      const who = contact(view, meeting);
+      const lost = !who?.inSight || !who.alive;
+      const directed = pace.routed && action.type === 'MOVE' && !view.ended;
+      // Ignore only the expected change from in sight to in reach.
+      // All other walk interruptions take priority over a meeting.
+      const interrupt = directed && notice(before, view, data.environment, data.recent, meeting);
+      if (!directed || lost || who.inReach || data.walk?.arrived || interrupt) {
+        meetings.delete(goal);
+        if (directed) {
+          const line = last;
+          controls.route();
+          last = line;
+          // Only a quiet arrival can open a conversation. An alert,
+          // another new face or a fresh clue keeps the map in front.
+          if (interrupt && (!line || line.kind === 'talk' && line.face === meeting)) {
+            last = { source: 'Walk paused', text: interrupt, kind: 'record' };
+          } else if (who && lost && !line) {
+            last = { source: 'Out of sight', face: who.id, text: 'You lost sight of ' + who.name + '.', kind: 'record' };
+          } else if (who && !lost && line?.kind === 'talk' && line.face === meeting &&
+              persons(data).includes(who) && !visibleThreat(view) && !view.bloodTest.targetId) {
+            paint();
+            return people.talk(meeting);
+          }
+        }
+      }
+    }
     paint();
     if (view.ended) return book.finish();
     if (cue === 'danger' && (visibleThreat(view) || before.player.hp > view.player.hp || sample?.verdict === 'THING')) {
