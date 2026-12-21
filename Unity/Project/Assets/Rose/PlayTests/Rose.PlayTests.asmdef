@@ -1,0 +1,13 @@
+{
+  "name": "Rose.PlayTests",
+  "references": [
+    "Rose.Shell",
+    "Rose.Presentation",
+    "Rose.Public"
+  ],
+  "autoReferenced": false,
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}
