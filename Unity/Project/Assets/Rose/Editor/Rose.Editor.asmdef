@@ -1,0 +1,13 @@
+{
+  "name": "Rose.Editor",
+  "references": [
+    "Rose.Shell",
+    "Unity.RenderPipelines.Universal.Runtime",
+    "Unity.RenderPipelines.Core.Runtime"
+  ],
+  "autoReferenced": false,
+  "noEngineReferences": false,
+  "includePlatforms": [
+    "Editor"
+  ]
+}
