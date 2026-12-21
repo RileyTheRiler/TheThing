@@ -1,3 +1,22 @@
+# M19 Rec Room · local evidence
+
+Base 39dcad103d53cf30e9a048f5e10634b69d881e2c. Run 1519be5e under Unity/Artifacts. The ZIP lists the base and source hashes because packaging preceded the local commit.
+
+PowerShell 7 from the worktree root
+
+    Unity/Tools/Audit.ps1
+    Unity/Tools/Verify.ps1
+    Unity/Tools/Package.ps1 -Run 1519be5e
+    git diff --check
+    git diff 39dcad103d53cf30e9a048f5e10634b69d881e2c HEAD -- . ':(exclude)Unity/**'
+
+Audit passed with 29 GUIDs. Verify runs Test.ps1 with the bundled Mono compiler. All six groups passed. Each clean project passed repeat-generation hashes, seven Edit Mode tests and one Play Mode test. Both strict Windows x64 Mono builds succeeded with zero reported errors. Both players completed broadcast and muted handset paths including replay from a temporary PlayerPrefs key. The 960x540 opening captures matched byte for byte. Inspected the scene visually. Separate interactive check used Space, clicked Ask about tape, exited, resumed at Palmer in the other build and reset the test take with Space and R twice.
+
+The first import failed writing temporary assets. Retried with fewer workers. Hidden launches timed out and the early capture caught startup fade. Final verification launches visibly and waits through startup. Do not minimize the player during smoke tests.
+
+Package verified 191 runtime files. ZIP SHA-256 B1F0B1444759A14F9BAA16CD7D832956AC423A25138ED633700526BD7ABBC32A.
+
+Physical touch, phone layouts, subjective audio, performance and five human trials remain unverified. See README for the trial protocol.
 # M18 local verification · 21 December 2026
 
 ## Revision and scope

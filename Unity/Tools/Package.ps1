@@ -7,7 +7,7 @@ foreach ($i in 1,2) {
     foreach ($stage in 'generate','repeat','EditMode','PlayMode','build','launch') {
         if (!($results -match "^$stage exit=0 ")) { throw "Missing $stage success in $dir" }
     }
-    if (!(Select-String -Path "$dir/launch.log" -Pattern '^ROSE_EMPTY_FRAME_OK 6000\.7\.0f1 ')) {
+    if (!(Select-String -Path "$dir/launch.log" -Pattern '^ROSE_ROOM_FRAME_OK 6000\.7\.0f1 ')) {
         throw 'Missing player smoke marker'
     }
 }
@@ -16,17 +16,19 @@ if (Compare-Object (Get-Content "$root/1/inputs.txt") (Get-Content "$root/2/inpu
 }
 $base = (Get-Content "$root/base.txt" -Raw).Trim()
 $source = (Resolve-Path "$root/2/Player").Path
-$zip = "$root/The-Sick-Rose-Phase-0-Win64.zip"
+$zip = "$root/The-Sick-Rose-Phase-1-Win64.zip"
 $info = @"
-THE SICK ROSE   /   UNITY PREPARATION   /   WINDOWS X64
-M18 local source on M17 base $base
+THE SICK ROSE   /   REC ROOM   /   WINDOWS X64
+M19 local source on M18 base $base
 Unity 6000.7.0f1   /   URP 3D Forward   /   Mono
 
 Extract the entire archive and open Rose.exe.
-Expect a still, very dark green window. Close with Alt+F4.
-This is an empty rendering check. No gameplay or audio content is present.
+A/D walk, 1-3 or tap to approach and act. Space pauses. Alt+F4 exits.
+Pause and choose New take twice to restart.
+Try giving Norris the handset. Leave and come back. Replay and broadcast after promising privacy.
+This rehearsal uses one aisle and a captioned passage. Touch hardware and human timing remain untested.
 To repeat the automated check run .\Rose.exe -roseSmoke -logFile smoke.log
-Look for ROSE_EMPTY_FRAME_OK and exit code 0.
+Look for ROSE_ROOM_FRAME_OK and exit code 0.
 
 Project input SHA-256 hashes
 $(Get-Content "$root/2/inputs.txt" -Raw)

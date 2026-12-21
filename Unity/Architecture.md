@@ -1,3 +1,10 @@
+# Phase 1 · One minute of Antarctica
+
+Rehearsal is a pure C# state machine. Its private fields track the recorded switch test, promise and answer. The Unity shell drives the public command and observation interface at 10 Hz. Its only simulation dependency is Rehearsal. It uses public captions, legal offers, positions and visible prop states. The older generic presentation and checkpoint fixtures remain independent. No campaign clock or browser save conversion is involved.
+
+R1 records accepted movement and choices in order. Offer ordering is part of that version. A load replays silently, rejecting impossible actions. The Windows shell saves via PlayerPrefs after decisions and on pause or exit. The recorder, intercom and witnesses remain in the room. Power stays on throughout. The passage is an audio-caption transition. All geometry, materials, dialogue and synthesized tones are generated locally from this source.
+
+## Historical M18 design
 # Phase 0 boundaries
 
 The design inputs are the Game Design and Technical Design proposals 0.1 dated 21 December 2026. Preserve M17 Open Stride at `c82f6cf1c7b0013d400a42362a61362108bc55d3` and its M16 Field ancestor `295ae285107cbbbb3c379f203ecebcdcdcee5a43`. Browser roles and save v10 stay unchanged. No browser assets, game scripts or reference traces enter the player.
