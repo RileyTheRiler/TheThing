@@ -45,7 +45,8 @@ export function conversations(desk: FieldDesk) {
     const details = [m.role, m.restrained && 'Restrained', !near && (m.inSight ? 'Out of reach' : 'Out of sight')];
     const primer = chapter(data) === 0 && data.questioned && view.player.room === 'lab'
       && !view.crew.some(c => c.bloodTest) && !view.bloodTest.targetId;
-    const questionFirst = data.observed && (!data.questioned || !!reply);
+    const refused = !!line && line.type === 'INTERROGATE' && !statement;
+    const questionFirst = data.observed && (!data.questioned || reply && !refused);
     const observe = order('observe', 'Observe', command('OBSERVE'), undefined, !questionFirst ? 'primary' : undefined);
     const question = order('ask', 'Ask where they were', command('INTERROGATE'), undefined,
       questionFirst && !primer ? 'primary' : undefined);
@@ -72,8 +73,9 @@ export function conversations(desk: FieldDesk) {
     const lead = statement && link('compare', 'Check this story',
       () => checkStory(desk, statement, () => talk(id, true)), 'Compare with what you saw', 'primary');
     const askMore = near && actions.some(Boolean) && link('more', 'More actions', () => talk(id, false, true));
-    const message = line ? reportText(line).replace(m.name + ': ', '') : reply ? 'No new reading.' : '';
-    const followup = conflict ? conflict.message : seen ? seen.message : '';
+    const other = reply && recent.find(e => e !== line && e.category === 'Alerts');
+    const message = line ? reportText(line).replace(m.name + ': ', '') : reply ? 'No new observation on file.' : '';
+    const followup = conflict ? conflict.message : other ? reportText(other) : seen ? seen.message : '';
     const info = m.exposed ? 'Exposed. You can still be hit.' : !m.alive ? 'Death reported.' : !near ? 'Move closer to talk.'
       : extra ? 'These orders take time. Reading a file is free.'
         : !data.observed && !data.questioned ? 'Watch for a tell, or ask where they were.'
@@ -84,14 +86,15 @@ export function conversations(desk: FieldDesk) {
     const prior = claim && link('prior', 'Last account',
       () => checkStory(desk, claim, () => talk(id, false, true)), 'T' + pad(claim.turn));
     const testNow = !extra && primer && !!sample && !statement && reply && !conflict;
-    const title = extra ? 'Options' : statement ? 'Statement' : seen ? 'Within earshot' : reply ? 'Observation' : 'Contact';
+    const title = extra ? 'Options' : statement ? 'Statement' : refused ? 'Question' :
+      seen && !other ? 'Within earshot' : reply ? 'Observation' : 'Contact';
     show({
       kind: extra ? 'more' : 'talk', tag: title,
       title: m.name, face: id, sub: [...details, checks].filter(Boolean).join(' · '),
       message: [message, followup].filter(Boolean).join('\n\n') || info,
       tip: testNow ? 'A blood test can expose an imitation. Stay nearby until the wire is ready.'
         : message && info ? info : !reply && !extra && near ? 'Reading takes no time. The crew moves when you act.' : '',
-      back: extra ? () => talk(id) : undefined, alert: !!conflict || m.exposed,
+      back: extra ? () => talk(id) : undefined, alert: !!conflict || !!other || m.exposed,
       choices: extra ? [...actions, prior, file(id)] : lead ? [
         lead, near && link('again', 'Keep talking', () => talk(id)), file(id),
         reply && recent.length > 1 && records(view.turn),
@@ -101,7 +104,7 @@ export function conversations(desk: FieldDesk) {
       ] : [
         questionFirst ? question : observe, questionFirst ? observe : question,
         m.exposed && near && link('danger', 'Face the threat', () => fight(id), undefined, 'risk'),
-        askMore, file(id), reply && recent.length > 1 && records(view.turn),
+        askMore, refused && prior, file(id), reply && recent.length > 1 && records(view.turn),
       ],
     });
   }

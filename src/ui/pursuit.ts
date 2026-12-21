@@ -23,7 +23,7 @@ export function accent(before: PlayerView, now: PlayerView, lines: readonly Entr
   if (has('ASSIMILATION') || sample?.verdict === 'THING' || (opponent && !previous)) return 'danger';
   // A witnessed last hit and death can share a transmission. Land the
   // ending chord now, even when the player stays here to read the file.
-  if (death && now.player.hp >= before.player.hp) return 'withdraw';
+  if (death) return 'withdraw';
   if (has('ATTACK')) return 'danger';
   if (has('DEATH') || has('MUTINY') || now.player.hp < before.player.hp || has('THERMAL')) return 'alarm';
   if (before.powerOn !== now.powerOn) return now.powerOn ? 'power' : 'dark';

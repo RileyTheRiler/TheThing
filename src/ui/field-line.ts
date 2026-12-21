@@ -53,7 +53,17 @@ export function heard(data: FieldReading, before: PlayerView, action: PlayerActi
   if (cue === 'withdraw') {
     const former = visibleThreat(before);
     const death = list.find(e => e.type === 'DEATH' && e.subjectId === former?.id);
-    if (death) return event(data, death);
+    if (death) {
+      const reading = event(data, death);
+      const note = view.deathReports.find(d => d.turn === death.turn && d.victimId === former?.id);
+      // One exchange can end a fight and cost HP. Never infer the
+      // source of the injury from the names in a different report.
+      if (before.player.hp !== view.player.hp) {
+        reading.source = 'Your HP ' + before.player.hp + ' → ' + view.player.hp;
+        if (note?.witnessed && note.cause) reading.text = note.cause;
+      }
+      return reading;
+    }
     if (former && !contact(view, former.id)?.inSight) return {
       source: 'Out of sight', face: former.id, text: 'You lost sight of ' + former.name + '.', kind: 'record',
     };
