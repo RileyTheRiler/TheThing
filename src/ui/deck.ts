@@ -8,7 +8,7 @@ import { stillFrames, onMotionChange, strideTime } from './motion';
 import { createFraming } from './framing';
 import { createWatchLight } from './watchlight';
 import { paintLight, paintWeather } from './atmosphere';
-import { paintSignals, signalsFor } from './activity';
+import { exchangeLook, paintSignals, signalsFor } from './activity';
 import { nameplates, paintNames, touchCenter, type Plate } from './nameplates';
 import { routeTo, arrows } from './field';
 import type { Bearing } from './navigation';
@@ -377,8 +377,9 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     }
     const follow = !pin && me && t === 1 ? { x: me.cx-ox, y: me.cy-oy } : undefined;
     plates = nameplates(ctx, camera, hits, scale, target, markers, follow);
+    const age = !signals.length || still ? 0 : clamp((performance.now()-signalStart)/1350, 1);
+    const exchange = here && age > 0 && age < .82 ? exchangeLook(signals, hits, camera) : undefined;
     if (signals.length && t > .55) {
-      const age = still ? 0 : clamp((performance.now()-signalStart)/1350, 1);
       const fade = Math.min(1, (1-age)*3);
       paintSignals(ctx, signals, hits, [...plates, ...markers], camera, scale, fade*(t-.55)/.45, age);
     }
@@ -386,9 +387,10 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
     for (const sprite of hits) {
       const id = sprite.actor.id;
       let direction = (t < .12 ? previousHeading.get(id) : undefined) ?? facing.get(id) ?? 0;
-      if (gaze !== undefined && (sprite.actor.isPlayer || speaker && speaker.actor.id === id)) {
-        const facingPlayer = sprite.actor.isPlayer ? gaze : gaze + Math.PI;
-        const quarter = Math.round(facingPlayer / (Math.PI/2));
+      const talk = exchange?.get(id) ?? (gaze !== undefined && speaker && speaker.actor.id === id ? gaze + Math.PI : undefined);
+      const look = sprite.actor.isPlayer ? gaze : talk;
+      if (look !== undefined) {
+        const quarter = Math.round(look / (Math.PI/2));
         direction = (quarter === 3 ? -1 : quarter) * Math.PI/2;
       }
       paintCoat(ctx, sprite, sprites, poses, direction, t, id === target, ink, striding);

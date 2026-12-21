@@ -54,8 +54,14 @@ export function signalsFor(entries: readonly Entry[], field: Field, injuries: re
         }
       } else if (type === 'OBSERVE' && line.channel === 'PHYSICAL' && !signals.has(subjectId)) {
         signals.set(subjectId, { anchor: subjectId, label: 'TRACE', color: ice });
-      } else if (type === 'OBSERVE' && !signals.has(subjectId)) {
-        signals.set(subjectId, { anchor: subjectId, partner: line.partnerId, label: line.partnerId ? 'CHECK-IN' : 'OBSERVED', color: ink });
+      } else if (type === 'OBSERVE') {
+        // A direct observation and a public check-in can name the same
+        // person on one turn. Keep the two-name report over a routine tag.
+        const existing = signals.get(subjectId);
+        if (!existing || (line.partnerId && (existing.label === 'OBSERVED' || existing.label === 'ASKED'))) {
+          signals.set(subjectId, { anchor: subjectId, partner: line.partnerId,
+            label: line.partnerId ? 'CHECK-IN' : 'OBSERVED', color: ink });
+        }
       } else if (type === 'ACCUSE' || type === 'REPAIR' || type === 'SABOTAGE') {
         signals.set(subjectId, {
           anchor: subjectId, label: type === 'ACCUSE' ? 'ACCUSED' : type,
@@ -75,6 +81,22 @@ export function signalsFor(entries: readonly Entry[], field: Field, injuries: re
 }
 
 type Sprite = Coord & { actor: { id: CrewId } };
+
+// Only an explicitly overheard pair with both coats on screen can
+// turn towards each other. Use the actual offsets on a shared tile.
+export function exchangeLook(signals: Signal[], sprites: Sprite[], camera: Camera) {
+  const facing = new Map<CrewId, number>();
+  const onStage = (id: CrewId) => sprites.find(s => s.actor.id === id &&
+    s.x >= 0 && s.x < camera.width && s.y >= 0 && s.y < camera.height);
+  for (const { anchor, partner } of signals) {
+    if (!partner || typeof anchor !== 'string' || facing.has(anchor) || facing.has(partner)) continue;
+    const a = onStage(anchor), b = onStage(partner);
+    if (!a || !b || a === b) continue;
+    facing.set(anchor, Math.atan2(b.y - a.y, b.x - a.x));
+    facing.set(partner, Math.atan2(a.y - b.y, a.x - b.x));
+  }
+  return facing;
+}
 
 // Use the renderer's actual sprite offsets and the camera's pixel coordinates.
 // Reserve both the parka and its nameplate before trying a space above or below.
@@ -121,7 +143,8 @@ export function paintSignals(ctx: CanvasRenderingContext2D, signals: Signal[], s
       ctx.stroke();
       ctx.restore();
     }
-    const w = Math.ceil(ctx.measureText(label).width + 19*unit);
+    const marks = other ? 16*unit : 0;
+    const w = Math.ceil(ctx.measureText(label).width + 19*unit + marks);
     // A new clue can be directly under one or more crew. Clear their coats
     // just as for a conversation, without attributing the clue to anyone.
     const occupied = sprites.some(s => Math.abs(s.x-point.x) < tile/2 && Math.abs(s.y-point.y) < tile/2);
@@ -145,7 +168,14 @@ export function paintSignals(ctx: CanvasRenderingContext2D, signals: Signal[], s
       ctx.fillRect(left, top, Math.ceil(3*unit), h);
       ctx.fillRect(x, y, dx*lead || Math.ceil(unit), dy*lead || Math.ceil(unit));
       ctx.fillRect(x-2*unit, y-2*unit, 4*unit, 4*unit);
-      ctx.fillText(label, left+w/2+unit, top+h/2+unit);
+      ctx.fillText(label, left+(w-marks)/2+unit, top+h/2+unit);
+      if (marks) {
+        // One meter for the exchange. Its shape has no game meaning.
+        for (let i=0; i<3; i++) {
+          const height = 3 + Math.round(7*Math.cos(i*1.35 - pulse*10)**2);
+          ctx.fillRect(right - (16 - i*4)*unit, top + (h-height*unit)/2, 2*unit, height*unit);
+        }
+      }
       count++;
       break;
     }
