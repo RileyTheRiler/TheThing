@@ -78,7 +78,7 @@ export function excursions(desk: FieldDesk) {
   }
 
   function status() {
-    const { view, walk } = read();
+    const { view, walk, powerGoal } = read();
     const unit = instrument(view);
     const links = persons(read()).length;
     const details = [
@@ -89,7 +89,6 @@ export function excursions(desk: FieldDesk) {
       view.station.carryingFuel && 'Carrying a fuel drum',
       walk?.text,
     ];
-    const powerGoal = document.getElementById('power-plan')?.dataset.room as RoomId | undefined;
     show({
       kind: 'status', title: view.powerOn ? 'Station readings' : 'Power failure',
       sub: 'Station ' + view.stationTemp + '°C · ' + (view.powerOn ? 'Power on' : 'Power off'),

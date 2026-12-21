@@ -7,7 +7,7 @@ import { handled, instrument } from './equipment';
 import { dispatches } from './dispatches';
 import { excursions } from './excursions';
 import { type FieldControls, type FieldDesk, contact, persons, seenCrew } from './field-data';
-import { caption, heard, type Caption, type Pace } from './field-line';
+import { caption, heard, interruption, type Caption, type Pace } from './field-line';
 import { bindHeater } from './heater';
 import { guardCommandPress } from './keys';
 import { notice } from './notice';
@@ -132,7 +132,6 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
         case 'finish': return book.finish();
         case 'equipment': return routes.work();
         case 'destination': return signal.room && routes.destination(signal.room);
-        case 'trace': return button('traces').click();
       }
     };
   }
@@ -225,7 +224,7 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
           // Only a quiet arrival can open a conversation. An alert,
           // another new face or a fresh clue keeps the map in front.
           if (interrupt && (!line || line.kind === 'talk' && line.face === meeting)) {
-            last = { source: 'Walk paused', text: interrupt, kind: 'record' };
+            last = interruption(view, interrupt);
           } else if (who && lost && !line) {
             last = { source: 'Out of sight', face: who.id, text: 'You lost sight of ' + who.name + '.', kind: 'record' };
           } else if (who && !lost && line?.kind === 'talk' && line.face === meeting &&

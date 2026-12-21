@@ -32,6 +32,10 @@ function firstContact(before: PlayerView, now: PlayerView, meeting?: CrewId) {
   if (close) return close.name + ' in reach';
 }
 
+export function trackLabel(track: PlayerView['tracks'][number]) {
+  return track.tread + ' ' + position(track);
+}
+
 // Compare two public readings and the intervening receiver lines. The
 // caption names one reason to look up. All simultaneous reports stay in
 // the receiver and Timeline. A sighting can arrive without a log entry.
@@ -74,6 +78,6 @@ export function notice(before: PlayerView, now: PlayerView, field: EnvironmentVi
   // the chart. The player's own steps never interrupt a walk.
   for (const tread of ['BLOOD', 'SNOW'] as const) {
     const track = now.tracks.find(t => !t.mine && t.tread === tread);
-    if (track && !before.tracks.some(t => !t.mine && t.tread === tread)) return tread + ' ' + position(track);
+    if (track && !before.tracks.some(t => !t.mine && t.tread === tread)) return trackLabel(track);
   }
 }

@@ -443,6 +443,24 @@ body.in-field main { display: none !important }
 #sheet-options [data-tone=risk] { border-color: #b56952; background: #441c13; color: #ffcfad }
 #sheet-options button:last-child:nth-child(odd) { grid-column: 1 / -1 }
 #field-sheet:is([data-page=intro],[data-page=cases],[data-page=confirm]) #sheet-options { grid-template-columns: 1fr }
+#sheet-extra .boot-mark {
+  display: flex;
+  align-items: center;
+  gap: var(--pad);
+  padding: 8px;
+  border-block: 1px solid var(--key);
+  background: var(--panel);
+}
+.boot-mark canvas {
+  width: 68px;
+  aspect-ratio: 1;
+  background: radial-gradient(circle, #143340, #040d12 75%);
+  border: 1px solid #61888b;
+  image-rendering: pixelated;
+}
+.boot-mark b { display: block; color: var(--ink); margin-bottom: 5px }
+.boot-mark span { display: block; font-size: .9em }
+#field-sheet:is([data-page=dispatch],[data-page=print]) #sheet-options:has([data-pick=scene],[data-pick=power],[data-pick=follow]),
 #field-sheet:is([data-page=destination],[data-page=fight],[data-page=wire],[data-page=closing],[data-page=sighting]) #sheet-options,
 #sheet-options:has([data-pick=compare]:first-child,[data-pick=lab][data-tone=primary]:first-child) {
   & button:first-child, & button:last-child:nth-child(even) { grid-column: 1 / -1 }

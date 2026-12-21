@@ -264,6 +264,7 @@ function focusMap(control = follow) {
 }
 
 let walk: Walk | undefined;
+let powerGoal: RoomId | undefined;
 let stayedAtGrate = false;
 const navigation = createNavigator(setRoute, selectExit);
 guardCommandPress(byId('vent-pick'), () => walk);
@@ -719,6 +720,7 @@ function guideAction() {
   }
   const ventTo = walk?.duct?.exit && 'room' in walk.goal ? walk.goal.room : undefined;
   const { signal, orders, room } = bulletin({ view, selected, other, commands, ventTo }, watch.revisedEta, routeAdvice());
+  powerGoal = room === view.player.room ? undefined : room;
   drawSignal(signal, room);
   show('orders', keyHints(orders));
   byId('bulletin').classList.toggle('exposure', !!selected?.exposed && !view.ended);
@@ -1449,7 +1451,7 @@ form.onsubmit = event => {
 };
 const fieldWatch = createFieldWatch({
   read: () => ({
-    view, environment: watch.environment, available, selected: desk().selected, injuries: watch.injuries, recent, walk, walking: stride.enabled,
+    view, environment: watch.environment, available, selected: desk().selected, injuries: watch.injuries, recent, walk, powerGoal, walking: stride.enabled,
     inspecting: !!sector.value || !!reference, observed: watch.progress.observed,
     questioned: watch.progress.questioned, seed: watch.seed, preset: watch.preset, mode: watch.mode,
   }),

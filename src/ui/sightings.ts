@@ -1,12 +1,34 @@
+import type { CrewDossier } from '../sim/perception';
 import type { CrewId } from '../sim/types';
 import { locationRecord } from './dossier';
-import { type FieldDesk, contact, persons } from './field-data';
+import { type FieldDesk, type FieldReading, contact, persons, seenCrew } from './field-data';
 import { chart } from './navigation';
 import { link } from './sheet';
 import { pad, position, sectorName } from './watch';
 
-// A pin is fixed at the time of the sighting. It never follows the crew,
-// even if they return to view on the very next step.
+// This warning is about the number in sight, never who they are.
+export function routeNote({ view, walk }: FieldReading, name: string, start: boolean) {
+  if (start && seenCrew(view).length === 1) return 'Only one other person in sight. You can be hurt on the way.';
+  if (walk?.next && walk.name !== name) return 'This replaces your route to ' + walk.name + '.';
+}
+
+// The file and a fresh eyewitness report use the same fixed spot and
+// the same interrupted approach. A lost contact never redirects a walk.
+export function sightingRoute(desk: FieldDesk, m: CrewDossier) {
+  const data = desk.read();
+  const { view, available, walking } = data;
+  const record = locationRecord(view, m);
+  if (!record || !m.alive || view.ended || persons(data).includes(m) || !m.inSight && m.lastSeen?.searched) return;
+  const goal = { pos: { ...record.pos }, label: m.name + ' · ' + record.label };
+  const route = chart(view, available, goal);
+  if (!route?.next) return;
+  const depart = walking && !route.next.unlock;
+  const meet = depart && m.inSight && !m.exposed && !view.bloodTest.targetId;
+  const label = meet ? 'Walk over to talk' : depart ? 'Walk to this spot' : 'Mark this spot';
+  return { meet, tip: routeNote(data, route.name, depart), choice: link('follow', label, desk.leave(() =>
+    meet ? desk.approach(goal, m.id) : desk.route(goal, depart)), route.distance, 'primary') };
+}
+
 export function sightings(desk: FieldDesk, talk: (id: CrewId) => void, files: () => void) {
   const { read, show, leave } = desk;
   function list() {
@@ -33,7 +55,7 @@ export function sightings(desk: FieldDesk, talk: (id: CrewId) => void, files: ()
 
   function visit(id: CrewId, back?: () => void) {
     const data = read();
-    const { view, available, walking } = data;
+    const { view } = data;
     const m = contact(view, id);
     if (!m || m.isPlayer) return;
     const record = locationRecord(view, m);
@@ -42,12 +64,9 @@ export function sightings(desk: FieldDesk, talk: (id: CrewId) => void, files: ()
     const { pos, turn, label } = record;
     const near = persons(data).includes(m);
     const cold = !m.inSight && m.lastSeen?.searched;
-    const goal = { pos: { ...pos }, label: m.name + ' · ' + label };
-    const route = !near && !cold && chart(view, available, goal);
-    const depart = walking && !!route && !route.next?.unlock;
-    const meet = depart && m.inSight && !m.exposed && !view.bloodTest.targetId;
+    const route = sightingRoute(desk, m);
     const file = link('file', 'Open file', () => desk.profile(id, () => visit(id, back)));
-    const message = near ? 'Close enough to talk.' : meet
+    const message = near ? 'Close enough to talk.' : route?.meet
       ? 'Walk toward ' + m.name + '. You’ll stop if you lose sight of them.'
       : m.inSight ? 'You can see ' + m.name + ' from here.'
       : cold ? 'You’ve already checked that spot. The trail is cold.' : 'The crew can move. This is where you last saw ' + m.name + '.';
@@ -56,12 +75,11 @@ export function sightings(desk: FieldDesk, talk: (id: CrewId) => void, files: ()
       sub: sectorName(pos) + ' · ' + position(pos), message, alert: m.exposed,
       choices: [
         near && link('talk', 'Talk to ' + m.name, () => talk(id), undefined, 'primary'),
-        route && route.next && link('follow', meet ? 'Walk over to talk' : depart ? 'Walk to this spot' : 'Mark this spot',
-          leave(() => meet ? desk.approach(goal, id) : desk.route(goal, depart)), route.distance, 'primary'),
+        route?.choice,
         file,
         link('record', 'Timeline', leave(() => desk.review(turn)), 'T' + pad(turn)),
       ],
-      tip: m.exposed ? 'Exposed. You can be hurt approaching.' : undefined,
+      tip: m.exposed ? 'Exposed. You can be hurt approaching.' : route?.tip,
     });
   }
   return { list, visit };

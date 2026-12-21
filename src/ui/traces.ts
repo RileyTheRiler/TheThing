@@ -36,6 +36,21 @@ function print(ctx: CanvasRenderingContext2D, mark: Print) {
   ctx.restore();
 }
 
+// Use the very same tread, colour and bearing in the field report.
+// This is a key to the mark. On the map its age still controls opacity.
+export function imprint(mark: PlayerView['tracks'][number]) {
+  const card = document.createElement('canvas');
+  card.width = card.height = 64;
+  card.setAttribute('aria-hidden', 'true');
+  try {
+    const ctx = card.getContext('2d');
+    if (!ctx) return;
+    ctx.translate(32 - center(mark.x), 32 - center(mark.y));
+    print(ctx, { ...mark, freshness: 1 });
+    return card;
+  } catch { return; }
+}
+
 const marks: Record<EvidenceKind, string> = {
   BLOOD: '#ff6559', BODY: '#ffaf8f', VENT_DISTURBED: '#7ee9ff',
   TAMPERING: '#ffe090', BROKEN_DOOR: '#cbd5e0',

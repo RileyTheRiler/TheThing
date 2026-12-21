@@ -3,17 +3,19 @@ import type { PlayerView } from '../sim/perception';
 import type { CrewId, RoomId } from '../sim/types';
 import { chapter, contact, introText, persons, seenCrew, type FieldReading } from './field-data';
 import { visibleThreat, type Accent } from './pursuit';
-import { contactChange, sectorName, type Entry } from './watch';
+import { contactChange, position, sectorName, type Entry } from './watch';
 import { reportText, urgentReport } from './encounter';
 import { firstStop, suggestLab } from './account';
 import { instrument } from './equipment';
-import { arrows } from './field';
+import { arrows, bearings } from './field';
+import { trackLabel } from './notice';
 
 export type Pace = { moving: boolean; routed?: boolean; reason: string; recorded: boolean; warning?: string };
 export type Caption = {
   source: string;
   text: string;
-  kind: 'guide' | 'talk' | 'fight' | 'wire' | 'travel' | 'here' | 'record' | 'station' | 'finish' | 'destination' | 'trace' | 'equipment';
+  kind: 'guide' | 'talk' | 'fight' | 'wire' | 'travel' | 'here' | 'record' | 'station' | 'finish' | 'destination' | 'equipment';
+  print?: PlayerView['tracks'][number];
   face?: CrewId;
   entry?: Entry;
   room?: RoomId;
@@ -101,6 +103,19 @@ export function heard(data: FieldReading, before: PlayerView, action: PlayerActi
   if (action.type === 'WAIT') return { source: 'On watch', text: 'You waited. No new reports.', kind: 'record' };
 }
 
+// A mark discovered while approaching a speaker can interrupt the
+// approach at the very moment they come into reach.
+export function interruption(view: PlayerView, reason: string): Caption {
+  const label = reason.replace(/^Here · /, '');
+  const print = view.tracks.find(t => !t.mine && t.tread !== 'BOOT' && trackLabel(t) === label);
+  if (print) {
+    const name = print.tread === 'BLOOD' ? 'Blood' : 'Snow';
+    return { source: 'Tracks', text: name + ' prints heading ' + bearings[print.dir] +
+      ' at ' + position(print) + '.', kind: 'record', print };
+  }
+  return { source: 'Walk paused', text: reason, kind: 'record' };
+}
+
 export function caption(data: FieldReading, pace: Pace, last?: Caption): Caption {
   const { view, walk } = data;
   const threat = visibleThreat(view);
@@ -112,10 +127,7 @@ export function caption(data: FieldReading, pace: Pace, last?: Caption): Caption
   if (threat) return { source: 'Danger', text: threat.name + ' is exposed.', face: threat.id, kind: 'fight' };
   if (view.bloodTest.targetId) return { source: 'Sample', text: 'Check the wire before you move away.',
     kind: 'wire', face: view.bloodTest.targetId };
-  if (pace.reason && pace.recorded) {
-    const trace = /^(Here · )?(BLOOD|SNOW) /.test(pace.reason);
-    return { source: trace ? 'Tracks' : 'Walk paused', text: pace.reason, kind: trace ? 'trace' : 'record' };
-  }
+  if (pace.reason && pace.recorded) return interruption(view, pace.reason);
   if (walk?.duct?.exit) return { source: walk.name, text: 'At the vent. Look around to pick an exit.', kind: 'here' };
   if (walk?.next?.unlock) return { source: walk.name, text: 'Locked door. Look around to unlock it.', kind: 'here' };
   if (pace.reason || pace.warning) return { source: walk?.name ?? 'Paused',

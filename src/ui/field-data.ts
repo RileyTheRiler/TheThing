@@ -19,6 +19,7 @@ export interface FieldReading {
   recent: Entry[];
   injuries: readonly Injury[];
   walk?: Walk;
+  powerGoal?: RoomId;
   walking: boolean;
   inspecting: boolean;
   observed: boolean;
