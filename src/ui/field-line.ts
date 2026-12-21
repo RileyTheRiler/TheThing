@@ -15,7 +15,7 @@ export type Pace = { moving: boolean; routed?: boolean; reason: string; recorded
 export type Caption = {
   source: string;
   text: string;
-  kind: 'guide' | 'talk' | 'fight' | 'wire' | 'travel' | 'here' | 'record' | 'station' | 'finish' | 'destination' | 'equipment';
+  kind: 'guide' | 'talk' | 'fight' | 'wire' | 'travel' | 'here' | 'vent' | 'record' | 'station' | 'finish' | 'destination' | 'equipment';
   print?: PlayerView['tracks'][number];
   sample?: SampleChange;
   face?: CrewId;
@@ -162,7 +162,7 @@ export function caption(data: FieldReading, pace: Pace, last?: Caption, overhead
   if (view.bloodTest.targetId) return { source: 'Sample', text: 'Check the wire before you move away.',
     kind: 'wire', face: view.bloodTest.targetId };
   if (pace.reason && pace.recorded) return interruption(view, pace.reason);
-  if (walk?.duct?.exit) return { source: walk.name, text: 'At the vent. Look around to pick an exit.', kind: 'here' };
+  if (walk?.duct?.exit) return { source: walk.name, text: 'At the grate. Check the vent exits.', kind: 'vent' };
   if (walk?.next?.unlock) return { source: walk.name, text: 'Locked door. Look around to unlock it.', kind: 'here' };
   if (pace.reason || pace.warning) return { source: walk?.name ?? 'Paused',
     text: pace.reason || pace.warning!, kind: 'here' };

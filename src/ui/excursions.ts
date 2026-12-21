@@ -39,20 +39,21 @@ export function excursions(desk: FieldDesk) {
       tip: 'Each step advances the watch. Tap to stop. A vent jump always needs a separate command.',
     });
   }
-  function vents() {
+  function vents(back?: () => void) {
     const { walk, available } = read();
     const exit = walk?.duct?.exit;
-    const jump = available.filter(o => o.action.type === 'VENT_MOVE');
-    show({ kind: 'vent', title: 'Vent exits', tag: 'At the grate', back: here,
-      sub: exit && walk ? 'Route to ' + walk.name : undefined,
+    const exits = available.flatMap(o => {
+      if (o.action.type !== 'VENT_MOVE') return [];
+      const v = VENT_BY_ID[o.action.destVentId]!;
+      const route = v.id === exit?.id;
+      return [order(v.id, sectorName(v.coord), o,
+        (route ? 'On route · ' : '') + position(v.coord), route ? 'primary' : undefined)];
+    });
+    const first = exit && exits.find(item => item?.key === exit.id);
+    show({ kind: 'vent', title: 'Vent exits', tag: 'At the grate', back,
+      sub: first && walk?.duct ? walk.name + ' · ' + walk.duct.distance : undefined,
       message: 'Choose an exit to jump. A snag costs time and leaves you here.',
-      choices: jump.flatMap(o => {
-        if (o.action.type !== 'VENT_MOVE') return [];
-        const v = VENT_BY_ID[o.action.destVentId]!;
-        const route = v.id === exit?.id;
-        return [order(v.id, getRoomNameAt(v.coord), o,
-          (route ? 'On route · ' : '') + position(v.coord), route ? 'primary' : undefined)];
-      }),
+      choices: first ? [first, ...exits.filter(item => item !== first)] : exits,
     });
   }
   function work(result = false) { equipment(desk, here, result); }
@@ -67,7 +68,7 @@ export function excursions(desk: FieldDesk) {
       sub: view.localTemp + '°C' + (view.station.carryingFuel ? ' · Carrying fuel' : ''),
       choices: [
         unit && link('work', unit, () => work(), undefined, 'primary'),
-        vent && link('vent', 'Vent exits', vents, walk?.duct?.exit ? 'Marked route' : undefined),
+        vent && link('vent', 'Vent exits', () => vents(here), walk?.duct?.exit ? 'Marked route' : undefined),
         ...doors,
         link('tile', 'Inspect floor', leave(() => button('survey-open').click())),
         link('traces', 'Look for traces', leave(() => button('traces').click())),

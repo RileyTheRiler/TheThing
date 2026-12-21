@@ -57,6 +57,7 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 
 ## Open stride (M17)
 - Drag the orange coat to steer. Choose a room in `Walk to…` to set out. The room name opens the plan for free. `Walk past them` skips only changes of talking distance for that visible group until the next stop. Check Easy Classic 1158 from T35 to T39 and interrupt after one step.
+- At a marked grate, keep `Vent exits` in the travel slot through reports and snags. Opening the list is free. Recheck each exit and require a fresh choice for every jump. Check Normal Classic 2 after Wait, then route to the Generator via the vent.
 - Keep Observe and Ask in place. A witnessed check-in names two speakers. A claimed companion is testimony. `Look back` uses recorded sightings at the time described. Omit the sketch when the tape lacks that reading.
 - Keep hunches private to this watch. Compare each decision with the sealed report only after the watch ends. In a fight, show the reported strikes and total HP changes separately. Check Classic 22 and 209 after Wait and Attack.
 - Animate only visible coats over planted boots. Quiet steps, check-ins and imminent cold have distinct musical cues. After a phone interruption a real input can resume a device the player already enabled.

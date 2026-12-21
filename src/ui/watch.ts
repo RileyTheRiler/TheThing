@@ -9,6 +9,7 @@ import { getRoomIdAt, getRoomNameAt, ROOMS, VENTS } from '../sim/map';
 
 export const modeLabel = { classic: 'Classic', adaptive: 'Adaptive Things' };
 export const pad = (n: number) => String(n).padStart(2, '0');
+export const shortRoom = (name: string) => name === 'Sleeping Quarters' ? 'Bunks' : name;
 // Use next to a separate coordinate stamp. getRoomNameAt already includes
 // the unpadded coordinates for a corridor on its own.
 export const sectorName = (pos: Coord) => getRoomIdAt(pos) ? getRoomNameAt(pos) : 'Corridor';

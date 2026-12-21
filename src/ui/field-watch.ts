@@ -16,7 +16,7 @@ import { fieldMenu } from './field-menu';
 import { visibleThreat, type Accent } from './pursuit';
 import type { SampleChange } from './sample';
 import { button, byId, check, createSheet, link, write } from './sheet';
-import { sectorName } from './watch';
+import { sectorName, shortRoom } from './watch';
 
 // The field screen borrows the map, direction buttons and walking control.
 // One set of bindings handles held keys, touches, interruptions and blockers
@@ -123,10 +123,16 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
     const use = data.walk?.next?.unlock ? undefined : instrument(view);
     label(look, view.ended ? 'Timeline' : use || 'Look around');
     const locked = data.walking && data.walk?.next?.unlock;
-    label(go, view.ended ? 'Try again' : locked ? 'At the lock' : data.walking ? 'Walk to…' : 'Plan route');
+    // A report or a snag can take over the caption at a grate. Keep
+    // the marked route in reach without jumping on the player's behalf.
+    const vent = !inspecting && data.walk?.duct?.exit ? data.walk : undefined;
+    label(go, view.ended ? 'Try again' : locked ? 'At the lock' : vent ? 'Vent exits'
+      : data.walking ? 'Walk to…' : 'Plan route');
+    if (vent) go.dataset.left = 'To ' + shortRoom(vent.name);
+    else if (go.dataset.left) delete go.dataset.left;
     const lookFirst = use && !data.walk || data.walk?.arrived && (use || !near.length);
     root.dataset.prefer = view.ended || danger || view.bloodTest.targetId ? 'contact'
-      : locked ? 'travel' : lookFirst ? 'equipment'
+      : locked || vent ? 'travel' : lookFirst ? 'equipment'
         : near.length ? 'contact' : data.walking && data.walk?.next ? 'walk' : 'travel';
     const signal = caption(data, pace, last, !deck.hidden);
     const warning = signal.kind === 'fight' || !!hurt ||
@@ -147,6 +153,7 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
           return signal.face ? people.talk(signal.face) : act.click();
         case 'travel': return routes.travel();
         case 'here': return routes.here();
+        case 'vent': return routes.vents();
         case 'record': return report(signal);
         case 'station': return routes.status();
         case 'guide': return book.basics();
@@ -196,8 +203,9 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
     routes.here();
   };
   go.onclick = () => {
-    const { view, walk, walking } = read();
+    const { view, walk, walking, inspecting } = read();
     if (view.ended) return button('replay').click();
+    if (!inspecting && walk?.duct?.exit) return routes.vents();
     if (walking && walk?.next?.unlock) return routes.here();
     routes.travel(true);
   };

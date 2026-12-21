@@ -10,7 +10,7 @@ import type { Walk } from './navigation';
 import { action } from './paper';
 import { coldStrikeNext, notice, threshold } from './notice';
 import { bindWalking, holdTime, walkTimer, type Gesture } from './walking';
-import { pad, type Entry } from './watch';
+import { pad, shortRoom, type Entry } from './watch';
 
 interface Reading {
   view: PlayerView;
@@ -63,8 +63,7 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
         : [warning, route?.text, 'One turn per step'].filter(Boolean).join(' · ');
     button.setAttribute('aria-label', button.textContent + ' · ' + button.title);
     if (!hide && !active && route?.next && !route.next.unlock) {
-      const room = route.name === 'Sleeping Quarters' ? 'Bunks' : route.name;
-      const goal = route.duct ? 'Vent' : room;
+      const goal = route.duct ? 'Vent' : shortRoom(route.name);
       button.dataset.left = route.path.length + (fieldScreen.hidden ? ' left' : ' to ' + goal);
     } else delete button.dataset.left;
     const label = visible && !active ? reason || warning : '';
