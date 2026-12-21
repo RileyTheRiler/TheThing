@@ -3,7 +3,7 @@ import { locationRecord } from './dossier';
 import { checkStory, said } from './account';
 import { type FieldDesk, chapter, contact, persons, seenCrew } from './field-data';
 import { hunch } from './hunches';
-import { byId, link, type Choice } from './sheet';
+import { byId, link, story, type Choice } from './sheet';
 import { pad } from './watch';
 import { pocketFile } from './pocket-file';
 import { checkIn, interviews, type Connection } from './interviews';
@@ -64,9 +64,13 @@ export function conversations(desk: FieldDesk) {
     const restore = (): void => talk(id, reply, extra, back, context?.pair);
     const context = interview.context(id, restore, from);
     const command = (type: string) => available.find(({ action: a }) => a.type === type && 'targetId' in a && a.targetId === id);
-    const line = reply && (recent.find(e => e.type === 'INTERROGATE' && e.subjectId === id)
-      ?? recent.find(e => e.type === 'TELL' && e.subjectId === id)
-      ?? recent.find(e => e.type === 'OBSERVE' && e.subjectId === id && !e.partnerId));
+    const told = reply && recent.find(e => e.type === 'INTERROGATE' && e.subjectId === id);
+    const tell = reply && recent.find(e => e.type === 'TELL' && e.subjectId === id);
+    const line = reply && (told || tell || recent.find(e => e.type === 'OBSERVE' && e.subjectId === id && !e.partnerId));
+    // Keep a witnessed tell distinct from the speaker's own words.
+    // These are receiver lines about this person, never a diagnosis.
+    const aside = tell && told ? story() : undefined;
+    if (aside && tell) aside.row('You notice', reportText(tell));
     const statement = line && said(data, line);
     const conflict = reply && recent.find(e => e.type === 'CONTRADICTION');
     const seen = reply && (recent.find(e => e.partnerId && (e.subjectId === id || e.partnerId === id))
@@ -75,10 +79,10 @@ export function conversations(desk: FieldDesk) {
     const primer = chapter(data) === 0 && data.questioned && view.player.room === 'lab'
       && !view.crew.some(c => c.bloodTest) && !view.bloodTest.targetId;
     const refused = !!line && line.type === 'INTERROGATE' && !statement;
-    const questionFirst = data.observed && (!data.questioned || reply && !refused);
-    const observe = order('observe', 'Observe', command('OBSERVE'), undefined, !questionFirst ? 'primary' : undefined);
-    const question = interview.asking(order('ask', 'Ask where they were', command('INTERROGATE'), undefined,
-      questionFirst && !primer ? 'primary' : undefined), id, context?.pair);
+    const suggestAsk = !refused && (!!context || data.observed && (!data.questioned || reply));
+    const observe = order('observe', 'Observe', command('OBSERVE'), undefined, suggestAsk ? undefined : 'primary');
+    const question = interview.asking(order('ask', 'Ask', command('INTERROGATE'), '“Where were you?”',
+      suggestAsk ? 'primary' : undefined), id, context?.pair);
     const sample = command('BLOOD_TEST_START');
     const challenge = command('ACCUSE');
     const attack = command('ATTACK');
@@ -107,40 +111,51 @@ export function conversations(desk: FieldDesk) {
       (seen.subjectId === id ? seen.partnerId : seen.partnerId === id ? seen.subjectId : undefined);
     const follow = partner && seen ? named(partner, restore, checkIn(seen)) : undefined;
     const pair = !other && !follow && !m.exposed && context?.choice;
-    const message = line ? reportText(line).replace(m.name + ': ', '') : reply ? 'You notice nothing new.' : '';
+    const message = line ? reportText(line).replace(m.name + ': ', '')
+      : reply ? 'You notice nothing new.' : '';
     const followup = other && other.type === 'DEATH' ? other.message : conflict ? conflict.message
       : other ? reportText(other) : seen ? seen.message : '';
     const info = m.exposed ? 'Exposed. You can still be hit.' : !m.alive ? 'Death reported.' : !near ? 'Move closer to talk.'
       : extra ? 'These orders take time. Reading a file is free.'
-        : !data.observed && !data.questioned ? 'Watch for a tell, or ask where they were.'
+        : !data.observed && !data.questioned ? 'Ask now or watch for a tell.'
           : !data.questioned && !reply ? 'Ask what they remember. Then check their account.' : '';
     const code = m.bloodTest;
     const checks = code ? (code.verdict === 'THING' ? 'Positive' : 'Negative') + ' at T' + pad(code.turn) : '';
     const claim = m.statements.at(-1);
+    const memory = !reply && !extra && !context && near && !m.exposed && claim;
+    const call = tell && !other && !m.exposed && hunch(desk, id, restore);
     const detailsLink = file(id, restore);
     const prior = claim && link('prior', 'Last account',
       () => checkStory(desk, claim, () => talk(id, false, true), named), 'T' + pad(claim.turn));
     const testNow = !extra && primer && !!sample && !statement && reply && !conflict;
-    const title = extra ? 'Options' : statement ? 'Statement' : refused ? 'Question' :
+    let tip: string | undefined;
+    if (testNow) tip = 'A blood test can expose an imitation. Stay nearby until the wire is ready.';
+    else if (message && info) tip = info;
+    else if (!extra && near && !m.exposed && !call) {
+      if (!data.questioned) tip = reply ? 'Ask, then check their story.' : 'The crew moves when you act.';
+      else if (!reply && seenCrew(view).length === 1) tip = 'No one else in sight.';
+    }
+    const title = memory ? 'Last answer · T' + pad(memory.turn) : extra ? 'Options' :
+      statement ? 'Statement' : refused ? 'Question' :
       seen && !other ? 'Within earshot' : reply ? 'Observation' : !m.exposed && context?.tag || 'Contact';
     show({
       kind: extra ? 'more' : 'talk', tag: title,
       title: m.name, face: id, sub: [...details, checks].filter(Boolean).join(' · '),
       message: [message, followup].filter(Boolean).join('\n\n') ||
-        (!extra && !m.exposed && context?.message) || info,
-      tip: testNow ? 'A blood test can expose an imitation. Stay nearby until the wire is ready.'
-        : message && info ? info : !reply && !extra && near ? 'Reading takes no time. The crew moves when you act.' : '',
+        (memory && memory.text) || (!extra && !m.exposed && context?.message) || info,
+      extra: aside?.details, tip,
       back: extra ? () => talk(id, false, false, back, context?.pair) : back, alert: !!conflict || !!other && other.type !== 'REPAIR' || m.exposed,
       choices: extra ? [...actions, prior, detailsLink] : lead ? [
         lead, pair, near && link('again', 'Keep talking', () => talk(id, false, false, undefined, context?.pair)), detailsLink,
-        follow ?? (reply && recent.length > 1 && records(view.turn)),
+        follow ?? (call || reply && recent.length > 1 && records(view.turn)),
       ] : testNow ? [
-        link('test', 'Test a sample', () => test(id), undefined, 'primary'),
+        link('test', 'Test a sample', () => test(id), undefined, suggestAsk ? undefined : 'primary'),
         question, askMore, follow ?? records(view.turn), pair,
       ] : [
-        questionFirst ? question : observe, questionFirst ? observe : question,
+        // Keep both turn-taking choices in place while the emphasis moves.
+        observe, question,
         m.exposed && near && link('danger', 'Face the threat', () => fight(id), undefined, 'risk'),
-        askMore, refused && prior, follow ?? detailsLink, pair, !follow && reply && recent.length > 1 && records(view.turn),
+        askMore, refused && prior, follow ?? detailsLink, pair, call || !follow && reply && recent.length > 1 && records(view.turn),
       ],
     });
   }

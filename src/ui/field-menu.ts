@@ -44,7 +44,7 @@ export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => v
       choices: [
         !silent && link('start', level ? 'Play with sound · ' + level + '%' : 'Play with sound', enter, 'Music and station cues', 'primary'),
         link('quiet', silent ? 'Play' : 'Play quietly', begin, undefined, silent ? 'primary' : undefined),
-      ], tip: 'Drag the pad or hold an arrow to walk. The station waits while you read.' });
+      ], tip: 'Hold an arrow to walk. The station waits while you read.' });
   }
 
   // A phone can interrupt or reject the device after the menu was
@@ -94,14 +94,14 @@ export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => v
 
   function basics() {
     show({ kind: 'basics', tag: 'Field guide', title: 'Getting started', back: menu,
-      message: 'You wear orange. Tap a person to talk, or choose Talk. Ask where they were, then check their story. A contradiction is a lead.',
+      message: 'You wear orange. Tap a person to talk, or choose Talk. Ask where they were right away or observe first. Check their story against what you saw. A contradiction is a lead.',
       sub: 'Find and eliminate the imitations.',
       tip: 'Every step and order lets the crew act. Reading and menus are free.',
       choices: [
         link('walk', 'Movement', () => show({ kind: 'guide', tag: 'Field guide', title: 'Getting around', back: basics,
           message: read().walking
             ? (byId('deck').hidden ? 'Drag the pad or hold an arrow.' : 'Drag your coat, steer with the pad or tap lit floor.') +
-              ' Use Walk to for longer trips. Tap your room name to plan first. Sightings and alerts interrupt the walk. Tap anywhere to stop.'
+              ' Choose “Walk to…” for a room, or tap your room name to plan first. Sightings and alerts interrupt the walk. Tap anywhere to stop.'
             : 'Tap an arrow to take a step. Turn on Continuous walk in Station to walk to a destination.',
           tip: 'An unlocked door can swing shut behind you. You can choose to stop at every closed door in Station.',
           choices: [link('station', 'Station', station)] })),

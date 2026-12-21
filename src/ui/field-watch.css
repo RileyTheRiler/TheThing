@@ -466,6 +466,14 @@ body.in-field main { display: none !important }
   & button:first-child, & button:last-child:nth-child(even) { grid-column: 1 / -1 }
   & button:not(:first-child):last-child:nth-child(odd) { grid-column: auto }
 }
+/* In a short exchange the hint and the optional hunch share a slot.
+   Leave the first two actions under the same fingers after a reading. */
+#field-sheet[data-page=talk]:has([data-pick=observe] + [data-pick=ask]) #sheet-tip:not(:empty) {
+  display: flex;
+  align-items: center;
+  min-height: clamp(0px, 100dvh - 320px, 46px);
+  @media (orientation: portrait) { min-height: clamp(0px, 100dvh - 460px, 46px) }
+}
 #field-sheet .pair-notes > div {
   display: grid;
   grid-template: auto auto / 54px minmax(0, 1fr);

@@ -125,7 +125,7 @@ export function interruption(view: PlayerView, reason: string): Caption {
   return { source: 'Walk paused', text: reason, kind: 'record' };
 }
 
-export function caption(data: FieldReading, pace: Pace, last?: Caption): Caption {
+export function caption(data: FieldReading, pace: Pace, last?: Caption, overhead = true): Caption {
   const { view, walk } = data;
   const threat = visibleThreat(view);
   if (view.ended) return { source: 'Watch closed', text: 'Review the incident or start another watch.', kind: 'finish' };
@@ -147,11 +147,17 @@ export function caption(data: FieldReading, pace: Pace, last?: Caption): Caption
     (data.walking ? ' · Choose Walk to continue.' : ' · Follow the arrow.'), kind: 'travel' };
   if (!view.powerOn || view.hypothermia.active) return { source: 'Station', text: 'Check the temperature and power.', kind: 'station' };
   const near = persons(data)[0];
+  if (near?.bloodTest?.verdict === 'HUMAN') return {
+    source: near.name, face: near.id, text: 'Negative at T' + pad(near.bloodTest.turn) + '. Talk again?', kind: 'talk' };
   if (near && data.questioned && view.player.room === 'lab') return {
     source: near.name, face: near.id, text: 'Observe, ask a question or test a sample.', kind: 'talk' };
   const first = chapter(data) === 0;
-  if (first && !data.questioned && near) return { source: near.name, face: near.id,
-    text: data.observed ? 'Ask where they were last shift.' : 'Tap ' + near.name + ' or choose Talk to start.', kind: 'talk' };
+  if (first && !data.questioned && near) {
+    const move = !data.walking ? 'Tap an arrow to step.' : overhead ? 'Drag your coat to walk.' : 'Drag the pad to walk.';
+    const start = overhead ? 'Tap ' + near.name + ' to talk.' : 'Choose Talk.';
+    return { source: near.name, face: near.id, kind: 'talk',
+      text: data.observed ? 'Ask where they were. Then check their story.' : start + ' ' + move };
+  }
   const goal = firstStop(data);
   if (goal) return {
     source: 'Next stop', text: first ? 'Head to the Lab. Listen for a conversation.' : introText(data),
@@ -159,5 +165,5 @@ export function caption(data: FieldReading, pace: Pace, last?: Caption): Caption
   };
   if (!view.turn && !first) return { source: 'On watch', text: introText(data), kind: 'guide' };
   if (near) return { source: near.name, face: near.id, text: 'Close enough to talk or test a sample.', kind: 'talk' };
-  return { source: 'Explore', text: data.walking ? 'Hold an arrow or use Walk to for longer trips.' : 'Use the arrows to walk.', kind: 'travel' };
+  return { source: 'Explore', text: data.walking ? 'Hold an arrow or choose a room to walk to.' : 'Use the arrows to walk.', kind: 'travel' };
 }

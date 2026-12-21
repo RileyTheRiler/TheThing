@@ -27,6 +27,7 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
   const sheet = createSheet(controls.attend, compose);
   const stopHeat = bindHeater(read);
   const face = byId('field-face');
+  const deck = byId('deck');
   const line = button('field-line');
   const act = button('field-act');
   const alert = button('field-alert');
@@ -113,7 +114,7 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
     root.dataset.prefer = view.ended || danger || view.bloodTest.targetId ? 'contact'
       : locked ? 'travel' : lookFirst ? 'equipment'
         : near.length ? 'contact' : data.walking && data.walk?.next ? 'walk' : 'travel';
-    const signal = caption(data, pace, last);
+    const signal = caption(data, pace, last, !deck.hidden);
     const warning = signal.kind === 'fight' || signal.entry?.category === 'Alerts' && signal.entry.type !== 'REPAIR';
     line.classList.toggle('urgent', warning);
     face.hidden = !signal.face;
@@ -136,6 +137,10 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
       }
     };
   }
+  // The field can open before the overhead art has decoded. Keep the
+  // steering hint accurate on the CRT and after a display change.
+  new MutationObserver(paint).observe(deck, { attributes: true, attributeFilter: ['hidden'] });
+
   function nearby() {
     const data = read();
     const { view } = data;
@@ -152,7 +157,7 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
     people.crew();
   }
   stick.onclick = () => sheet.show({ kind: 'movement', title: 'Drag to steer',
-    message: (byId('deck').hidden ? 'Drag the centre of the pad' : 'Drag your orange coat or the centre of the pad') +
+    message: (deck.hidden ? 'Drag the centre of the pad' : 'Drag your orange coat or the centre of the pad') +
       ' to walk. Slide around to turn. Lift to stop.',
     tip: 'Tap an arrow for a single step, or tap lit floor to walk there. A new sighting or alert stops the walk.',
     choices: [link('map', 'Back to map', sheet.close, undefined, 'primary'), link('go', 'Choose a room', routes.travel)],

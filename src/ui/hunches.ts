@@ -46,7 +46,8 @@ function consider(desk: FieldDesk, id: CrewId, back: () => void, account?: CrewS
   const name = member.name;
   if (last) row(stamp(last) + ' ' + name, last.clue?.text ?? 'No clue on file then.');
   if (current && changed(current, last?.clue)) {
-    row(current.label, current.text);
+    const repeated = current.text === last?.clue?.text && current.turn > last.clue.turn;
+    row(current.label, repeated ? 'Same detail recorded again.' : current.text);
   }
   if (latest && latest.turn > (current?.turn ?? -1) && changed(latest, last?.clue)) row(latest.label, latest.text);
   function record(trust?: boolean) {
