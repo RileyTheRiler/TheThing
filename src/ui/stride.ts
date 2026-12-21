@@ -152,7 +152,12 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
     // field stride. Never carry a delay or a missed step into the next.
     const paint = fieldScreen.hidden ? 0 : Math.min(16, performance.now() - startTime);
     const delay = starting ? holdTime : Math.ceil(strideTime - paint);
-    timer = walkTimer(delay, () => step(false), () => stop('Stopped'));
+    timer = walkTimer(delay, () => step(false), () => {
+      // A missed stride has no matching user gesture or station report.
+      // Keep the destination and say how to resume on the Field controls.
+      const resume = run?.kind === 'route' ? 'Choose Walk to resume.' : 'Release and try again.';
+      stop(fieldScreen.hidden ? 'Stopped' : 'Stopped after a delay. ' + resume);
+    });
   }
 
   function start(gesture: Gesture) {
