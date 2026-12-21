@@ -109,7 +109,12 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
     alert.hidden = view.ended || (!urgent && eta === null) || inspecting;
     const degrees = view.hypothermia.active ? view.localTemp : view.stationTemp;
     const reading = degrees + '°C' + (view.hypothermia.active ? ' here' : '');
-    write(alert, urgent ? urgent + ' · ' + reading : eta !== null ? 'Rescue · ETA T' + eta : '');
+    // Fold between the two readings on a phone. Keep a single text
+    // value (including the separator) for the open sheet.
+    const headline = urgent || (eta !== null ? 'Rescue' : '');
+    label(alert, headline);
+    write(alert.querySelector('.field-sep')!, headline ? ' · ' : '');
+    write(alert.querySelector('span:last-child')!, urgent ? reading : eta !== null ? 'ETA T' + eta : '');
     back.hidden = !inspecting;
     stick.hidden = !data.walking || inspecting || view.ended;
     label(act, view.ended ? 'Watch report' : danger ? 'Face danger' : view.bloodTest.targetId ? 'Check wire'

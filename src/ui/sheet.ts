@@ -153,8 +153,8 @@ export function createSheet(attend: (id?: CrewId, listening?: boolean) => void, 
     exit.hidden = !page.back || page.choices.some(item => item && item.run === close);
     write(back, page.close ?? (page.back ? '← Back' : 'Close'));
     write(byId('sheet-tag'), page.tag ?? 'Outpost 31');
-    // Keep the current reading with the choice. A button under a modal
-    // can't be used and can cover the coat you're trying to identify.
+    // The header goes inert while the sheet is open. Keep the current
+    // warning beside the choice, even on a short phone display.
     const alert = byId('field-alert');
     write(byId('sheet-outlook'), alert.hidden || page.kind === 'intro' ? '' : alert.textContent ?? '');
     write(byId('sheet-title'), page.title);

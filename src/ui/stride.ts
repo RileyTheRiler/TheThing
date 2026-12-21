@@ -65,7 +65,7 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
     if (!hide && !active && route?.next && !route.next.unlock) {
       const room = route.name === 'Sleeping Quarters' ? 'Bunks' : route.name;
       const goal = route.duct ? 'Vent' : room;
-      button.dataset.left = fieldScreen.hidden ? route.path.length + ' left' : goal + ' · ' + route.path.length + ' left';
+      button.dataset.left = route.path.length + (fieldScreen.hidden ? ' left' : ' to ' + goal);
     } else delete button.dataset.left;
     const label = visible && !active ? reason || warning : '';
     caption.classList.toggle('paused', reason === 'Stopped');

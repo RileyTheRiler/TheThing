@@ -162,22 +162,6 @@ body.in-field main { display: none !important }
   #field-stage #grid [data-room=generator]::before { content: 'Gen' }
   #field-stage #grid [data-room=storage]::before { content: 'Store' }
 }
-#field-stage > button {
-  position: absolute;
-  inset: 8px auto auto 50%;
-  transform: translateX(-50%);
-  z-index: 3;
-  color: var(--flash);
-  padding-block: 4px;
-  font-size: 14px;
-  text-align: center;
-  width: max-content;
-  max-width: 96%;
-  border-color: currentColor;
-  background: #170f0af5;
-  box-shadow: 0 3px 12px #02050899;
-}
-#field-stage > #field-return { color: var(--ink); background: var(--glass) }
 #field-board {
   background: var(--glass);
   border-top: 2px solid var(--key);
@@ -188,6 +172,7 @@ body.in-field main { display: none !important }
   gap: var(--gutter);
 }
 #field-board #field-line {
+  container-type: size;
   color: var(--paper);
   font-size: clamp(14px, 3.9vw, 18px);
   font-weight: normal;
@@ -220,7 +205,9 @@ body.in-field main { display: none !important }
     & #field-partner { inset: 19% 0 0 46%; box-shadow: -2px -2px 0 var(--glass) }
   }
 }
-#field-copy { min-width: 0; flex: 1 }
+/* Keep the heading and three lines inside the frame even when the
+   phone is wide enough for a large font but has a short display. */
+#field-copy { min-width: 0; flex: 1; font-size: clamp(14px, min(5.6cqw, 20cqh), 1em) }
 #field-source {
   display: block;
   font-size: .83em;
@@ -230,6 +217,15 @@ body.in-field main { display: none !important }
   margin-bottom: 2px;
 }
 #field-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
+@container (height >= 110px) and (width <= 460px) {
+  #field-copy { font-size: clamp(14px, 4.8cqw, 16px); line-height: 1.2 }
+  #field-text { -webkit-line-clamp: 4 }
+  .field-photos { flex-basis: clamp(56px, 20cqw, 84px) }
+  .field-photos:has(#field-partner:not([hidden])) { flex-basis: clamp(84px, 31cqw, 120px) }
+}
+@container (height >= 110px) and (width <= 314px) {
+  #field-text { -webkit-line-clamp: 5 }
+}
 .field-mark { color: var(--ink); font-size: 1.2em }
 #field-input { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: var(--gutter) }
 #field-steer .directions {
@@ -272,12 +268,14 @@ body.in-field main { display: none !important }
   background: radial-gradient(circle closest-side, var(--key) 0 21%, transparent 25%) var(--panel);
 }
 #field-keys {
+  container-type: inline-size;
   display: grid;
   grid-template-rows: repeat(3, max(44px, var(--unit) - 2px));
   gap: 5px;
   font-size: clamp(14px, 3.9vw, 18px);
 }
 #field-keys button {
+  font-size: clamp(14px, 8cqw, 1em);
   width: 100%;
   display: flex;
   align-items: center;
@@ -356,7 +354,6 @@ body.in-field main { display: none !important }
   font-weight: bold;
   line-height: 1.28;
 }
-#field-watch:has(+ #field-sheet[open]) #field-stage > #field-alert { visibility: hidden }
 #sheet-head :is(#sheet-back,#sheet-exit) {
   flex: none;
   font-size: .93em;
@@ -590,7 +587,7 @@ body.in-field main { display: none !important }
   #field-watch #field-board #field-line { height: 81px; font-size: 14px; padding: 4px 7px; gap: 7px }
   .field-photos { flex-basis: 52px }
   #field-keys { font-size: 14px }
-  #field-keys svg, #field-menu::after { display: none }
+  #field-menu::after { display: none }
   #field-sheet { font-size: 15px }
   #sheet-options button { padding: 6px; font-size: 14px; gap: 5px }
   #sheet-options .photo { width: 28px }
@@ -648,6 +645,7 @@ body.in-field main { display: none !important }
     border: 0;
     border-left: 1px solid var(--key);
   }
+  #field-board #field-line { height: 106px; padding-inline: 8px; gap: 7px }
   #field-input { gap: 7px }
   #field-keys button { padding-inline: 5px }
   #field-sheet:not([data-page=intro]) {
@@ -674,8 +672,7 @@ body.in-field main { display: none !important }
 }
 
 /* Keep a strip of the room in view on portrait phones. Long reports
-   scroll inside the sheet. The repeated alert on the inert map must
-   not cover a coat when the exposed part of the room is very short. */
+   scroll inside the sheet. */
 @media (orientation: portrait) and (min-height: 470px) and (max-width: 963px),
        (min-height: 541px) and (max-width: 963px) {
   #field-sheet:is([data-page=talk],[data-page=more],[data-page=fight],[data-page=account],
@@ -683,8 +680,60 @@ body.in-field main { display: none !important }
     max-height: calc(100dvh - clamp(166px, 26dvh, 220px) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
 }
-@media (orientation: portrait) and (max-height: 660px) {
-  #field-watch:has(+ #field-sheet[open]) #field-stage > button { visibility: hidden }
+@container (max-width: 185px) {
+  #field-keys button { gap: 6px; padding-inline: 5px }
+  #field-keys svg { flex-basis: 18px; width: 18px }
+}
+@container (max-width: 153px) {
+  #field-keys svg { display: none }
+}
+
+/* Keep the warning and return key off the room. Even a single row of
+   overlay can hide the entire group at the top of a short viewport. */
+#field-hud :is(#field-alert,#field-return) {
+  flex: none;
+  margin-left: auto;
+  display: block;
+  padding-inline: 12px;
+  font-size: 15px;
+  text-align: center;
+  border-color: var(--key);
+}
+#field-hud #field-alert {
+  color: var(--flash);
+  border-color: #895339;
+  background: #231916;
+}
+#field-watch:has(+ #field-sheet[open]) :is(#field-alert,#field-return) { visibility: hidden }
+@media (max-width: 860px) {
+  #field-hud :is(#field-alert,#field-return) {
+    padding-inline: 5px;
+    font-size: 14px;
+    line-height: 1.24;
+  }
+  #field-alert span { display: block }
+  #field-alert .field-sep { display: none }
+}
+@media (max-width: 540px) {
+  #field-hud:has(:is(#field-alert,#field-return):not([hidden])) {
+    gap: 5px;
+    & #field-menu::after { display: none }
+    & #field-life { font-size: 13px }
+    & #field-alert, & #field-return { font-size: 13px; padding-inline: 4px }
+    & #field-zone { gap: 4px; text-wrap: balance }
+    & #field-zone span { font-size: 14px }
+  }
+}
+@media (max-width: 402px) {
+  #field-hud:has(:is(#field-alert,#field-return):not([hidden])) {
+    gap: 3px;
+    & #field-zone { flex-direction: column; justify-content: center; gap: 0; text-align: center; line-height: 1 }
+    & #field-zone svg { flex-basis: 15px; height: 15px; width: 18px }
+    & #field-zone span { font-size: clamp(12px, 3.8vw, 13px) }
+    & #field-alert, & #field-return, & #field-life { font-size: clamp(12px, 3.6vw, 14px); letter-spacing: 0 }
+    & #field-alert, & #field-return { padding-inline: clamp(1px, 10vw - 32px, 7px) }
+    & #field-life b { width: 20vw }
+  }
 }
 
 /* Encounter. Use only visible health readings. */

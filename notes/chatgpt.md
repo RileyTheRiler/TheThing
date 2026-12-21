@@ -60,6 +60,7 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 - Keep Observe and Ask in place. A witnessed check-in names two speakers. A claimed companion is testimony. `Look back` uses recorded sightings at the time described. Omit the sketch when the tape lacks that reading.
 - Keep hunches private to this watch. Compare each decision with the sealed report only after the watch ends. In a fight, show the reported strikes and total HP changes separately. Check Classic 22 and 209 after Wait and Attack.
 - Animate only visible coats over planted boots. Quiet steps, check-ins and imminent cold have distinct musical cues. After a phone interruption a real input can resume a device the player already enabled.
+- Keep the warning and return key in the header, clear of the map. At 320×480 on Normal Adaptive 32, walk toward the Generator and step south at T11. Both coats above you must be tappable at T12.
 
 ## Verification Before Handoff
 - Run `npm run typecheck`, `npm run build`, `npm test` and `npm run test:e2e`. Check portrait, landscape, split, CRT and reduced motion with temporary probes outside the checkout.
