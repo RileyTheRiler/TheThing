@@ -741,6 +741,14 @@ body.in-field main { display: none !important }
   #field-sheet .fighters > div .photo { width: 47px }
   #field-sheet[data-page=fight] #sheet-message { margin-top: 10px }
 }
+@media (max-height: 510px) {
+  #field-sheet[data-page=fight]:has(#sheet-sub:not(:empty)) {
+    & #sheet-scroll { padding-block: 4px }
+    & .fighters > div .photo { max-width: 60px }
+    & #sheet-sub, & #sheet-message:not(:empty), & #sheet-extra:not(:empty), & #sheet-options { margin-top: 4px }
+    & #sheet-sub:not(:empty) { font-size: .86em }
+  }
+}
 @media (max-height: 360px) {
   #field-sheet[data-page=fight] {
     & #sheet-title { font-size: 22px }

@@ -90,8 +90,11 @@ export function heard(data: FieldReading, before: PlayerView, action: PlayerActi
     ?? list.find(e => e !== result && e.category === 'Evidence');
   if (priority?.type === 'INTERROGATE' && suggestLab(data)) return;
   if (priority) {
-    if (priority === direct && attacks.length > 1) {
-      return { kind: 'record', source: 'Danger · ' + attacks.length + ' attacks',
+    const traded = action.type === 'ATTACK' && before.player.hp > view.player.hp;
+    if (priority === direct && (attacks.length > 1 || traded)) {
+      const source = traded ? 'Your HP ' + before.player.hp + ' → ' + view.player.hp + ' overall'
+        : 'Danger · ' + attacks.length + ' attacks';
+      return { kind: 'record', source,
         text: attacks.map(reportText).join(' '), entry: priority };
     }
     return event(data, priority, cleared && cue === 'clear' ? undefined : cue);

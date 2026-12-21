@@ -92,7 +92,7 @@ function fighters(data: FieldReading, live: boolean, target?: CrewDossier) {
       // the entire change to a single attacker in a crowded room.
       const loss = document.createElement('small');
       loss.textContent = '−' + (injury.from - injury.to);
-      loss.setAttribute('aria-label', 'Lost ' + (injury.from - injury.to) + ' HP');
+      loss.setAttribute('aria-label', 'Lost ' + (injury.from - injury.to) + ' HP in all');
       label.append(loss);
     }
     const value = document.createElement('span');
@@ -133,6 +133,21 @@ function singleStep(desk: FieldDesk, { view, walk, available }: FieldReading) {
   return desk.order('step', 'Step ' + bearings[dir] + ' ' + arrows[dir], next, sill || target);
 }
 
+// Only compress a pair of opposed public strikes. Don't infer who
+// countered or treat an unreported strike as a miss.
+function duel(lines: Entry[], player?: CrewDossier, target?: CrewDossier) {
+  if (!player || !target || lines.length !== 2) return;
+  const reports = lines.map(e => e.type === 'ATTACK' ? strike.exec(e.message) : null);
+  const mine = reports.find(hit => hit && hit[1] === player.name && hit[2] === target.name);
+  const theirs = reports.find(hit => hit && hit[1] === target.name && hit[2] === player.name);
+  if (!mine || !theirs) return;
+  const name = target.name;
+  const iMiss = mine[3] === 'MISS', theyMiss = theirs[3] === 'MISS';
+  const text = iMiss === theyMiss ? 'You and ' + name + (iMiss ? ' both miss.' : ' trade hits.')
+    : iMiss ? 'You miss. ' + name + ' hits.' : 'You hit. ' + name + ' misses.';
+  return { text, hint: iMiss || theyMiss ? 'A miss can draw a counterattack.' : 'Losses include any counterattacks.' };
+}
+
 export function encounter(desk: FieldDesk, talk: (id: CrewId) => void, id?: CrewId, live = false) {
   const { read, show, close, leave, order } = desk;
   const data = read();
@@ -162,7 +177,11 @@ export function encounter(desk: FieldDesk, talk: (id: CrewId) => void, id?: Crew
   const extra = alert && bulletinText(view, alert);
   const power = alert?.type === 'SABOTAGE' && extra?.startsWith('Power cuts out');
   const reaction = positive ? test.message.replace(/^POSITIVE! /, '') : test?.message;
-  const words = [reaction, ...shown.map(reportText), power ? 'Power cuts out.' : extra].filter(Boolean);
+  // A reported strike and the change on the HP strip are different
+  // readings. Keep totals on the strips and individual hits in Timeline.
+  const exchange = duel(own, player, target);
+  const blows = exchange ? [exchange.text] : shown.map(reportText);
+  const words = [reaction, ...blows, power ? 'Power cuts out.' : extra].filter(Boolean);
   const step = singleStep(desk, data);
   const alone = hit && target && !seenCrew(view).some(m => m.id !== target.id && m.inReach);
   show({
@@ -170,6 +189,7 @@ export function encounter(desk: FieldDesk, talk: (id: CrewId) => void, id?: Crew
     tag: nearby.length > 1 ? nearby.length + ' threats in sight'
       : alone ? 'No one else in reach' : 'Danger',
     alert: true, opponent: target?.id, extra: fighters(data, live, target),
+    sub: exchange?.hint,
     message: words.join('\n') || (hit ? 'Close enough to strike.' : 'Out of reach. Look before moving closer.'),
     tip: step ? 'One step takes time. You can still be hit.' : undefined,
     choices: [
