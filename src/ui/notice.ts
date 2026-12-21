@@ -19,14 +19,14 @@ export function threshold(view: PlayerView, dir: Direction, pauseDoors: boolean)
   if (seen.length === 1) return seen[0]!.name + ' in sight';
 }
 
-export function contacts(before: PlayerView, now: PlayerView, meeting?: CrewId) {
+export function contacts(before: PlayerView, now: PlayerView, passing?: readonly CrewId[]) {
   const seen: CrewDossier[] = [];
   let close: CrewDossier | undefined, exposed: CrewDossier | undefined;
   for (const m of now.crew) {
     const change = contactChange(before, m);
     if (change === 'exposed') exposed ??= m;
     if (change === 'in sight') seen.push(m);
-    else if (change === 'in reach' && m.id !== meeting) close ??= m;
+    else if (change === 'in reach' && !passing?.includes(m.id)) close ??= m;
   }
   return { seen, close, exposed };
 }
@@ -42,7 +42,7 @@ export function trackLabel(track: PlayerView['tracks'][number]) {
 // Compare two public readings and the intervening receiver lines. The
 // caption names one reason to look up. All simultaneous reports stay in
 // the receiver and Timeline. A sighting can arrive without a log entry.
-export function notice(before: PlayerView, now: PlayerView, field: EnvironmentView, lines: readonly Entry[], meeting?: CrewId) {
+export function notice(before: PlayerView, now: PlayerView, field: EnvironmentView, lines: readonly Entry[], passing?: readonly CrewId[]) {
   if (now.ended) return 'Watch closed';
   if (before.player.hp !== now.player.hp) return 'HP ' + before.player.hp + ' → ' + now.player.hp;
   if (before.powerOn !== now.powerOn) return now.powerOn ? 'Power restored' : 'Power lost';
@@ -59,7 +59,7 @@ export function notice(before: PlayerView, now: PlayerView, field: EnvironmentVi
   if (now.station.rescueEta !== before.station.rescueEta) {
     return now.station.rescueEta === null ? 'Check rescue' : 'Rescue T' + pad(now.station.rescueEta);
   }
-  const { seen, close, exposed } = contacts(before, now, meeting);
+  const { seen, close, exposed } = contacts(before, now, passing);
   if (exposed) return exposed.name + ' exposed';
   if (seen.length) return seen[0]!.name + (seen.length === 1 ? ' in sight' : ' + ' + (seen.length - 1) + ' in sight');
   if (close) return close.name + ' in reach';

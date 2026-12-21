@@ -107,7 +107,7 @@ export function heard(data: FieldReading, before: PlayerView, action: PlayerActi
   };
   if (view.player.hp !== before.player.hp) return { source: 'Health', kind: 'station',
     text: 'HP ' + before.player.hp + ' → ' + view.player.hp + '. Check your condition.' };
-  const { seen, exposed, close } = contacts(before, view);
+  const { seen, exposed, close } = contacts(before, view, data.passing);
   if (!exposed && seen.length > 1) {
     return { source: 'New in sight · ' + seen.length, text: seen.map(m => m.name).join(' · '),
       kind: 'talk', group: seen.map(m => m.id), face: seen[0]!.id };

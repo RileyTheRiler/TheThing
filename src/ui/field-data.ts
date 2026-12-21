@@ -21,6 +21,7 @@ export interface FieldReading {
   walk?: Walk;
   powerGoal?: RoomId;
   walking: boolean;
+  passing?: readonly CrewId[];
   inspecting: boolean;
   observed: boolean;
   questioned: boolean;
@@ -47,6 +48,7 @@ export interface FieldControls {
   issue(action: PlayerAction, label: string): void;
   setup(seed: number, preset: DifficultyName, mode: AdversaryMode): void;
   previewTapes(): void;
+  passGroup(ids: readonly CrewId[]): (() => void) | undefined;
   resetStride(): void;
 }
 

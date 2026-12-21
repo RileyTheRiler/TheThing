@@ -168,6 +168,7 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
       const seen = seenCrew(view);
       if (!seen.length) return people.find();
       if (seen.length === 1) return people.talk(seen[0]!.id);
+      if (last?.group?.length === seen.length) return people.crew(false, last.group);
     }
     people.crew();
   }
@@ -235,7 +236,7 @@ export function createFieldWatch(controls: FieldControls, compose: () => void) {
       const directed = pace.routed && action.type === 'MOVE' && !view.ended;
       // Ignore only the expected change from in sight to in reach.
       // All other walk interruptions take priority over a meeting.
-      const interrupt = directed && notice(before, view, data.environment, data.recent, meeting);
+      const interrupt = directed && notice(before, view, data.environment, data.recent, [meeting]);
       if (!directed || lost || who.inReach || data.walk?.arrived || interrupt) {
         meetings.delete(goal);
         if (directed) {

@@ -1,4 +1,4 @@
-import type { Direction } from '../sim/types';
+import type { CrewId, Direction } from '../sim/types';
 import { strideTime } from './motion';
 
 interface Anchor { x: number; y: number }
@@ -8,7 +8,7 @@ interface Steering {
   grip: (e: PointerEvent) => boolean;
 }
 
-export type Gesture = { kind: 'route' }
+export type Gesture = { kind: 'route'; passing?: readonly CrewId[] }
   | { kind: 'key'; key: string; dir: Direction }
   | { kind: 'pointer'; id: number; button: HTMLButtonElement; dir: Direction; anchor?: Anchor };
 

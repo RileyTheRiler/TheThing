@@ -473,6 +473,7 @@ body.in-field main { display: none !important }
 #sheet-options small { display: block; font-size: .83em; font-weight: 400; margin-top: .2em; color: var(--small) }
 #sheet-options [data-tone=primary] small { color: inherit }
 #sheet-options [data-tone=risk] { border-color: #b56952; background: #441c13; color: #ffcfad }
+#sheet-options [data-pick=pass], #sheet-options button:has(+ [data-pick=pass]):nth-child(odd),
 #sheet-options button:last-child:nth-child(odd) { grid-column: 1 / -1 }
 #field-sheet:is([data-page=intro],[data-page=cases],[data-page=confirm]) #sheet-options { grid-template-columns: 1fr }
 #sheet-extra .boot-mark {

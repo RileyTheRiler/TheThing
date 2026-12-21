@@ -30,14 +30,18 @@ export function conversations(desk: FieldDesk) {
     const list = group ? seenCrew(data.view).filter(m => group.includes(m.id))
       : all ? data.view.crew.filter(m => !m.isPlayer) : distant ? seenCrew(data.view) : nearby;
     const back = group ? () => crew(false, group) : undefined;
+    const pass = group && desk.passGroup(group);
+    const onward = data.walk && pass && link('pass', 'Walk past them', leave(pass), 'Keep heading to ' + data.walk.name);
     show({
       kind: 'people', title: group ? 'New in sight' : all ? 'Crew files' : distant ? 'In sight' : 'Who’s here?',
-      sub: group ? 'Check a sighting or talk to someone in reach.' : all ? 'Choose a file' : distant ? 'Check a position before moving closer.' : 'Choose someone to talk to',
-      choices: list.map(m => {
+      sub: pass ? 'Choose someone or keep walking. New faces and reports still stop you.'
+        : group ? 'Check a sighting or talk to someone in reach.' : all ? 'Choose a file'
+          : distant ? 'Check a position before moving closer.' : 'Choose someone to talk to',
+      choices: [...list.map(m => {
         const label = !m.alive ? 'Dead' : m.exposed ? 'Exposed' : m.restrained ? 'Restrained'
           : m.inReach ? 'In reach' : m.inSight ? 'In sight' : m.role;
         return { ...link(m.id, m.name, all ? () => profile(m.id, () => crew(true)) : () => talk(m.id, false, false, back), label), face: m.id };
-      }),
+      }), onward],
     });
   }
 

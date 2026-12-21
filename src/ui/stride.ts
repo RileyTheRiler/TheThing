@@ -1,12 +1,14 @@
 import { stepBlocker, type EnvironmentView } from '../sim/environment';
 import type { ActionOption } from '../sim/gameloop';
 import type { PlayerView } from '../sim/perception';
+import type { CrewId } from '../sim/types';
 import { arrows, obstacles } from './field';
+import { visibleThreat } from './pursuit';
 import { strideTime } from './motion';
 import { guardCommandPress } from './keys';
 import type { Walk } from './navigation';
 import { action } from './paper';
-import { notice, threshold } from './notice';
+import { coldStrikeNext, notice, threshold } from './notice';
 import { bindWalking, holdTime, walkTimer, type Gesture } from './walking';
 import { pad, type Entry } from './watch';
 
@@ -105,6 +107,8 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
     return rect.height > 0 && middle > top && middle < top + (visible?.height ?? innerHeight);
   }
 
+  const passing = () => run?.kind === 'route' ? run.passing : undefined;
+
   function step(first: boolean) {
     if (!run || !ready() || !mapVisible()) return stop();
     const { view, route, available } = read();
@@ -134,9 +138,9 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
     const fresh = send(offered);
     const after = read();
     if (!run || after.view.ended || after.view.turn === view.turn) return stop();
-    const change = notice(view, after.view, after.field, fresh);
+    const change = notice(view, after.view, after.field, fresh, passing());
     if (change) return stop((after.route?.arrived ? 'Here · ' : '') + change, true);
-    if (after.route?.arrived || after.route?.duct?.exit) return stop();
+    if (after.route?.arrived || after.route?.duct?.exit || (passing() && visibleThreat(after.view))) return stop();
     const onward = run.kind === 'route' ? after.route?.next?.dir : run.dir;
     if (!onward) return stop('Route lost');
     const obstacle = stepBlocker(after.view.doors, after.view.player.pos, onward);
@@ -188,6 +192,26 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
       if (enabled.checked === on) return;
       enabled.checked = on;
       enabled.dispatchEvent(new Event('change'));
+    },
+    get passing() { return passing(); },
+    // One explicit choice, one stretch of a room route. A stop destroys
+    // the gesture, including the list of expected changes of reach.
+    passGroup(ids: readonly CrewId[]) {
+      const { view, route } = read();
+      if (!route || !('room' in route.goal) || route.duct || route.path.length < 3 || !route.next || route.next.unlock ||
+          fieldScreen.hidden || view.ended || view.bloodTest.targetId || visibleThreat(view) || coldStrikeNext(view)) return;
+      const group = view.crew.filter(m => !m.isPlayer && m.inSight && m.alive && !m.exposed && ids.includes(m.id));
+      if (group.length !== ids.length || group.filter(m => !m.inReach).length < 2) return;
+      const dir = route.next.dir;
+      const current = () => {
+        const now = read();
+        return enabled.checked && now.following && now.view === view && now.route === route &&
+          !threshold(view, dir, pauseDoors.checked);
+      };
+      if (!current()) return;
+      return () => {
+        if (current()) start({ kind: 'route', passing: ids });
+      };
     },
     follow() {
       // A freshly set route can start right on a sill. Let the player

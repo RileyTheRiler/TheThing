@@ -1452,7 +1452,7 @@ form.onsubmit = event => {
 const fieldWatch = createFieldWatch({
   read: () => ({
     view, environment: watch.environment, available, selected: desk().selected, injuries: watch.injuries, recent, walk, powerGoal, walking: stride.enabled,
-    inspecting: !!sector.value || !!reference, observed: watch.progress.observed,
+    passing: stride.passing, inspecting: !!sector.value || !!reference, observed: watch.progress.observed,
     questioned: watch.progress.questioned, seed: watch.seed, preset: watch.preset, mode: watch.mode,
   }),
   choose(id) {
@@ -1475,7 +1475,7 @@ const fieldWatch = createFieldWatch({
   route: setRoute, plan: room => plan.show(room), issue: dispatch,
   setup: (seed, preset, mode) => initialize(start(seed, preset, mode)),
   previewTapes: () => checkTapes(previous),
-  resetStride: stride.reset,
+  passGroup: stride.passGroup, resetStride: stride.reset,
 }, deck.compose);
 stride.listen(fieldWatch.pace);
 initialize(watch);
