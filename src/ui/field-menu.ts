@@ -131,19 +131,50 @@ export function fieldMenu(desk: FieldDesk, openCrew: () => void, status: () => v
       tip: gameKeys() && matchMedia('(any-hover:hover)').matches ? 'Arrows move between choices. Esc goes back.' : 'Reading and menus take no time.' });
   }
 
+  function explain() {
+    if (!read().view.ended) return;
+    const moments = desk.playback();
+    function page(i: number) {
+      const current = moments[i];
+      if (!current) return finish();
+      const last = i === moments.length - 1;
+      const { title, face, turn, known, then, truth } = current;
+      const story = document.createElement('div');
+      story.className = 'story';
+      for (const [label, text] of [
+        ['What you knew · T' + pad(then), known],
+        ['Full record · T' + pad(turn), truth],
+      ] as const) {
+        const part = document.createElement('b'), fact = document.createElement('span');
+        part.textContent = label;
+        fact.textContent = text;
+        story.append(part, fact);
+      }
+      show({
+        kind: 'playback', tag: 'Debrief · ' + (i + 1) + ' of ' + moments.length,
+        title, face, extra: story, back: i ? () => page(i - 1) : finish,
+        choices: [
+          link('forward', last ? 'End of watch' : 'Next moment', last ? finish : () => page(i + 1), undefined, 'primary'),
+          link('tape', 'Review T' + pad(turn), leave(() => desk.replayAt(turn))),
+          !last && link('finish', 'End of watch', finish),
+        ],
+      });
+    }
+    page(0);
+  }
+
   function finish() {
     const data = read();
     if (!data.view.ended) return;
     const i = chapter(data);
     const next = i >= 0 ? stations[i + 1] : undefined;
     const final = finalContact(data);
-    const reviewLast = leave(() => { button('review').click(); button('last-order').click(); });
     show({
       kind: 'closing', tag: i < 0 ? 'End of watch' : 'Watch ' + (i + 1) + ' of ' + stations.length,
       title: byId('verdict').textContent!, sub: byId('dispatch').textContent!,
       message: final, alert: data.view.endReason !== 'HUMANS_WIN', close: 'View map',
       choices: [
-        !byId('last-order').hidden && link('last', 'What happened?', reviewLast, 'Review the last moment'),
+        link('last', 'What happened?', explain, 'Review key moments'),
         link('report', 'Full report', activate('review')),
         next && link('next', 'Next · ' + next.title, () => select(i + 1), 'New incident', 'primary'),
         link('replay', 'Try again', activate('replay')),

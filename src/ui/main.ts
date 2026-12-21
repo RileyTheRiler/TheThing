@@ -36,6 +36,7 @@ import { stillFrames, onMotionChange } from './motion';
 import { createPersonnel } from './personnel';
 import { showCrewOrders } from './orderfile';
 import { createReplay } from './replay';
+import { playback } from './playback';
 import { course, saveTranscript, showFlight } from './archive';
 import { createTimeline, labels } from './timeline';
 import { createChannels, type Selection } from './channels';
@@ -1459,6 +1460,12 @@ const fieldWatch = createFieldWatch({
   attend(id) { deck.attend(id); mixer.listen(!!id); },
   sighting: turn => watch.sightings().find(s => s.turn === turn),
   file: openFile, review: turn => reviewTimeline({ turn }), compare: turn => notebook.review(turn),
+  playback: () => view.ended ? playback(view, watch.reconstruction) : [],
+  replayAt(turn) {
+    if (!view.ended) return;
+    incident(true);
+    reconstruct(turn);
+  },
   route: setRoute, plan: room => plan.show(room), issue: dispatch,
   setup: (seed, preset, mode) => initialize(start(seed, preset, mode)),
   previewTapes: () => checkTapes(previous),

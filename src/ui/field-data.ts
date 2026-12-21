@@ -4,6 +4,7 @@ import type { DoorAction, EnvironmentView, PlayerAction } from '../sim/environme
 import type { CrewDossier, PlayerView } from '../sim/perception';
 import type { CrewId, RoomId } from '../sim/types';
 import type { Goal, Walk } from './navigation';
+import type { Moment } from './playback';
 import type { Choice, Page } from './sheet';
 import type { Entry, Sighting } from './watch';
 
@@ -33,6 +34,8 @@ export interface FieldControls {
   sighting(turn: number): Sighting | undefined;
   review(turn: number): void;
   compare(turn: number): void;
+  playback(): Moment[];
+  replayAt(turn: number): void;
   route(goal?: Goal, depart?: boolean): void;
   plan(room?: RoomId): void;
   issue(action: PlayerAction, label: string): void;
