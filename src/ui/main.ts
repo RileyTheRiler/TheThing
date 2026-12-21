@@ -50,7 +50,7 @@ function show(id: string, value: string) {
   // should only trigger live-region announcements when their text changes.
   if (id === 'receipt' || node.textContent !== value) {
     node.textContent = value;
-    if (id === 'receipt' || id === 'orders') node.scrollTop = 0;
+    if ((id === 'receipt' || id === 'orders') && !document.body.classList.contains('in-field')) node.scrollTop = 0;
   }
 }
 const seed = byId('seed') as HTMLInputElement;
@@ -105,7 +105,7 @@ const notes = byId('notes') as HTMLTextAreaElement;
 const memo = createNotes(notes);
 const flag = input('flag');
 const pick = byId('pick') as HTMLButtonElement;
-const display = createDisplay(() => deck.select(target.value));
+const display = createDisplay(() => deck.select(target.value, true));
 const deck = createDeck(byId('deck') as HTMLCanvasElement, byId('display'), {
   display, open: id => fieldWatch.active ? fieldWatch.pick(id) : openFile(id),
   direct: () => fieldWatch.direct, go: pos => setRoute({ pos, label: 'Floor' }, true),
@@ -745,7 +745,9 @@ function print(container: HTMLElement, entries: Entry[]) {
     fragment.append(line);
   }
   container.append(fragment);
-  container.scrollTop = container.scrollHeight;
+  // A hidden receiver has no scroll extent. Reading its geometry here
+  // would also force the visible map to lay out in the middle of a step.
+  if (container !== log || !document.body.classList.contains('in-field')) container.scrollTop = container.scrollHeight;
 }
 function drawLog(offset = 0) {
   if (!offset) log.replaceChildren();

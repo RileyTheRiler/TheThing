@@ -122,6 +122,7 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
     reason = '';
     report = false;
     display();
+    const startTime = performance.now();
     const fresh = send(offered);
     const after = read();
     if (!run || after.view.ended || after.view.turn === view.turn) return stop();
@@ -135,7 +136,11 @@ export function createStride(read: () => Reading, send: (option: ActionOption) =
     const caution = threshold(after.view, onward, pauseDoors.checked);
     if (caution) return stop(arrows[onward] + ' ' + caution);
 
-    timer = walkTimer(starting ? holdTime : strideTime, () => step(false), () => stop('Stopped'));
+    // Include up to one display frame of synchronous painting in a
+    // field stride. Never carry a delay or a missed step into the next.
+    const paint = fieldScreen.hidden ? 0 : Math.min(16, performance.now() - startTime);
+    const delay = starting ? holdTime : Math.ceil(strideTime - paint);
+    timer = walkTimer(delay, () => step(false), () => stop('Stopped'));
   }
 
   function start(gesture: Gesture) {

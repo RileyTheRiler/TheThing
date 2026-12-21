@@ -584,7 +584,10 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       if (!frame) draw(1);
     },
     reset() { stop(); attention = undefined; plates = []; crew = []; facing.clear(); angle = 0; },
-    select(id: string) {
+    select(id: string, refresh = false) {
+      // Settings refresh explicitly. A held walk over empty floor does
+      // not need to resolve the whole page's styles to keep the same ink.
+      if (!refresh && !fieldScreen.hidden && id === target && document.body.classList.contains('walking')) return;
       const color = phosphor();
       if (target === id && ink === color) return;
       if (target !== id) invalidateAim();
@@ -616,7 +619,15 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       field = snapshot;
       // A parked pointer over a moving camera would replace the reason
       // for a walking stop with a hover path to an unrelated tile.
-      striding = document.body.classList.contains('walking');
+      const advancing = document.body.classList.contains('walking');
+      // The next step can land between the last two animation frames.
+      // Continue from the exact previous square, not a held partial pan
+      // that leaves the camera a few pixels behind the player's coat.
+      const join = striding && advancing && !sector && !reference &&
+        performance.now() - signalStart >= strideTime - 16;
+      const from = join && travel && floor && progress < 1
+        ? frameCast(travel.end, player, target, undefined, canvas, floor) : camera;
+      striding = advancing;
       stop(!striding);
       hits = [];
       plates = [];
@@ -625,7 +636,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
       crew = living.flatMap(({id, name, pos, exposed, inReach, isPlayer, hp, maxHp, restrained}) =>
         pos ? [{id, name, ...pos, exposed, inReach, isPlayer, hp, maxHp, restrained}] : []);
       travel = before.length && !sector && !reference && camera.width && camera.height && !canvas.hidden
-        ? { from: camera, end: positionCast(crew, [], 1) } : undefined;
+        ? { from, end: positionCast(crew, [], 1) } : undefined;
       const required = rowsFor(crew);
       if (rows !== required) {
         rows = required;
@@ -669,13 +680,19 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, contr
         settling = clamp(elapsed/settleTime, 1);
         if (elapsed >= 1350) clearSignals();
         draw(t);
-        // Limit the high-resolution deck to 30 fps in motion and 12 fps for
-        // residual light and signal decay. No animation loop while idle.
-        nextFrame = now + (t < 1 ? 32 : 80);
+        // Give the player a full refresh during a field walk. Keep the
+        // slower cadence for short actions and the tail of light effects.
+        const glide = striding && !fieldScreen.hidden;
+        nextFrame = now + (t < 1 ? glide ? 15 : 32 : 80);
         frame = settling<1 || signals.length ? requestAnimationFrame(animate) : 0;
         refreshPreview();
       }
-      animate(signalStart);
+      if (join && !fieldScreen.hidden) {
+        // The last frame already shows this boundary. Do not spend a
+        // second paint on it or enable a preview while waiting to draw.
+        progress = 0;
+        frame = requestAnimationFrame(animate);
+      } else animate(signalStart);
     },
   };
 }

@@ -236,6 +236,9 @@ export function createFieldWatch(controls: FieldControls) {
     for (const restore of undo.reverse()) restore();
     undo = [];
     flip(false);
+    const receiver = byId('log');
+    receiver.scrollTop = receiver.scrollHeight;
+    byId('receipt').scrollTop = byId('orders').scrollTop = 0;
     button('menu').focus({ preventScroll: true });
   }
   change.onclick = () => {
