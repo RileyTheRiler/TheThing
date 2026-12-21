@@ -1,6 +1,6 @@
 import type { CrewStatement } from '../sim/types';
 import { type FieldDesk, type FieldReading, chapter, contact } from './field-data';
-import { link } from './sheet';
+import { type Choice, link } from './sheet';
 import { station } from './station';
 import { pad, sectorName, type Entry } from './watch';
 
@@ -33,7 +33,8 @@ export function said({ view }: FieldReading, line?: Entry) {
 
 // Show the speaker's words beside the actual sighting at the time described.
 // An old save has gaps. A room named in testimony is never a sighting.
-export function checkStory(desk: FieldDesk, claim: CrewStatement, back: () => void) {
+export function checkStory(desk: FieldDesk, claim: CrewStatement, back: () => void,
+    named: (id: CrewStatement['speakerId'], restore: () => void) => Choice | undefined) {
   const data = desk.read();
   const id = claim.speakerId;
   const speaker = contact(data.view, id);
@@ -62,6 +63,8 @@ export function checkStory(desk: FieldDesk, claim: CrewStatement, back: () => vo
     : frame ? name + ' was out of sight.' : 'No sighting saved for this time.');
   if (conflict) row('Conflict on file', conflict.message);
   const lead = suggestLab(data);
+  const restore = () => checkStory(desk, claim, back, named);
+  const people = claim.claimedCompanions.filter(c => c !== id && !contact(data.view, c)?.isPlayer);
   desk.show({
     kind: 'account', title: name + '’s account', face: id,
     tag: 'Check the story', sub: 'About T' + pad(about) + ' · Told T' + pad(claim.turn),
@@ -70,6 +73,7 @@ export function checkStory(desk: FieldDesk, claim: CrewStatement, back: () => vo
       'Even an imitation can remember a room.',
     choices: [
       lead && link('lab', 'Head to the Lab', () => desk.destination('lab'), 'Plan your walk', 'primary'),
+      ...people.map(c => named(c, restore)),
       link('compare', 'All accounts', desk.leave(() => desk.compare(about)), 'Notebook'),
       link('map', 'Back to map', desk.close),
     ],
