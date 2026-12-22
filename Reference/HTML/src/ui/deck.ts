@@ -68,9 +68,10 @@ function weather(ctx: Brush, view: Field['view'], progress: number) {
     ctx.stroke();
   }
 
-  if (view.stationTemp < -15) {
+  const coldest = Math.min(view.stationTemp, view.localTemp);
+  if (coldest <= -15) {
     // Fine, forked ice on the corners. The centre stays optically clear.
-    const depth = Math.min(60, 24 + (-15 - view.stationTemp)*1.5);
+    const depth = Math.min(60, 24 + (-15 - coldest)*1.5);
     for (const sx of [-1,1]) for (const sy of [-1,1]) {
       ctx.save();
       ctx.translate(sx < 0 ? w : 0, sy < 0 ? h : 0);
@@ -318,6 +319,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     },
     update(living: CrewDossier[], pos: Coord, snapshot: Field, fresh: readonly Entry[]) {
       field = snapshot;
+      canvas.classList.toggle('frost', Math.min(snapshot.view.stationTemp, snapshot.view.localTemp) <= -15);
       canvas.title = '';
       canvas.style.cursor = 'default';
       hits = [];

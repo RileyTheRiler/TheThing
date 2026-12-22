@@ -76,6 +76,7 @@ export function projectField(env: EnvironmentView, player: PlayerView) {
     ...env,
     storm: player.station.stormActive,
     stationTemp: player.stationTemp,
+    localTemp: player.localTemp,
     readySample: player.bloodTest.phase === 'READY' ? player.bloodTest.targetId : null,
     doors: env.doors.map(door => ({ ...door, state: player.doors[door.id]! })),
     evidence: player.evidence,

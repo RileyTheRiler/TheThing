@@ -950,3 +950,9 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   #ambient-telemetry { margin: 0 6px 4px; padding-top: 4px; font-size: 11px; gap: 2px }
   .ambient-row { gap: 6px; padding: 2px }
 }
+
+/* A static inset rim replaces detailed ice when CRT effects are disabled. */
+:is(body.plain, body.no-crt) #deck.frost {
+  outline: 2px solid #b6efff99;
+  outline-offset: -2px;
+}
