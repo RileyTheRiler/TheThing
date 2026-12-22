@@ -84,7 +84,7 @@ const trace = byId('trace');
 const locate = byId('locate') as HTMLButtonElement;
 const follow = byId('return-player');
 let reference: MapReference | undefined;
-const replay = createReplay();
+const replay = createReplay(() => deck.floor);
 byId('reconstruct').onclick = () => {
   const data = watch.reconstruction;
   if (data) replay.show(data);

@@ -1,11 +1,12 @@
 import { isAdaptive, type AdversaryMode } from '../sim/adversary';
 import { DIFFICULTY_PRESETS, getEndgameReport, type DifficultyName } from '../sim/gameloop';
 import { createGame, step } from '../sim/engine';
-import { getEnvironmentView, type EnvironmentEvent, type PlayerAction } from '../sim/environment';
+import { getEnvironmentView, type EnvironmentEvent, type EnvironmentView, type PlayerAction } from '../sim/environment';
 import type { Coord, CrewId, SimState } from '../sim/types';
 import { getPlayerView, type DeathReport, type PlayerView, type PlayerLogEntry } from '../sim/perception';
 import { deserializeState, serializeState } from '../sim/save';
 import { getRoomNameAt, ROOMS, VENTS } from '../sim/map';
+import { reconstructStation } from './recording';
 
 export const pad = (n: number) => String(n).padStart(2, '0');
 export const position = ({ x, y }: Coord) => `${pad(x)},${pad(y)}`;
@@ -87,11 +88,12 @@ export function start(seed: number, preset: DifficultyName = 'normal', adversary
   return createWatch(createGame(seed, { ...config, adversary: mode }), preset, mode);
 }
 
-function reading(view: PlayerView, command?: string) {
+function reading(view: PlayerView, { doors, visibleTiles }: EnvironmentView, command?: string) {
   const { pos, hp, maxHp } = view.player;
   return {
-    command, pos, hp, maxHp,
-    contacts: view.crew.flatMap(m => !m.isPlayer && m.inSight && m.pos ? [{ name: m.name, pos: m.pos }] : []),
+    command, pos, hp, maxHp, doors, visibleTiles, powerOn: view.powerOn,
+    contacts: view.crew.flatMap(m => !m.isPlayer && m.inSight && m.pos
+      ? [{ id: m.id, name: m.name, pos: m.pos, exposed: m.exposed }] : []),
     stamp: [
       getRoomNameAt(pos), position(pos), view.localTemp + '°C',
       view.powerOn ? 'Power on' : 'Power off', view.station.stormActive ? 'Blizzard' : 'Clear',
@@ -100,12 +102,13 @@ function reading(view: PlayerView, command?: string) {
   };
 }
 
-function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMode) {
+function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMode, resume?: string) {
   let view = getPlayerView(state);
   let environment = getEnvironmentView(state);
   // A tape may resume mid-watch. Record only public end-of-turn readings
   // actually available in this session, never interpolate missing positions.
-  const readings = new Map([[view.turn, reading(view)]]);
+  const readings = new Map([[view.turn, reading(view, environment)]]);
+  const commands: PlayerAction[] = [];
   const selection = { target: '', exit: '' };
   const notes = new Map<CrewId, Note>();
   const lines: Entry[] = [
@@ -143,12 +146,14 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
   appendLog(0, -1);
 
   function advance(action: PlayerAction, label?: string) {
+    if (view.ended) return view;
     const turn = view.turn;
     const offset = view.log.length;
     step(state, action);
+    commands.push({ ...action });
     view = getPlayerView(state);
     environment = getEnvironmentView(state);
-    readings.set(view.turn, reading(view, label));
+    readings.set(view.turn, reading(view, environment, label));
     appendLog(offset, turn);
     return view;
   }
@@ -171,6 +176,7 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
       const { mode, testsSeen, vaporLearned, alibiDiscipline } = state.adversary;
       return {
         report, readings, lines, seed: state.seed,
+        station: reconstructStation(state, preset, commands, resume),
         events: state.events.map(event => ({ ...event })),
         lessons: mode === 'adaptive' ? { testsSeen, vaporLearned, alibiDiscipline } : null,
       };
@@ -179,6 +185,8 @@ function createWatch(state: SimState, preset: DifficultyName, mode: AdversaryMod
   };
 }
 
+export type Archive = NonNullable<ReturnType<typeof start>['reconstruction']>;
+
 export function restore(raw: string) {
   const state = deserializeState(raw);
   const { ui } = JSON.parse(raw);
@@ -186,7 +194,7 @@ export function restore(raw: string) {
   const preset = ui?.preset ?? 'normal';
   if (typeof preset !== 'string' || !Object.hasOwn(DIFFICULTY_PRESETS, preset)) throw Error();
   // Legacy tapes store the setup switch only in the simulation envelope.
-  const watch = createWatch(state, preset as DifficultyName, isAdaptive(state) ? 'adaptive' : 'classic');
+  const watch = createWatch(state, preset as DifficultyName, isAdaptive(state) ? 'adaptive' : 'classic', raw);
   if (ui === undefined) return watch;
   if (typeof ui.selection.target !== 'string' || typeof ui.selection.exit !== 'string' ||
       !Array.isArray(ui.notes)) throw Error();

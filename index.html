@@ -178,7 +178,7 @@
     <div class="row"><button id="save">Save watch</button><button id="load">Load watch</button></div>
     <button id="undo" hidden>Recover previous watch</button>
     <p>Saving replaces this browser’s tape with the full simulation and your notes. Inspecting saved data can reveal hidden identities. Loading replaces the current watch.</p>
-    <p>After the watch, open Incident reconstruction to compare your log with the declassified report. The map records positions from this session only.</p>
+    <p>After the watch, open Incident reconstruction to compare your sightings with the crew’s movements. The map covers the turns played since you started or loaded this watch. Earlier transmissions stay on the tape.</p>
     <h3>Receiver</h3>
     <p><label><input type="checkbox" id="plain"> Clear screen / reduce motion</label></p>
     <label><input type="checkbox" id="sound"> Audio cues &amp; wind</label>
@@ -268,6 +268,7 @@
       <option value="key">Key turning points</option>
       <option value="all">All turns</option>
     </select>
+    <select id="recon-focus" aria-label="Track crew member" aria-controls="recon-fix recon-roster"></select>
     <div class="channels" id="recon-layers" role="group" aria-label="Reconstruction layers"></div>
   </div>
   <div class="recon-transport">
@@ -282,17 +283,23 @@
     <b id="recon-turn"></b><span id="recon-position"></span>
   </div>
   <div id="recon-content" tabindex="0" role="region" aria-label="Turn records">
-    <section id="recon-known" aria-label="What you knew"></section>
-    <section id="recon-truth" aria-label="What actually happened"></section>
     <figure id="recon-fix" hidden>
-      <svg aria-hidden="true"></svg>
+      <div class="recon-plan" aria-hidden="true">
+        <canvas id="recon-floor"></canvas>
+        <svg id="recon-map"></svg>
+      </div>
       <figcaption></figcaption>
     </figure>
-    <details id="recon-lessons" hidden>
-      <summary>Adaptive hive lessons · final</summary><p></p>
-    </details>
+    <div id="recon-records">
+      <section id="recon-known" aria-label="What you knew"></section>
+      <section id="recon-truth" aria-label="What actually happened"></section>
+      <details id="recon-lessons" hidden>
+        <summary>Adaptive hive lessons · final</summary><p></p>
+      </details>
+      <section id="recon-roster" aria-label="Crew positions" hidden></section>
+    </div>
   </div>
-  <footer><span>← → Step · Home / End</span><button data-close>Back to report</button></footer>
+  <footer><button id="recon-play" aria-pressed="false">▶ Play</button><span>← → Step · Home / End</span><button data-close>Back to report</button></footer>
 </dialog>
 <dialog id="field-report" aria-labelledby="field-heading">
   <h2 id="field-heading">Field report <span id="field-turn"></span></h2>

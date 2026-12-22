@@ -340,6 +340,8 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     else bump(route.reason);
   };
   return {
+    // The unoccupied station artwork is shared with the closed-watch plot.
+    get floor() { return floor; },
     reset() { clearSignals(); plates = []; crew = []; facing.clear(); angle = 0; },
     select(id: string) {
       const color = phosphor();
