@@ -34,6 +34,27 @@ Fixture v3 adds the last three scenarios and 1,206 observation rows. The first s
 
 The 3,101 comparison rows include 1,206 isolated observations (128 streams with either infection state at four temperatures, then reach, walls, exposed and dead targets), 492 random and weather probes, 400 grid origins with reach and sight masks, 10 grid steps, 160 door operations, 4 sightings, 129 testimony cases, 124 radio and landing probes, and 576 vent pairs across four seeds. Landing probes supply the loose-infection predicate. The 136 strict frames overlap these component checks.
 
+## Live session
+
+`Rose.Simulation.ClassicSession` implements `Rose.Public.ISession` over the classic watch. The Rec Room does not use it yet.
+
+```csharp
+var session = new ClassicSession(seed, maxTurns: 120);
+Frame frame = session.Read();
+bool ok = session.TrySubmit(session.Prepare("OBSERVE:garry"), out string rejection);
+string saved = session.Save();
+session = ClassicSession.Resume(saved);
+```
+
+- Each entry of `Frame.Actions` is the command ID, then a colon and target where there is one: `MOVE:N`, `VENT_MOVE:v_cw`, `OPEN:rec_s`, `CLOSE:`, `LOCK:`, `UNLOCK:`, `OBSERVE:garry`, `INTERROGATE:garry`, `CALL_RESCUE`, `WAIT`. `Prepare` adds the current `Tick` and `NextSequence`.
+- An accepted command spends one turn. A refused one changes nothing, unlike M17, where an unavailable command costs the turn. Every unavailable command gets the same reason, so a refusal gives nothing away.
+- `Frame.Events` is MacReady's whole history on every read. It only grows and is numbered from 1 in discovery order. Times are turns. Physical evidence appears when he first sees it, so `Occurred` can be earlier than `Observed`. Evidence renewed out of his sight is not reported until he sees it again.
+- `Source` is MacReady, the crew member speaking or reporting, or Station. `Participants` holds crew IDs he can name. `Objects` lists crew in sight. `Route`, `Direction` and `Cue` are empty.
+- A failed look is accepted and adds no event. Blood tests, accusations, attacks and questions after the opening turn are not offered until their handlers are complete.
+- The save holds the seed, both random streams and accepted commands. It reveals who is infected, so store it and never display it. Damaged saves and saves from different rules throw `FormatException`.
+
+`Run.ps1` also plays 24 sessions through public actions. Each turn it compares the streams and log with the reference turn, checks history, refusals and hidden-state twins, and regularly continues from a restored save. Gaps listed below also apply to live sessions.
+
 ## Remaining scope
 
 No mismatch remains in these nine traces. The earlier first divergence at grid step 1 was missing VENT_MOVE. Later differences included an extra patrol draw, premature evidence expiry, blackout mechanics and witness selection before all deaths had resolved.

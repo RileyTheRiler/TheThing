@@ -39,6 +39,12 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 - Run.ps1 works on Linux with `-Mono <folder>`: link `bin/mono.exe` to Mono and put Roslyn's `net472` files in `lib/mono/4.5`. It needs Node 26 and the pinned commit from `codex/m17-open-stride`.
 - Balance fact, unchanged in the port: a passed observation (58%) names a Thing with no false results.
 
+## Live Session (`ClassicSession`)
+- Add log lines with `Note(type, message, subject, source)`. `Discover()` turns them into public events at the end of the turn, so never write to `history` directly. `subject` must be someone MacReady can identify.
+- Evidence is discovered from where he stands at the end of the turn, as in M17, not when the mark is made.
+- When a command gains a complete handler, add it to `Choices()`. Until then it stays in the reference offers only.
+- Change `Format` in `ClassicSession` when a rule change makes old command lists replay differently.
+
 ## Verification Before Handoff
 1. `npm run typecheck`
 2. `npm test`

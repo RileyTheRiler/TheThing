@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Rose.Public;
+using Rose.Simulation;
 using Rose.Simulation.M17;
 
 class Runner
@@ -158,6 +161,136 @@ class Runner
         }
     }
 
+    static void Require(bool ok,string message)
+    {
+        if(!ok) throw new Exception("session "+message);
+    }
+    static string Show(Perception e)=>Json.Serialize(new {e.Number,e.Occurred,e.Observed,e.Source,e.Caption,
+        e.Direction,e.Cue,e.Audience,e.Participants});
+    static string Show(Frame f)=>string.Join("\n",new[]{string.Join(" ",f.Objects),string.Join(" ",f.Actions),
+        string.Join(" ",f.Route)}.Concat(f.Events.Select(Show)));
+
+    static void Refuse(ClassicSession session,Command command,string reason)
+    {
+        var frame=session.Read();
+        string saved=session.Save();
+        Require(!session.TrySubmit(command,out string rejection) && rejection==reason,"rejection "+command.Id+" "+rejection);
+        Require(ReferenceEquals(frame,session.Read()) && saved==session.Save(),"rejection changed the watch");
+    }
+
+    static void RefuseSave(string saved)
+    {
+        try { ClassicSession.Resume(saved); }
+        catch(FormatException) { return; }
+        throw new Exception("session accepted a bad save");
+    }
+
+    // Plays public actions only and checks every turn against the reference simulation.
+    static (int turns,int late) Watch(uint seed,int limit)
+    {
+        const string impossible="That is not possible now.";
+        var session=new ClassicSession(seed,limit);
+        var twin=ReferenceTurn.Classic(seed,limit);
+        var choice=new Stream32(seed^0x51ed270b);
+        int late=0;
+        while(session.Read().Actions.Count>0)
+        {
+            var before=session.Read();
+            string history=string.Join("\n",before.Events.Select(Show));
+            foreach(string id in new[]{"OBSERVE:nobody","OBSERVE:macready","OBSERVE","ATTACK:garry","ACCUSE:garry",
+                "BLOOD_TEST_START:garry","MOVE:X","OPEN:nowhere","WAIT:garry","observe:garry"})
+                Refuse(session,session.Prepare(id),impossible);
+            foreach(string name in Crew.Where(n=>!before.Objects.Contains(n)))
+                Refuse(session,session.Prepare("OBSERVE:"+name),impossible);
+            Refuse(session,new Command(session.Tick+1,session.NextSequence,"WAIT",null),"That moment has passed.");
+            Refuse(session,new Command(session.Tick,session.NextSequence+1,"WAIT",null),"That moment has passed.");
+
+            // Favor people when anyone is near, otherwise wander.
+            var people=before.Actions.Where(a=>a.StartsWith("OBSERVE:") || a.StartsWith("INTERROGATE:")).ToArray();
+            string action=people.Length>0 && choice.Range(0,1)==0?people[choice.Range(0,people.Length-1)]
+                :before.Actions[choice.Range(0,before.Actions.Count-1)];
+            var parts=action.Split(':');
+            string input=parts[0]=="MOVE"?parts[1]:new[]{"OPEN","CLOSE","LOCK","UNLOCK"}.Contains(parts[0])
+                ?parts[1]+"/"+parts[0]:action;
+            var command=session.Prepare(action);
+            Require(session.TrySubmit(command,out string rejection) && rejection==null,"offer refused "+action);
+            Require(twin.Step(input),"reference refused "+action);
+            if(session.Read().Actions.Count>0) Refuse(session,command,"That moment has passed.");
+
+            var after=session.Read();
+            Require(session.Tick==twin.Turn && ReferenceEquals(after,session.Read()),"turn");
+            Require(string.Join("\n",after.Events.Take(before.Events.Count).Select(Show))==history,"rewrote history");
+            for(int i=0;i<after.Events.Count;i++) Require(after.Events[i].Number==i+1,"numbering");
+            foreach(var e in after.Events.Skip(before.Events.Count))
+            {
+                Require(e.Observed==session.Tick && !string.IsNullOrEmpty(e.Source),"time or source");
+                if(e.Occurred<e.Observed) late++;
+            }
+            // Every public log line appears once and in order. Anything else is evidence now in the public view.
+            var view=Map(Map(Json.DeserializeObject(Json.Serialize(twin.PublicFrame())))["view"]);
+            var log=new Queue<string>(((object[])view["log"]).Select(x=>Map(x)["turn"]+" "+Map(x)["message"]));
+            var evidence=((object[])view["evidence"]).Select(x=>Map(x)["turn"]+" "+Map(x)["detail"]).ToArray();
+            foreach(var e in after.Events)
+            {
+                string line=e.Occurred+" "+e.Caption;
+                if(log.Count>0 && log.Peek()==line) log.Dequeue();
+                else Require(e.Observed<session.Tick || evidence.Contains(line),"unexplained event "+line);
+            }
+            Require(log.Count==0,"missing log line");
+
+            string saved=session.Save(), shown=Show(after);
+            Require(saved.Split('|')[3]==twin.MainState.ToString() && saved.Split('|')[4]==twin.Weather.ToString(),"streams");
+            object game=typeof(ClassicSession).GetField("game",Private).GetValue(session);
+            var other=((ReferenceTurn)game).Snapshot(ReferenceTurn.Version);
+            T Hidden<T>(string field)=>(T)typeof(ReferenceTurn).GetField(field,Private).GetValue(other);
+            for(int i=1;i<8;i++) if(!Hidden<bool[]>("exposed")[i]) Hidden<bool[]>("infected")[i]=!Hidden<bool[]>("infected")[i];
+            Hidden<Stream32>("main").State^=123;
+            Hidden<Stream32>("weather").State^=456;
+            Require(Show((Frame)typeof(ReferenceTurn).GetMethod("Observe",Private,null,Type.EmptyTypes,null)
+                .Invoke(other,null))==shown,"private state");
+            if(session.Tick%7==0 || after.Actions.Count==0)
+            {
+                // Carry on with the restored watch, so the rest of the run also tests it.
+                session=ClassicSession.Resume(saved);
+                Require(Show(session.Read())==shown && session.Save()==saved,"resume");
+            }
+        }
+        Refuse(session,session.Prepare("WAIT"),"The watch has ended.");
+        return ((int)session.Tick,late);
+    }
+
+    static void Sessions()
+    {
+        const string report="MacReady observes Garry";
+        var first=new ClassicSession(1);
+        Require(first.Read().Events.Count==0 && first.TrySubmit(first.Prepare("OBSERVE:garry"),out _),"seed 1");
+        var told=first.Read().Events.Single();
+        Require(told.Number==1 && told.Occurred==1 && told.Observed==1 && told.Source=="MacReady" &&
+            told.Caption==report+" (behavior appears normal)." && told.Participants.Single()=="garry" &&
+            told.Audience.Single()=="macready","seed 1 report");
+        // The look fails. The only news that turn is the power cut.
+        var second=new ClassicSession(2);
+        Require(second.TrySubmit(second.Prepare("OBSERVE:garry"),out _) && second.Tick==1,"seed 2");
+        Require(second.Read().Events.Single().Caption.StartsWith("Power cuts out"),"seed 2 invented a report");
+
+        string saved=first.Save();
+        var fields=saved.Split('|');
+        foreach(string bad in new[]{null,"","rose-classic/2"+saved.Substring(14),saved+"|",saved+" OBSERVE:childs",
+            saved+" ATTACK:garry",saved+" ",string.Join("|",fields.Take(5)),saved.Replace("|1|120|","|0x1|120|"),
+            saved.Replace("|1|120|","|1|0|"),saved.Replace(fields[3],"5"),saved.Replace(fields[4],"5"),
+            saved.Replace("OBSERVE:garry","WAIT")}) RefuseSave(bad);
+
+        int turns=0,late=0;
+        for(uint seed=0;seed<24;seed++)
+        {
+            var run=Watch(seed,seed%4==0?6:40);
+            turns+=run.turns;
+            late+=run.late;
+        }
+        Require(late>0,"no late discovery sampled");
+        Console.WriteLine($"PASS 24 live sessions, {turns} turns, {late} late discoveries");
+    }
+
     static void Main(string[] args)
     {
         expected=File.OpenText(args[0]);
@@ -253,5 +386,6 @@ class Runner
         if(observations!=1206) throw new Exception("observation rows "+observations);
         if(expected.ReadLine()!=null) throw new Exception("extra rows");
         Console.WriteLine($"PASS {line} M17 subset rows");
+        Sessions();
     }
 }
