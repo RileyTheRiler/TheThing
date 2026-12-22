@@ -52,6 +52,8 @@ namespace Rose.Simulation.M17
             visits=new Dictionary<string,int>(source.visits);
             log=source.log.ToList();
             tracks=source.tracks.ToList();
+            tells=source.tells.ToList();
+            breaths=source.breaths.ToList();
         }
         static int Distance(int a,int b)=>Math.Abs(a%20-b%20)+Math.Abs(a/20-b/20);
         static readonly int[] PathOrder={-20,1,20,-1};
@@ -187,6 +189,7 @@ namespace Rose.Simulation.M17
             if(!Ended) CheckIns(previous);
             Remember();
         }
+        double LocalTemperature(int p)=>temperature+(Room(p)<0?-4:Offset[Room(p)]);
         static object Coord(int p)=>new {x=p%20,y=p/20};
         static string RoomId(int p)=>Room(p)<0?null:RoomsById[Room(p)];
         bool Sight(int i)=>i==0 || (hp[0]>0 && hp[i]>0 && (Reach(Position,pos[i])||Visible(Position,pos[i],power)));
@@ -259,12 +262,12 @@ namespace Rose.Simulation.M17
                 id=Id[i],name=Name(i),role=Role[i],isPlayer=i==0,alive=hp[i]>0,
                 inSight=Sight(i),inReach=Target(i),pos=Sight(i)?Coord(pos[i]):null,
                 hp=Sight(i)?(int?)hp[i]:null,maxHp=MaxHp[i],lastSeen=Sighting(i),exposed=exposed[i],
-                bloodTest=none,tells=empty,statements=i==speaker && statement!=null?new[]{statement}:empty,contradictionCount=0,contradictions=empty,
-                vaporClears=empty,physicalClues=clues[i]==null?empty:new[]{clues[i]},lastInterrogatedTurn=i==speaker?(int?)1:null,restrained=false,evidenceScore=i==0?0:exposed[i]?100:ventClue(i)?45:20
+                bloodTest=none,tells=tells.Where(t=>t.target==i).Select(t=>new {t.turn,targetId=Id[i],t.kind,t.detail}).ToArray(),statements=i==speaker && statement!=null?new[]{statement}:empty,contradictionCount=0,contradictions=empty,
+                vaporClears=breaths.Where(b=>b.target==i).Select(b=>b.turn).ToArray(),physicalClues=clues[i]==null?empty:new[]{clues[i]},lastInterrogatedTurn=i==speaker?(int?)1:null,restrained=false,evidenceScore=EvidenceScore(i)
             }).ToArray();
             var view=new {
                 turn=Turn,maxTurns=limit,powerOn=power,stationTemp=temperature,
-                localTemp=temperature+(Room(p)<0?-4:Offset[Room(p)]),paranoia,
+                localTemp=LocalTemperature(p),paranoia,
                 player=new {pos=Coord(p),room=RoomId(p),hp=hp[0],maxHp=6,
                     stats=new {prowess=3,logic=3,influence=3},inVent=InVent},
                 crew,roomVisits=new Dictionary<string,int>(visits),crewMood="guarded",mutiny="NONE",

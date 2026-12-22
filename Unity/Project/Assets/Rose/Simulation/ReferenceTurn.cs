@@ -225,6 +225,12 @@ namespace Rose.Simulation.M17
                 AdvanceCrew();
                 return available;
             }
+            if (watch && input.StartsWith("OBSERVE:",StringComparison.Ordinal))
+            {
+                available=ObserveCrew(Array.IndexOf(Id,input.Substring(8)));
+                AdvanceCrew();
+                return available;
+            }
             if (!available)
             {
                 if (watch) AdvanceCrew();

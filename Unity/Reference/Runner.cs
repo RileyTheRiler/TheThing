@@ -38,7 +38,7 @@ class Runner
         foreach(string cmd in lines.Skip(1))
         {
             if(!System.Text.RegularExpressions.Regex.IsMatch(cmd,
-                @"^([NSEW]|WAIT|CALL_RESCUE|INTERROGATE:[a-z]+|VENT_MOVE:v_[a-z_]+|[a-z_]+/(OPEN|CLOSE|LOCK|UNLOCK))$"))
+                @"^([NSEW]|WAIT|CALL_RESCUE|(INTERROGATE|OBSERVE):[a-z]+|VENT_MOVE:v_[a-z_]+|[a-z_]+/(OPEN|CLOSE|LOCK|UNLOCK))$"))
                 throw new InvalidDataException("unknown input");
             state.Step(cmd);
         }
@@ -46,11 +46,13 @@ class Runner
     }
 
     // Only the isolated runner has access to hidden fields through reflection.
+    const System.Reflection.BindingFlags Private=
+        System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+
     static void CheckPrivacy(ReferenceTurn state)
     {
         var twin=state.Snapshot(ReferenceTurn.Version);
-        object Hidden(string field)=>typeof(ReferenceTurn).GetField(field,
-            System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(twin);
+        object Hidden(string field)=>typeof(ReferenceTurn).GetField(field,Private).GetValue(twin);
         var baseline=Json.Serialize(state.PublicFrame());
         void Same(string variant)
         {
@@ -73,6 +75,44 @@ class Runner
             if(health[i]>0 && !(bool)((System.Collections.Generic.Dictionary<string,object>)crew[i])["inSight"])
                 health[i]=health[i]==1?2:health[i]-1;
         Same("unseen health");
+    }
+
+    static readonly string[] Crew={"macready","childs","blair","garry","copper","palmer","norris","fuchs"};
+
+    static System.Collections.Generic.Dictionary<string,object> Map(object value)=>
+        (System.Collections.Generic.Dictionary<string,object>)value;
+
+    static void Observation(string row)
+    {
+        string[] f=row.Split('|');
+        var state=ReferenceTurn.Classic(1,1);
+        T Hidden<T>(string field)=>(T)typeof(ReferenceTurn).GetField(field,Private).GetValue(state);
+        int from=int.Parse(f[4]), i=Array.IndexOf(Crew,f[1]);
+        Hidden<Stream32>("main").State=uint.Parse(f[0]);
+        typeof(ReferenceTurn).GetField("temperature",Private).SetValue(state,
+            double.Parse(f[6],System.Globalization.CultureInfo.InvariantCulture));
+        typeof(ReferenceTurn).GetProperty("Position").SetValue(state,from);
+        Hidden<int[]>("pos")[0]=from;
+        if(i>0)
+        {
+            Hidden<int[]>("pos")[i]=int.Parse(f[5]);
+            Hidden<bool[]>("infected")[i]=f[2]=="1";
+            Hidden<bool[]>("exposed")[i]=f[3]=="exposed";
+            if(f[3]=="dead") Hidden<int[]>("hp")[i]=0;
+        }
+        bool accepted=state.Step("OBSERVE:"+f[1]);
+        var view=Map(Map(Json.DeserializeObject(Json.Serialize(state.PublicFrame())))["view"]);
+        string score="-",tells="-",breaths="-";
+        if(i>=0)
+        {
+            var seen=Map(((object[])view["crew"])[i]);
+            score=seen["evidenceScore"].ToString();
+            tells=string.Join("/",((object[])seen["tells"]).Select(Map).Select(t=>t["kind"]+"@"+t["turn"]+"="+t["detail"]));
+            breaths=string.Join(",",(object[])seen["vaporClears"]);
+        }
+        string log=string.Join("/",((object[])view["log"]).Select(Map).Where(x=>(string)x["type"]!="GAME_END")
+            .Select(x=>x["type"]+">"+x["subjectId"]+"="+x["message"]));
+        Check(string.Join("|",f.Take(7)),accepted?1:0,score,tells,breaths,log,state.MainState);
     }
 
     static void Replay(string directory)
@@ -204,6 +244,13 @@ class Runner
                 Check(seed,origin,dest,offers,accepted?1:0,vent.Position,vent.InVent?1:0,vent.MainState);
             }
         }
+        int observations=0;
+        foreach(string row in File.ReadLines(args[0]).Skip(line).ToArray())
+        {
+            Observation(row);
+            observations++;
+        }
+        if(observations!=1206) throw new Exception("observation rows "+observations);
         if(expected.ReadLine()!=null) throw new Exception("extra rows");
         Console.WriteLine($"PASS {line} M17 subset rows");
     }

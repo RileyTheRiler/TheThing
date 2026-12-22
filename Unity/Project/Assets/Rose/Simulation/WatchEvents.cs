@@ -41,6 +41,57 @@ namespace Rose.Simulation.M17
             log.Add(new {turn=Turn,type="INTERROGATE",message,subjectId=Id[i]});
             return true;
         }
+        static readonly string[] Slips={
+            "{name} answers to their own name half a beat late.",
+            "{name} retells last night's card game, but gets who won wrong.",
+            "{name} speaks in complete, tidy sentences with no \"uh\" or \"y'know\".",
+            "{name} repeats your question back word for word before answering.",
+            "{name} can't recall the name of the dog they fed that morning.",
+            "{name} laughs at the joke a moment after everyone else stops.",
+            "{name} uses the station call sign nobody has said out loud in weeks.",
+            "{name} describes the cold outside without once mentioning being cold."
+        };
+        List<(int turn,int target,string kind,string detail)> tells=new List<(int,int,string,string)>();
+        List<(int turn,int target)> breaths=new List<(int,int)>();
+        // Out of reach, dead, unknown or MacReady himself: no dice, but the turn still passes.
+        // An exposed target is never offered, yet M17 accepts it.
+        // A failed roll is accepted and logs nothing. Breath needs cold air, not a roll.
+        bool ObserveCrew(int i)
+        {
+            if(i<=0 || !Target(i)) return false;
+            bool passed=main.Range(1,6)+main.Range(1,6)+1>=8;
+            if(passed) log.Add(new {turn=Turn,type="OBSERVE",subjectId=Id[i],
+                message=$"MacReady observes {Name(i)} ({(infected[i]?"subtle anomaly noticed":"behavior appears normal")})."});
+            double air=LocalTemperature(pos[i]);
+            if(air<=0)
+            {
+                string degrees=air.ToString("0.0",System.Globalization.CultureInfo.InvariantCulture);
+                if(infected[i]) Tell(i,"BREATH_VAPOR",$"No vapor from {Name(i)}'s breath at {degrees}°C.");
+                else
+                {
+                    breaths.Add((Turn,i));
+                    log.Add(new {turn=Turn,type="TELL",message=$"{Name(i)}'s breath fogs in the {degrees}°C air.",subjectId=Id[i]});
+                }
+            }
+            if(passed && infected[i])
+                Tell(i,"LINGUISTIC_SLIP",Slips[main.Range(0,Slips.Length-1)].Replace("{name}",Name(i)),"Observed: ");
+            return true;
+        }
+        void Tell(int i,string kind,string detail,string context="")
+        {
+            tells.Add((Turn,i,kind,detail));
+            log.Add(new {turn=Turn,type="TELL",message=context+detail,subjectId=Id[i]});
+        }
+        // Built only from what MacReady saw, never from infection.
+        int EvidenceScore(int i)
+        {
+            if(i==0) return 0;
+            if(exposed[i]) return 100;
+            int score=ventClue(i)?45:20;
+            foreach(var tell in tells) if(tell.target==i) score+=tell.kind=="BREATH_VAPOR"?30:15;
+            foreach(var breath in breaths) if(breath.target==i) score-=10;
+            return Math.Max(0,Math.Min(100,score));
+        }
         string Place(int p)=>Room(p)<0?$"Corridor ({p%20},{p/20})":RoomTitles[Room(p)];
         int Mark(string kind,int tile,string detail)
         {
