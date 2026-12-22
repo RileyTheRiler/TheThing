@@ -1,6 +1,6 @@
 import type { EnvironmentEventKind } from './environment';
 import { DOOR_BY_ID } from './map';
-import { isRestrained } from './social';
+import { getTrust, isRestrained } from './social';
 import { getSpaceAt } from './topology';
 import type { Coord, CrewId, SimEvent, SimState } from './types';
 
@@ -266,4 +266,27 @@ export function getActorOrder(state: SimState): CrewId[] {
     return !member.isPlayer && member.alive && (member.exposed || !isRestrained(state, id));
   });
   return ['macready', ...crew];
+}
+
+// ---------------------------------------------------------------------------
+// Directed trust
+// ---------------------------------------------------------------------------
+
+/** How far `observerId` trusts `subjectId`, 0–100. The reverse is a separate edge. */
+export interface TrustEdge {
+  observerId: CrewId;
+  subjectId: CrewId;
+  trust: number;
+}
+
+/**
+ * Every pair's trust, both ways, in `crewOrder`. Private like the rest of this file:
+ * MacReady reads only the crew's overall mood (PlayerView.crewMood).
+ */
+export function getDirectedTrust(state: SimState): TrustEdge[] {
+  return state.crewOrder.flatMap((observerId) =>
+    state.crewOrder
+      .filter((subjectId) => subjectId !== observerId)
+      .map((subjectId) => ({ observerId, subjectId, trust: getTrust(state, observerId, subjectId) })),
+  );
 }
