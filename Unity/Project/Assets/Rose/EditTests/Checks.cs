@@ -278,5 +278,33 @@ namespace Rose.Tests
                 File.Delete(path + ".bak");
             }
         }
+
+        public static void ClassicSession()
+        {
+            var session = new Rose.Simulation.ClassicSession(1, 120);
+            ISession api = session;
+            var initial = api.Read();
+            Require(session.Tick == 0 && session.NextSequence == 0 && ReferenceEquals(initial, api.Read()));
+            Require(!api.TrySubmit(new Command(99, 0, "WAIT", null), out string stale) && !string.IsNullOrEmpty(stale));
+            Require(!api.TrySubmit(new Command(0, 0, "OBSERVE", "nobody"), out string denied) && !string.IsNullOrEmpty(denied));
+            Require(session.Tick == 0 && session.NextSequence == 0 && ReferenceEquals(initial, api.Read()));
+
+            Require(api.TrySubmit(session.Prepare("OBSERVE:garry"), out string error) && error == null);
+            var after = api.Read();
+            Require(session.Tick == 1 && session.NextSequence == 1 && after.Events.Count > 0);
+            for (int i = 0; i < after.Events.Count; i++)
+                Require(after.Events[i].Number == i + 1);
+
+            var log = new ObservationLog();
+            log.ReplaceFrom(after);
+            Require(log.IsEvidence && log.Count == after.Events.Count && !log.Current.Stamp.Contains("Event"));
+
+            string saved = session.Save();
+            var resumed = Rose.Simulation.ClassicSession.Resume(saved);
+            Require(resumed.Tick == session.Tick && resumed.NextSequence == session.NextSequence &&
+                resumed.Read().Events.Count == after.Events.Count);
+            Reject<FormatException>(() => Rose.Simulation.ClassicSession.Resume(saved + "|extra"));
+            Reject<FormatException>(() => Rose.Simulation.ClassicSession.Resume("bad-format"));
+        }
     }
 }
