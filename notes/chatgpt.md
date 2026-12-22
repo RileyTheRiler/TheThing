@@ -45,3 +45,7 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 3. `node scripts/check-zero-spend.mjs`
 4. After committing, run `node scripts/check-pr-guardrails.mjs --branch <branch> --base main`. Check the changed file count against `git diff --name-only main...HEAD`.
 5. Confirm `npm test` and `npm run test:e2e` pass before merge.
+
+## Overhead ambience
+- Use the colder public temperature for frost, including exactly -15 C. Keep the rim inside the canvas in plain mode and storm drift on the turn clock.
+- Register ambient hooks once in createReceiver. Its shared gain and cue priority prevent duplicate shutdown sounds. Only user controls may start or resume audio.
