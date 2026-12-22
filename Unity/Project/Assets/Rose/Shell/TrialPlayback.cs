@@ -136,6 +136,29 @@ namespace Rose.Shell
             Pause();
             yield return frame;
             Capture("pause");
+            var bookmark = walk.Bookmark;
+            OpenJournal();
+            yield return frame;
+            if (!Check(journal.Count > 1 && journal.Current.Caption == room.Caption, "journal latest")) yield break;
+            Capture("journal-" + Screen.width + "x" + Screen.height);
+            journal.Older();
+            yield return frame;
+            journal.Newer();
+            if (!Check(journal.Index == journal.Count-1 && Controls.Paused && walk.Bookmark == bookmark &&
+                !sound.Playing, "silent review")) yield break;
+
+            // Exercise the public evidence layout only in the isolated smoke player.
+            var empty = Array.Empty<string>();
+            journal.ReplaceFrom(new Rose.Public.Frame(empty, empty, empty, new[] {
+                new Rose.Public.Perception(7, 2, 5, "RADIO", "A relay clicked twice.", "", "", empty, empty)
+            }));
+            yield return frame;
+            Capture("receipt-" + Screen.width + "x" + Screen.height);
+            if (!Check(journal.Count == 1 && journal.Current.Stamp == "Event 7   T02   Seen T05", "public receipt")) yield break;
+            journal.ReplaceFrom(new Rose.Public.Frame(empty, empty, empty, Array.Empty<Rose.Public.Perception>()));
+            yield return frame;
+            if (!Check(journal.Count == 0, "clear stale receipts")) yield break;
+            Debug.Log("ROSE_JOURNAL_OK");
             Debug.Log("ROSE_FIELD_OK " + Screen.width + "x" + Screen.height + " smallest caption " + smallest);
             Debug.Log("ROSE_ROOM_FRAME_OK " + Application.unityVersion + " muted resume glove");
             Application.Quit(0);
