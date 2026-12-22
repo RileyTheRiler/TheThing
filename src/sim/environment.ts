@@ -642,6 +642,7 @@ export interface FootprintView {
 }
 
 export interface EvidenceView {
+  /** Order of discovery, from 1 (see publicEvidenceId). Not the engine's evidence id. */
   id: number;
   kind: EvidenceKind;
   x: number;
@@ -667,6 +668,23 @@ export interface EnvironmentView {
   evidence: EvidenceView[];
   /** Public environment log (door changes, evidence found), oldest first. */
   events: EnvironmentEvent[];
+}
+
+/**
+ * The number MacReady knows a piece of evidence by: 1 for the first he found, and so
+ * on. Engine ids count everything ever left behind, so gaps between them would reveal
+ * how much happened out of his sight. null if he has not found it.
+ */
+export function publicEvidenceId(env: EnvironmentState, id: number): number | null {
+  const index = env.discovered.indexOf(id);
+  return index < 0 ? null : index + 1;
+}
+
+/** An environment event as MacReady reads it. */
+function viewEvent(env: EnvironmentState, e: EnvironmentEvent): EnvironmentEvent {
+  const { evidenceId, ...rest } = e;
+  const known = evidenceId === undefined ? null : publicEvidenceId(env, evidenceId);
+  return { ...rest, ...(known === null ? {} : { evidenceId: known }), ...(e.pos ? { pos: { ...e.pos } } : {}) };
 }
 
 /**
@@ -699,8 +717,16 @@ export function getEnvironmentView(state: SimState): EnvironmentView {
       }),
     evidence: env.evidence
       .filter((e) => known.has(e.id))
-      .map((e) => ({ id: e.id, kind: e.kind, x: e.x, y: e.y, turn: e.turn, detail: e.detail, visibleNow: seen.has(tileIndex(e)) })),
-    events: env.events.map((e) => ({ ...e, ...(e.pos ? { pos: { ...e.pos } } : {}) })),
+      .map((e) => ({
+        id: publicEvidenceId(env, e.id)!,
+        kind: e.kind,
+        x: e.x,
+        y: e.y,
+        turn: e.turn,
+        detail: e.detail,
+        visibleNow: seen.has(tileIndex(e)),
+      })),
+    events: env.events.map((e) => viewEvent(env, e)),
   };
 }
 

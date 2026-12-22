@@ -74,6 +74,10 @@ function tag(ctx: CanvasRenderingContext2D, item: EvidenceView, slot: number) {
 export function projectField(env: EnvironmentView, player: PlayerView) {
   const view = {
     ...env,
+    storm: player.station.stormActive,
+    stationTemp: player.stationTemp,
+    localTemp: player.localTemp,
+    readySample: player.bloodTest.phase === 'READY' ? player.bloodTest.targetId : null,
     doors: env.doors.map(door => ({ ...door, state: player.doors[door.id]! })),
     evidence: player.evidence,
   };
@@ -98,10 +102,12 @@ export function projectField(env: EnvironmentView, player: PlayerView) {
   // Show one tag per kind on a tile. The report keeps every discovery.
   const tags = [...clues.values()].map(items =>
     [...new Map(items.map(item => [item.kind, item])).values()]);
-  function draw(ctx: CanvasRenderingContext2D) {
-    ctx.save();
+  function shade(ctx: CanvasRenderingContext2D) {
     ctx.fillStyle = '#010916c7';
     ctx.fill(fog, 'evenodd');
+  }
+  function draw(ctx: CanvasRenderingContext2D) {
+    ctx.save();
     for (const door of view.doors) {
       ctx.globalAlpha = lit.has(tileIndex(door.a)) || lit.has(tileIndex(door.b)) ? 1 : .38;
       paintDoor(ctx, door);
@@ -113,7 +119,7 @@ export function projectField(env: EnvironmentView, player: PlayerView) {
     for (const items of tags) items.forEach((item, i) => tag(ctx, item, i));
     ctx.restore();
   }
-  return { view, vision, lit, clues, tracks, draw };
+  return { view, vision, lit, clues, tracks, shade, draw };
 }
 
 export type Field = ReturnType<typeof projectField>;

@@ -23,6 +23,14 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 - Emits one `OBSERVE` event (actor/target = the pair); perception shows it only when MacReady sees them. Tests that pin exact trust deltas must pre-fill `checkIns` (see `staged` in social.test.ts).
 - Balance: social modes only, -2 to +1 wins per 1,000. MacReady never checks in.
 
+## Transfer Contracts, Observer Boundary and Save Recovery (save stays v10)
+- `topology.ts` is computed from `map.ts`. `contracts.ts` (events, triggers, actor order, directed trust) is ground truth and private. `observe()` in `observer.ts` is the only bundle meant for shells; evidence records are built from the two public views, never `SimState`.
+- Evidence ids in `PlayerView`, `EnvironmentView` and physical clues are discovery numbers from `publicEvidenceId` (1, 2, 3...). Engine ids count unseen events, so gaps leaked them. Saves and `contracts.ts` keep engine ids; never mix the two.
+- `SaveSlot` keeps two generations in GameKit's `SaveSlot` text format. It guards against damage, not cheating: the hash has no secret. An intact save this version cannot read throws instead of loading the older one. Not wired into the UI yet.
+- `deserializeState` caps turns at `MAX_SAVED_TURNS`: before that, a pre-v5 save with a huge turn hung the storm catch-up. Unsafe integers are rejected everywhere.
+- Test fixtures (Vitest and Playwright) stage dead crew with HP left and `restrained` turns in the future, so the loader must accept both. Run Playwright after tightening `save.ts`.
+- Porting: `new SeededRng(0)` starts from a substitute seed; GameKit's `Mulberry32` does not. Restoring a state of 0 goes through the same substitution each turn.
+
 ## Verification Before Handoff
 1. `npm run typecheck`
 2. `npm test`

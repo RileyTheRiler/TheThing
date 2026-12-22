@@ -192,7 +192,8 @@ function num(v: unknown, path: string): number {
 
 function int(v: unknown, path: string, min = -Infinity, max = Infinity): number {
   const n = num(v, path);
-  if (!Number.isInteger(n) || n < min || n > max) {
+  // Past the safe range, adding 1 to a turn or id changes nothing and loops never end.
+  if (!Number.isSafeInteger(n) || n < min || n > max) {
     throw new SaveValidationError(path, `expected an integer in [${min}, ${max}]`);
   }
   return n;
@@ -225,6 +226,21 @@ function nullable<T>(v: unknown, path: string, read: (v: unknown, path: string) 
   return v === null ? null : read(v, path);
 }
 
+/**
+ * Longest game a save may hold. Migrating a pre-v5 save replays the storm schedule up
+ * to its turn, so an unbounded turn would hang the load.
+ */
+export const MAX_SAVED_TURNS = 100_000;
+const MAX_STAT = 10;
+const MAX_CREW_HP = 100;
+
+/** °C, wide enough for the wire and any configured climate. */
+function temp(v: unknown, path: string): number {
+  const n = num(v, path);
+  if (n < -273 || n > 2000) throw new SaveValidationError(path, 'expected a temperature in [-273, 2000]');
+  return n;
+}
+
 const crewId = (v: unknown, path: string): CrewId => oneOf(v, CREW_IDS, path);
 const roomId = (v: unknown, path: string): RoomId => oneOf(v, ROOM_IDS, path);
 const optional = <T>(o: Obj, key: string, path: string, read: (v: unknown, p: string) => T): T | undefined =>
@@ -242,16 +258,16 @@ function readCrewMember(v: unknown, path: string, expectedId: CrewId): CrewMembe
   const pos = obj(o.pos, `${path}.pos`);
   const coord = { x: int(pos.x, `${path}.pos.x`), y: int(pos.y, `${path}.pos.y`) };
   if (!inBounds(coord)) throw new SaveValidationError(`${path}.pos`, 'outside the 20x20 grid');
-  const maxHp = int(o.maxHp, `${path}.maxHp`, 1);
+  const maxHp = int(o.maxHp, `${path}.maxHp`, 1, MAX_CREW_HP);
   return {
     id,
     name: str(o.name, `${path}.name`),
     role: str(o.role, `${path}.role`),
     isPlayer: bool(o.isPlayer, `${path}.isPlayer`),
     stats: {
-      prowess: int(stats.prowess, `${path}.stats.prowess`),
-      logic: int(stats.logic, `${path}.stats.logic`),
-      influence: int(stats.influence, `${path}.stats.influence`),
+      prowess: int(stats.prowess, `${path}.stats.prowess`, 0, MAX_STAT),
+      logic: int(stats.logic, `${path}.stats.logic`, 0, MAX_STAT),
+      influence: int(stats.influence, `${path}.stats.influence`, 0, MAX_STAT),
     },
     hp: int(o.hp, `${path}.hp`, 0, maxHp),
     maxHp,
@@ -277,7 +293,7 @@ function readBloodTest(v: unknown, path: string): BloodTestState {
   return {
     phase,
     targetId,
-    wireTemp: num(o.wireTemp, `${path}.wireTemp`),
+    wireTemp: temp(o.wireTemp, `${path}.wireTemp`),
     startedTurn: nullable(o.startedTurn, `${path}.startedTurn`, (x, p) => int(x, p, 0)),
   };
 }
@@ -401,8 +417,10 @@ function readState(v: unknown, path: string, version: number): SimState {
   for (const key of Object.keys(crewRaw)) {
     crewId(key, `${path}.crew.${key}`);
   }
-  if (!crew.macready.isPlayer) {
-    throw new SaveValidationError(`${path}.crew.macready.isPlayer`, 'MacReady must be the player');
+  for (const id of CREW_IDS) {
+    if (crew[id].isPlayer !== (id === 'macready')) {
+      throw new SaveValidationError(`${path}.crew.${id}.isPlayer`, 'MacReady must be the only player');
+    }
   }
 
   const crewOrder = readCrewIdList(o.crewOrder, `${path}.crewOrder`);
@@ -410,8 +428,8 @@ function readState(v: unknown, path: string, version: number): SimState {
     throw new SaveValidationError(`${path}.crewOrder`, 'must list every crew member exactly once');
   }
 
-  const turn = int(o.turn, `${path}.turn`, 0);
-  const maxTurns = int(o.maxTurns, `${path}.maxTurns`, 1);
+  const maxTurns = int(o.maxTurns, `${path}.maxTurns`, 1, MAX_SAVED_TURNS);
+  const turn = int(o.turn, `${path}.turn`, 0, maxTurns);
   const ended = bool(o.ended, `${path}.ended`);
   const endReason = nullable(o.endReason, `${path}.endReason`, (x, p) => oneOf(x, END_REASONS, p));
   if (ended !== (endReason !== null)) {
@@ -425,9 +443,9 @@ function readState(v: unknown, path: string, version: number): SimState {
     maxTurns,
     powerOn: bool(o.powerOn, `${path}.powerOn`),
     generatorDamaged: bool(o.generatorDamaged, `${path}.generatorDamaged`),
-    stationTemp: num(o.stationTemp, `${path}.stationTemp`),
-    exteriorTemp: num(o.exteriorTemp, `${path}.exteriorTemp`),
-    freezeTemp: num(o.freezeTemp, `${path}.freezeTemp`),
+    stationTemp: temp(o.stationTemp, `${path}.stationTemp`),
+    exteriorTemp: temp(o.exteriorTemp, `${path}.exteriorTemp`),
+    freezeTemp: temp(o.freezeTemp, `${path}.freezeTemp`),
     paranoia: pct(o.paranoia, `${path}.paranoia`),
     crew,
     crewOrder,
@@ -472,7 +490,80 @@ function readState(v: unknown, path: string, version: number): SimState {
       throw new SaveValidationError(`${path}.endDetail`, `${state.endDetail} requires endReason ${expected}`);
     }
   }
+  checkConsistency(state, path);
   return state;
+}
+
+/**
+ * Facts that no single field shows: nothing on record is from the future, and
+ * records about the same person or evidence agree. `social.restrained` is left out:
+ * only its keys matter, and staged saves put later turns in it.
+ */
+function checkConsistency(state: SimState, path: string): void {
+  const past = (turn: number | null | undefined, at: string): void => {
+    if (turn !== null && turn !== undefined && turn > state.turn) {
+      throw new SaveValidationError(`${path}.${at}`, `turn ${turn} is after the saved turn ${state.turn}`);
+    }
+  };
+  const pastList = (list: readonly { turn: number }[], at: string): void =>
+    list.forEach((x, i) => past(x.turn, `${at}[${i}].turn`));
+  const pastMap = (map: Readonly<Record<string, number>>, at: string): void => {
+    for (const [key, turn] of Object.entries(map)) past(turn, `${at}.${key}`);
+  };
+
+  const { forensics, perception, social, environment, bloodTest } = state;
+  pastList(state.events, 'events');
+  pastList(forensics.whereabouts, 'forensics.whereabouts');
+  pastList(forensics.statements, 'forensics.statements');
+  pastList(forensics.contradictions, 'forensics.contradictions');
+  pastList(forensics.tells, 'forensics.tells');
+  pastList(forensics.physical, 'forensics.physical');
+  forensics.statements.forEach((s, i) => past(s.aboutTurn, `forensics.statements[${i}].aboutTurn`));
+  forensics.contradictions.forEach((c, i) => {
+    past(c.aboutTurn, `forensics.contradictions[${i}].aboutTurn`);
+    if (c.crewIds.length === 0) {
+      throw new SaveValidationError(`${path}.forensics.contradictions[${i}].crewIds`, 'must name someone');
+    }
+  });
+  forensics.physical.forEach((c, i) => past(c.placedTurn, `forensics.physical[${i}].placedTurn`));
+  pastMap(forensics.lastInterrogatedTurn, 'forensics.lastInterrogatedTurn');
+  pastList(perception.log, 'perception.log');
+  pastList(perception.deathReports, 'perception.deathReports');
+  pastMap(perception.knownDead, 'perception.knownDead');
+  pastMap(perception.roomVisits, 'perception.roomVisits');
+  for (const [key, r] of Object.entries(perception.readings)) past(r?.turn, `perception.readings.${key}.turn`);
+  pastMap(social.checkIns, 'social.checkIns');
+  pastList(environment.footprints, 'environment.footprints');
+  pastList(environment.evidence, 'environment.evidence');
+  pastList(environment.events, 'environment.events');
+  past(bloodTest.startedTurn, 'bloodTest.startedTurn');
+
+  for (const id of CREW_IDS) {
+    const m = state.crew[id];
+    past(m.testedTurn, `crew.${id}.testedTurn`);
+    past(m.infectedOnTurn, `crew.${id}.infectedOnTurn`);
+    past(perception.lastSeen[id]?.turn, `perception.lastSeen.${id}.turn`);
+    past(perception.bloodResults[id]?.turn, `perception.bloodResults.${id}.turn`);
+    perception.vaporClears[id]?.forEach((turn, i) => past(turn, `perception.vaporClears.${id}[${i}]`));
+    if (m.alive && m.hp === 0) {
+      throw new SaveValidationError(`${path}.crew.${id}.alive`, 'must be false once hp is 0');
+    }
+    if (m.alive && perception.knownDead[id] !== undefined) {
+      throw new SaveValidationError(`${path}.perception.knownDead.${id}`, 'names someone who is alive');
+    }
+  }
+  if (bloodTest.targetId === 'macready') {
+    throw new SaveValidationError(`${path}.bloodTest.targetId`, 'MacReady cannot test himself');
+  }
+
+  const ids = environment.evidence.map((e) => e.id);
+  if (new Set(ids).size !== ids.length) {
+    throw new SaveValidationError(`${path}.environment.evidence`, 'evidence ids must be unique');
+  }
+  const { discovered } = environment;
+  if (new Set(discovered).size !== discovered.length || discovered.some((id) => id >= environment.nextEvidenceId)) {
+    throw new SaveValidationError(`${path}.environment.discovered`, 'must list issued evidence ids once each');
+  }
 }
 
 /** Pre-v7 saves: one blind report per first DEATH event of each known-dead crew member. */

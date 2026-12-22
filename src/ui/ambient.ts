@@ -29,6 +29,7 @@ export interface AcousticReport {
   signal: string;
   source: string;
   urgent: boolean;
+  cue?: 'impact' | 'ping';
 }
 
 export interface AmbientAudioHooks {
@@ -164,7 +165,7 @@ function wingOf(coord: Coord): string {
 export function deriveEquipmentActivity(view: PlayerView, lines: readonly Entry[]): EquipmentActivity {
   const { readings, rescueEta, stormActive } = view.station;
 
-  if (!view.powerOn) {
+  if (!view.powerOn && rescueEta === null) {
     const outage = [...lines].reverse().find(
       e => e.type === 'SABOTAGE' && !e.message.toLowerCase().includes('radio'),
     );
@@ -173,7 +174,7 @@ export function deriveEquipmentActivity(view: PlayerView, lines: readonly Entry[
       turn,
       stamp: `T${pad(turn)}`,
       tag: 'GEN FAULT',
-      detail: stormActive ? 'POWER BUS DEAD · BLIZZARD LOAD' : 'GENERATOR OFFLINE · AUX BATTERY',
+      detail: stormActive ? 'POWER BUS DEAD · BLIZZARD' : 'GENERATOR OFFLINE',
       urgent: true,
     };
   }
@@ -190,7 +191,8 @@ export function deriveEquipmentActivity(view: PlayerView, lines: readonly Entry[
     };
   }
 
-  // Check newest public equipment/radio event or gauge reading.
+  // REPAIR also covers failed attempts, fuel handling and calls. An event
+  // code alone cannot establish that the work succeeded.
   const latestEquipEvent = [...lines].reverse().find(
     e => e.type === 'REPAIR' || e.type === 'SABOTAGE',
   );
@@ -198,13 +200,11 @@ export function deriveEquipmentActivity(view: PlayerView, lines: readonly Entry[
   const candidates: Array<{ turn: number; tag: string; detail: string; urgent: boolean }> = [];
   if (latestEquipEvent) {
     const lower = latestEquipEvent.message.toLowerCase();
-    const isRadio = lower.includes('radio');
+    const isRadio = lower.includes('radio') || lower.includes('torn wiring');
     candidates.push({
       turn: latestEquipEvent.turn,
-      tag: isRadio ? 'RADIO' : 'GENERATOR',
-      detail: latestEquipEvent.type === 'SABOTAGE'
-        ? (isRadio ? 'TRANSCEIVER DAMAGED' : 'POWER INTERRUPTED')
-        : (isRadio ? 'TRANSCEIVER REPAIRED' : 'GENERATOR ONLINE'),
+      tag: isRadio ? 'RADIO' : 'STATION',
+      detail: latestEquipEvent.message,
       urgent: latestEquipEvent.type === 'SABOTAGE',
     });
   }
@@ -249,7 +249,7 @@ export function deriveEquipmentActivity(view: PlayerView, lines: readonly Entry[
     turn: view.turn,
     stamp: `T${pad(view.turn)}`,
     tag: 'TELEMETRY',
-    detail: stormActive ? 'GEN ONLINE · RADIO STATIC (BLIZZARD)' : 'GEN ONLINE · RADIO STANDBY',
+    detail: stormActive ? 'GEN ONLINE · BLIZZARD' : 'GEN ONLINE · RADIO UNREAD',
     urgent: false,
   };
 }
@@ -289,6 +289,7 @@ export function deriveAcousticReport(view: PlayerView, lines: readonly Entry[]):
         signal,
         source: `${bearing} · ${sector} (${doorName})`,
         urgent: kind === 'DOOR_BROKEN',
+        cue: kind === 'DOOR_BROKEN' ? 'impact' : 'ping',
       };
     }
 
@@ -307,6 +308,7 @@ export function deriveAcousticReport(view: PlayerView, lines: readonly Entry[]):
           signal,
           source: `${bearing} · ${report.location.roomName.toUpperCase()}`,
           urgent: true,
+          cue: 'impact',
         };
       }
     }
@@ -342,6 +344,7 @@ export function deriveAcousticReport(view: PlayerView, lines: readonly Entry[]):
         signal: 'DUCT METALLIC CLANG',
         source: `LOCAL · ${area}`,
         urgent: false,
+        cue: 'ping',
       };
     }
 
@@ -354,6 +357,7 @@ export function deriveAcousticReport(view: PlayerView, lines: readonly Entry[]):
         signal: 'STRUGGLE / IMPACT',
         source: `LOCAL · ${area}`,
         urgent: true,
+        cue: 'impact',
       };
     }
   }
@@ -390,13 +394,8 @@ export function deriveAcousticReport(view: PlayerView, lines: readonly Entry[]):
 export function detectObservablePowerFailure(
   previousPowerOn: boolean | null,
   view: PlayerView,
-  recent: readonly Entry[],
 ): boolean {
-  if (previousPowerOn === null) return false;
-  if (previousPowerOn && !view.powerOn) return true;
-  return !view.powerOn && recent.some(
-    e => e.turn === view.turn && e.type === 'SABOTAGE' && !e.message.toLowerCase().includes('radio'),
-  );
+  return previousPowerOn === true && !view.powerOn;
 }
 
 /**
@@ -409,6 +408,7 @@ export function createAmbientLife(options: {
   stationValueEl: HTMLElement;
   localValueEl: HTMLElement;
   gaugesEl: HTMLElement;
+  onDisplayChange: () => void;
   onAudioToggle?: (enabled: boolean) => void;
 }) {
   const { plainToggle, soundToggle, stationValueEl, localValueEl, gaugesEl, onAudioToggle } = options;
@@ -436,7 +436,7 @@ export function createAmbientLife(options: {
   equipRow.className = 'ambient-row';
   const equipHead = document.createElement('span');
   equipHead.className = 'ambient-label';
-  equipHead.textContent = 'Equip / Radio';
+  equipHead.textContent = 'Equipment';
   const equipValue = document.createElement('b');
   equipValue.id = 'equipment-activity';
   equipRow.append(equipHead, equipValue);
@@ -489,6 +489,7 @@ export function createAmbientLife(options: {
     crtToggle.checked = prefs.crtEffects;
     motionToggle.checked = prefs.reducedMotion;
     if (prefs.reducedMotion || !prefs.crtEffects) clearPowerGlitch();
+    options.onDisplayChange();
     if (persist) saveAmbientPrefs(prefs);
   }
 
@@ -523,6 +524,10 @@ export function createAmbientLife(options: {
   };
 
   applyPrefs(false);
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
+    if (isReducedMotionActive()) clearPowerGlitch();
+    options.onDisplayChange();
+  });
 
   function notifyAudioToggle(enabled: boolean) {
     onAudioToggle?.(enabled);
@@ -546,7 +551,7 @@ export function createAmbientLife(options: {
     lastEquipKey = '';
   }
 
-  function update(view: PlayerView, lines: readonly Entry[], recent: readonly Entry[], liveStep: boolean): AmbientSnapshot {
+  function update(view: PlayerView, lines: readonly Entry[], liveStep: boolean): AmbientSnapshot {
     const stationTrend = computeTempTrend(
       liveStep ? prevStationTemp : null,
       view.stationTemp,
@@ -561,7 +566,7 @@ export function createAmbientLife(options: {
     );
     const equipment = deriveEquipmentActivity(view, lines);
     const acoustic = deriveAcousticReport(view, lines);
-    const powerFailureTriggered = liveStep && detectObservablePowerFailure(prevPowerOn, view, recent);
+    const powerFailureTriggered = liveStep && detectObservablePowerFailure(prevPowerOn, view);
 
     renderTrend(stationTrendEl, stationTrend);
     renderTrend(localTrendEl, localTrend);
@@ -581,13 +586,15 @@ export function createAmbientLife(options: {
       }
     }
 
-    const equipKey = `${equipment.turn}:${equipment.tag}:${equipment.detail}`;
+    // Deduplicate repeated readings and old sounds heard from a new bearing.
+    // Restoring a tape only primes the keys.
+    const equipKey = `${equipment.tag}:${equipment.detail}`;
     const acousticKey = `${acoustic.turn}:${acoustic.signal}:${acoustic.source}`;
     if (liveStep && soundToggle.checked) {
-      if (equipKey !== lastEquipKey) {
+      if (equipment.turn === view.turn && equipKey !== lastEquipKey) {
         for (const hooks of audioHookRegistry) hooks.onEquipmentActivity?.(equipment);
       }
-      if (acousticKey !== lastAcousticKey) {
+      if (acoustic.turn === view.turn && acousticKey !== lastAcousticKey) {
         for (const hooks of audioHookRegistry) hooks.onAcousticReport?.(acoustic);
       }
     }

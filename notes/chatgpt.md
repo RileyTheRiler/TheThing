@@ -23,11 +23,29 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 - The v10 check-in publishes one subject ID. Cross-link the second person only for the explicit two-name check-in message in `watch.ts`. If its wording changes, keep it as an ordinary social observation until a structured second ID is available.
 - For a quick check, start Normal / Classic with Incident ID 40. Wait twice for Copper's vent trace, then once more for the Rec Room check-in. Press T and compare Social and Physical under either display mode.
 
+## Narrative and investigation
+- Give the live strip one lead and keep concurrent events in the log. Put HP, automatic target changes and the actual sample name next to the commands. A new target can be selected while the same sample is heating.
+- An interview has two dates. Label the turn being discussed separately from the turn the statement was recorded. In a comparison, use only the named participants’ accounts and matching traces available by the dispute turn. Quote each source once per turn group.
+- Link a field marker to a crew file only through the exact public evidence ID. Use the discovery event for “Logged” and the named clue’s placement turn for comparisons. Never identify an anonymous print by proximity.
+- Keep the declassified manifest separate from the reconstruction. A death notice dates discovery. Give a cause only for a witnessed death. Treat a negative test as a dated sample and a failed ambush as an encounter.
+- Reading files, scrolling logs and changing channels cost no turns. Escape returns command keys after a selection. Reset scroll positions, old case text and transient cues on a tape change.
+
+## Light and sound
+- Clip equipment pools to rooms. Lay fog and weather below sills, traces and parkas. Advance perimeter drift with the existing turn animation. Freeze it for reduced motion and skip the decorative ice and wind on a clear screen.
+- Use one opt-in receiver, one cue per live turn and the shared volume. A power drop wins over other signals. Prime readings silently on load and fade queued sounds on mute, tab hide or watch change.
+
+## Repeatable spot checks (Normal / Classic)
+- ID 4, question Garry three times, then compare T01. ID 10, question him four times for two disputes from one interview. ID 9, question Garry twelve times, then Fuchs once and Garry once for conflicting accounts of T11.
+- ID 4, B H H A gives a positive result. ID 1982, B H H A gives a negative result. Review the date and compare the incident reports after an attack.
+- ID 7, wait three times, select Copper, accuse and release. ID 3, wait to T24 for a blackout in a blizzard. ID 1, check the intercom at T09 and the frost at T25.
+
 ## Verification Before Handoff
 1. `npm run typecheck`
 2. `npm run build`
 3. `node scripts/check-zero-spend.mjs`
+4. After committing, run `node scripts/check-pr-guardrails.mjs --branch <branch> --base main`. Check the changed file count against `git diff --name-only main...HEAD`.
+5. Confirm `npm test` and `npm run test:e2e` pass before merge.
 
 ## Overhead ambience
-- Paint room light below visibility and cast layers. Keep storm drift on the existing turn clock and frost inside the canvas bounds.
-- Route one-shots through the effects gain, separate from music. Only user controls may start or resume audio. Ignore routine telemetry and reserve the shutdown drop for the public power transition.
+- Use the colder public temperature for frost, including exactly -15 C. Keep the rim inside the canvas in plain mode and storm drift on the turn clock.
+- Register ambient hooks once in createReceiver. Its shared gain and cue priority prevent duplicate shutdown sounds. Only user controls may start or resume audio.

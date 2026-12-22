@@ -229,7 +229,31 @@ body { min-height: 100vh }
 #grid .scanned { border-color: var(--bright); background: var(--fill) }
 #grid .scanned::before { color: var(--bright) }
 .name { padding: 1px 0; border: none; border-bottom: 1px dotted var(--line); background: none; color: inherit }
-#receipt { padding: 5px 12px; font-size: 14px; text-transform: none; border-top: 1px dashed var(--line); color: var(--bright) }
+#console h2 { flex-wrap: wrap }
+#console:has(select:focus-visible) #prompt::after { content: ' · Esc for keys'; color: var(--bright) }
+#condition { margin-right: auto; font-size: 12px }
+#condition.wounded, #prompt.changed { color: #ffbf54; font-weight: bold }
+.dispatch-line {
+  display: flex; align-items: center; gap: 10px; padding: 4px 8px;
+  border-bottom: 1px dashed var(--line);
+}
+#receipt {
+  display: flex; align-items: baseline; gap: 12px;
+  font-size: 14px; text-transform: none; color: var(--bright); overflow-wrap: anywhere;
+}
+#receipt b, #turning-points b, .dispute strong, .comparison dt {
+  text-transform: uppercase; letter-spacing: .045em; font-size: 12px;
+}
+#receipt b { color: var(--ink); flex: none; border-left: 3px solid; padding-left: 7px }
+#receipt.urgent b, .dispute strong { color: #ffbf54 }
+.amber #receipt.urgent b, .amber #prompt.changed, .amber #condition.wounded {
+  color: #ffae91;
+}
+#follow { flex: none; margin-left: auto; font-size: 12px; padding: 4px 10px }
+#controls :is([data-key=x], [data-key=c], [data-key=k]):enabled:not(:hover, :focus-visible) {
+  border-color: #b68741; color: #ffbf54; box-shadow: inset 0 -2px #b68741;
+}
+#controls [data-key=a]:enabled { background: #ffbf54; color: #140d04; font-weight: bold; text-shadow: none }
 #filter { margin-right: auto }
 .Alerts { color: var(--bright); font-weight: bold }
 #hypothermia:empty { display: none }
@@ -254,6 +278,22 @@ textarea { width: 100%; font: inherit; background: var(--fill); color: var(--bri
 #records { list-style: none }
 #records li + li { margin-top: 8px }
 #records, #reports, #highlights { margin: 12px 0; padding: 10px; max-height: 32dvh; overflow: auto; border-block: 1px dashed var(--line) }
+:is(#file,#report,#station-menu,#guide)[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto }
+:is(#file,#report,#station-menu) .paper, #guide > div {
+  overflow: auto; overflow-wrap: anywhere; scrollbar-color: var(--line) var(--bg);
+}
+#file-note:empty, #roll:empty { display: none }
+#file-note { border-left: 2px solid var(--dim); padding-left: 10px }
+#compare { font-size: 13px; width: 100%; margin-bottom: 10px }
+#records, #reports { max-height: none; overflow: visible }
+#records { margin-top: 4px; padding-inline: 0 }
+#reports { border-top: 0; padding: 0 0 10px }
+#records li[data-kind=CONTRADICTION] b { color: #ffbf54 }
+#reconstruction { border: 0; border-top: 1px dashed var(--line); padding-block: 10px }
+#turning-points { padding: 0; list-style: none }
+#turning-points li { padding-left: 10px; border-left: 2px solid var(--line) }
+#turning-points b { display: block; color: var(--ink) }
+#roll { white-space: pre-line; font-size: 13px; margin-bottom: 0 }
 #reports div + div, #highlights div + div { margin-top: 8px }
 #review { margin-right: auto }
 body.plain, body.no-crt { text-shadow: none; background: var(--bg) }
@@ -338,7 +378,14 @@ body.plain::after, body.no-crt::after { display: none }
   .scan { min-height: 34px }
   .legend { margin: 4px }
   fieldset { padding: 6px }
-  #receipt { min-height: 3.4em }
+  .dispatch-line { padding: 5px; gap: 6px }
+  #receipt { display: block; line-height: 1.4; min-height: 3.4em }
+  #receipt b { font-size: 11px; display: block; margin-bottom: 2px }
+  #follow { font-size: 11px; padding-inline: 4px; max-width: 13ch }
+  #condition { margin-left: auto; margin-right: 0 }
+  #prompt { flex-basis: 100%; text-align: left }
+  #console h2 { gap: 2px 6px }
+  :is(#file,#report,#station-menu) .paper { padding: 12px; font-size: 14px }
   td:nth-child(3) { padding-right: 5px }
 }
 @media (min-width: 761px) and (max-height: 860px) {
@@ -496,6 +543,15 @@ body.plain::after, body.no-crt::after { display: none }
 .transmission > div { flex-wrap: wrap; justify-content: start; margin-bottom: 4px; min-height: 28px }
 .transmission b { font-size: 12px; letter-spacing: .08em; text-transform: uppercase }
 .transmission button { padding: 3px 8px; font-size: 13px; min-height: 28px }
+.dispute { background: var(--fill); padding: 8px 10px; border-left: 3px solid #ffbf54 }
+.dispute strong { display: block; margin-bottom: 5px }
+.comparison { margin: 8px 0; padding-block: 8px; border-block: 1px dashed var(--line); gap: 6px 12px }
+.comparison dt { padding-top: 2px }
+.comparison dd { font-size: 14px }
+@media (max-width: 520px) {
+  .comparison { grid-template-columns: minmax(0,1fr); gap: 2px }
+  .comparison dd + dt { margin-top: 6px }
+}
 #timeline footer { align-items: center; gap: 12px }
 #timeline footer span { text-transform: none; font-size: 13px }
 #timeline footer button { flex-shrink: 0; white-space: nowrap }
@@ -612,7 +668,7 @@ body:has(#tutorial[open]) #expand-readings { display: none }
 #incident-options summary { cursor: pointer; padding: 8px; color: var(--bright) }
 #incident-options label, #id-help { display: block; padding: 4px 8px }
 #id-help { color: var(--dim) }
-#seed { width: 14ch }
+#seed { width: 14ch; max-width: 100% }
 #tutorial .coach { max-height: calc(100dvh - 16px); overflow-y: auto }
 @media (max-height: 480px) {
   #tutorial:not(.centered) .coach { max-height: 62dvh; width: min(96vw, 640px) }
@@ -719,13 +775,13 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   }
   #volume { min-height: 44px }
   .name { text-align: left }
-  .explore { --deck-clearance: 332px }
+  .explore { --deck-clearance: 362px }
 }
 @media (min-width: 951px) and (max-width: 1050px) {
   .explore { --deck-clearance: 350px }
 }
 @media (min-width: 761px) and (max-width: 950px) {
-  .explore { --deck-clearance: 396px }
+  .explore { --deck-clearance: 432px }
 }
 
 /* Keep movement beside the overhead map on landscape phones. */
@@ -745,6 +801,10 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   .explore #scan { flex: 1 }
   body:not(.split) main:has(.explore) #console { align-self: start }
   main:has(.explore) #console h2 { flex-wrap: wrap; gap: 4px }
+  .dispatch-line { flex-wrap: wrap; gap: 4px }
+  #receipt { display: block; font-size: 12px; min-height: 0 }
+  #receipt b { display: block; margin-bottom: 3px }
+  #follow { margin-left: 0; max-width: none; flex: 1 1 100% }
 }
 @media (min-width: 568px) and (max-width: 760px) and (max-height: 480px) {
   main:has(.explore) > #console, .explore + .readouts > section { grid-column: 1 / -1 }
@@ -777,7 +837,9 @@ body:has(#tutorial[open]) #expand-readings { display: none }
 }
 #field-report .paper:focus-visible { outline-offset: -2px }
 #field-report p b { text-transform: uppercase }
-#field-report p span { color: var(--dim); margin-left: 12px; white-space: nowrap }
+#field-report p span { color: var(--dim); display: inline-block; margin-left: 10px }
+#field-report p button { display: block; margin-top: 6px; font-size: 13px }
+.directions button.locked:disabled { border-color: #db776c; color: #ff887b; border-style: dashed; opacity: 1 }
 #field-report h3:not(:first-child) { margin-top: 16px; border-top: 1px dashed var(--line); padding-top: 12px }
 .tread { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px; padding: 4px 0 }
 .tread b { min-width: 14ch }
@@ -845,7 +907,7 @@ body:has(#tutorial[open]) #expand-readings { display: none }
 }
 .ambient-row {
   display: grid;
-  grid-template-columns: 12ch minmax(0, 1fr);
+  grid-template-columns: 11ch minmax(0, 1fr);
   gap: 8px;
   align-items: baseline;
   padding: 2px 4px;
@@ -886,11 +948,11 @@ body:has(#tutorial[open]) #expand-readings { display: none }
 @media (max-width: 760px) {
   .temp-trend { font-size: 10px }
   #ambient-telemetry { margin: 0 6px 4px; padding-top: 4px; font-size: 11px; gap: 2px }
-  .ambient-row { grid-template-columns: 10ch minmax(0, 1fr); gap: 6px; padding: 2px }
+  .ambient-row { gap: 6px; padding: 2px }
 }
 
-/* Inset ice rim leaves the canvas box and pointer coordinates intact. */
-#deck.frost {
+/* A static inset rim replaces detailed ice when CRT effects are disabled. */
+:is(body.plain, body.no-crt) #deck.frost {
   outline: 2px solid #b6efff99;
   outline-offset: -2px;
 }

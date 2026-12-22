@@ -1,10 +1,10 @@
-import { isReducedMotionActive } from './ambient';
-import type { CrewDossier, PlayerView } from '../sim/perception';
+import type { CrewDossier } from '../sim/perception';
 import { getRoomNameAt } from '../sim/map';
 import type { Coord, CrewId } from '../sim/types';
 import { buildFloor, center, station, tile } from './station';
 import type { Field } from './traces';
 import { paintSignals, signalsFor } from './activity';
+import { isCrtEffectsActive, isReducedMotionActive } from './ambient';
 import type { Entry } from './watch';
 
 export const coats: Record<CrewId, number> = {
@@ -12,6 +12,93 @@ export const coats: Record<CrewId, number> = {
 };
 const clamp = (v: number, max: number) => Math.max(0, Math.min(v, max));
 type Actor = Coord & Pick<CrewDossier, 'name' | 'id' | 'exposed' | 'isPlayer'>;
+type Brush = CanvasRenderingContext2D;
+
+// Light the equipment banks, never an inferred occupant or a hidden event.
+// The fog, door leaves and floor markings go on top of the light pass.
+const fixtures = station.rooms.flatMap(room => {
+  const bank = station.furniture.filter(item => item.roomId === room.id).at(-1);
+  return bank ? [{ x: center(bank.x), y: center(bank.y), room }] : [];
+});
+
+function lightRooms(ctx: Brush, power: boolean, ox: number, oy: number) {
+  const { width, height } = ctx.canvas;
+  if (!power) {
+    ctx.fillStyle = '#01091cc7';
+    ctx.fillRect(ox, oy, width, height);
+  }
+  const radius = power ? 2.45 * tile : 1.85 * tile;
+  for (const { x, y, room } of fixtures) {
+    if (x + radius < ox || x - radius > ox + width || y + radius < oy || y - radius > oy + height) continue;
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    glow.addColorStop(0, power ? '#ffcc75a8' : '#9df8ffc9');
+    glow.addColorStop(.24, power ? '#ffa33650' : '#31c4e068');
+    glow.addColorStop(1, power ? '#ff912000' : '#0974bc00');
+    ctx.fillStyle = glow;
+    ctx.fillRect(room.x1*tile+8, room.y1*tile+8,
+      (room.x2-room.x1+1)*tile-16, (room.y2-room.y1+1)*tile-16);
+    ctx.fillStyle = power ? '#ffeaac' : '#bcfeff';
+    ctx.fillRect(x-12, y-2, 24, 4);
+  }
+}
+
+// Wind stays on the perimeter of the glass. One turn advances the streaks
+// by one interval of the existing walk tween. No idle animation or clock.
+function weather(ctx: Brush, view: Field['view'], progress: number) {
+  const { width: w, height: h } = ctx.canvas;
+  const shade = ctx.createRadialGradient(w/2,h/2,h*.32,w/2,h/2,Math.hypot(w,h)/2);
+  shade.addColorStop(0, '#01091400');
+  shade.addColorStop(1, view.storm ? '#9bd7ff80' : '#010914aa');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0,0,w,h);
+  if (!isCrtEffectsActive()) return;
+
+  if (view.storm) {
+    const phase = isReducedMotionActive() ? 0 : view.turn - 1 + progress;
+    ctx.strokeStyle = '#def7ff7a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i=0; i<w/17; i++) {
+      const x = (i*173 + phase*(43 + i%3*17) + w+48) % (w+48);
+      const inset = 2 + (i*31) % 43;
+      const y = i%2 ? inset : h-inset;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x-9-(i%7)*4, y+3);
+    }
+    ctx.stroke();
+  }
+
+  const coldest = Math.min(view.stationTemp, view.localTemp);
+  if (coldest <= -15) {
+    // Fine, forked ice on the corners. The centre stays optically clear.
+    const depth = Math.min(60, 24 + (-15 - coldest)*1.5);
+    for (const sx of [-1,1]) for (const sy of [-1,1]) {
+      ctx.save();
+      ctx.translate(sx < 0 ? w : 0, sy < 0 ? h : 0);
+      ctx.scale(sx,sy);
+      const ice = ctx.createRadialGradient(0,0,0,0,0,depth*2.7);
+      ice.addColorStop(0,'#defaffcc');
+      ice.addColorStop(1,'#73caff00');
+      ctx.fillStyle = ice;
+      ctx.fillRect(0,0,depth*3,depth*3);
+      ctx.strokeStyle = '#dbfaffaa';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i=0; i<10; i++) {
+        const x = i%2 ? 0 : i*12, y = i%2 ? i*9 : 0;
+        const length = depth * (1-i/12);
+        ctx.moveTo(x,y);
+        ctx.lineTo(x+length,y+length);
+        ctx.moveTo(x+length*.45,y+length*.45);
+        ctx.lineTo(x+length*.45,y+length*.8);
+        ctx.moveTo(x+length*.7,y+length*.7);
+        ctx.lineTo(x+length,y+length*.7);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
 
 function load(url: URL) {
   const image = new Image();
@@ -29,7 +116,6 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   let crew: Actor[] = [], before: Actor[] = [];
   let player: Coord = {x:0,y:0};
   let field: Field;
-  let stormActive = false;
   let sector = '', angle = 0;
   let frame = 0, scale = 1, progress = 1;
   let signals: ReturnType<typeof signalsFor> = [];
@@ -120,21 +206,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     ctx.save();
     ctx.translate(-ox,-oy);
     ctx.drawImage(floor,0,0);
-    const { powerOn } = field.view;
-    if (!powerOn) {
-      ctx.fillStyle = '#030c22b5';
-      ctx.fillRect(ox,oy,w,h);
-    }
-    // Light the floor before sight masks, traces and parkas.
-    for (const r of station.rooms) {
-      const x = center(r.x2), y = center(r.y1);
-      const radius = tile * (powerOn ? 2 : 1.6);
-      const glow = ctx.createRadialGradient(x,y,0,x,y,radius);
-      glow.addColorStop(0, powerOn ? '#ffbd653e' : '#74eaff75');
-      glow.addColorStop(1, powerOn ? '#ffab4200' : '#39baff00');
-      ctx.fillStyle = glow;
-      ctx.fillRect(x-radius,y-radius,2*radius,2*radius);
-    }
+    lightRooms(ctx, field.view.powerOn, ox, oy);
     if (me) {
       ctx.save();
       ctx.clip(field.vision);
@@ -150,24 +222,13 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       ctx.fill();
       ctx.restore();
     }
-    field.draw(ctx);
-    const shade = ctx.createRadialGradient(ox+w/2,oy+h/2,h*.32,ox+w/2,oy+h/2,Math.hypot(w,h)/2);
-    shade.addColorStop(0,'#01091400');
-    shade.addColorStop(1,stormActive ? '#a4e3ff55' : '#010914aa');
-    ctx.fillStyle = shade;
-    ctx.fillRect(ox,oy,w,h);
+    field.shade(ctx);
     ctx.restore();
-    // A short gust on the existing turn clock. Keep it in the outer rim.
-    if (stormActive) {
-      ctx.save();
-      ctx.fillStyle = '#d7f6ff70';
-      for (let i = 0; i < 54; i++) {
-        const x = (i * 137 + t * 38) % w;
-        const inset = (i * 17 % 31) + t * 5;
-        ctx.fillRect(x, i % 2 ? inset : h - inset - 2, 5 + i % 9, 2);
-      }
-      ctx.restore();
-    }
+    ctx.save();
+    weather(ctx, field.view, t);
+    ctx.translate(-ox,-oy);
+    field.draw(ctx);
+    ctx.restore();
     hits = moving.sort((a,b)=>a.y-b.y).map(m => {
       const a = m.actor;
       const group = crew.filter(b => b.x === a.x && b.y === a.y);
@@ -250,16 +311,15 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   };
   return {
     reset() { clearSignals(); crew = []; facing.clear(); angle = 0; },
+    repaint() { draw(frame ? progress : 1); },
     focus(id: string) {
       if (sector === id) return;
       sector = id;
       if (!frame) draw(1);
     },
-    update(living: CrewDossier[], view: Pick<PlayerView, 'player' | 'station' | 'localTemp' | 'stationTemp'>, snapshot: Field, fresh: readonly Entry[]) {
-      const pos = view.player.pos;
+    update(living: CrewDossier[], pos: Coord, snapshot: Field, fresh: readonly Entry[]) {
       field = snapshot;
-      stormActive = view.station.stormActive;
-      canvas.classList.toggle('frost', view.localTemp <= -15 || view.stationTemp <= -15);
+      canvas.classList.toggle('frost', Math.min(snapshot.view.stationTemp, snapshot.view.localTemp) <= -15);
       canvas.title = '';
       canvas.style.cursor = 'default';
       hits = [];
@@ -281,7 +341,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       frame = 0;
       clearSignals();
       if (canvas.hidden || !canvas.clientWidth) return;
-      if (fresh.length) signals = signalsFor(fresh, field, getComputedStyle(canvas).getPropertyValue('--ink').trim());
+      if (fresh.length) signals = signalsFor(fresh, field, living, getComputedStyle(canvas).getPropertyValue('--ink').trim());
       // One expiry repaint, no idle frame loop. Reduced motion gets a static tag.
       if (signals.length) expiry = window.setTimeout(() => {
         clearSignals();
