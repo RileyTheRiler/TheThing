@@ -1,6 +1,6 @@
 # The Sick Rose · M18 Unity preparation
 
-This directory belongs to the Unity developer. The M17 browser checkout remains the playable fallback. The Windows player here is deliberately empty. A still dark green frame is the expected result. Close with Alt+F4. There is no station, character, dialogue, menu, playback or playable command.
+The Windows player opens with the 20-second film. Press Escape, Space, Enter or click to skip. Type HELP at the blinking prompt. LOG restores the warning. STATUS checks the link. CLEAR clears the display. This is an interactive terminal shell. The M17 browser checkout remains the playable fallback until a Unity ISession implementation is connected. Use Git LFS for Assets/StreamingAssets/Opening.mp4. The -roseSmoke flag still tests the empty camera. Run the built player with -roseOpeningTest and -roseSkipTest separately to check audio output, handoff and HELP. Each exits with code zero on success.
 
 ## Reproduce on Windows x64
 

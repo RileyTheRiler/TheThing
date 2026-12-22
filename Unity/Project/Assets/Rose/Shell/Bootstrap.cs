@@ -24,7 +24,10 @@ namespace Rose.Shell
         {
             orientation = Screen.orientation;
             if (Application.isEditor || Array.IndexOf(Environment.GetCommandLineArgs(), "-roseSmoke") < 0)
+            {
+                gameObject.AddComponent<Opening>();
                 yield break;
+            }
             yield return null;
             yield return new WaitForEndOfFrame();
             var camera = GetComponent<Camera>();
