@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 const dir='Artifacts/Reference/'
 const read=name=>readFileSync(dir+name,'utf8')
 const trace=JSON.parse(read('m17.json'))
-assert.equal(trace.version,4)
+assert.equal(trace.version,5)
 assert.equal(trace.revision,'c82f6cf1c7b0013d400a42362a61362108bc55d3')
 const key=a=>a.dir??(a.doorId?a.doorId+'/'+a.op:[a.type,a.targetId??a.destVentId].filter(Boolean).join(':'))
 if(process.argv.includes('--prepare')){

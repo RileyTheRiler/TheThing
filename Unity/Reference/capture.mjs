@@ -149,6 +149,14 @@ replay('accounts',talk(
 replay('traces',talk('generator_w/OPEN N WAIT WAIT childs childs childs'),{},354,197)
 // A vent exit that contradicts an account.
 replay('grate',talk('N WAIT WAIT childs childs childs'),{},352,1060)
+// Each ending, then one input that must change nothing.
+replay('taken',talk('garry garry garry garry garry garry garry garry garry S W garry garry garry E norris norris norris WAIT'),
+ {},null,178)
+replay('frozen',talk('garry garry garry garry garry garry garry garry garry garry garry N WAIT W W copper E copper WAIT'),
+ {},null,1097)
+replay('killed',talk('garry W garry garry garry garry E S WAIT VENT_MOVE:v_cw WAIT norris WAIT'),{},null,16)
+replay('landing',talk('CALL_RESCUE OBSERVE:norris fuchs WAIT WAIT WAIT N W WAIT WAIT WAIT norris norris norris '+
+ 'S WAIT WAIT radio_w/OPEN WAIT WAIT S copper WAIT'),{},52,17)
 for(const door of m.DOORS)for(const [a,b] of [[door.a,door.b],[door.b,door.a]]){
  const d={...doors}
  const dir=m.directionToward(a,b)
@@ -260,7 +268,7 @@ for(let stream=1;stream<=128;stream++)for(const infected of [false,true]){
    state.paranoia,rng.state)
  }
 }
-const payload=JSON.stringify({revision,version:4,cases,rows})
+const payload=JSON.stringify({revision,version:5,cases,rows})
 const {createHash}=await import('node:crypto')
 const digest=createHash('sha256').update(payload).digest('hex')
 if(process.argv[2]?.toLowerCase()!==digest) throw Error('Capture drift. Retained previous fixture. New hash '+digest)

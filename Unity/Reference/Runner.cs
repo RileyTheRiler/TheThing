@@ -290,6 +290,23 @@ class Runner
         return ((int)session.Tick,late);
     }
 
+    // Plays to an ending through the session, restoring before every turn.
+    static void Ending(uint seed,string reason,string plan)
+    {
+        var session=new ClassicSession(seed);
+        foreach(string word in plan.Split(' '))
+        {
+            string action=word=="WAIT"?word:word.Length==1?"MOVE:"+word:"INTERROGATE:"+word;
+            Require(session.Read().Actions.Count>0,reason+" came early");
+            session=ClassicSession.Resume(session.Save());
+            Require(session.TrySubmit(session.Prepare(action),out _),reason+" "+action);
+        }
+        string caption=$"Simulation ended on turn {session.Tick}: {reason}.";
+        Require(session.Read().Actions.Count==0 && session.Read().Events.Count(e=>e.Caption==caption)==1,reason);
+        Refuse(session,session.Prepare("WAIT"),"The watch has ended.");
+        Require(Show(ClassicSession.Resume(session.Save()).Read())==Show(session.Read()),reason+" resume");
+    }
+
     static void Sessions()
     {
         const string report="MacReady observes Garry";
@@ -316,9 +333,14 @@ class Runner
         string speaker=heard[dispute].Participants[0];
         Require(heard.Take(dispute).Any(e=>e.Source.ToLowerInvariant()==speaker && e.Participants.Single()==speaker),"answer");
 
+        Ending(178,"MACREADY_ASSIMILATED","garry garry garry garry garry garry garry garry garry S W "+
+            "garry garry garry E norris norris norris");
+        Ending(1097,"FROZEN_OUTPOST","garry garry garry garry garry garry garry garry garry garry garry N WAIT W W "+
+            "copper E copper");
+
         string saved=first.Save();
         var fields=saved.Split('|');
-        foreach(string bad in new[]{null,"","rose-classic/1"+saved.Substring(14),saved+"|",saved+" OBSERVE:childs",
+        foreach(string bad in new[]{null,"","rose-classic/2"+saved.Substring(14),saved+"|",saved+" OBSERVE:childs",
             saved+" ATTACK:garry",saved+" ",string.Join("|",fields.Take(5)),saved.Replace("|1|120|","|0x1|120|"),
             saved.Replace("|1|120|","|1|0|"),saved.Replace(fields[3],"5"),saved.Replace(fields[4],"5"),
             saved.Replace("OBSERVE:garry","WAIT")}) RefuseSave(bad);

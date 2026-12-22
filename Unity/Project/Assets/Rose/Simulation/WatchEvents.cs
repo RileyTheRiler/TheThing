@@ -7,7 +7,27 @@ namespace Rose.Simulation.M17
 {
     public sealed partial class ReferenceTurn
     {
-        bool victory;
+        string ending, endDetail;
+
+        // Checked after MacReady acts, after each crew member and after the cold. The first match decides.
+        // Nobody can be tied up yet, so any living Thing is loose when the helicopter lands.
+        bool Finish()
+        {
+            if(ending!=null) return true;
+            if(hp[0]==0) ending="MACREADY_DEAD";
+            else if(infected[0]) ending="MACREADY_ASSIMILATED";
+            else if(!Enumerable.Range(1,7).Any(i=>infected[i] && hp[i]>0)) ending="HUMANS_WIN";
+            else if(Landing(true) is string landing)
+            {
+                ending="THINGS_WIN";
+                endDetail=landing;
+            }
+            else if(temperature<=-45) ending="FROZEN_OUTPOST";
+            else if(Turn>=limit) ending="TURN_LIMIT";
+            else return false;
+            Note("GAME_END",$"Simulation ended on turn {Turn}: {ending}.",source:-1);
+            return true;
+        }
         bool[] exposed=new bool[8];
         List<object> reports=new List<object>();
         List<(string kind,int tile,int turn,string detail,int noted)> marks=
@@ -122,6 +142,23 @@ namespace Rose.Simulation.M17
                 m.detail,visibleNow=hp[0]>0 && Visible(Position,m.tile,power),m.noted})
             .Where(m=>Active(m.kind,m.turn) && m.noted>=0)
             .Select(m=>(object)new {m.id,m.kind,m.x,m.y,m.turn,m.detail,m.visibleNow}).ToArray();
+        // Reports about other people that MacReady gets only if he can see one of them when the turn is over.
+        List<(int index,int a,int b,string unseen)> doubtful;
+        void Witnessed(int a,int b,string type,string message,int subject,string unseen=null)
+        {
+            doubtful.Add((log.Count,a,b,unseen));
+            Note(type,message,subject);
+        }
+        // Blank the ones he missed, so the order of deaths still holds, then drop them.
+        // Someone who fought off one ambush and fell to the next that turn is not reported at all.
+        void SettleReports()
+        {
+            foreach(var d in doubtful)
+                if((!Sight(d.a) && !Sight(d.b)) || (log[d.index].type=="ASSIMILATION" && infected[d.b]))
+                    log[d.index]=(Turn,d.unseen==null?null:log[d.index].type,d.unseen,-1,-1,-1);
+            FinishDeaths();
+            log.RemoveAll(l=>l.type==null);
+        }
         void VentExit(int i)
         {
             int p=pos[i];
@@ -166,11 +203,11 @@ namespace Rose.Simulation.M17
             int damage=roll>=12?3:roll>=10?2:roll>=7?1:0;
             int counter=roll>=10?0:roll<7 && exposed[j]?2:1;
             string result=new[]{"MISS","PARTIAL","SUCCESS","CRITICAL"}[damage];
-            if((Sight(i)||Sight(j)) && (j==0 || counter<hp[i]))
-                Note("ATTACK",$"{Name(i)} attacks {Name(j)} (2d6+{mod}={roll}, {result}) for {damage} dmg.",j==0?j:i);
+            // The dead do not strike back.
+            if(hp[j]<=damage) counter=0;
+            Witnessed(i,j,"ATTACK",$"{Name(i)} attacks {Name(j)} (2d6+{mod}={roll}, {result}) for {damage} dmg.",j==0?j:i);
             Damage(j,damage,Name(i));
             Damage(i,counter,Name(j)+"'s counterattack");
-
         }
         bool[] venting=new bool[8];
         int[,] checkIns=new int[8,8];
