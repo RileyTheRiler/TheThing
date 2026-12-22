@@ -5,6 +5,7 @@ import { getEnvironmentView, type EnvironmentEvent, type PlayerAction } from '..
 import type { Contradiction, Coord, CrewId, SimState } from '../sim/types';
 import { getPlayerView, type DeathReport, type PlayerView, type PlayerLogEntry } from '../sim/perception';
 import { deserializeState, serializeState } from '../sim/save';
+import { SaveSlot, sha256Hex, type SlotStorage } from '../sim/saveSlot';
 import { ROOMS, VENTS } from '../sim/map';
 
 export const pad = (n: number) => String(n).padStart(2, '0');
@@ -189,4 +190,75 @@ export function restore(raw: string) {
     watch.notes.set(id, { text: note.text, flagged: note.flagged });
   }
   return watch;
+}
+
+const legacyKey = 'rose.watch.v3';
+const mirrorKey = legacyKey + '.mirror';
+type TapeSource = 'current' | 'legacy' | 'recovered';
+type Tape = {
+  status: TapeSource;
+  text: string;
+  watch: ReturnType<typeof start>;
+} | { status: 'empty' | 'damaged' | 'incompatible' };
+
+function inspectTape(text: string, status: TapeSource): Tape {
+  try {
+    return { status, text, watch: restore(text) };
+  } catch {
+    return { status: 'incompatible' };
+  }
+}
+
+// Use the text API so the verified generation covers the whole watch, including
+// the notes, flags and selections that are intentionally outside SimState.
+export function createWatchSlot(storage: SlotStorage) {
+  const slot = new SaveSlot(storage, legacyKey + '.');
+
+  function read(): Tape {
+    const text = slot.loadText();
+    if (text === null) {
+      if (slot.recovered) return { status: 'damaged' };
+      try {
+        const legacy = storage.read(legacyKey);
+        return legacy === null ? { status: 'empty' } : inspectTape(legacy, 'legacy');
+      } catch {
+        return { status: 'damaged' };
+      }
+    }
+
+    // Never use the unverified mirror to bypass recovery or a newer schema.
+    const current = inspectTape(text, slot.recovered ? 'recovered' : 'current');
+    if (current.status !== 'current') return current;
+    try {
+      // Older clients can still replace the plain tape. Only accept a valid
+      // edit if this exact generation was successfully mirrored first.
+      const copy = storage.read(legacyKey);
+      if (copy !== null && copy !== text && storage.read(mirrorKey) === sha256Hex(text)) {
+        const legacy = inspectTape(copy, 'legacy');
+        return legacy.status === 'legacy' ? legacy : { ...current, status: 'recovered' };
+      }
+    } catch { /* The verified generation is still readable. */ }
+    return current;
+  }
+
+  function save(text: string) {
+    // Preview and Load never write. On the first explicit Save, keep a
+    // readable legacy tape as the fallback for the new generation.
+    const prior = read();
+    if (prior.status === 'legacy' && prior.text !== text && !slot.saveText(prior.text)) return 'failed';
+    if (!slot.saveText(text)) return 'failed';
+    try {
+      storage.write(legacyKey, text);
+      // A dropped write must not mark the previous plain copy as a new edit.
+      if (storage.read(legacyKey) !== text) return 'slot-only';
+      const digest = sha256Hex(text);
+      storage.write(mirrorKey, digest);
+      if (storage.read(mirrorKey) !== digest) return 'slot-only';
+    } catch {
+      return 'slot-only';
+    }
+    return 'saved';
+  }
+
+  return { read, save };
 }

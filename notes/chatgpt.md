@@ -16,6 +16,15 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 - Never edit `src/sim/`, `tests/sim/`, `NOW.md`, `AGENTS.md`, `.github/workflows/`, `tests/e2e/`, or other roles' notes.
 - Zero-spend rule: zero paid API keys, paid media/LLM endpoints, or external runtime API calls.
 
+## Project targets
+- The game target is the Unity player. The Rec Room is on `codex/m19-rec-room` (#311). Its follow-up `codex/m20-simulation` (#312) adds partial C# replay coverage under `Unity/Project`. Start with `Unity/README.md` and `Unity/Phase2.md` on M20. The pinned Windows Editor is 6000.7.0f1. Keep generated players and verification artifacts local.
+- `main` at `b511070` and `codex/save-slot-ui` are the Vite browser reference. Describe browser and Unity results separately. The Unity player has its own persistence. Never import browser tapes into it.
+
+## Browser save recovery
+- Save the complete watch with `SaveSlot.saveText`. Both `rose.watch.v3.0` and `.1` cover the preset, target, vent, flags and notes in the same generation as the simulation. Preview and Load are read-only.
+- Keep `rose.watch.v3` as plain JSON for earlier clients. The `.mirror` digest identifies which generation was copied successfully. Only consider a replacement from an older client while the current slot is healthy. Never fall back to the mirror on slot damage or a version mismatch.
+- Recheck on Load. If the displayed tape changed, preserve the live watch and show the new turn for review. Try two distinct saves, truncate the latest generation, then confirm the earlier notes and selection are restored. With both generations damaged, Load must remain disabled.
+
 ## Living Station UI (M12)
 - Pass only the current step's new public watch entries to the deck. Anchor tags to visible doorway ends, evidence with `visibleNow`, or the rendered crew hit boxes. Never pin an anonymous broadcast to a person.
 - Draw tags before the parkas and reserve space for names. Keep at most two tags on narrow maps or three on wider maps. Use one expiry repaint and keep reduced-motion tags still.

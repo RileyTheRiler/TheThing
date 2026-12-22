@@ -17,7 +17,7 @@ import { createTimeline } from './timeline';
 import { createChannels, type Selection } from './channels';
 import { createTutorial } from './tutorial';
 import { createAmbientLife, isReducedMotionActive } from './ambient';
-import { start, restore, pad, position, deathDetails, type Entry } from './watch';
+import { start, createWatchSlot, pad, position, deathDetails, type Entry } from './watch';
 import { fileNote, readTurn, reconstruct, type Dispatch } from './narrative';
 
 const byId = (id: string) => document.getElementById(id)!;
@@ -930,22 +930,33 @@ byId('undo').onclick = () => {
   initialize(previous);
 };
 
-const slotKey = 'rose.watch.v3';
+const tape = createWatchSlot({
+  read: key => localStorage.getItem(key),
+  write: (key, text) => localStorage.setItem(key, text),
+});
 const load = byId('load') as HTMLButtonElement;
-function checkTape() {
-  load.disabled = true;
-  try {
-    const raw = localStorage.getItem(slotKey);
-    if (!raw) return show('slot', 'Tape empty.');
-    const saved = restore(raw);
-    show('slot', `Incident ID ${saved.seed} / Turn ${saved.view.turn} / ${getRoomNameAt(saved.view.player.pos)} / ${saved.preset} / ${modeLabel[saved.mode]}`);
-    load.disabled = false;
-  } catch {
-    show('slot', 'Tape unavailable or incompatible with this build.');
+let preview: string | undefined;
+function scanTape() {
+  const result = tape.read();
+  if (!('watch' in result)) {
+    load.disabled = true;
+    preview = undefined;
+    const message = {
+      empty: 'Tape empty.',
+      damaged: 'Tape damaged or unavailable. Current watch preserved.',
+      incompatible: 'Tape unavailable or incompatible with this build.',
+    }[result.status];
+    return { message };
   }
+  load.disabled = false;
+  const saved = result.watch;
+  preview = result.text;
+  const label = { current: '', legacy: 'Legacy tape / ', recovered: 'Recovered tape / ' }[result.status];
+  const details = `Incident ID ${saved.seed} / Turn ${saved.view.turn} / ${getRoomNameAt(saved.view.player.pos)} / ${saved.preset} / ${modeLabel[saved.mode]}`;
+  return { saved, details, message: label + details };
 }
 byId('menu').onclick = () => {
-  checkTape();
+  show('slot', scanTape().message);
   menu.showModal();
   menu.querySelector('.paper')!.scrollTop = 0;
 };
@@ -956,20 +967,27 @@ byId('brief').onclick = () => {
 byId('save').onclick = () => {
   try {
     rememberSelection();
-    localStorage.setItem(slotKey, watch.tape());
-    checkTape();
-    if (!load.disabled) show('slot', 'Saved / ' + byId('slot').textContent);
+    const text = watch.tape();
+    const status = tape.save(text);
+    const tapeInfo = scanTape();
+    if (status === 'failed' || preview !== text) {
+      const available = tapeInfo.saved ? ' ' + tapeInfo.message : '';
+      return show('slot', 'Save failed. Check browser storage.' + available);
+    }
+    const warning = status === 'slot-only' ? ' Legacy copy unavailable.' : '';
+    show('slot', 'Saved / ' + tapeInfo.details + warning);
   } catch {
     show('slot', 'Save failed. Check browser storage.');
   }
 };
 load.onclick = () => {
-  let saved;
-  try {
-    saved = restore(localStorage.getItem(slotKey) ?? '');
-  } catch {
-    show('slot', 'Load failed. Current watch preserved.');
-    return;
+  // Storage may have changed since the menu opened. Never silently swap
+  // the displayed watch for a different incident or a recovered turn.
+  const expected = preview;
+  const { saved, message } = scanTape();
+  if (!saved) return show('slot', 'Load failed. Current watch preserved.');
+  if (preview !== expected) {
+    return show('slot', 'Tape changed. Current watch preserved. Check before loading again. ' + message);
   }
   menu.close();
   initialize(saved);
