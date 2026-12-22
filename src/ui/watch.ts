@@ -4,7 +4,7 @@ import { createGame, step } from '../sim/engine';
 import type { Action, CrewId, SimState } from '../sim/types';
 import { getPlayerView, type PlayerLogEntry } from '../sim/perception';
 import { deserializeState, serializeState } from '../sim/save';
-import { ROOMS, VENTS } from '../sim/map';
+import { ROOMS, VENTS, getRoomNameAt } from '../sim/map';
 
 type Category = 'Evidence' | 'Alerts' | 'Movement' | 'Station';
 export interface Entry {
@@ -40,7 +40,16 @@ function createWatch(state: SimState, preset: DifficultyName) {
   ];
   function appendLog(offset: number) {
     for (const entry of view.log.slice(offset)) {
-      lines.push({ ...entry, category: categories[entry.type] });
+      let message = entry.message;
+      if (entry.type === 'DEATH' && entry.subjectId && message.endsWith(' is found dead.')) {
+        const person = view.crew.find(m => m.id === entry.subjectId);
+        const seen = person?.lastSeen;
+        const last = seen && seen.turn <= entry.turn
+          ? `Last seen in ${getRoomNameAt(seen.pos)} on T${seen.turn}.`
+          : 'No prior sighting.';
+        message = `${person?.name ?? 'Crew member'} reported dead. ${last} Cause, discovery site and source unknown.`;
+      }
+      lines.push({ ...entry, message, category: categories[entry.type] });
     }
   }
   appendLog(0);

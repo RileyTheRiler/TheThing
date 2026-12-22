@@ -1,3 +1,4 @@
+import { receiver, signalFor } from './receiver';
 import { buildEvidenceReceipt, type CrewDossier, type EvidenceReceiptItem, type Reading } from '../sim/perception';
 import { DIFFICULTY_PRESETS, getAvailableActions, type DifficultyName } from '../sim/gameloop';
 import { WIRE_READY_TEMP } from '../sim/bloodTest';
@@ -76,6 +77,7 @@ function reviewTimeline() {
   coach();
 }
 byId('ledger').onclick = reviewTimeline;
+byId('updates').onclick = reviewTimeline;
 mode.onchange = () => setGuidance(mode.value);
 byId('end-guidance').onclick = () => {
   const finished = mode.value === 'guided' && view.log.some(line => line.type === 'BLOOD_TEST_RESULT');
@@ -111,6 +113,9 @@ function coach() {
   if (!view.powerOn) return hint('Power failure', 'Check Orders for the route to the Generator. Bring fuel from Storage if the tank is empty.');
   if (commands.has('a')) return hint('Wire ready', 'Apply the wire to the sample before it cools. A clean result only clears someone for this moment.', 'a', '[A] Apply wire');
   if (commands.has('h')) return hint('Heat the sample wire', 'Stay close to the subject. Heat the wire until the meter reads READY, then apply it.', 'h', '[H] Heat wire');
+  if (recent.some(e => e.type === 'BLOOD_TEST_RESULT' && e.message.startsWith('POSITIVE'))) {
+    return hint('Positive test', 'The sample exposed a Thing. Check its status before attacking. Other crew can act during the same turn.', 't', '[T] Review log');
+  }
   if (has('BLOOD_TEST_RESULT')) return hint('Test result', 'A negative result only clears someone for this moment. Use the arrows to find another crew member, or check the timeline.', 't', '[T] Review log');
   if (has('CONTRADICTION')) return hint('Conflicting accounts', 'Compare the statement with earlier sightings. A contradiction alone does not prove infection.', 't', '[T] Compare reports');
   if (view.station.rescueEta !== null) return hint('Rescue inbound', 'Watch the arrival time. Blizzards can delay rescue. Restrain every surviving Thing before landing.');
@@ -279,6 +284,11 @@ function bindActions() {
 }
 
 function render() {
+  audio.sync(view);
+  const warnings = [!view.powerOn && 'Power out', view.station.stormActive && 'Blizzard',
+    view.player.hp === 1 && 'Critical health'].filter(Boolean);
+  show('vitals', [`T${pad(view.turn)} · HP ${view.player.hp}/${view.player.maxHp} · ${view.stationTemp}°C`, ...warnings].join(' · '));
+  byId('vitals').classList.toggle('warning', warnings.length > 0);
   const pos = view.player.pos;
   drawStation();
   drawMap();
@@ -392,22 +402,44 @@ filter.onchange = () => drawLog();
 function dispatch(action: Action) {
   if (view.ended) return;
   const offset = watch.lines.length;
+  const before = view;
   view = watch.advance(action);
   recent = watch.lines.slice(offset);
   observed ||= action.type === 'OBSERVE';
   questioned ||= action.type === 'INTERROGATE';
   drawLog(offset);
   render();
-  const priority = recent.find(e => e.type === 'CONTRADICTION')
-    ?? recent.find(e => e.type === 'TELL')
-    ?? recent.find(e => e.type === 'BLOOD_TEST_RESULT')
-    ?? recent.find(e => e.category === 'Alerts')
-    ?? recent.find(e => e.category === 'Evidence');
-  const result = (priority ?? recent[0])?.message
-    ?? (action.type === 'OBSERVE' ? 'Observation complete. Check the crew file for evidence.' : 'Turn complete.');
+  const loss = before.player.hp - view.player.hp;
+  const signal = signalFor(recent, loss > 0, view.station.stormActive);
+  const labels = {
+    death: 'Death', danger: 'Danger', weather: 'Station alert', positive: 'Positive test',
+    evidence: 'Evidence', clear: 'Negative test', action: 'Update',
+  };
+  const details: string[] = [];
+  if (loss > 0) details.push(`You lost ${loss} HP (${before.player.hp} → ${view.player.hp}).`);
+  if (action.type === 'ATTACK') {
+    const person = dossier(action.targetId);
+    if (person.alive && person.hp !== null) details.push(`${person.name} is alive · ${person.hp}/${person.maxHp} HP.`);
+  }
+  const important = recent.filter(e => e.category === 'Alerts' || e.category === 'Evidence');
+  const messages = important.length ? important : recent;
+  const fallback = action.type === 'OBSERVE' ? 'Observation complete. Check the crew file for evidence.' : 'Turn complete.';
+  const result = [...details, ...messages.map(e => e.message)].join('\n') || fallback;
   show('receipt', result);
   show('last-action', result);
-  cue(recent.some(e => e.category === 'Alerts'));
+  const urgent = messages.filter(e => e.category === 'Alerts' || e.type === 'BLOOD_TEST_RESULT');
+  const headlines = (urgent.length ? urgent : messages).filter(e => e.type !== 'GAME_END').map(e => {
+    // Compress only the strip. Full public messages remain in the receipt and timeline.
+    if (e.type === 'DEATH' && e.subjectId) return dossier(e.subjectId).name + ' dead.';
+    if (e.type === 'BLOOD_TEST_RESULT' && e.subjectId) return dossier(e.subjectId).name + ' ' + e.message.split(/[!.]/)[0] + '.';
+    if (e.type === 'ATTACK') return e.message.replace(/ \(2d6[^)]*\)/, '');
+    return e.message;
+  });
+  const extra = headlines.length > 2 ? ` (+${headlines.length - 2})` : '';
+  const summary = [...details, ...headlines.slice(0, 2)].join(' ') || fallback;
+  show('flash', `${labels[signal]}${extra} · ${summary}`);
+  byId('monitor').dataset.signal = signal;
+  audio.play(signal);
   if (view.ended) incident();
 }
 
@@ -599,7 +631,12 @@ function incident() {
   const [title, message] = endings[endReason];
   show('verdict', title);
   show('rescue-verdict', endDetail ? ` · ${endDetail.replaceAll('_', ' ')}` : '');
-  show('dispatch', endDetail ? result.headline : message);
+  const cause = view.log.find(e => e.type === 'DEATH' && e.subjectId === 'macready');
+  const final = cause ? `T${cause.turn} · ${getRoomNameAt(view.player.pos)} · ${cause.message}`
+    : endReason === 'FROZEN_OUTPOST' ? `Station temperature reached ${view.stationTemp}°C. The outpost froze.`
+    : endReason === 'MACREADY_ASSIMILATED' ? `T${view.turn} · MacReady was assimilated. The attack went undetected.`
+    : endDetail ? result.headline : message;
+  show('dispatch', final);
   show('summary', `Incident ID ${watch.seed} / ${modeLabel[watch.mode]} / ${watch.preset.toUpperCase()} / ${result.turns} turns / ${view.stationTemp}°C / ${view.paranoia}% paranoia / Mood ${view.crewMood} / Mutiny ${view.mutiny}`);
   show('score', `${result.outcome} · Score ${result.score}`);
   show('results', [
@@ -633,27 +670,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-close]'
   button.onclick = () => button.closest('dialog')!.close();
 }
 
-let audio: AudioContext | undefined;
-function cue(alert: boolean) {
-  if (!input('sound').checked || !audio) return;
-  const tone = audio.createOscillator();
-  const gain = audio.createGain();
-  const now = audio.currentTime;
-  tone.frequency.value = alert ? 158 : 740;
-  tone.type = 'triangle';
-  gain.gain.setValueAtTime(0.045, now);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + (alert ? .48 : .09));
-  tone.connect(gain).connect(audio.destination);
-  tone.start();
-  tone.stop(now + .5);
-}
-input('sound').disabled = !window.AudioContext;
-input('sound').onchange = () => {
-  if (!input('sound').checked) return;
-  audio ??= new AudioContext();
-  void audio.resume();
-  cue(false);
-};
+const audio = receiver();
 input('plain').onchange = () => document.body.classList.toggle('plain', input('plain').checked);
 
 let previous: ReturnType<typeof start> | undefined;
@@ -725,6 +742,8 @@ function initialize(nextWatch: typeof watch) {
   expanded = false;
   recent = [];
   show('last-action', '');
+  delete byId('monitor').dataset.signal;
+  show('flash', 'Review timeline ›');
   observed = view.turn > 0;
   questioned = view.log.some(line => line.type === 'INTERROGATE');
   reviewed = false;

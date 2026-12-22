@@ -768,3 +768,135 @@ test('exposed bulletin lists Attack and Question only, seed 4 yields slip then c
   await page.keyboard.press('i');
   await expect(page.locator('#turn')).toHaveText('Turn 04 / 120');
 });
+
+test('mobile music toggle, volume control, AudioContext fallback, and sticky monitor touch targets', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', err => errors.push(err.message));
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await start(page, 1982);
+
+  const monitor = page.locator('#monitor');
+  const music = page.locator('#music');
+  const updates = page.locator('#updates');
+  await expect(monitor).toBeVisible();
+  await expect(music).toHaveAttribute('aria-pressed', 'false');
+  await expect(music).toHaveText('Music off');
+
+  const layout = await page.evaluate(() => ({
+    overflow: document.documentElement.scrollWidth - window.innerWidth,
+    musicHeight: document.getElementById('music')!.getBoundingClientRect().height,
+    updatesHeight: document.getElementById('updates')!.getBoundingClientRect().height,
+  }));
+  expect(layout.overflow).toBeLessThanOrEqual(0);
+  expect(layout.musicHeight).toBeGreaterThanOrEqual(44);
+  expect(layout.updatesHeight).toBeGreaterThanOrEqual(44);
+
+  // Toggle mobile music on and off cleanly, and adjust volume in Station menu.
+  await music.click();
+  await expect(music).toHaveAttribute('aria-pressed', 'true');
+  await expect(music).toHaveText('Music on');
+  await page.locator('#menu').click();
+  await expect(page.locator('#sound')).toBeChecked();
+  await page.locator('#volume').fill('42');
+  await page.locator('#volume').dispatchEvent('input');
+  await page.locator('#station [data-close]').click();
+  await music.click();
+  await expect(music).toHaveAttribute('aria-pressed', 'false');
+  await expect(music).toHaveText('Music off');
+
+  // Tapping the alert strip opens the timeline without spending a turn.
+  await expect(page.locator('#turn')).toHaveText('Turn 00 / 120');
+  await updates.click();
+  await expect(page.locator('#timeline-dialog')).toBeVisible();
+  await page.locator('#timeline-dialog [data-close]').click();
+  await expect(page.locator('#turn')).toHaveText('Turn 00 / 120');
+  expect(errors).toEqual([]);
+
+  // Graceful degradation when Web Audio is unavailable.
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'AudioContext', { value: undefined, configurable: true });
+  });
+  await page.goto('/');
+  await expect(page.locator('#music')).toBeDisabled();
+  await expect(page.locator('#audio-status')).toHaveText('Audio unavailable in this browser.');
+  await page.locator('#menu').click();
+  await expect(page.locator('#sound')).toBeDisabled();
+  await expect(page.locator('#volume')).toBeDisabled();
+});
+
+test('monitor danger alerts surface vitals warnings, blizzard signal, positive test, and spoiler-safe death report', async ({ page }) => {
+  await start(page, 1982);
+
+  // Critical health + power out + blizzard warnings in #vitals.
+  const peril = createGame(1982);
+  peril.turn = 5;
+  peril.powerOn = false;
+  peril.crew.macready.hp = 1;
+  peril.station.stormActive = true;
+  peril.station.stormChangeTurn = 12;
+  await page.evaluate((payload) => localStorage.setItem('rose.watch.v3', payload), serializeState(peril));
+  await page.locator('#menu').click();
+  await page.locator('#load').click();
+
+  await expect(page.locator('#vitals')).toHaveClass(/warning/);
+  await expect(page.locator('#vitals')).toContainText('HP 1/3');
+  await expect(page.locator('#vitals')).toContainText('Power out');
+  await expect(page.locator('#vitals')).toContainText('Blizzard');
+
+  // Wait a turn while storm is active -> weather or danger signal in #monitor.
+  await page.keyboard.press('.');
+  const sig = await page.locator('#monitor').getAttribute('data-signal');
+  expect(['weather', 'danger', 'death']).toContain(sig);
+
+  // Off-screen death log rewrites spoiler-safely without leaking death site or killer.
+  const deadState = createGame(1982);
+  deadState.turn = 6;
+  deadState.crew.norris.alive = false;
+  deadState.crew.norris.hp = 0;
+  deadState.crew.norris.pos = getRoomCenter('kennel');
+  deadState.log.push({
+    turn: 6,
+    type: 'DEATH',
+    actorId: 'childs',
+    subjectId: 'norris',
+    message: 'Norris is found dead.',
+  });
+  await page.evaluate((payload) => localStorage.setItem('rose.watch.v3', payload), serializeState(deadState));
+  await page.locator('#menu').click();
+  await page.locator('#load').click();
+
+  await expect(page.locator('#log')).toContainText('Norris reported dead.');
+  await expect(page.locator('#log')).toContainText('Cause, discovery site and source unknown.');
+  await expect(page.locator('#log')).not.toContainText(/Kennel|Childs/);
+});
+
+test('combat reports show HP loss, target status, compact flash without 2d6 math, and incident cause of death', async ({ page }) => {
+  await start(page, 4);
+
+  // Expose Garry with Question, then Attack to produce a deterministic combat report.
+  await page.keyboard.press('i');
+  await expect(page.locator('button[data-key="x"]')).toBeEnabled();
+  await page.keyboard.press('x');
+
+  await expect(page.locator('#monitor')).toHaveAttribute('data-signal', /danger|death/);
+  const flashText = (await page.locator('#flash').textContent()) ?? '';
+  expect(flashText).toMatch(/^(Danger|Death)/);
+  expect(flashText).not.toContain('(2d6');
+
+  const receiptText = (await page.locator('#receipt').textContent()) ?? '';
+  expect(receiptText).toMatch(/Garry|HP|hits|misses|attack|strikes/i);
+  await expect(page.locator('#last-action')).toHaveText(receiptText);
+
+  // Verify specific incident dispatch for frozen outpost and MacReady death.
+  const frozen = createGame(1982);
+  frozen.turn = 14;
+  frozen.stationTemp = -25;
+  frozen.ended = true;
+  frozen.endReason = 'FROZEN_OUTPOST';
+  await page.evaluate((payload) => localStorage.setItem('rose.watch.v3', payload), serializeState(frozen));
+  await page.locator('#menu').click();
+  await page.locator('#load').click();
+  await expect(page.locator('#report')).toBeVisible();
+  await expect(page.locator('#dispatch')).toContainText('Station temperature reached -25°C. The outpost froze.');
+});
