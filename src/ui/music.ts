@@ -1,3 +1,98 @@
+import { registerAmbientAudioHooks } from './ambient';
+
+type Cue = 'drop' | 'radio' | 'ping' | 'impact' | 'step' | 'ready' | 'key';
+
+/** One receiver per audio context. Mix one short cue per turn, even when
+ * the generator, radio and acoustic monitor all report the same incident. */
+export function createReceiver(ctx: AudioContext) {
+  const master = ctx.createGain();
+  master.gain.value = 0;
+  master.connect(ctx.destination);
+  const voices = new Map<OscillatorNode, AudioParam>();
+  let audible = false;
+  let pending: Cue | undefined;
+  registerAmbientAudioHooks({
+    onPowerFailure() { pending = 'drop'; },
+    onEquipmentActivity({ tag }) {
+      if (tag === 'RADIO' || tag === 'RADIO TX') pending ??= 'radio';
+    },
+    onAcousticReport({ cue }) {
+      if (cue === 'impact' && pending !== 'drop') pending = cue;
+      else pending ??= cue;
+    },
+  });
+
+  // Cut scheduled footsteps as well as sounding notes. A short ramp avoids
+  // clicks on fast inputs, mute, tape changes or leaving the tab.
+  function hush() {
+    pending = undefined;
+    const now = ctx.currentTime;
+    for (const [voice, gain] of voices) {
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(gain.value, now);
+      gain.linearRampToValueAtTime(0, now + .015);
+      voice.stop(now + .02);
+    }
+    voices.clear();
+  }
+
+  function tone(start: number, end: number, level: number, duration: number,
+    delay = 0, wave: OscillatorType = 'sine') {
+    const at = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const env = ctx.createGain();
+    osc.type = wave;
+    osc.frequency.setValueAtTime(start, at);
+    osc.frequency.exponentialRampToValueAtTime(end, at + duration);
+    env.gain.setValueAtTime(0, at);
+    env.gain.linearRampToValueAtTime(level, at + .006);
+    env.gain.exponentialRampToValueAtTime(.0001, at + duration);
+    osc.connect(env).connect(master);
+    voices.set(osc, env.gain);
+    osc.onended = () => voices.delete(osc);
+    osc.start(at);
+    osc.stop(at + duration);
+  }
+
+  return {
+    hush,
+    update(enabled: boolean, volume: number) {
+      audible = enabled && volume > 0;
+      master.gain.setTargetAtTime(audible ? volume : 0, ctx.currentTime, .008);
+      if (!audible) hush();
+    },
+    play(fallback?: Cue) {
+      const cue = pending ?? fallback;
+      pending = undefined;
+      if (!audible || !cue) return;
+      hush();
+      switch (cue) {
+        case 'drop':
+          tone(152, 32, .19, .94, 0, 'triangle');
+          tone(302, 65, .063, .63);
+          break;
+        case 'radio':
+          tone(1060, 980, .065, .064);
+          tone(820, 810, .045, .09, .105);
+          break;
+        case 'impact':
+          tone(140, 78, .12, .46, 0, 'triangle');
+          tone(533, 518, .04, .42, .04);
+          break;
+        case 'ping': tone(468, 445, .065, .38); break;
+        case 'step':
+          for (const delay of [0, .14]) tone(185, 48, .15, .12, delay, 'triangle');
+          break;
+        case 'ready':
+          tone(720, 735, .055, .5);
+          tone(728, 740, .04, .45);
+          break;
+        case 'key': tone(740, 670, .055, .09, 0, 'triangle'); break;
+      }
+    },
+  };
+}
+
 /** Whiteout, 64 BPM. Each voicing lasts two bars. Pitches are MIDI notes. */
 const changes = [
   [38, 53, 57, 64], [34, 53, 57, 62], [38, 52, 57, 65], [39, 51, 58, 62],

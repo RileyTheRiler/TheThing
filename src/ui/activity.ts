@@ -1,9 +1,10 @@
 import type { EnvironmentEventKind } from '../sim/environment';
+import type { CrewDossier } from '../sim/perception';
 import { tileIndex } from '../sim/map';
 import type { Coord, CrewId } from '../sim/types';
 import { center, tile } from './station';
 import type { Field } from './traces';
-import type { Entry } from './watch';
+import { pad, type Entry } from './watch';
 
 interface Signal {
   label: string;
@@ -19,7 +20,7 @@ const doors: Record<Exclude<EnvironmentEventKind, 'EVIDENCE_FOUND'>, string> = {
 
 // The watch supplies only this step's additions. A restored watch never replays
 // its history. Anonymous broadcasts stay on the radio, without a map position.
-export function signalsFor(entries: readonly Entry[], field: Field, ink = '#88faaa'): Signal[] {
+export function signalsFor(entries: readonly Entry[], field: Field, visible: readonly CrewDossier[], ink = '#88faaa'): Signal[] {
   const signals = new Map<string, Signal>();
   for (const line of entries) {
     if (line.turn !== field.view.turn) continue;
@@ -40,13 +41,23 @@ export function signalsFor(entries: readonly Entry[], field: Field, ink = '#88fa
         anchor: { x: (a.x+b.x)/2, y: (a.y+b.y)/2 }, label: doors[event.kind], color,
       });
     } else if (subjectId) {
-      if (type === 'OBSERVE' && line.channel === 'SOCIAL' && !signals.has(subjectId)) {
+      const person = visible.find(m => m.id === subjectId);
+      if (!person) continue;
+      if (type === 'BLOOD_TEST_HEAT' && subjectId === field.view.readySample) {
+        signals.set(subjectId, { anchor: subjectId, label: 'READY', color: amber });
+      } else if (type === 'RESTRAIN') {
+        signals.set(subjectId, { anchor: subjectId, label: person.restrained ? 'BOUND' : 'RELEASED', color: amber });
+      } else if (type === 'CONTRADICTION' || type === 'TELL') {
+        const label = line.conflict ? 'CHECK T' + pad(line.conflict.aboutTurn)
+          : type === 'TELL' ? 'TELL' : 'DISPUTE';
+        signals.set(subjectId, { anchor: subjectId, label, color: amber });
+      } else if (type === 'OBSERVE' && line.channel === 'SOCIAL' && !signals.has(subjectId)) {
         signals.set(subjectId, { anchor: subjectId, label: line.partnerId ? 'CHECK-IN' : 'OBSERVED', color: ink });
-      } else if (type === 'ACCUSE' || type === 'REPAIR' || type === 'SABOTAGE') {
-        signals.set(subjectId, {
-          anchor: subjectId, label: type === 'ACCUSE' ? 'ACCUSED' : type,
-          color: type === 'SABOTAGE' ? red : type === 'ACCUSE' ? amber : ice,
-        });
+      } else if (type === 'ACCUSE' && !person.restrained) {
+        signals.set(subjectId, { anchor: subjectId, label: 'ACCUSED', color: amber });
+      } else if (type === 'REPAIR' || type === 'SABOTAGE') {
+        const label = line.message.includes('McMurdo') ? 'RADIO TX' : type === 'REPAIR' ? 'STATION' : type;
+        signals.set(subjectId, { anchor: subjectId, label, color: type === 'SABOTAGE' ? red : ice });
       }
     }
   }

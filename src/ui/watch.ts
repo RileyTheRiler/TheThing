@@ -2,7 +2,7 @@ import type { AdversaryMode } from '../sim/adversary';
 import { DIFFICULTY_PRESETS, getEndgameReport, type DifficultyName } from '../sim/gameloop';
 import { createGame, step } from '../sim/engine';
 import { getEnvironmentView, type EnvironmentEvent, type PlayerAction } from '../sim/environment';
-import type { Coord, CrewId, SimState } from '../sim/types';
+import type { Contradiction, Coord, CrewId, SimState } from '../sim/types';
 import { getPlayerView, type DeathReport, type PlayerView, type PlayerLogEntry } from '../sim/perception';
 import { deserializeState, serializeState } from '../sim/save';
 import { ROOMS, VENTS } from '../sim/map';
@@ -32,11 +32,31 @@ export interface Entry {
   category: Category;
   channel: Channel;
   event?: EnvironmentEvent;
+  conflict?: Contradiction;
   partnerId?: CrewId;
   type?: PlayerLogEntry['type'] | 'DOOR' | 'EVIDENCE_FOUND';
   subjectId?: CrewId;
 }
 export interface Note { text: string; flagged: boolean }
+
+// Event codes also cover failed attempts. A survivor who fights off an
+// ambush gets an ASSIMILATION event in the public log.
+const labels: Record<NonNullable<Entry['type']>, string> = {
+  MOVE: 'Movement', VENT: 'Vent', OBSERVE: 'Observation', INTERROGATE: 'Questioning',
+  BLOOD_TEST_START: 'Blood sample', BLOOD_TEST_HEAT: 'Wire heat', BLOOD_TEST_RESULT: 'Blood result',
+  ATTACK: 'Combat', ASSIMILATION: 'Ambush', DEATH: 'Death', SABOTAGE: 'Station alert',
+  REPAIR: 'Station report', THERMAL: 'Temperature', GAME_END: 'End of watch',
+  CONTRADICTION: 'Contradiction', TELL: 'Tell', ACCUSE: 'Accusation', RESTRAIN: 'Restraint',
+  MUTINY: 'Crew unrest', DOOR: 'Door', EVIDENCE_FOUND: 'Field evidence',
+};
+
+export function recordLabel(line: Entry) {
+  if (line.partnerId) return 'Check-in';
+  if (line.type === 'THERMAL' && line.subjectId) return 'Hypothermia warning';
+  if (line.channel === 'PHYSICAL' && line.type === 'OBSERVE') return 'Physical clue';
+  if (line.conflict?.kind === 'PHYSICAL') return 'Physical contradiction';
+  return line.type ? labels[line.type] : line.category;
+}
 
 const categories: Record<PlayerLogEntry['type'], Category> = {
   MOVE: 'Movement', VENT: 'Movement',
@@ -61,16 +81,14 @@ function checkInPartner(line: PlayerLogEntry, crew: PlayerView['crew']) {
 
 // The same public OBSERVE code covers conversation, observation and traces.
 // Only the matching dossier record can identify an observation as physical.
-function channelOf(entry: PlayerLogEntry, crew: PlayerView['crew']): Channel {
+function channelOf(entry: PlayerLogEntry, crew: PlayerView['crew'], conflict?: Contradiction): Channel {
   switch (entry.type) {
     case 'OBSERVE':
       return crew.find(m => m.id === entry.subjectId)?.physicalClues.some(
         c => c.turn === entry.turn && c.detail === entry.message,
       ) ? 'PHYSICAL' : 'SOCIAL';
     case 'CONTRADICTION':
-      return crew.some(m => m.contradictions.some(
-        c => c.kind === 'PHYSICAL' && c.turn === entry.turn && c.message === entry.message,
-      )) ? 'PHYSICAL' : 'SOCIAL';
+      return conflict?.kind === 'PHYSICAL' ? 'PHYSICAL' : 'SOCIAL';
     case 'ACCUSE': case 'INTERROGATE': case 'RESTRAIN': case 'MUTINY': case 'TELL':
       return 'SOCIAL';
     case 'BLOOD_TEST_START': case 'BLOOD_TEST_HEAT': case 'BLOOD_TEST_RESULT':
@@ -93,7 +111,7 @@ function createWatch(state: SimState, preset: DifficultyName) {
   const notes = new Map<CrewId, Note>();
   const lines: Entry[] = [
     { turn: 0, category: 'Station', channel: 'SYSTEM', message: `Station link established. ${ROOMS.length} rooms / ${VENTS.length} vents.` },
-    { turn: 0, category: 'Station', channel: 'SYSTEM', message: 'Find and eliminate the Things. Select nearby crew to observe or test.' },
+    { turn: 0, category: 'Station', channel: 'SYSTEM', message: 'Winter 1982. MacReady has the watch. Keep the heat on. Find and eliminate the Things.' },
   ];
   function appendLog(offset: number, afterTurn: number) {
     const additions: Entry[] = [];
@@ -105,9 +123,13 @@ function createWatch(state: SimState, preset: DifficultyName) {
         message = victim.name + ' found dead';
         if (report) message += ' / ' + deathDetails(view, report).join(' · ');
       }
-      const channel = channelOf(entry, view.crew);
+      // One public dispute may be filed under two names. Keep the exact
+      // record, including the turn in question, across all three readers.
+      const conflict = entry.type === 'CONTRADICTION' ? view.crew.flatMap(m => m.contradictions)
+        .find(c => c.turn === entry.turn && c.message === entry.message) : undefined;
+      const channel = channelOf(entry, view.crew, conflict);
       const partnerId = channel === 'SOCIAL' ? checkInPartner(entry, view.crew) : undefined;
-      additions.push({ ...entry, message, category: categories[entry.type], channel, partnerId });
+      additions.push({ ...entry, message, category: categories[entry.type], channel, partnerId, conflict });
     }
     // Environment events have a bounded history. Use turns, not an array
     // offset, so a full buffer still delivers the newest public entries.

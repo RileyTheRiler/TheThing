@@ -12,12 +12,13 @@ import { createDeck, coats } from './deck';
 import { station } from './station';
 import { projectField } from './traces';
 import { arrows as trackArrows, createFieldControls, createSchematic } from './field';
-import { createScore } from './music';
+import { createReceiver, createScore } from './music';
 import { createTimeline } from './timeline';
 import { createChannels, type Selection } from './channels';
 import { createTutorial } from './tutorial';
 import { createAmbientLife, isReducedMotionActive } from './ambient';
 import { start, restore, pad, position, deathDetails, type Entry } from './watch';
+import { fileNote, readTurn, reconstruct, type Dispatch } from './narrative';
 
 const byId = (id: string) => document.getElementById(id)!;
 function show(id: string, value: string) {
@@ -48,6 +49,7 @@ const records = byId('records');
 const reports = byId('reports');
 const fileChannels = createChannels(byId('file-channels'), byId('file-content'), drawFileLog);
 let fileEntries: Entry[] = [];
+let fileConflicts: Entry[] = [];
 const menu = byId('station-menu') as HTMLDialogElement;
 const file = byId('file') as HTMLDialogElement;
 const report = byId('report') as HTMLDialogElement;
@@ -88,12 +90,12 @@ function setGuidance(value: string) {
   coach();
 }
 
-function reviewTimeline() {
-  timeline.show(undefined, logChannels.value);
+function reviewTimeline(id?: CrewId, channel: Selection = logChannels.value, kind: 'CONTRADICTION' | '' = '') {
+  timeline.show(id, channel, kind);
   reviewed = true;
   coach();
 }
-byId('ledger').onclick = reviewTimeline;
+byId('ledger').onclick = () => reviewTimeline();
 mode.onchange = () => setGuidance(mode.value);
 byId('end-guidance').onclick = () => {
   const finished = mode.value === 'guided' && view.log.some(line => line.type === 'BLOOD_TEST_RESULT');
@@ -121,16 +123,21 @@ function coach() {
     tryAction.hidden = !key || !guided;
     tryAction.textContent = label ?? '';
     tryAction.onclick = () => {
-      if (key === 't') reviewTimeline();
+      if (key === 't') {
+        const conflict = recent.find(e => e.conflict);
+        if (conflict) reviewTimeline(conflict.subjectId, 'ALL', 'CONTRADICTION');
+        else reviewTimeline();
+      }
       else if (key && commands.has(key)) buttons.get(key)?.click();
     };
   }
   const has = (type: Entry['type']) => recent.some(line => line.type === type);
   if (!view.powerOn) return hint('Power failure', 'Check Orders for the route to the Generator. Bring fuel from Storage if the tank is empty.');
-  if (commands.has('a')) return hint('Wire ready', 'Apply the wire to the sample before it cools. A clean result only clears someone for this moment.', 'a', '[A] Apply wire');
+  if (commands.has('a')) return hint('Wire ready', 'Touch the wire to the blood before it cools. Check the name on the dish first.', 'a', '[A] Apply wire');
   if (commands.has('h')) return hint('Heat the sample wire', 'Stay close to the subject. Heat the wire until the meter reads READY, then apply it.', 'h', '[H] Heat wire');
   if (has('BLOOD_TEST_RESULT')) return hint('Test result', 'A negative result only clears someone for this moment. Use the arrows to find another crew member, or check the timeline.', 't', '[T] Review log');
-  if (has('CONTRADICTION')) return hint('Conflicting accounts', 'Compare the statement with earlier sightings. A contradiction alone does not prove infection.', 't', '[T] Compare reports');
+  if (has('CONTRADICTION')) return hint('Conflicting accounts', 'Check the turn in dispute. A bad alibi is a reason to question someone, not a blood result.', 't', '[T] Compare reports');
+  if (view.mutiny === 'WARNING') return hint('Mutiny warning', 'The crew may tie you up. Read the file before you ask them to take sides again.', 't', '[T] Review log');
   if (view.station.rescueEta !== null) return hint('Rescue inbound', 'Watch the arrival time. Blizzards can delay rescue. Restrain every surviving Thing before landing.');
   if (commands.has('k')) return hint('Before calling rescue', 'Calling commits you to extraction. Check the crew and plan how to contain exposed Things before landing.');
   if (commands.has('u') || commands.has('f') || commands.has('p')) return hint('Station duty', 'Bring fuel from Storage to the Generator. A working radio lets you call for rescue.');
@@ -171,7 +178,7 @@ for (const room of ROOMS) {
 }
 
 const drawSills = createSchematic(grid);
-const drawFieldControls = createFieldControls(controls, dispatch);
+const drawFieldControls = createFieldControls(controls, dispatch, id => openFile(id, 'PHYSICAL'));
 sector.add(new Option('Follow player', ''), 0);
 sector.selectedIndex = 0;
 sector.onchange = inspect;
@@ -203,7 +210,7 @@ function drawMap() {
   const field = projectField(watch.environment, view);
   deck.update(visible, view.player.pos, field, recent);
   drawSills(field);
-  drawFieldControls(view);
+  drawFieldControls(view, watch.lines);
   for (const { cell, pos, vent, furniture, doors } of cells) {
     const index = tileIndex(pos);
     const clues = field.clues.get(index);
@@ -242,7 +249,7 @@ function whereabouts(m: CrewDossier) {
 
 function status(m: CrewDossier) {
   if (!m.alive) return 'Dead';
-  if (m.restrained) return 'Restrained';
+  if (m.restrained) return m.exposed ? 'Restrained · ! Thing' : 'Restrained';
   if (m.isPlayer) return 'You';
   if (m.exposed) return '! Thing';
   return m.bloodTest ? `${m.bloodTest.verdict} T${pad(m.bloodTest.turn)}` : 'Unknown';
@@ -353,6 +360,8 @@ function render(liveStep = false) {
   inspect();
   drawCrew();
   show('location', `${getRoomNameAt(pos)} / ${position(pos)}`);
+  show('condition', `MacReady · ${view.player.hp}/${view.player.maxHp} HP`);
+  byId('condition').classList.toggle('wounded', view.player.hp < view.player.maxHp);
   const weather = view.station.stormActive ? 'Blizzard' : 'Clear';
   const supply = view.powerOn ? 'Power on' : 'Power off';
   show('field-status', [`T${pad(view.turn)}`, `${view.localTemp}°C`, supply, weather].join('  /  '));
@@ -360,7 +369,7 @@ function render(liveStep = false) {
   show('station', `${view.stationTemp}°C`);
   show('local', `${view.localTemp}°C`);
   show('power', view.powerOn ? 'Online' : 'Offline');
-  ambient.update(view, watch.lines, recent, liveStep);
+  ambient.update(view, watch.lines, liveStep);
   show('mood', view.crewMood);
   show('mutiny', view.mutiny);
   const social = byId('social');
@@ -386,55 +395,77 @@ function render(liveStep = false) {
       exits.push(new Option(getRoomNameAt(vent.coord), vent.id));
     }
   }
+  const previousTarget = target.value;
   options(target, [...nearby].map(id => new Option(dossier(id).name, id)), 'No crew nearby');
   options(destination, exits, 'Off vent');
   controls.disabled = view.ended;
-  guideAction();
+  guideAction(liveStep && !!previousTarget && !!target.value && target.value !== previousTarget);
 }
 
 function dossier(id: CrewId) {
   return view.crew.find(m => m.id === id)!;
 }
 
-function guideAction() {
+function guideAction(targetChanged = false) {
   const selected = view.crew.find(m => m.id === target.value);
   bindActions();
   coach();
   const test = view.bloodTest;
   const person = selected?.name;
-  const restraint = selected?.restrained ? ' / Restrained' : '';
-  show('prompt', view.endReason?.replaceAll('_', ' ') ?? (target.value ? 'In range / ' + person + restraint : 'No crew in range'));
+  const record = selected && status(selected);
+  const targetStatus = selected ? `${person} · ${record === 'Unknown' ? 'Untested' : record}` : 'No crew in range';
+  let prompt = targetChanged ? 'Target now ' + targetStatus : targetStatus;
+  if (test.targetId) {
+    const name = dossier(test.targetId).name;
+    const sample = `${name}’s sample · ${test.phase} ${test.wireTemp}°C`;
+    prompt = selected && (targetChanged || selected.id !== test.targetId)
+      ? sample + (targetChanged ? ' / Target now ' : ' / Target ') + person : sample;
+  }
+  show('prompt', view.endReason?.replaceAll('_', ' ') ?? prompt);
+  byId('prompt').classList.toggle('changed', targetChanged);
   show('signal', view.ended ? 'Watch closed' : !view.powerOn ? 'Power failure' :
     test.phase !== 'IDLE' ? 'Blood test' : 'Night watch');
   const tasks: string[] = [];
   if (commands.has('u')) tasks.push('[U] Refuel the generator.');
   if (commands.has('f')) tasks.push('[F] Collect a fuel drum for the generator.');
   if (commands.has('p')) tasks.push('[P] Repair the radio.');
-  if (commands.has('k')) tasks.push('[K] Call rescue. Restrain all Things before landing.');
+  if (commands.has('k')) tasks.push('[K] Call McMurdo. No recall. Restrain every Thing before landing.');
+  if (view.station.rescueEta !== null) tasks.push(`Rescue T${pad(view.station.rescueEta)}. Restrain every Thing before landing.`);
   if (!view.powerOn) tasks.push(`${view.stationTemp}°C. ${buttons.get('r')!.disabled ? 'Reach Generator (SE).' : '[R] Attempt restart.'}`);
-  if (test.targetId) tasks.push(dossier(test.targetId).name + (test.phase === 'READY' ? ' / [A] Apply wire now.' : ' / [H] Heat wire. Stay in range.'));
+  if (test.targetId) {
+    const sample = `${dossier(test.targetId).name} / ${test.wireTemp}°C`;
+    if (commands.has('a')) tasks.unshift(`[A] Apply wire to ${dossier(test.targetId).name}’s sample before it cools.`);
+    else if (commands.has('h')) tasks.unshift(`${sample}. [H] Heat to ${WIRE_READY_TEMP}°C. Stay close.`);
+  }
 
   const question = commands.has('i') && '[I] Question';
   if (selected?.exposed && test.phase === 'IDLE') {
     const choices = [commands.has('x') && '[X] Attack', question];
     tasks.unshift(`${person} exposed / ${choices.filter(Boolean).join(' or ')}.`);
   } else if (!tasks.length && selected?.restrained) {
-    tasks.push(`[B] Test ${person} or [L] release them.`);
+    const choices = [commands.has('b') && '[B] Draw blood', question, commands.has('l') && '[L] Release'];
+    tasks.push(`${person} bound / ${choices.filter(Boolean).join(' / ')}.`);
   } else if (!tasks.length && selected) {
     const choices = [
       commands.has('o') && `[O] Observe ${person}`,
       question,
       commands.has('b') && '[B] Draw blood',
+      commands.has('c') && '[C] Ask crew to restrain',
     ];
     tasks.push(choices.filter(Boolean).join(' / ') + '.');
   } else if (!tasks.length) {
     tasks.push(destination.value ? 'On vent. Choose an exit and jump [V].' : 'Enter a crew member’s room or move beside them to investigate.');
   }
+  if (view.mutiny === 'WARNING') tasks.unshift('The crew may restrain you.');
   show('orders', view.ended ? 'Review the log or replay this incident.' : tasks.join(' '));
+  buttons.get('x')!.title = commands.has('x') ? `Attack ${person}. A blow can kill. Attacking a human raises paranoia.` : '';
+  buttons.get('c')!.title = commands.has('c') ? `Ask witnesses to restrain ${person}. A failed accusation can turn the crew against you.` : '';
+  buttons.get('b')!.title = commands.has('b') ? `Draw blood from ${person}. Heating and applying the wire take further turns.` : '';
+  buttons.get('k')!.title = commands.has('k') ? 'Call McMurdo. The helicopter cannot be recalled.' : '';
   document.body.classList.toggle('emergency', !view.powerOn);
   byId('phase').classList.toggle('ready', test.phase === 'READY');
 }
-target.onchange = destination.onchange = guideAction;
+target.onchange = destination.onchange = () => guideAction();
 
 function print(container: HTMLElement, entries: Entry[]) {
   const fragment = document.createDocumentFragment();
@@ -468,9 +499,39 @@ function drawLog(offset = 0) {
 }
 filter.onchange = () => drawLog();
 
+function receipt({ heading, body, source, urgent }: Dispatch) {
+  const line = byId('receipt');
+  const follow = byId('follow');
+  const label = document.createElement('b');
+  label.textContent = `T${pad(view.turn)} · ${heading}`;
+  line.replaceChildren(...(heading ? [label] : []), body);
+  line.classList.toggle('urgent', !!urgent);
+  follow.setAttribute('aria-controls', 'timeline');
+  if (source?.conflict) {
+    follow.textContent = 'Compare T' + pad(source.conflict.aboutTurn);
+    follow.onclick = () => reviewTimeline(source.subjectId, 'ALL', 'CONTRADICTION');
+  } else if (source?.partnerId) {
+    follow.textContent = 'Both files';
+    follow.onclick = () => reviewTimeline(undefined, 'SOCIAL');
+  } else if (source?.type === 'EVIDENCE_FOUND') {
+    follow.textContent = 'View traces';
+    follow.setAttribute('aria-controls', 'field-report');
+    follow.onclick = () => byId('traces').click();
+  } else if (source?.subjectId && !dossier(source.subjectId).isPlayer) {
+    const member = dossier(source.subjectId);
+    follow.textContent = member.name + ' file';
+    follow.setAttribute('aria-controls', 'file');
+    follow.onclick = () => openFile(member.id);
+  } else {
+    follow.textContent = source ? source.channel + ' log' : '[T] Timeline';
+    follow.onclick = () => reviewTimeline(undefined, source?.channel);
+  }
+}
+
 function dispatch(action: PlayerAction) {
   if (view.ended) return;
   const offset = watch.lines.length;
+  const before = view;
   view = watch.advance(action);
   if (action.type === 'MOVE' || action.type === 'VENT_MOVE' || action.type === 'DOOR') sector.value = '';
   recent = watch.lines.slice(offset);
@@ -478,23 +539,20 @@ function dispatch(action: PlayerAction) {
   questioned ||= action.type === 'INTERROGATE';
   drawLog(offset);
   render(true);
-  const priority = recent.find(e => e.type === 'CONTRADICTION')
-    ?? recent.find(e => e.type === 'TELL')
-    ?? recent.find(e => e.type === 'BLOOD_TEST_RESULT')
-    ?? recent.find(e => e.category === 'Alerts')
-    ?? recent.find(e => action.type === 'DOOR' && e.type === 'DOOR')
-    ?? recent.find(e => e.category === 'Evidence');
-  const result = (priority ?? recent[0])?.message
-    ?? (action.type === 'OBSERVE' ? 'Observation complete. Check the crew file for evidence.' : 'Turn complete.');
-  show('receipt', result);
-  show('last-action', result);
-  cue(recent.some(e => e.category === 'Alerts'), action.type === 'MOVE');
+  const note = readTurn(before, view, action, recent);
+  receipt(note);
+  show('last-action', note.body);
+  const impact = recent.some(e => e.type === 'ASSIMILATION' || e.type === 'MUTINY' || e.type === 'DEATH');
+  receiver?.play(view.bloodTest.phase === 'READY' && action.type === 'BLOOD_TEST_HEAT' ? 'ready'
+    : impact ? 'impact' : note.urgent ? 'ping' : action.type === 'MOVE' ? 'step'
+    : action.type === 'WAIT' ? undefined : 'key');
   if (view.ended) incident();
 }
 
 for (const button of controls.querySelectorAll<HTMLButtonElement>('button[data-key]')) {
   const key = button.dataset.key!;
   buttons.set(key, button);
+  button.setAttribute('aria-keyshortcuts', key);
   if (!button.closest('.directions')) {
     const hint = document.createElement('kbd');
     hint.textContent = key;
@@ -518,7 +576,7 @@ function showPage(index: number) {
   show('page', `${page + 1} / ${pages.length}`);
   back.disabled = page === 0;
   next.textContent = page === pages.length - 1 ? 'Done' : 'Next →';
-  guide.scrollTop = 0;
+  guide.querySelector('div')!.scrollTop = 0;
 }
 
 byId('help').onclick = () => {
@@ -552,6 +610,10 @@ document.addEventListener('keydown', event => {
     if (event.key === 'Escape') event.target.blur();
     return;
   }
+  if (event.target === log) {
+    if (event.key === 'Escape') log.blur();
+    if (event.key.startsWith('Arrow')) return;
+  }
   if (event.key.toLowerCase() === 'm') {
     byId('menu').click();
     return;
@@ -570,8 +632,16 @@ document.addEventListener('keydown', event => {
   else if (buttons.has(key)) {
     event.preventDefault();
     const button = buttons.get(key)!;
-    if (!view.ended && button.disabled && button.title) show('receipt', 'Blocked / ' + button.title);
-    else button.click();
+    if (!view.ended && button.disabled) {
+      if (button.title) receipt({ heading: '', body: 'Blocked / ' + button.title });
+      else {
+        const command = button.lastChild?.textContent?.trim();
+        const subject = button.parentElement === target.parentElement && !['a', 'h'].includes(key)
+          ? target.selectedOptions[0]?.textContent : null;
+        const where = subject ? ' / ' + subject : ' here';
+        receipt({ heading: 'No turn spent', body: command + ' unavailable' + where + '.' });
+      }
+    } else button.click();
   }
 });
 
@@ -591,7 +661,10 @@ for (const tab of views) {
 
 // Keep public context that isn't part of the ranked receipt.
 function concerns(entry: Entry, member: CrewDossier) {
-  if (entry.type === 'CONTRADICTION') return false;
+  if (entry.type === 'CONTRADICTION' || entry.type === 'DEATH') return false;
+  if (entry.type === 'TELL' && member.tells.some(t => t.turn === entry.turn && entry.message.endsWith(t.detail))) return false;
+  if (entry.type === 'INTERROGATE' && member.statements.some(s => s.turn === entry.turn && entry.message.endsWith(s.text))) return false;
+  if (entry.type === 'BLOOD_TEST_RESULT' && member.bloodTest?.turn === entry.turn) return false;
   if (entry.type === 'OBSERVE' && entry.channel === 'PHYSICAL' && member.physicalClues.some(
     c => c.turn === entry.turn && c.detail === entry.message,
   )) return false;
@@ -639,6 +712,12 @@ function drawDeathReport(id: CrewId) {
 
 function drawFileLog() {
   const category = fileChannels.value;
+  const conflict = fileConflicts.filter(fileChannels.matches).at(-1);
+  const compare = byId('compare');
+  compare.hidden = !conflict?.conflict || timeline.panel.open;
+  if (conflict?.conflict) {
+    compare.textContent = 'Compare accounts for T' + pad(conflict.conflict.aboutTurn);
+  }
   for (const item of records.querySelectorAll('li')) {
     item.hidden = category !== 'ALL' && item.dataset.channel !== category;
   }
@@ -668,6 +747,8 @@ function openFile(id: CrewId, category: Selection = 'ALL') {
     if (test && (member.restrained || member.exposed || !member.alive)) details.push(`Blood T${pad(test.turn)} / ${test.verdict}`);
   }
   show('last', details.join(' · '));
+  show('file-note', fileNote(member, view, watch.lines));
+  fileConflicts = watch.lines.filter(e => e.conflict?.crewIds.includes(id));
   fileEntries = watch.lines.filter(e => concerns(e, member));
   fileChannels.select(category);
   records.replaceChildren();
@@ -697,11 +778,13 @@ function openFile(id: CrewId, category: Selection = 'ALL') {
     if (event.target === flag) show('crew-' + id, crewLabel(member));
   };
   trace.hidden = timeline.panel.open;
+  byId('compare').onclick = () => {
+    file.close();
+    reviewTimeline(id, fileChannels.value, 'CONTRADICTION');
+  };
   trace.onclick = () => {
     file.close();
-    timeline.show(id, fileChannels.value);
-    reviewed = true;
-    coach();
+    reviewTimeline(id, fileChannels.value);
   };
   pick.disabled = view.ended || ![...target.options].some(option => option.value === id);
   const distant = member.alive && !member.isPlayer && member.inSight && !member.inReach && !view.ended;
@@ -711,21 +794,22 @@ function openFile(id: CrewId, category: Selection = 'ALL') {
     guideAction();
     file.close();
     timeline.panel.close();
+    (byId('field-report') as HTMLDialogElement).close();
     target.focus();
   };
   file.showModal();
-  file.scrollTop = 0;
+  file.scrollTop = file.querySelector('.paper')!.scrollTop = 0;
   drawFileLog();
 }
 
 const endings: Record<EndReason, [string, string]> = {
-  HUMANS_WIN: ['Containment confirmed', 'The outpost is clear. For the first time all night, you can turn your back on the door.'],
-  THINGS_WIN: ['Station lost', 'No human crew remain. The radio is still transmitting.'],
-  MACREADY_DEAD: ['MacReady killed', 'Your last transmission cuts off in the middle of a word.'],
+  HUMANS_WIN: ['Containment confirmed', 'Outpost 31 is clear. For the first time this watch, you can trust the names on the duty sheet.'],
+  THINGS_WIN: ['Station lost', 'Strike Outpost 31 from the relief schedule. No human crew remain.'],
+  MACREADY_DEAD: ['MacReady killed', 'The pilot’s entry ends here. His name is still at the top of the watch sheet.'],
   MACREADY_ASSIMILATED: ['MacReady assimilated', 'You hear your own voice calling the others inside. You didn’t say a word.'],
   FROZEN_OUTPOST: ['Outpost frozen', 'The temperature trace ends here. The pen froze against the paper.'],
-  MACREADY_RESTRAINED: ['MacReady restrained', 'The crew has had enough. They wrestle MacReady to the floor and tie him up.'],
-  TURN_LIMIT: ['Watch expired', 'Time ran out before you could clear the outpost. Containment remains unconfirmed.'],
+  MACREADY_RESTRAINED: ['MacReady restrained', 'You spent the watch deciding who could be trusted. The crew made its own decision.'],
+  TURN_LIMIT: ['Watch expired', 'Last entry of the watch. No one can sign the station clear.'],
 };
 function incident() {
   const result = watch.report;
@@ -737,9 +821,26 @@ function incident() {
   show('dispatch', endDetail ? result.headline : message);
   show('summary', `Incident ID ${watch.seed} / ${modeLabel[watch.mode]} / ${watch.preset.toUpperCase()} / ${result.turns} turns / ${view.stationTemp}°C / ${view.paranoia}% paranoia / Mood ${view.crewMood} / Mutiny ${view.mutiny}`);
   show('score', `${result.outcome} · Score ${result.score}`);
+  const turningPoints = byId('turning-points');
+  turningPoints.replaceChildren();
+  for (const point of reconstruct(view, watch.lines)) {
+    const row = document.createElement('li');
+    const label = document.createElement('b');
+    label.textContent = `T${pad(point.turn)} · ${point.heading}`;
+    row.append(label, point.body);
+    turningPoints.append(row);
+  }
+  const exposed = view.crew.filter(m => m.exposed).map(m => m.name);
+  const messengers = new Set(view.deathReports.flatMap(d => d.discovererId && (d.method === 'INTERCOM' || d.method === 'RUNNER')
+    ? [dossier(d.discovererId).name + ' (' + d.method.toLowerCase() + ')'] : []));
+  show('roll', [
+    messengers.size && 'Raised the alarm / ' + [...messengers].join(', '),
+    exposed.length && 'Exposed on watch / ' + exposed.join(', '),
+  ].filter(Boolean).join('\n'));
+  byId('reconstruction').hidden = !turningPoints.childElementCount && !byId('roll').textContent;
   show('results', [
     `Survivors · Humans ${stats.humansSurviving} / Things ${stats.thingsSurviving}`,
-    `Tests ${stats.bloodTests} / Exposed ${stats.thingsExposed} / Cleared ${stats.humansCleared}`,
+    `Blood tests ${stats.bloodTests} / Positive ${stats.thingsExposed} / Negative ${stats.humansCleared}`,
     `Accusations on Things ${stats.accusationsOnThings}/${stats.accusations} / Contradictions ${stats.contradictionsFound}`,
   ].join('\n'));
   const fates = byId('fates') as HTMLTableSectionElement;
@@ -754,9 +855,9 @@ function incident() {
   byId('highlights').replaceChildren();
   byId('review').hidden = false;
   report.showModal();
-  report.scrollTop = 0;
+  report.scrollTop = report.querySelector('.paper')!.scrollTop = 0;
   const highlights = byId('highlights');
-  print(highlights, watch.lines.filter(e => e.category === 'Evidence' || e.category === 'Alerts'));
+  print(highlights, watch.lines.filter(e => e.type !== 'GAME_END' && (e.category === 'Evidence' || e.category === 'Alerts')));
   if (!highlights.childElementCount) highlights.textContent = 'No transmissions recorded.';
 }
 byId('review').onclick = incident;
@@ -770,74 +871,49 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-close]'
 
 let audio: AudioContext | undefined;
 let score: ReturnType<typeof createScore> | undefined;
+let receiver: ReturnType<typeof createReceiver> | undefined;
+const sound = input('sound');
 const enabled = input('soundtrack');
 const volume = input('volume');
-enabled.disabled = volume.disabled = !window.AudioContext;
+enabled.disabled = sound.disabled = volume.disabled = !window.AudioContext;
 
 function syncScore() {
   score?.setScene(view.ended ? 'closed' : !view.powerOn ? 'outage' :
     view.bloodTest.phase !== 'IDLE' ? 'test' : 'watch');
 }
-function mixMusic() {
-  score?.update(enabled.checked && !document.hidden, volume.valueAsNumber / 100);
+function mixAudio() {
+  const level = volume.valueAsNumber / 100;
+  score?.update(enabled.checked && !document.hidden, level);
+  receiver?.update(sound.checked && !document.hidden, level);
 }
-function toggleMusic(on: boolean) {
-  if (on) {
-    audio ??= new AudioContext();
-    void audio.resume();
-    score ??= createScore(audio);
-    syncScore();
-  }
-  enabled.checked = on;
-  mixMusic();
-}
-enabled.onchange = () => toggleMusic(enabled.checked);
-volume.oninput = mixMusic;
-document.addEventListener('visibilitychange', mixMusic);
-
-function cue(alert: boolean, footstep = false) {
-  if (!input('sound').checked || !audio) return;
-  const now = audio.currentTime;
-  if (footstep && !alert) {
-    // Low boot impact with a short second contact on steel.
-    for (const delay of [0, .14]) {
-      const at = now + delay;
-      const boot = audio.createOscillator();
-      const level = audio.createGain();
-      boot.type = 'triangle';
-      boot.frequency.setValueAtTime(185, at);
-      boot.frequency.exponentialRampToValueAtTime(48, at + .10);
-      level.gain.setValueAtTime(.0001, at);
-      level.gain.linearRampToValueAtTime(.095, at + .007);
-      level.gain.exponentialRampToValueAtTime(.0001, at + .12);
-      boot.connect(level).connect(audio.destination);
-      boot.start(at);
-      boot.stop(at+.13);
-    }
-    return;
-  }
-  const tone = audio.createOscillator();
-  const gain = audio.createGain();
-  tone.frequency.value = alert ? 158 : 740;
-  tone.type = 'triangle';
-  gain.gain.setValueAtTime(0.045, now);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + (alert ? .48 : .09));
-  tone.connect(gain).connect(audio.destination);
-  tone.start();
-  tone.stop(now + .5);
-}
-input('sound').disabled = !window.AudioContext;
-input('sound').onchange = () => {
-  const on = input('sound').checked;
-  ambient.notifyAudioToggle(on);
-  if (!on) return;
+function resumeAudio() {
   audio ??= new AudioContext();
   void audio.resume();
-  cue(false);
+  return audio;
+}
+enabled.onchange = () => {
+  if (enabled.checked) {
+    const context = resumeAudio();
+    score ??= createScore(context);
+    syncScore();
+  }
+  mixAudio();
+};
+volume.oninput = mixAudio;
+document.addEventListener('visibilitychange', mixAudio);
+sound.onchange = () => {
+  if (sound.checked) {
+    const context = resumeAudio();
+    receiver ??= createReceiver(context);
+  }
+  ambient.notifyAudioToggle(sound.checked);
+  mixAudio();
+  if (sound.checked) receiver?.play('key');
 };
 const ambient = createAmbientLife({
   plainToggle: input('plain'),
-  soundToggle: input('sound'),
+  soundToggle: sound,
+  onDisplayChange: deck.repaint,
   stationValueEl: byId('station'),
   localValueEl: byId('local'),
   gaugesEl: byId('gauges'),
@@ -871,6 +947,7 @@ function checkTape() {
 byId('menu').onclick = () => {
   checkTape();
   menu.showModal();
+  menu.querySelector('.paper')!.scrollTop = 0;
 };
 byId('brief').onclick = () => {
   menu.close();
@@ -906,6 +983,7 @@ function initialize(nextWatch: typeof watch) {
     byId('undo').hidden = !previous;
   }
   watch = nextWatch;
+  receiver?.hush();
   deck.reset();
   view = watch.view;
   ambient.reset(view);
@@ -919,9 +997,17 @@ function initialize(nextWatch: typeof watch) {
   reviewed = false;
   difficulty.value = watch.preset;
   show('preset', watch.preset);
-  for (const id of ['verdict', 'rescue-verdict', 'dispatch', 'summary', 'score', 'results', 'fates', 'highlights']) {
+  for (const id of ['verdict', 'rescue-verdict', 'dispatch', 'summary', 'score', 'results', 'fates', 'highlights', 'turning-points', 'roll']) {
     byId(id).replaceChildren();
   }
+  // A fresh incident must not inherit the previous watch's open case or notes.
+  fileEntries = fileConflicts = [];
+  notes.value = '';
+  flag.checked = false;
+  for (const id of ['identity', 'bio', 'last', 'file-note', 'death-report', 'records', 'reports', 'compare']) {
+    byId(id).replaceChildren();
+  }
+  byId('field-report').querySelector('.paper')!.replaceChildren();
   adaptive.checked = watch.mode === 'adaptive';
   show('mode', modeLabel[watch.mode]);
   sector.value = '';
@@ -931,13 +1017,15 @@ function initialize(nextWatch: typeof watch) {
   destination.replaceChildren();
   byId('review').hidden = true;
   show('session', `Incident ID ${watch.seed}`);
-  show('receipt', view.turn ? 'Watch restored. Review the log for recent events.' : 'Link established / [M] Mission briefing & local tape · [?] Field manual');
+  receipt(view.turn ? { heading: 'Tape restored', body: 'Review the last transmissions before you move.' }
+    : { heading: 'Night watch', body: 'You know every face on this shift. So does the thing that copies them.' });
   drawLog();
   render();
   for (const [select, value] of [[target, watch.selection.target], [destination, watch.selection.exit]] as const) {
     if ([...select.options].some(option => option.value === value)) select.value = value;
   }
   guideAction();
+  window.scrollTo(0, 0);
   if (view.ended) incident();
 }
 const advanced = byId('incident-options') as HTMLDetailsElement;

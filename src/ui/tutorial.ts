@@ -15,7 +15,7 @@ interface Step {
 export const STEPS: Step[] = [
   {
     title: 'Welcome to Outpost 31',
-    text: 'You’re MacReady. Something is copying the crew. Find and eliminate the imitations before the station freezes. Try one action at a time with guidance, or take a tour of the terminal without spending a turn.',
+    text: 'Winter 1982. You’re MacReady. Something here can copy a man down to his voice. Keep the generator running. Find the imitations before the station freezes. Take the watch with guidance or tour the terminal for free.',
   },
   {
     title: 'Orders',
@@ -50,7 +50,7 @@ export const STEPS: Step[] = [
     title: 'Crew manifest',
     target: '.roster',
     view: 'crew',
-    text: 'Everyone at the station. Evidence is a 0 to 100 score: higher means more cause for concern. Status shows blood test verdicts and restraints. Select a name to open their file, read evidence and keep private notes.',
+    text: 'Select a name to open a file, check evidence and keep private notes. A higher evidence score means more cause for concern. A contradiction alone proves nothing about the blood.',
   },
   {
     title: 'Blood test',
@@ -68,18 +68,18 @@ export const STEPS: Step[] = [
     title: 'Investigating',
     target: '#controls > .row:nth-of-type(2)',
     view: 'map',
-    text: 'Pick a nearby crew member in the target menu, then Observe [O], Question [I], Accuse [C] before witnesses, Release [L], Attack [X] or run the blood test. Buttons light up only when the action is possible.',
+    text: 'Pick someone nearby. Observe [O] or Question [I]. Accuse [C] asks witnesses to restrain them. A bad call can turn the crew against you. Release [L] frees them. Attack [X] can kill.',
   },
   {
     title: 'Keeping the station alive',
     target: '#controls > .row:nth-of-type(3)',
     view: 'map',
-    text: 'Fetch fuel [F] in Storage and refuel [U] at the Generator. Repair the generator [R] after a blackout. In the Radio Room repair the radio [P] or call rescue [K]. Calling is final: restrain every Thing before the helicopter lands.',
+    text: 'Fetch fuel [F] in Storage and refuel [U] at the Generator. Try a restart [R] after a blackout. In the Radio Room repair the set [P] or call rescue [K]. The call is final. Restrain every Thing before landing.',
   },
   {
     title: 'Last result',
     target: '#receipt',
-    text: 'After each action the most important thing that just happened is printed here.',
+    text: 'Read the latest result here. Open the file beside it or compare accounts for the disputed turn. You can take your time. Reading costs no turns.',
   },
   {
     title: 'Event log and timeline',

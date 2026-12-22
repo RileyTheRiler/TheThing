@@ -193,9 +193,13 @@ export function paintDoor(ctx: Brush, door: DoorView) {
     ctx.moveTo(34,5); ctx.lineTo(20,-13); ctx.lineTo(16,-4);
     ctx.stroke();
   } else {
-    ctx.fillStyle = '#63ffd299';
-    ctx.fillRect(-31,-2,10,4);
-    ctx.fillRect(21,-2,10,4);
+    // Keep the walkable centre clear. Lit jambs stay legible in the beam.
+    ctx.fillStyle = '#071523';
+    ctx.fillRect(-34,-6,16,12);
+    ctx.fillRect(18,-6,16,12);
+    ctx.fillStyle = color;
+    ctx.fillRect(-34,-3,13,6);
+    ctx.fillRect(21,-3,13,6);
   }
   ctx.restore();
 }
