@@ -29,7 +29,7 @@ class Runner
         if(fields.Length!=4 || fields[0]!=ReferenceTurn.Version ||
             !uint.TryParse(fields[1],out uint seed) || !int.TryParse(fields[2],out int limit) || limit<=0)
             throw new InvalidDataException("incompatible reference journal");
-        if(fields[3]=="radio") return ReferenceTurn.RadioSetup(seed,limit);
+        if(int.TryParse(fields[3],out int tile) && tile>=0 && tile<400) return ReferenceTurn.StartingAt(seed,limit,tile);
         if(fields[3]=="classic") return ReferenceTurn.Classic(seed,limit);
         throw new InvalidDataException("unknown setup");
     }
@@ -84,6 +84,37 @@ class Runner
 
     static System.Collections.Generic.Dictionary<string,object> Map(object value)=>
         (System.Collections.Generic.Dictionary<string,object>)value;
+
+    static T Hidden<T>(ReferenceTurn state,string field)=>
+        (T)typeof(ReferenceTurn).GetField(field,Private).GetValue(state);
+
+    static Dictionary<string,object>[] Log(ReferenceTurn state)=>
+        ((object[])Map(Map(Json.DeserializeObject(Json.Serialize(state.PublicFrame())))["view"])["log"]).Select(Map).ToArray();
+
+    // Everyone where they started, except Garry and Blair, who stand with MacReady. Only the ledger says where they were.
+    static ReferenceTurn Interview(uint stream,int turn,bool infected,(int,int[])[] ledger)
+    {
+        var state=ReferenceTurn.Classic(1,120);
+        typeof(ReferenceTurn).GetProperty("Turn").SetValue(state,turn);
+        Hidden<Stream32>(state,"main").State=new Stream32(stream).State;
+        foreach(int i in new[]{2,3})
+        {
+            Hidden<bool[]>(state,"infected")[i]=infected;
+            Hidden<int[]>(state,"pos")[i]=state.Position;
+        }
+        Hidden<int[]>(state,"hp")[4]=0;
+        var known=Hidden<List<(int,int[])>>(state,"whereabouts");
+        known.Clear();
+        known.AddRange(ledger);
+        return state;
+    }
+    static string Ask(ReferenceTurn state,int i)
+    {
+        int before=Log(state).Length;
+        if(!(bool)typeof(ReferenceTurn).GetMethod("QuestionCrew",Private).Invoke(state,new object[]{i}))
+            throw new Exception("question refused");
+        return string.Join("/",Log(state).Skip(before).Select(x=>x["type"]+"="+x["message"]));
+    }
 
     static void Observation(string row)
     {
@@ -273,9 +304,21 @@ class Runner
         Require(second.TrySubmit(second.Prepare("OBSERVE:garry"),out _) && second.Tick==1,"seed 2");
         Require(second.Read().Events.Single().Caption.StartsWith("Power cuts out"),"seed 2 invented a report");
 
+        // Two people disagree. Both are named, and each voice is credited to the right person.
+        var third=new ClassicSession(69);
+        foreach(string action in ("INTERROGATE:garry INTERROGATE:garry MOVE:E INTERROGATE:garry INTERROGATE:garry MOVE:E "+
+            "OBSERVE:garry INTERROGATE:garry INTERROGATE:garry MOVE:W INTERROGATE:garry OBSERVE:fuchs "+
+            "INTERROGATE:fuchs INTERROGATE:fuchs INTERROGATE:norris").Split(' '))
+            Require(third.TrySubmit(third.Prepare(action),out _),"seed 69 "+action);
+        var heard=third.Read().Events.Where(e=>e.Occurred==third.Tick).ToArray();
+        int dispute=Array.FindIndex(heard,e=>e.Caption.Contains("disagree about where they were together"));
+        Require(dispute>0 && heard[dispute].Source=="MacReady" && heard[dispute].Participants.Count==2,"dispute");
+        string speaker=heard[dispute].Participants[0];
+        Require(heard.Take(dispute).Any(e=>e.Source.ToLowerInvariant()==speaker && e.Participants.Single()==speaker),"answer");
+
         string saved=first.Save();
         var fields=saved.Split('|');
-        foreach(string bad in new[]{null,"","rose-classic/2"+saved.Substring(14),saved+"|",saved+" OBSERVE:childs",
+        foreach(string bad in new[]{null,"","rose-classic/1"+saved.Substring(14),saved+"|",saved+" OBSERVE:childs",
             saved+" ATTACK:garry",saved+" ",string.Join("|",fields.Take(5)),saved.Replace("|1|120|","|0x1|120|"),
             saved.Replace("|1|120|","|1|0|"),saved.Replace(fields[3],"5"),saved.Replace(fields[4],"5"),
             saved.Replace("OBSERVE:garry","WAIT")}) RefuseSave(bad);
@@ -341,9 +384,10 @@ class Runner
             Check(tile,seen.turn,seen.tile,seen.searched?1:0);
             memory.Step("WAIT");
         }
-        var main=new Stream32(1);
-        main.Shuffle(new[]{"childs","blair","garry","copper","palmer","norris","fuchs"});
-        Check(main.State,ReferenceTurn.Question(main,3,"Garry",1,new[]{(0,"Rec Room",new[]{"MacReady"})}));
+        var opening=ReferenceTurn.Classic(1,1);
+        uint start=opening.MainState;
+        opening.Step("INTERROGATE:garry");
+        Check(start,Log(opening).First(x=>(string)x["type"]=="INTERROGATE")["message"]);
         foreach(uint seed in new uint[]{0,1,0xfedcba98,0x5eedb112})
         {
             var radio=new ReferenceTurn(seed,120,52);
@@ -357,12 +401,10 @@ class Runner
         }
         for(uint seed=0;seed<128;seed++)
         {
-            var rng=new Stream32(seed);
-            string reply=ReferenceTurn.Question(rng,3,"Garry",5,new[]{
-                (0,"Rec Room",new[]{"MacReady"}),
-                (3,"Lab",new[]{"Blair","Childs"}),
-                (4,(string)null,Array.Empty<string>())});
-            Check(seed,reply,rng.State);
+            // Childs and Blair in the Lab with Garry on turn 3, then Garry alone in a corridor.
+            var ask=Interview(seed,5,false,new[]{(0,new[]{5,9,6,5,0,8,2,2}),
+                (3,new[]{-2,6,6,6,-2,-2,-2,-2}),(4,new[]{-2,-2,-2,-1,-2,-2,-2,-2})});
+            Check(seed,Ask(ask,3).Substring(12),ask.MainState);
         }
         foreach(uint seed in new uint[]{0,1,0xfedcba98,0x5eedb112})
         for(int origin=0;origin<400;origin++)
@@ -377,13 +419,29 @@ class Runner
                 Check(seed,origin,dest,offers,accepted?1:0,vent.Position,vent.InVent?1:0,vent.MainState);
             }
         }
+        var ledger=new[]{(2,new[]{5,6,5,5,6,-1,9,3}),(3,new[]{5,6,6,6,-1,5,5,3}),(4,new[]{1,7,1,1,-1,8,7,3}),
+            (5,new[]{-1,7,-1,-1,-2,8,7,6}),(6,new[]{1,8,9,9,-2,8,3,6}),(7,new[]{5,8,5,0,-2,6,3,6})};
+        var talks=new List<object[]>();
+        for(uint seed=1;seed<=128;seed++) foreach(bool thing in new[]{false,true})
+        {
+            var talk=Interview(seed,8,thing,ledger);
+            foreach(int i in new[]{3,3,2,3,2,2})
+            {
+                string said=Ask(talk,i);
+                var view=Map(Map(Json.DeserializeObject(Json.Serialize(talk.PublicFrame())))["view"]);
+                var totals=new[]{3,2}.Select(j=>Map(((object[])view["crew"])[j])).SelectMany(c=>new[]{
+                    c["evidenceScore"],((object[])c["statements"]).Length,c["contradictionCount"]});
+                talks.Add(new object[]{seed,thing?1:0,Crew[i],said,string.Join("|",totals),view["paranoia"],talk.MainState});
+            }
+        }
         int observations=0;
-        foreach(string row in File.ReadLines(args[0]).Skip(line).ToArray())
+        foreach(string row in File.ReadLines(args[0]).Skip(line).Take(1206).ToArray())
         {
             Observation(row);
             observations++;
         }
         if(observations!=1206) throw new Exception("observation rows "+observations);
+        foreach(var row in talks) Check(row);
         if(expected.ReadLine()!=null) throw new Exception("extra rows");
         Console.WriteLine($"PASS {line} M17 subset rows");
         Sessions();
