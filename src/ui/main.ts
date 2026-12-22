@@ -364,7 +364,7 @@ function render(liveStep = false) {
   byId('condition').classList.toggle('wounded', view.player.hp < view.player.maxHp);
   const weather = view.station.stormActive ? 'Blizzard' : 'Clear';
   const supply = view.powerOn ? 'Power on' : 'Power off';
-  show('field-status', [`T${pad(view.turn)}`, `${view.localTemp}°C`, supply, weather].join('  /  '));
+  show('field-status', [`T${pad(view.turn)}`, `Local ${view.localTemp}°C`, supply, weather].join(' / '));
   show('turn', `Turn ${pad(view.turn)} / ${view.maxTurns}`);
   show('station', `${view.stationTemp}°C`);
   show('local', `${view.localTemp}°C`);
@@ -431,7 +431,7 @@ function guideAction(targetChanged = false) {
   if (commands.has('p')) tasks.push('[P] Repair the radio.');
   if (commands.has('k')) tasks.push('[K] Call McMurdo. No recall. Restrain every Thing before landing.');
   if (view.station.rescueEta !== null) tasks.push(`Rescue T${pad(view.station.rescueEta)}. Restrain every Thing before landing.`);
-  if (!view.powerOn) tasks.push(`${view.stationTemp}°C. ${buttons.get('r')!.disabled ? 'Reach Generator (SE).' : '[R] Attempt restart.'}`);
+  if (!view.powerOn) tasks.push(`Station ${view.stationTemp}°C. ${commands.has('r') ? '[R] Attempt restart.' : 'Reach Generator (SE).'}`);
   if (test.targetId) {
     const sample = `${dossier(test.targetId).name} / ${test.wireTemp}°C`;
     if (commands.has('a')) tasks.unshift(`[A] Apply wire to ${dossier(test.targetId).name}’s sample before it cools.`);
