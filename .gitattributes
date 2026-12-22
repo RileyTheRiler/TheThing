@@ -1,0 +1,4 @@
+# GitHub language statistics should reflect the active Unity project.
+*.py linguist-detectable=false
+Reference/HTML/** linguist-detectable=false
+Unity/Project/Assets/**/*.bytes binary

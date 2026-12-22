@@ -10,42 +10,41 @@ const DOC_LINE_LIMITS = [
   { file: 'AGENTS.md', maxExclusive: 40 },
 ];
 
-const FROZEN_LEGACY_PATTERNS = [
+const INTEGRATION_PATHS = [
+  /^(NOW|AGENTS)\.md$/,
+  /^\.github\/workflows\//,
+  /^scripts\//,
+  /^Unity\/Tools\//,
+  /^Unity\/Project\/(Packages|ProjectSettings)\//,
+  /^Unity\/Project\/Assets\/Rose\/(Editor|EditTests|PlayTests)(\/|\.meta$)/,
+  /^(Reference\/HTML\/)?tests\/e2e\//,
+  /^notes\/integrator\.md$/,
   /\.py$/i,
   /^src\/(systems|core|audio|entities)\//,
   /^web\//,
+];
+
+const SYSTEMS_PATHS = [
+  /^Unity\/Project\/Assets\/Rose\/(Public|Simulation|Persistence)(\/|\.meta$)/,
+  /^Unity\/Reference\//,
+  /^(Reference\/HTML\/)?(src|tests)\/sim\//,
+];
+
+const PRESENTATION_PATHS = [
+  /^Unity\/Project\/Assets\/(Rose\/(Shell|Presentation)|Resources)(\/|\.meta$)/,
+  /^(Reference\/HTML\/)?(src\/ui\/|index\.html$)/,
 ];
 
 const ROLE_RULES = {
   claude: {
     label: 'Claude (Systems & Simulation)',
     branchMatch: (b) => /^(claude|sim)\//i.test(b) || /^feat\/.*-sim$/i.test(b),
-    forbidden: [
-      /^src\/ui\//,
-      /^index\.html$/,
-      /^NOW\.md$/,
-      /^AGENTS\.md$/,
-      /^\.github\/workflows\//,
-      /^tests\/e2e\//,
-      /^scripts\//,
-      /^notes\/(chatgpt|integrator)\.md$/,
-      ...FROZEN_LEGACY_PATTERNS,
-    ],
+    forbidden: [...PRESENTATION_PATHS, ...INTEGRATION_PATHS, /^notes\/chatgpt\.md$/],
   },
   chatgpt: {
-    label: 'ChatGPT (1982 CRT & Overhead UI)',
+    label: 'ChatGPT (Unity presentation and controls)',
     branchMatch: (b) => /^(codex|ui)\//i.test(b) || /^feat\/.*-ui$/i.test(b),
-    forbidden: [
-      /^src\/sim\//,
-      /^tests\/sim\//,
-      /^NOW\.md$/,
-      /^AGENTS\.md$/,
-      /^\.github\/workflows\//,
-      /^tests\/e2e\//,
-      /^scripts\//,
-      /^notes\/(claude|integrator)\.md$/,
-      ...FROZEN_LEGACY_PATTERNS,
-    ],
+    forbidden: [...SYSTEMS_PATHS, ...INTEGRATION_PATHS, /^notes\/claude\.md$/],
   },
 };
 
@@ -99,9 +98,9 @@ export function runGuardrails(rootDir, options = {}) {
   }
 
   // 2. Stray scratch directory check
-  const simTmp = path.join(rootDir, 'tests', 'sim', '_tmp');
+  const simTmp = path.join(rootDir, 'Reference', 'HTML', 'tests', 'sim', '_tmp');
   if (fs.existsSync(simTmp)) {
-    errors.push('Remove stray scratch folder tests/sim/_tmp/ before committing.');
+    errors.push('Remove stray scratch folder Reference/HTML/tests/sim/_tmp/ before committing.');
   }
 
   // 3. Zero-spend audit
@@ -133,10 +132,10 @@ export function runGuardrails(rootDir, options = {}) {
         }
       }
     } else {
-      const touchesSim = changedFiles.some((f) => /^src\/sim\//.test(f));
-      const touchesUi = changedFiles.some((f) => /^src\/ui\/|^index\.html$/.test(f));
+      const touchesSim = changedFiles.some(file => SYSTEMS_PATHS.some(rule => rule.test(file)));
+      const touchesUi = changedFiles.some(file => PRESENTATION_PATHS.some(rule => rule.test(file)));
       if (touchesSim && touchesUi) {
-        warnings.push(`Branch '${branch}' touches both src/sim/ and UI (src/ui/ or index.html); verify intentional integration.`);
+        warnings.push(`Branch '${branch}' touches both simulation and presentation. Verify intentional integration.`);
       }
     }
   }

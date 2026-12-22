@@ -1,0 +1,9 @@
+{
+  "name": "Rose.Shell",
+  "references": [
+    "Rose.Presentation",
+    "Rose.Public", "Rose.Simulation"
+  ],
+  "autoReferenced": false,
+  "noEngineReferences": false
+}
