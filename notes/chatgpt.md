@@ -1,4 +1,25 @@
-# ChatGPT Notes — 1982 CRT & Overhead UI (`index.html`, `src/ui/`)
+# ChatGPT notes · The Sick Rose
+
+## Unity · Field Rec Room
+
+- Keep the room on the existing Field canvases, 900 × 512 and 390 × 844. Read `NOW.md` and `Unity/Architecture.md` first. The terminal notes below describe the archived browser project.
+- The passage is the reverse angle during `SceneBeat.Passage`. Its hatch uses the sole existing return offer. Keep the glove's hit area on its moving sprite and draw approach markers from the current offered targets.
+- The recording is private until a player explicitly sends it. Keep Back first on the confirmation panel, preserve the short input guard, and keep the active keyboard highlight independent of a stationary mouse.
+- Share the wind envelope between audio and the window panes. Keep weather independent of story time. Verify reduced motion, mute, pause, restored bookmarks, the smoke capture's fixed weather and all three Windows layouts.
+
+### Artwork · 22 December 2026
+
+Codex generated the following original PNG sheets with OpenAI image generation for this project's Field rehearsal, using the supplied M16 room and in-project previews for visual continuity. Store each intact PNG as a Unity TextAsset in `Unity/Project/Assets/Resources/` with its paired `.meta`. `FieldArt` selects sprites in top-left pixel coordinates. No external runtime service is needed. Keep this art with the project under the same local use and distribution guidance as the [Field sources](../Unity/Architecture.md#local-art-provenance).
+
+| Sheet | Use |
+| --- | --- |
+| `passage.bytes` | Reverse view of the hatch, steel wall, frosted windows and radiator |
+| `hardware.bytes` | Workbench, recorder, test lamp, hatch and intercom |
+| `keepsakes.bytes` | Tape label from Palmer's daughter, Norris's signed tag, wool glove and handset |
+
+The moving reels, fabric, light, snow, station badge, panel and sound are generated locally in C#. The existing actor, portrait and room sheets remain unchanged.
+
+## HTML reference · 1982 CRT & overhead UI (`index.html`, `src/ui/`)
 
 Durable lessons, visual style lock, and conventions for *The Sick Rose* UI work. Only ChatGPT edits this file.
 

@@ -12,6 +12,7 @@ namespace Rose.Presentation
     public static class RoomFoley
     {
         public const int Rate = 24000;
+        public const int BedSeconds = 12;
         const double Tau = Math.PI * 2;
 
         static double S(double hz, double t) => Math.Sin(Tau * hz * t);
@@ -41,23 +42,30 @@ namespace Rose.Presentation
                 * (.79 + .21 * S(58, t));
         }
 
-        static double Wind(double t, double bass, double mids)
+        // The panes and wind bed share one slow envelope. Whole cycles wrap
+        // cleanly, including when there is no audio device.
+        public static double Gust(double t) =>
+            .5 + .24 * S(1.0 / BedSeconds,t) + .17 * S(3.0 / BedSeconds,t + .5)
+               + .09 * S(7.0 / BedSeconds,t);
+
+        static double Wind(double t, double bass, double mids, double gust)
         {
-            double swell = .7 + .25 * S(.5, t) + .16 * S(.75, t);
-            return swell * (.41 * bass + .037 * mids + .020 * S(218, t + .002 * S(.5, t)));
+            double seal = S(218,t + .003 * S(.5,t) + .009 * S(.25,t));
+            return (.43 + .74 * gust) * (.44 * bass + .037 * mids + .014 * gust * seal);
         }
 
         public static float[] Samples(Noise cue)
         {
-            bool loop = cue == Noise.Room || cue == Noise.Passage || cue == Noise.Reels;
-            double seconds = loop ? 4 : cue == Noise.Echo ? 2.5 : cue == Noise.Call || cue == Noise.Rewind || cue == Noise.Cough ? 1.15 :
+            bool bed = cue == Noise.Room || cue == Noise.Passage;
+            bool loop = bed || cue == Noise.Reels;
+            double seconds = bed ? BedSeconds : loop ? 4 : cue == Noise.Echo ? 2.5 : cue == Noise.Call || cue == Noise.Rewind || cue == Noise.Cough ? 1.15 :
                 cue == Noise.Boots ? .26 : .86;
             int n = (int)(seconds * Rate);
             const int overlap = Rate / 16;
             var samples = new float[n];
             // Isolated texture source, independent of any story or input.
             uint bits = 0x9e3779b9;
-            double bass = 0, mid = 0, high = 0, filtered = 0;
+            double bass = 0, mid = 0, high = 0, filtered = 0, ember = 0;
             for (int i = 0; i < n + (loop ? overlap : 0); i++)
             {
                 double t = i / (double)Rate;
@@ -74,11 +82,17 @@ namespace Rose.Presentation
                 switch (cue)
                 {
                     case Noise.Room:
-                        v = .019 * S(60, t) + .009 * S(120, t) + .004 * S(181, t)
-                            + .23 * Wind(t, filtered, breath);
+                        // Muffled air through the wall, a steady transformer and
+                        // the soft irregular rustle of coals under the grate.
+                        ember = bits < 54000 ? .048 : ember * .995;
+                        v = .015 * S(60, t) + .006 * S(120, t) + .003 * S(181, t)
+                            + .31 * Wind(t, filtered, breath, Gust(t))
+                            + (.006 + ember) * cloth;
                         break;
                     case Noise.Passage:
-                        v = Wind(t, bass, breath) + .008 * S(60, t);
+                        double gust = Gust(t);
+                        v = Wind(t, bass, breath, gust) + .005 * S(60, t)
+                            + .028 * gust * gust * cloth;
                         break;
                     case Noise.Reels:
                         v = .017 * S(94, t + .00045 * S(2, t)) + .009 * S(278, t)
@@ -114,7 +128,7 @@ namespace Rose.Presentation
                         v = .13 * breath * Pulse(t, .21) + .6 * Knock(t - .17, 342, cloth);
                         break;
                     case Noise.HangUp:
-                        v = Knock(t, 147, white) + .8 * Knock(t - .045, 237, white) + .42 * Wind(t, bass, breath) * Pulse(t, .85);
+                        v = Knock(t, 147, white) + .8 * Knock(t - .045, 237, white) + .42 * Wind(t, bass, breath, Gust(t)) * Pulse(t, .85);
                         break;
                     case Noise.Hinge:
                     case Noise.Return:

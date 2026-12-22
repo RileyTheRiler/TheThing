@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using Rose.Presentation;
 using Rose.Simulation;
 using UnityEngine;
 
@@ -72,6 +73,7 @@ namespace Rose.Shell
                 return !Busy && elapsed == 0;
             }
 
+            Rect cueKey = default;
             foreach (int i in new[]{1,0,0,0,0,0,0,1,0,0,0,0,0,0})
             {
                 if (!Check(Act(i),"broadcast path " + room.Beat)) yield break;
@@ -83,16 +85,27 @@ namespace Rose.Shell
                     Capture("recording");
                 }
                 if (room.Beat == SceneBeat.Switch) Capture("switch");
-                if (room.Beat == SceneBeat.Question) Capture("call");
+                if (room.Beat == SceneBeat.Question)
+                {
+                    cueKey = Choice(0,Portrait);
+                    Capture("call");
+                }
                 if (room.Beat == SceneBeat.Cue)
                 {
                     Capture("confirm");
                     if (!Check(ActionAt(0) == 1 && ActionAt(1) == 0, "safe defaults")) yield break;
+                    if (!Check(cueKey.height > 0 && !cueKey.Overlaps(Choice(1,Portrait)),
+                        "repeat click could broadcast")) yield break;
                     elapsed = .1f;
                     SelectAction(0);
                     if (!Check(!Busy && room.Beat == SceneBeat.Cue,"broadcast guard")) yield break;
                 }
-                if (room.Beat == SceneBeat.Return) Capture("palmer");
+                if (room.Outside && !Check(sound.BedPlaying(Noise.Passage), "passage wind")) yield break;
+                if (room.Beat == SceneBeat.Return)
+                {
+                    if (!Check(sound.BedPlaying(Noise.Room), "room tone on return")) yield break;
+                    Capture("palmer");
+                }
             }
             if (!Check(room.TurnAway && !sound.Motor,"playback")) yield break;
             Debug.Log("ROSE_PLAYBACK_OK");

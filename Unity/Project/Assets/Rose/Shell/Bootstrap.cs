@@ -17,11 +17,12 @@ namespace Rose.Shell
         bool smoke, trial, protectedSave, muted, soft, reduced, large, confirm;
         const string Save = "field-take";
         readonly WalkClock clock = new WalkClock();
-        float elapsed, distance;
+        float elapsed, distance, atmosphere;
         Spot last;
         Vector2Int tap, direction, steering;
         bool portrait, dragging, stepped;
         int focus = -1;
+        Vector2 pointer, focusOrigin;
         string notice;
         float noticeTime;
 
@@ -65,7 +66,7 @@ namespace Rose.Shell
             direction = Vector2Int.down;
             stepped = false;
             clock.Reset();
-            distance = noticeTime = 0;
+            distance = noticeTime = atmosphere = 0;
             elapsed = 60; // Restored observations have already happened.
             focus = -1;
             confirm = false;
@@ -81,7 +82,7 @@ namespace Rose.Shell
             walk.Cancel();
         }
 
-        void RefreshAudio() => sound.Set(room, Controls.Paused, muted, soft);
+        void RefreshAudio() => sound.Set(room, Controls.Paused, muted, soft, atmosphere);
 
         void Persist()
         {
@@ -108,6 +109,7 @@ namespace Rose.Shell
         void Pause()
         {
             StopInput();
+            focus = -1;
             Controls.Suspend();
             confirm = false;
             RefreshAudio();
@@ -191,8 +193,13 @@ namespace Rose.Shell
         void ChooseKeys()
         {
             int count = room.Offers.Length;
-            if (Input.GetKeyDown(KeyCode.Tab) && count > 0)
-                focus = (focus + 1) % count;
+            if (Input.GetKeyDown(KeyCode.Tab) && count > 0 && !Locked)
+            {
+                bool reverse = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+                focus = reverse ? (Math.Max(0,focus) + count - 1) % count : (focus + 1) % count;
+                focusOrigin = pointer;
+                noticeTime = 0;
+            }
             if (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Return))
             {
                 if (focus >= 0 || count == 1 || room.Beat == SceneBeat.Favor)
@@ -231,6 +238,7 @@ namespace Rose.Shell
                 if (edge != Vector2Int.zero && !room.Outside)
                 {
                     StopInput();
+                    focus = -1;
                     tap = edge;
                     noticeTime = 0;
                 }
@@ -245,6 +253,7 @@ namespace Rose.Shell
         {
             noticeTime -= dt;
             elapsed += dt;
+            atmosphere = Mathf.Repeat(atmosphere + dt, RoomFoley.BedSeconds);
             int ticks = clock.Add(dt);
             for (int i=0; i<ticks; i++)
             {

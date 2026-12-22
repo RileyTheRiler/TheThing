@@ -7,16 +7,19 @@ namespace Rose.Shell
     public sealed partial class Bootstrap
     {
         static readonly Color Ink = new Color32(4, 14, 21, 255);
-        static readonly Color Panel = new Color32(9, 24, 33, 255);
-        static readonly Color Slate = new Color32(19, 47, 57, 255);
-        static readonly Color Edge = new Color32(41, 79, 87, 255);
+        static readonly Color Slate = new Color32(24, 52, 64, 255);
+        static readonly Color Edge = new Color32(63, 90, 104, 255);
         static readonly Color Mint = new Color32(123, 241, 199, 255);
         static readonly Color Gold = new Color32(255, 197, 118, 255);
+        static readonly Color Red = new Color32(255, 122, 91, 255);
         static readonly Color Copy = new Color32(239, 248, 249, 255);
         static readonly Color Muted = new Color32(169, 197, 204, 255);
         readonly Dictionary<int, GUIStyle> labels = new Dictionary<int, GUIStyle>();
         readonly GUIContent line = new GUIContent();
+        static readonly string[] Numerals = { "1", "2", "3" };
         string pointHint;
+        int pointAction;
+        bool Hovering => focus < 0 && !smoke && !dragging;
         bool measured;
         int smallest = 100;
 
@@ -30,13 +33,14 @@ namespace Rose.Shell
         static void Box(float x, float y, float w, float h, Color color) =>
             Paint(new Rect(x, y, w, h), Texture2D.whiteTexture, color);
 
-        GUIStyle Style(int size, bool center)
+        GUIStyle Style(int size, bool center, bool bold = false)
         {
-            int k = center ? -size : size;
+            int k = (center ? -size : size) * (bold ? 100 : 1);
             if (labels.TryGetValue(k, out GUIStyle style)) return style;
             style = new GUIStyle
             {
                 font = terminal,
+                fontStyle = bold ? FontStyle.Bold : FontStyle.Normal,
                 fontSize = size,
                 wordWrap = true,
                 alignment = center ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft
@@ -45,10 +49,10 @@ namespace Rose.Shell
             return style;
         }
 
-        void Label(Rect rect, string text, int size, Color tint, bool center = false)
+        void Label(Rect rect, string text, int size, Color tint, bool center = false, bool bold = false)
         {
             if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(text)) return;
-            var style = Style(size, center);
+            var style = Style(size, center, bold);
             style.normal.textColor = tint;
             GUI.Label(rect, text, style);
         }
@@ -56,7 +60,7 @@ namespace Rose.Shell
         void Caption(Rect bounds, string value)
         {
             if (Event.current.type != EventType.Repaint) return;
-            int size = large ? 22 : 18;
+            int size = large ? 23 : 19;
             line.text = value;
             while (size > 14 && Style(size, false).CalcHeight(line, bounds.width) > bounds.height) size--;
             if (smoke)
@@ -69,26 +73,66 @@ namespace Rose.Shell
             Label(bounds, value, size, Copy);
         }
 
-        bool Key(Rect r, string text, string badge = "", bool selected = false, bool warning = false, bool disabled = false)
+        bool Key(Rect r, string text, string badge = "", bool selected = false, bool warning = false,
+            bool disabled = false, bool transport = false)
         {
-            bool hot = !smoke && !disabled && r.Contains(Event.current.mousePosition);
-            Color accent = warning || selected ? Gold : Mint;
-            Box(r.x, r.y, r.width, r.height, hot || selected ? accent : Edge);
-            Box(r.x+1.5f, r.y+1.5f, r.width-3, r.height-3, hot || selected ? Slate : Panel);
-            Color paper = disabled ? Muted : hot || selected || warning ? accent : Copy;
+            bool hot = Hovering && r.Contains(Event.current.mousePosition);
+            bool lit = (hot || selected) && !disabled;
+            Color accent = warning ? Red : lit ? Gold : Mint;
+            Color paper = disabled ? Muted : lit || warning ? accent : Copy;
+            GUI.DrawTexture(r,art.KeyFace);
+            if (lit)
+            {
+                Box(r.x+2,r.y+2,r.width-4,r.height-5,accent);
+                Box(r.x+4,r.y+4,r.width-8,r.height-9,Slate);
+            }
             if (badge.Length > 0)
             {
-                Box(r.x+11, r.center.y-13, 26, 26, selected ? Gold : Slate);
-                Label(new Rect(r.x+11,r.center.y-13,26,26), badge, 16, selected ? Ink : accent, true);
-                Label(new Rect(r.x+49,r.y,r.width-53,r.height), text, large ? 18 : 16, paper);
+                Box(r.x+10,r.y+9,28,28,Edge);
+                Box(r.x+10,r.y+8,28,27,lit ? accent : Ink);
+                Label(new Rect(r.x+10,r.y+8,28,27),badge,17,lit ? Ink : disabled ? Muted : accent,true,true);
+                Label(new Rect(r.x+49,r.y,r.width-56,r.height-2), text,large ? 19 : 17,paper);
             }
-            else Label(r, text, 16, paper, true);
-            return GUI.Button(r, GUIContent.none, GUIStyle.none) && !disabled && !smoke;
+            else
+            {
+                float inset = transport ? 22 : 0;
+                Label(new Rect(r.x+inset,r.y,r.width-inset,r.height-2),text,large ? 17 : 16,paper,true);
+            }
+            bool enabled = GUI.enabled;
+            GUI.enabled = enabled && !disabled && !smoke;
+            bool pressed = GUI.Button(r, GUIContent.none, GUIStyle.none);
+            GUI.enabled = enabled;
+            return pressed && !disabled && !smoke;
+        }
+
+        // The same rectangles drive focus previews and actual button input.
+        Rect Choice(int row, bool tall)
+        {
+            int spare = Mathf.Max(0,3-Mathf.Max(room.Offers.Length,1));
+            float first = (tall ? 210 : 252) + spare*(tall ? 29 : 32);
+            return new Rect(18,first+row*(tall ? 49 : 53),tall ? 354 : 352,45);
+        }
+
+        int PreviewAction(bool tall)
+        {
+            if (Controls.Paused || smoke || Locked || dragging) return -1;
+            if (focus >= 0) return ActionAt(focus);
+            for (int i=0; i<room.Offers.Length; i++)
+                if (Choice(i,tall).Contains(Event.current.mousePosition)) return ActionAt(i);
+            return -1;
         }
 
         void OnGUI()
         {
             if (art == null || walk == null) return;
+            // Tab owns the highlight until the pointer actually moves. Compare
+            // screen positions before applying either canvas transform.
+            if (Event.current.type == EventType.Repaint || Event.current.type == EventType.MouseDown)
+            {
+                pointer = Event.current.mousePosition;
+                if (focus >= 0 && (Event.current.type == EventType.MouseDown || Vector2.Distance(pointer,focusOrigin) > 3))
+                    focus = -1;
+            }
             if (!dragging && heldPointer != 0)
             {
                 if (GUIUtility.hotControl == heldPointer) GUIUtility.hotControl = 0;
@@ -101,12 +145,16 @@ namespace Rose.Shell
             float zoom = Mathf.Min(Screen.width / w, Screen.height / h);
             var origin = new Vector3((Screen.width - w * zoom) / 2, (Screen.height - h * zoom) / 2, 0);
             float roomZoom = zoom * (tall ? 390f / 512 : 1);
+            var board = Matrix4x4.TRS(origin + (tall ? new Vector3(0,390) : new Vector3(512,0)) * zoom,
+                Quaternion.identity, Vector3.one * zoom);
+            GUI.matrix = board;
+            int preview = PreviewAction(tall);
             GUI.matrix = Matrix4x4.TRS(origin, Quaternion.identity, Vector3.one * roomZoom);
             pointHint = null;
-            RoomView();
-            GUI.matrix = Matrix4x4.TRS(origin + (tall ? new Vector3(0,390) : new Vector3(512,0)) * zoom,
-                Quaternion.identity, Vector3.one * zoom);
-            Board(tall ? 390 : 388, tall ? 454 : 512, tall);
+            pointAction = -1;
+            RoomView(preview);
+            GUI.matrix = board;
+            Board(tall ? 390 : 388, tall ? 454 : 512, tall, preview);
             GUI.matrix = saved;
         }
 
@@ -135,14 +183,15 @@ namespace Rose.Shell
                 case Source.Garry: return "Over the intercom";
                 case Source.Door: return room.Outside ? "Outside the Rec Room" : "West wall";
                 case Source.Glove: return room.Glove ? "In your hand" : "Norris";
-                case Source.Tag: return "In Norris’s hand";
+                case Source.Tag: return "Signed by Norris";
                 default: return room.TurnAway ? "Rewinding" : room.Beat == SceneBeat.Cue ? "Ready to play" : "One minute of Antarctica";
             }
         }
 
         void PortraitTile(Rect r)
         {
-            Box(r.x-1,r.y-1,r.width+2,r.height+2,Edge);
+            Box(r.x-3,r.y-3,r.width+6,r.height+6,Edge);
+            Box(r.x-2,r.y-2,r.width+4,r.height+4,Ink);
             Box(r.x,r.y,r.width,r.height,Ink);
             int i = room.Speaker == Source.Mac ? 0 : room.Speaker == Source.Palmer ? 4 :
                 room.Speaker == Source.Norris ? 7 : room.Speaker == Source.Garry ? 6 : -1;
@@ -151,9 +200,16 @@ namespace Rose.Shell
                 GUI.DrawTextureWithTexCoords(r, art.Faces, new Rect(i % 4 * .25f, i < 4 ? .5f : 0, .25f, .5f));
                 return;
             }
-            var tex = room.Speaker == Source.Door ? art.Door : room.Speaker == Source.Tag ? art.Note :
-                room.Speaker == Source.Glove ? art.Mitt : art.Recorder;
-            GUI.DrawTexture(new Rect(r.x+6,r.y+6,r.width-12,r.height-12),tex,ScaleMode.ScaleToFit);
+            float span = r.width-8;
+            if (room.Speaker == Source.Door)
+                art.Door.Draw(new Rect(r.center.x-span*.33f,r.y+4,span*.66f,span));
+            else if (room.Speaker == Source.Recorder && room.Beat == SceneBeat.Cover)
+                art.Inscription.Draw(new Rect(r.x,r.center.y-r.width*.28f,r.width,r.width*.56f));
+            else if (room.Speaker == Source.Recorder)
+                Deck(new Rect(r.x+4,r.center.y-span*.37f,span,span*.74f),reduced ? 60 : elapsed);
+            else if (room.Speaker == Source.Tag)
+                art.Note.Draw(new Rect(r.x,r.center.y-r.width*.34f,r.width,r.width*.68f));
+            else art.Mitt.Draw(new Rect(r.center.x-span*.35f,r.y+4,span*.7f,span));
         }
 
         string Status()
@@ -162,82 +218,124 @@ namespace Rose.Shell
             if (Controls.Paused) return "PAUSED";
             if (room.Recording) return "REC";
             if (room.Ring) return "CALL";
-            if (room.OnLine) return "ON AIR";
+            if (room.Playback && elapsed < 1.6f) return "PLAY";
+            if (room.OnLine) return "LINE";
             if (room.Offers.Length == 0) return "END";
             return "";
         }
 
-        string Guidance()
+        string Guidance(int preview)
         {
-            if (noticeTime > 0) return notice;
             if (dragging) return "Drag to steer   /   Release to stop";
             if (walk.Pending >= 0) return "Approaching   /   Esc to stop";
             if (walk.Moving) return "Walking   /   Esc to stop";
-            if (room.Beat == SceneBeat.Cue) return "Garry can hear this   /   Esc goes back";
+            if (room.Beat == SceneBeat.Cue) return "Play sends the tape   /   Esc goes back";
+            if (noticeTime > 0) return notice;
             if (room.Offers.Length == 0) return "End of take";
-            if (room.Outside) return "Press E or choose Return";
+            if (room.Outside) return "Click the hatch or press E to return";
+            if (pointHint != null) return pointHint;
+            if (room.Beat == SceneBeat.Favor && preview == 1) return "This skips Palmer’s recording";
+            if (focus >= 0) return "Tab to change   /   Enter to choose";
             if (room.Beat == SceneBeat.Question) return "Choose what Garry hears";
             if (room.Ring) return "Click CALL or press E to answer";
             if (room.Beat == SceneBeat.Door) return "Click EXIT or press E to leave";
             if (room.Beat == SceneBeat.Return) return "Click " + Name(room.Speaker) + " or press E";
             if (room.Beat == SceneBeat.Offering) return "Click the glove or choose a line";
-            if (room.Beat == SceneBeat.Confidence || focus >= 0) return "Choose a line or press its number";
+            if (room.Beat == SceneBeat.Confidence) return "Choose a line or press its number";
             if (room.Offers.Length == 1) return "Press E or choose the action";
-            if (pointHint != null) return pointHint;
-            return "Pick a line   /   Click floor to walk";
+            return "Tab for replies   /   Click to walk";
         }
 
-        void Board(float w, float h, bool tall)
+        void Header(float w,float h)
         {
-            float m = 18, span = w - m * 2;
-            Box(0,0,w,h,Panel);
-            float top = tall ? 41 : 53;
-            Label(new Rect(m,0,span-78,top),room.Outside ? "31   /   PASSAGE" : "31   /   REC ROOM",19,Mint);
+            float mid = h/2+1;
+            GUI.DrawTexture(new Rect(20,mid-13,42,26),art.Stamp);
+            Label(new Rect(73,1,32,h),"31",21,Gold,false,true);
+            Box(110,mid-9,1,18,Edge);
+            Label(new Rect(124,1,133,h),room.Outside ? "PASSAGE" : "REC ROOM",20,Copy,false,true);
             string state = Status();
             if (state.Length > 0)
             {
-                Box(w-m-78,top/2-13,78,26,Slate);
-                Label(new Rect(w-m-78,top/2-13,78,26),state,15,Gold,true);
+                Color lamp = state == "REC" ? Red : room.OnLine || room.Ring ? Gold : Mint;
+                Box(w-106,mid-13,86,26,Ink);
+                Glow(new Vector2(w-92,mid),30,30,new Color(lamp.r,lamp.g,lamp.b,.32f));
+                Box(w-96,mid-4,8,8,lamp);
+                Label(new Rect(w-85,mid-13,62,26),state,16,lamp,true,true);
             }
-            Box(m,top,span,1,Edge);
+            else
+            {
+                for (int i=0; i<10; i++)
+                {
+                    Box(w-96+8*i,mid-8,4,19,Edge);
+                    Box(w-96+8*i,mid-9,4,19,Ink);
+                }
+            }
+            Box(16,h,w-32,2,Ink);
+            Box(16,h+2,w-32,1,Edge);
+        }
+
+        void Board(float w, float h, bool tall, int preview)
+        {
+            float m = 18, span = w - m * 2;
+            GUI.DrawTexture(new Rect(0,0,w,h),art.Console);
+            float top = tall ? 41 : 52;
+            Header(w,top);
             if (Controls.Paused)
             {
-                PauseBoard(w,h,top,m,span);
+                PauseBoard(h,top,m,span);
                 return;
             }
 
-            float portraitSize = tall ? 54 : 67, y = top + (tall ? 10 : 16);
-            PortraitTile(new Rect(m,y,portraitSize,portraitSize));
-            float start = m + portraitSize + 14;
-            Label(new Rect(start,y,span-portraitSize-14,portraitSize*.55f),Name(room.Speaker),21,Copy);
-            Label(new Rect(start,y+portraitSize*.49f,span-portraitSize-14,portraitSize*.46f),Detail(),15,Muted);
-
-            float gap = tall ? 49 : 53;
-            float choices = h - (tall ? 244 : 260);
-            float captionTop = y+portraitSize+4;
             int n = room.Offers.Length;
-            if (n < 3) choices += (3 - Mathf.Max(n,1)) * (large ? 22 : 9);
-            Caption(new Rect(m,captionTop,span,choices-captionTop-5),room.Caption);
+            float portraitSize = (tall ? 55 : 75) + (3-Mathf.Max(n,1))*8;
+            float y = top + (tall ? 12 : 17);
+            PortraitTile(new Rect(m+3,y,portraitSize,portraitSize));
+            float start = m + portraitSize + 19, middle = y+portraitSize/2;
+            Label(new Rect(start,middle-26,w-m-start,29),Name(room.Speaker),23,Mint,false,true);
+            Label(new Rect(start,middle+3,w-m-start,24),Detail(),16,Muted);
+
+            float captionTop = y+portraitSize+5;
+            Caption(new Rect(m+2,captionTop,span-4,Choice(0,tall).y-captionTop-5),room.Caption);
             if (n == 0)
             {
-                if (Key(new Rect(m,choices,span,46),"New take","R")) Restart();
+                if (Key(Choice(0,tall),"New take","R")) Restart();
             }
             else for (int row = 0; row < n; row++)
             {
                 // Keep the irreversible button clear of the previous cue button.
-                bool live = room.Beat == SceneBeat.Cue;
                 int i = ActionAt(row);
-                var r = new Rect(m, choices + row*gap, span, 45);
-                if (Key(r, room.Offers[i], (row+1).ToString(), focus == row || walk.Pending == i, live && i == 0, Locked))
+                bool selected = pointAction == i || preview == i ||
+                    (pointAction < 0 && preview < 0 && walk.Pending == i);
+                if (Key(Choice(row,tall),room.Offers[i],Numerals[row],selected,room.Beat == SceneBeat.Cue && i == 0,Locked))
                     SelectAction(i);
             }
-            Label(new Rect(m,h-96,span,32),Guidance(),14,Busy ? Gold : Muted,true);
-            float width = (span-10)/2;
-            if (Key(new Rect(m,h-58,width,45), muted ? "Muted  [M]" : "Sound  [M]")) Mute();
-            if (Key(new Rect(m+width+10,h-58,width,45),"Pause  [Space]")) Toggle();
+            Label(new Rect(m,h-96,span,32),Guidance(preview),large ? 15 : 14,
+                Busy || pointAction >= 0 || preview >= 0 || room.Beat == SceneBeat.Cue ? Gold : Muted,true);
+            Transport(h,m,span);
         }
 
-        void PauseBoard(float w,float h,float top,float m,float span)
+        void Transport(float h, float m, float span)
+        {
+            float width = (span-10)/2;
+            float right = m+width+10;
+            if (Key(new Rect(m,h-58,width,45),muted ? "Muted [M]" : "Sound [M]",transport:true)) Mute();
+            if (Key(new Rect(right,h-58,width,45),Controls.Paused ? "Resume [Space]" : "Pause [Space]",transport:true)) Toggle();
+            if (Event.current.type != EventType.Repaint) return;
+            float y = h-36;
+            Box(m+17,y-5,10,10,Ink);
+            Box(m+18,y-4,8,8,muted ? Red : Mint);
+            if (Controls.Paused)
+            {
+                for (int i=0; i<6; i++) Box(right+12+i*2,y-6+i,2,12-i*2,Mint);
+            }
+            else
+            {
+                Box(right+13,y-6,4,12,Muted);
+                Box(right+20,y-6,4,12,Muted);
+            }
+        }
+
+        void PauseBoard(float h,float top,float m,float span)
         {
             string body = protectedSave
                 ? "This save is incompatible. You’re playing as a guest. Replacing the take will overwrite the old save."
@@ -258,9 +356,7 @@ namespace Rose.Shell
             if (Key(new Rect(m,y+104,span,46),soft ? "Volume     Low" : "Volume     Normal","B"))
             { soft = !soft; RefreshAudio(); Persist(); }
             if (Key(new Rect(m,y+156,span,46),"New take","R")) Restart();
-            float width = (span-10)/2;
-            if (Key(new Rect(m,h-58,width,45),muted ? "Muted  [M]" : "Sound  [M]")) Mute();
-            if (Key(new Rect(m+width+10,h-58,width,45),"Resume [Space]")) Toggle();
+            Transport(h,m,span);
         }
     }
 }
