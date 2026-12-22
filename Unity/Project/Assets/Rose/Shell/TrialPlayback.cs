@@ -1,6 +1,8 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
+using Rose.Presentation;
 using Rose.Simulation;
 using UnityEngine;
 
@@ -11,11 +13,20 @@ namespace Rose.Shell
         bool drivingTest;
 
         // Only the explicit offline verification launch takes screenshots.
-        static void Capture(string name)
+        static void Capture(string name, bool besideLog = false)
         {
+            string folder = Path.Combine(Application.dataPath, "..");
+            // Verify and CheckLayout move a fixed set of shots out of the player.
+            if (besideLog)
+            {
+                var args = Environment.GetCommandLineArgs();
+                int i = Array.IndexOf(args, "-logFile");
+                if (i >= 0 && i+1 < args.Length && Path.IsPathRooted(args[i+1]))
+                    folder = Path.GetDirectoryName(args[i+1]);
+            }
             var shot = ScreenCapture.CaptureScreenshotAsTexture();
-            File.WriteAllBytes(Path.Combine(Application.dataPath, "..", name + ".png"), shot.EncodeToPNG());
-            Destroy(shot);
+            try { File.WriteAllBytes(Path.Combine(folder, name + ".png"), shot.EncodeToPNG()); }
+            finally { Destroy(shot); }
         }
 
         static bool Check(bool ok, string step)
@@ -30,6 +41,23 @@ namespace Rose.Shell
         {
             var empty = Array.Empty<string>();
             return new Rose.Public.Frame(empty, empty, empty, history);
+        }
+
+        bool SmokeAction(string action) => ChooseWatchAction(watch.Frame.Actions.ToList().IndexOf(action));
+
+        bool SameJournal(ObservationLog previous)
+        {
+            if (!journal.IsEvidence || journal.Count != previous.Count || journal.Index != journal.Count-1)
+                return false;
+            previous.Latest();
+            for (int i=0; i<journal.Count; i++)
+            {
+                if (!journal.Current.Equals(previous.Current)) return false;
+                previous.Older();
+                journal.Older();
+            }
+            journal.Latest();
+            return true;
         }
 
         IEnumerator Start()
@@ -146,14 +174,80 @@ namespace Rose.Shell
             OpenJournal();
             yield return frame;
             if (!Check(journal.Count > 1 && journal.Current.Caption == room.Caption, "journal latest")) yield break;
-            Capture("journal-" + Screen.width + "x" + Screen.height);
+            string size = "-" + Screen.width + "x" + Screen.height;
+            Capture("journal" + size, true);
             journal.Older();
             yield return frame;
             journal.Newer();
             if (!Check(journal.Index == journal.Count-1 && Controls.Paused && walk.Bookmark == bookmark &&
                 !sound.Playing, "silent review")) yield break;
 
-            // Exercise the public evidence layout only in the isolated smoke player.
+            int captionCount = captions.Count;
+            string slot = key + "-watch";
+            try
+            {
+                watch = LiveWatch.Open(slot, 1);
+                Toggle();
+                if (!Check(journal.IsEvidence && journal.Count == 0 && watch.Turn == 0, "fresh watch")) yield break;
+                yield return frame;
+                Capture("watch" + size, true);
+                if (!Check(SmokeAction("OBSERVE:garry") && watch.Turn == 1 && journal.Count == 1 &&
+                    watch.Frame.Events[0].Participants.Contains("garry") && watch.Feedback != "Nothing stands out." &&
+                    journal.Current.Caption == watch.Frame.Events[0].Caption &&
+                    journal.Current.Stamp == "T01   Noted T01", "observed crew")) yield break;
+                OpenJournal();
+                yield return frame;
+                Capture("receipt" + size, true);
+                if (!Check(!SmokeAction("WAIT") && watch.Turn == 1 && Controls.Paused, "paused watch")) yield break;
+                Toggle();
+                if (!Check(SmokeAction("MOVE:N") && journal.Count > 1, "watch history")) yield break;
+                var prior = watch;
+                watch = LiveWatch.Open(slot, 2);
+                if (!Check(!watch.Guest && watch.Turn == prior.Turn && SameJournal(prior.Journal) &&
+                    watch.Frame.Actions.SequenceEqual(prior.Frame.Actions), "resumed evidence")) yield break;
+                OpenJournal();
+                journal.Older();
+                var reading = journal.Current;
+                Toggle();
+                if (!Check(SmokeAction("WAIT") && watch.Turn == 3 && journal.Current.Equals(reading) &&
+                    journal.Count == watch.Frame.Events.Count, "retain resumed selection")) yield break;
+
+                watch = watch.Restart(2);
+                if (!Check(journal.Count == 0 && SmokeAction("OBSERVE:garry") && watch.Turn == 1 &&
+                    watch.QuietTarget == "garry" && watch.Feedback == "Nothing stands out." && journal.Count == 1 &&
+                    journal.Current.Source == "Station" && journal.Current.Caption == watch.Frame.Events[0].Caption &&
+                    !watch.Frame.Events[0].Participants.Contains("garry"), "quiet look with station report")) yield break;
+                yield return frame;
+                Capture("quiet-look" + size, true);
+
+                PlayerPrefs.SetString(slot, "invalid-watch");
+                watch = LiveWatch.Open(slot, 1);
+                if (!Check(watch.Guest && journal.Count == 0 && SmokeAction("OBSERVE:garry") &&
+                    PlayerPrefs.GetString(slot) == "invalid-watch", "guest watch protection")) yield break;
+                watch = watch.Restart(2);
+                if (!Check(watch.Guest && PlayerPrefs.GetString(slot) == "invalid-watch", "guest restart")) yield break;
+                OpenJournal();
+            }
+            finally
+            {
+                watch = null;
+                PlayerPrefs.DeleteKey(slot);
+                PlayerPrefs.Save();
+            }
+            yield return frame;
+            if (!Check(Controls.Paused && !sound.Playing && walk.Bookmark == bookmark && !journal.IsEvidence &&
+                journal.Count == captionCount && journal.Current.Caption == room.Caption, "isolated rehearsal")) yield break;
+            if (!Check(ReceiptChecks(), "receipt navigation")) yield break;
+            Debug.Log("ROSE_JOURNAL_OK");
+            Debug.Log("ROSE_FIELD_OK " + Screen.width + "x" + Screen.height + " smallest caption " + smallest);
+            Debug.Log("ROSE_ROOM_FRAME_OK " + Application.unityVersion + " muted resume glove");
+            Application.Quit(0);
+        }
+
+        // Cover delayed and missing receipts without injecting fixtures into either player's journal.
+        static bool ReceiptChecks()
+        {
+            var journal = new ObservationLog();
             var empty = Array.Empty<string>();
             var first = new Rose.Public.Perception(1, 3, 3, "PANEL", "The lamp went out.", "", "", empty, empty);
             var radio = new Rose.Public.Perception(2, 2, 5, "RADIO", "A relay clicked twice.", "", "", empty, empty);
@@ -161,24 +255,17 @@ namespace Rose.Shell
             var fourth = new Rose.Public.Perception(4, 6, 7, "RADIO", "The line went quiet.", "", "", empty, empty);
             journal.ReplaceFrom(EvidenceFrame(first, radio));
             journal.ReplaceFrom(EvidenceFrame(first, radio, third));
-            if (!Check(journal.Count == 3 && journal.Current.Caption == third.Caption, "follow latest receipt")) yield break;
+            if (journal.Count != 3 || journal.Current.Caption != third.Caption) return false;
 
             journal.Older();
             journal.ReplaceFrom(EvidenceFrame(first, radio, third, fourth));
-            yield return frame;
-            if (!Check(journal.Count == 4 && journal.Index == 1 && journal.Current.Caption == radio.Caption &&
-                journal.Current.Stamp == "T02   Noted T05", "retain older receipt without event ID")) yield break;
-            Capture("receipt-" + Screen.width + "x" + Screen.height);
+            if (journal.Count != 4 || journal.Index != 1 || journal.Current.Caption != radio.Caption ||
+                journal.Current.Stamp != "T02   Noted T05") return false;
 
             journal.ReplaceFrom(EvidenceFrame(first));
-            if (!Check(journal.Count == 1 && journal.Current.Caption == first.Caption, "missing receipt fallback")) yield break;
+            if (journal.Count != 1 || journal.Current.Caption != first.Caption) return false;
             journal.ReplaceFrom(EvidenceFrame());
-            yield return frame;
-            if (!Check(journal.Count == 0, "clear stale receipts")) yield break;
-            Debug.Log("ROSE_JOURNAL_OK");
-            Debug.Log("ROSE_FIELD_OK " + Screen.width + "x" + Screen.height + " smallest caption " + smallest);
-            Debug.Log("ROSE_ROOM_FRAME_OK " + Application.unityVersion + " muted resume glove");
-            Application.Quit(0);
+            return journal.Count == 0;
         }
     }
 }
