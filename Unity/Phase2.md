@@ -8,7 +8,7 @@ The main branch includes the M20 C# checkpoint from b123fe1. Phase 2 is independ
 
 ## Local reproduction
 
-From the repository root run `./Unity/Reference/Run.ps1 -Capture` using PowerShell 7, Node 26 and Unity 6000.7.0f1. Omit -Capture to replay the frozen local trace. No checkout, browser runtime, package restore or network access is required. The loader reads TypeScript directly from local Git object c82f6cf1c7b0013d400a42362a61362108bc55d3. It rejects a changed digest before replacing the v4 fixture. Pass `-Mono <MonoBleedingEdge folder>` when the Editor is installed elsewhere. The folder needs `bin/mono.exe` and `lib/mono/4.5/csc.exe`.
+From the repository root run `./Unity/Reference/Run.ps1 -Capture` using PowerShell 7, Node 26 and Unity 6000.7.0f1. Omit -Capture to replay the frozen local trace. No checkout, browser runtime, package restore or network access is required. The loader reads TypeScript directly from local Git object c82f6cf1c7b0013d400a42362a61362108bc55d3. It rejects a changed digest before replacing the v5 fixture. Pass `-Mono <MonoBleedingEdge folder>` when the Editor is installed elsewhere. The folder needs `bin/mono.exe` and `lib/mono/4.5/csc.exe`.
 
 Keep Artifacts/Reference private. It contains M17 v10 setup saves, random states, observations and development journals. Only static geometry and headless simulation code live in Assets. The Mono runner builds the same Rose.Simulation sources as Unity. Field still uses its existing rehearsal. The reference rules have no clock, device, file or Unity dependencies.
 
@@ -31,12 +31,16 @@ The driver receives the seed, setup, turn limit and ordered commands. The first 
 | Accounts | 1444 | 45 | Starts in the corridor by the Hangar. Changed stories, two people who disagree, snowy tracks |
 | Traces | 197 | 7 | Starts by the Generator. Someone alone over fresh sabotage who later claims to have been elsewhere |
 | Grate | 1060 | 6 | Starts in the corridor by the Hangar. A vent exit that contradicts an account |
+| Taken | 178 | 19 | Questions two people until one takes MacReady over, then a post-end input |
+| Frozen | 1097 | 19 | The station reaches -45°C and the watch ends, then a post-end input |
+| Killed | 16 | 13 | A vent crawl, then Norris kills MacReady partway through the crew's turn, then a post-end input |
+| Landing | 17 | 23 | Starts at the radio. The helicopter lands with a Thing still loose, then a post-end input |
 
 M17 reloads a v10 save at each boundary. C# compares uninterrupted play with an in-memory copy and a versioned disk command journal reconstructed after every step. Invalid journal versions are rejected and earlier checkpoints retained. Isolated C# tests vary unexposed infection flags, stream states and unseen living crew health separately. M17 also checks hidden-state twins. These checks cover the sampled states.
 
-Fixture v4 adds the last four scenarios and 1,536 questioning rows. The first nine scenarios are identical to v3. In 32 of the older testimony rows, companions are now named in crew order, as they are in play.
+Fixture v5 adds the last four scenarios and leaves the rest identical to v4. Fixture v4 added the four before them and 1,536 questioning rows. The first nine scenarios are identical to v3. In 32 of the older testimony rows, companions are now named in crew order, as they are in play.
 
-The 4,637 comparison rows include 1,536 questions (128 streams, human or Thing, six questions each to Garry and Blair about the same few turns), 1,206 isolated observations (128 streams with either infection state at four temperatures, then reach, walls, exposed and dead targets), 492 random and weather probes, 400 grid origins with reach and sight masks, 10 grid steps, 160 door operations, 4 sightings, 129 testimony cases, 124 radio and landing probes, and 576 vent pairs across four seeds. Landing probes supply the loose-infection predicate. The 229 strict frames overlap these component checks.
+The 4,637 comparison rows include 1,536 questions (128 streams, human or Thing, six questions each to Garry and Blair about the same few turns), 1,206 isolated observations (128 streams with either infection state at four temperatures, then reach, walls, exposed and dead targets), 492 random and weather probes, 400 grid origins with reach and sight masks, 10 grid steps, 160 door operations, 4 sightings, 129 testimony cases, 124 radio and landing probes, and 576 vent pairs across four seeds. Landing probes supply the loose-infection predicate. The 303 strict frames overlap these component checks.
 
 ## Live session
 
@@ -54,17 +58,18 @@ session = ClassicSession.Resume(saved);
 - An accepted command spends one turn. A refused one changes nothing, unlike M17, where an unavailable command costs the turn. Every unavailable command gets the same reason, so a refusal gives nothing away.
 - `Frame.Events` is MacReady's whole history on every read. It only grows and is numbered from 1 in discovery order. Times are turns. Physical evidence appears when he first sees it, so `Occurred` can be earlier than `Observed`. Evidence renewed out of his sight is not reported until he sees it again.
 - `INTERROGATE` is offered every turn for anyone in reach, exposed or not. One question can add several events: the answer, then any contradictions and slip. A refusal is an event too.
+- A watch ends when MacReady dies or is taken over, no living Thing remains, the helicopter lands, the station reaches -45°C or the turn limit passes. The last event is `Simulation ended on turn N: REASON.` with `MACREADY_DEAD`, `MACREADY_ASSIMILATED`, `HUMANS_WIN`, `THINGS_WIN`, `FROZEN_OUTPOST` or `TURN_LIMIT`, and `Actions` is empty.
 - `Source` is MacReady, the crew member speaking or reporting, or Station. `Participants` holds crew IDs he can name. There are two when two accounts disagree. `Objects` lists crew in sight. `Route`, `Direction` and `Cue` are empty.
 - A failed look is accepted and adds no event. Blood tests, accusations and attacks are not offered until their handlers are complete.
-- The save holds the seed, both random streams and accepted commands. It reveals who is infected, so store it and never display it. The format is `rose-classic/2`. Damaged saves and saves from different rules throw `FormatException`.
+- The save holds the seed, both random streams and accepted commands. It reveals who is infected, so store it and never display it. The format is `rose-classic/3`. Damaged saves and saves from different rules throw `FormatException`.
 
 `Run.ps1` also plays 24 sessions through public actions. Each turn it compares the streams and log with the reference turn, checks history, refusals and hidden-state twins, and regularly continues from a restored save. Gaps listed below also apply to live sessions.
 
 ## Remaining scope
 
-No mismatch remains in these thirteen traces. The earlier first divergence at grid step 1 was missing VENT_MOVE. Later differences included an extra patrol draw, premature evidence expiry, blackout mechanics and witness selection before all deaths had resolved.
+No mismatch remains in these seventeen traces. The earlier first divergence at grid step 1 was missing VENT_MOVE. Later differences included an extra patrol draw, premature evidence expiry, blackout mechanics and witness selection before all deaths had resolved.
 
-This is sampled classic parity. Some offers are projected without implemented command handlers. Attacks initiated by the player, accusation, blood tests, restraints, fuel and repairs need complete command coverage. Observation, questioning and physical clues are complete for Classic. Adaptive alibis are not ported. Longer watches still diverge on generator restoration notices, fuel and mechanic top-ups, runner reports, crew hypothermia warnings, and watches that should end when MacReady is taken over or the station freezes. Full trust, mutiny, adaptive AI, mixed settings, additional ending precedence and actual rescue landings need further replays. Several public fields still use opening defaults. The development journal is not a campaign save or browser save importer.
+This is sampled classic parity. Some offers are projected without implemented command handlers. Attacks initiated by the player, accusation, blood tests, restraints, fuel and repairs need complete command coverage. Observation, questioning and physical clues are complete for Classic. Adaptive alibis are not ported. Longer watches still diverge on generator restoration notices, fuel and mechanic top-ups, runner reports and crew hypothermia warnings. Every Classic ending is in place except mutiny. A clean rescue needs restraints, because without them the watch is already won once no living Thing is loose. Full trust, mutiny, adaptive AI and mixed settings need further replays. Several public fields still use opening defaults. The development journal is not a campaign save or browser save importer.
 
 ## Verification history
 

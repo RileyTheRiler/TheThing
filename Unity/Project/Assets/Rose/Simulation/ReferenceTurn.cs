@@ -55,7 +55,7 @@ namespace Rose.Simulation.M17
         };
         readonly int limit;
         string[] doors = new string[Names.Length];
-        public bool Ended => hp[0]==0 || victory || Turn >= limit;
+        public bool Ended => ending!=null || (!watch && Turn >= limit);
         public ReferenceTurn(uint seed, int maxTurns)
         {
             limit = maxTurns;

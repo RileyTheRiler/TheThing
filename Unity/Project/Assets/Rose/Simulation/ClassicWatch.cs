@@ -56,7 +56,6 @@ namespace Rose.Simulation.M17
             reports=source.reports.ToList();
             marks=source.marks.ToList();
             snow=source.snow.ToArray();
-            sabotage=source.sabotage.ToList();
             CopyTestimony(source);
             visits=new Dictionary<string,int>(source.visits);
             log=source.log.ToList();
@@ -145,8 +144,8 @@ namespace Rose.Simulation.M17
                     exposed[i]=true;
                     if(roll>=7) paranoia=Math.Min(100,paranoia+15);
                 }
-                if(roll>=7 && roll<10 && (Sight(i) || Sight(j)))
-                    Note("ASSIMILATION",$"{Name(j)} fights off an ambush by {Name(i)} (-1 HP).",i);
+                if(roll>=7 && roll<10)
+                    Witnessed(i,j,"ASSIMILATION",$"{Name(j)} fights off an ambush by {Name(i)} (-1 HP).",i);
                 return;
             }
             if(Room(pos[i])==9 && power && others.Length==0)
@@ -156,8 +155,8 @@ namespace Rose.Simulation.M17
                 power=false;
                 paranoia=Math.Min(100,paranoia+10);
                 damaged=main.Draw()/4294967296.0<0.35;
-                if(Sight(i)) Note("SABOTAGE","Power cuts out across Outpost 31! The generator has been sabotaged.",i);
-                else Note("SABOTAGE","Power cuts out across Outpost 31! Someone has been at the generator.",source:-1);
+                Witnessed(i,i,"SABOTAGE","Power cuts out across Outpost 31! The generator has been sabotaged.",i,
+                    "Power cuts out across Outpost 31! Someone has been at the generator.");
                 return;
             }
             if(Room(pos[i])==2 && radio && others.Length==0)
@@ -165,7 +164,7 @@ namespace Rose.Simulation.M17
                 radio=false;
                 acts.Add((Turn,i));
                 sabotage.Add(pos[i]);
-                if(Sight(i)) Note("SABOTAGE","The radio set has been smashed and its wiring torn out.",i);
+                Witnessed(i,i,"SABOTAGE","The radio set has been smashed and its wiring torn out.",i);
                 return;
             }
             var prey=Enumerable.Range(0,8).Where(j=>hp[j]>0 && !infected[j] && !Others(j).Any())
@@ -175,7 +174,7 @@ namespace Rose.Simulation.M17
             Walk(i,prey.Length==0?357:pos[prey[0]]);
         }
         // Tiles tampered with this turn.
-        List<int> sabotage=new List<int>();
+        List<int> sabotage;
         void AdvanceCrew()
         {
             ResolveCrew();
@@ -183,10 +182,11 @@ namespace Rose.Simulation.M17
         }
         void ResolveCrew()
         {
-            sabotage.Clear();
+            // New lists each turn, so snapshots never share them.
+            sabotage=new List<int>();
+            doubtful=new List<(int,int,int,string)>();
             pos[0]=Position;
-            if(Ended) Note("GAME_END",$"Simulation ended on turn {Turn}: TURN_LIMIT.",source:-1);
-            else
+            if(!Finish())
             {
                 for(int i=1;i<8;i++)
                 {
@@ -202,23 +202,18 @@ namespace Rose.Simulation.M17
                         int r=main.Range(0,9);
                         Walk(i,(Rooms[r,0]+Rooms[r,2])/2+20*((Rooms[r,1]+Rooms[r,3])/2));
                     }
-                    if(!Enumerable.Range(1,7).Any(j=>infected[j] && hp[j]>0))
-                    {
-                        victory=true;
-                        Note("GAME_END",$"Simulation ended on turn {Turn}: HUMANS_WIN.",source:-1);
-                        break;
-                    }
+                    if(Finish()) break;
                 }
-                if(!victory) Cold();
-                RecordWhereabouts();
+                if(!Ended)
+                {
+                    Cold();
+                    Finish();
+                    RecordWhereabouts();
+                }
             }
             foreach(int p in sabotage) Mark("TAMPERING",p,$"Fresh tool marks and torn wiring in {Place(p)}.");
-            FinishDeaths();
-            if(hp[0]==0)
-            {
-                Note("GAME_END",$"Simulation ended on turn {Turn}: MACREADY_DEAD.",source:-1);
-                return;
-            }
+            SettleReports();
+            if(hp[0]==0) return;
             RecordClues();
             if(!Ended) CheckIns();
             Remember();
@@ -347,7 +342,7 @@ namespace Rose.Simulation.M17
                 doors=Enumerable.Range(0,Names.Length).ToDictionary(i=>Names[i],i=>doors[i]),
                 evidence=Evidence(),tracks=tracks.Where(t=>hp[0]>0 && Turn-t.date<8 && Visible(p,t.p,power))
                     .Select(t=>new {x=t.p%20,y=t.p/20,t.dir,t.tread,age=Turn-t.date,t.mine}).ToArray(),
-                ended=Ended,endReason=hp[0]==0?"MACREADY_DEAD":victory?"HUMANS_WIN":Ended?"TURN_LIMIT":null,endDetail=none
+                ended=Ended,endReason=ending,endDetail
             };
             return new {view,offers=Commands().ToArray(),doors=DoorCommands().ToArray()};
         }
