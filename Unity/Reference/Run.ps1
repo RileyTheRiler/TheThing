@@ -7,7 +7,7 @@ Push-Location (Split-Path $PSScriptRoot)
 try {
     $out='Artifacts/Reference'
     New-Item -ItemType Directory -Force $out | Out-Null
-    $pin='AA4129A69200BA7C44802CE759935758896F28F94900ABC2831B3308BF999D73'
+    $pin='D0F2B22C1678ACCDE80CD2D5125580BD25B49ACB38DF6D4CE7CB987E34E7EDF1'
     if ($Capture) {
         node Reference/capture.mjs $pin
         if ($LASTEXITCODE) {throw 'capture failed'}
