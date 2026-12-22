@@ -1,7 +1,26 @@
-param([string]$Editor = 'C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor', [switch]$ExploreRoom)
+param(
+    [string]$Editor = 'C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor',
+    [switch]$ExploreRoom,
+    [switch]$Portable
+)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $assets = "$root/Project/Assets/Rose"
+
+# PowerShell 7 can run the same checks in memory without an Editor or a license.
+# Verify.ps1 still uses Unity's Mono compiler and separate assemblies on Windows.
+if ($Portable) {
+    $sources = foreach ($name in 'Public','Simulation','Presentation','Persistence') {
+        (Get-ChildItem "$assets/$name" -Filter *.cs -Recurse).FullName
+    }
+    $sources += "$assets/EditTests/Checks.cs", "$PSScriptRoot/Standalone.cs"
+    if ($ExploreRoom) { $sources += "$PSScriptRoot/ExploreRoom.cs" }
+    Add-Type -Path $sources -CompilerOptions '/langversion:8','/warnaserror','/optimize+'
+    [Standalone]::Main()
+    if ($ExploreRoom) { [ExploreRoom]::Main() }
+    return
+}
+
 $work = Join-Path ([IO.Path]::GetTempPath()) ("rose-" + [guid]::NewGuid())
 New-Item -ItemType Directory $work | Out-Null
 $mono = "$Editor/Data/MonoBleedingEdge"

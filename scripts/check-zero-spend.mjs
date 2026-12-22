@@ -4,11 +4,14 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+const HTML_ROOT = 'Reference/HTML';
 const ACTIVE_DIRS = [
-  'src/sim',
-  'src/ui',
-  'tests/sim',
-  'tests/e2e',
+  'Unity/Project/Assets',
+  'Unity/Project/Packages',
+  'Unity/Tools',
+  'Unity/Reference',
+  `${HTML_ROOT}/src`,
+  `${HTML_ROOT}/tests`,
   'scripts',
   '.github/workflows',
 ];
@@ -21,9 +24,12 @@ const ACTIVE_FILES = [
   'playwright.config.ts',
   'tsconfig.json',
   'tsconfig.sim.json',
-];
+].map(file => `${HTML_ROOT}/${file}`);
 
 const ACTIVE_EXTENSIONS = new Set([
+  '.cs',
+  '.asmdef',
+  '.ps1',
   '.ts',
   '.tsx',
   '.js',
@@ -141,14 +147,14 @@ export function runZeroSpendAudit(rootDir = process.cwd()) {
     });
   }
 
-  const pkgPath = path.join(rootDir, 'package.json');
+  const pkgPath = path.join(rootDir, HTML_ROOT, 'package.json');
   if (fs.existsSync(pkgPath)) {
     const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
     for (const section of ['dependencies', 'devDependencies', 'optionalDependencies']) {
       const deps = pkg[section] ?? {};
       for (const dep of Object.keys(deps)) {
         if (PAID_SDK_PACKAGES.has(dep)) {
-          errors.push(`package.json — forbidden paid AI/media SDK in ${section}: ${dep}`);
+          errors.push(`${HTML_ROOT}/package.json — forbidden paid AI/media SDK in ${section}: ${dep}`);
         }
       }
     }

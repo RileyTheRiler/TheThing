@@ -11,16 +11,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  unity:
+    name: Unity project and headless C#
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check assembly boundaries, asset IDs and package pins
+        shell: pwsh
+        run: ./Unity/Tools/Audit.ps1
+      - name: Run shared checks and explore the Rec Room
+        shell: pwsh
+        run: ./Unity/Tools/Test.ps1 -Portable -ExploreRoom
+      - run: node scripts/check-zero-spend.mjs
+
+  test:
+    name: HTML reference
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Reference/HTML
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
+          cache-dependency-path: Reference/HTML/package-lock.json
       - run: npm ci
-      - run: node scripts/check-zero-spend.mjs
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
@@ -29,7 +46,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          key: playwright-${{ runner.os }}-${{ hashFiles('Reference/HTML/package-lock.json') }}
       - name: Install Playwright Chromium
         run: |
           if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then

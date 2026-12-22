@@ -5,7 +5,7 @@ using System.Linq;
 using Rose.Simulation;
 
 // Optional offline coverage for the Field room. Kept out of player and Editor assemblies.
-static class ExploreRoom
+public static class ExploreRoom
 {
     static int paths, decisions, reloads;
     static readonly int[] ends = new int[4];
@@ -147,7 +147,7 @@ static class ExploreRoom
         Console.WriteLine($"PASS cells={cells.Count} pairs={routes} steps={steps} longest={longest} arrivals={arrivals}");
     }
 
-    static void Main()
+    public static void Main()
     {
         Routes();
         Explore(new RoomWalk(), false, 0);
