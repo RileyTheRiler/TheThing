@@ -215,7 +215,7 @@ namespace Rose.Simulation.M17
             if (watch && input=="CALL_RESCUE")
             {
                 available=CallRescue(radio);
-                if(available) log.Add(new {turn=Turn,type="REPAIR",message=$"MacReady raises McMurdo. A helicopter is coming: ETA turn {Eta}, weather permitting.",subjectId="macready"});
+                if(available) Note("REPAIR",$"MacReady raises McMurdo. A helicopter is coming: ETA turn {Eta}, weather permitting.",0);
                 AdvanceCrew();
                 return available;
             }
@@ -251,9 +251,9 @@ namespace Rose.Simulation.M17
                     InVent=true;
                     if(watch) Mark("VENT_DISTURBED",Position,$"The vent grate in {Place(Position)} has been pushed ajar.");
                 }
-                if(watch) log.Add(new {turn=Turn,type="VENT",message=roll>=7?
+                if(watch) Note("VENT",roll>=7?
                     $"MacReady crawls through vents to {Place(Position)}.":
-                    $"MacReady snags in the duct (roll {roll}) and stays put."});
+                    $"MacReady snags in the duct (roll {roll}) and stays put.");
             }
             else if (input!="WAIT")
             {

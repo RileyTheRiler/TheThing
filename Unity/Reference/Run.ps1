@@ -28,7 +28,7 @@ try {
         $refs=@(if ($name -eq 'Simulation') {"/r:$out/Rose.Public.dll"})
         Invoke-ReferenceTool $csc /nologo /warnaserror /target:library "/out:$out/Rose.$name.dll" @refs @files
     }
-    Invoke-ReferenceTool $csc /nologo /warnaserror /r:System.Web.Extensions.dll "/r:$out/Rose.Simulation.dll" "/out:$out/Runner.exe" Reference/Runner.cs
+    Invoke-ReferenceTool $csc /nologo /warnaserror /r:System.Web.Extensions.dll "/r:$out/Rose.Public.dll" "/r:$out/Rose.Simulation.dll" "/out:$out/Runner.exe" Reference/Runner.cs
     Invoke-ReferenceTool "$out/Runner.exe" "$out/expected.txt"
     node Reference/check.mjs
     if ($LASTEXITCODE) {throw 'trace failed'}
