@@ -1,7 +1,8 @@
 # The Sick Rose — Unity development
 
-Read `NOW.md` first. All agents work on the Unity game in `RileyTheRiler/TheThing`.
-Start new work from `origin/main`. Check the branch, working tree and `Unity/Project/ProjectSettings/ProjectVersion.txt` before editing. Preserve anyone else's changes.
+GitHub (`RileyTheRiler/TheThing`, `origin/main`, PRs and Issues) is the single source of truth—never trust stale local checkouts, old worktrees or chat history.
+Before planning or editing, run `git fetch origin --prune`, read `git show origin/main:NOW.md` and check `git log -n 5 origin/main` (plus `gh pr list` / `gh issue list` when `gh` is available) so you never duplicate merged work.
+Start every new branch or worktree from `origin/main`. Check the branch, working tree and `Unity/Project/ProjectSettings/ProjectVersion.txt` before editing. Preserve anyone else's changes.
 
 ## Source and boundaries
 - The game lives in `Unity/Project`. Use C# under `Assets/Rose`, pinned Unity 6000.7.0f1 and Windows x64 Mono. Read `Unity/README.md` for generation and build steps.
@@ -22,4 +23,5 @@ Start new work from `origin/main`. Check the branch, working tree and `Unity/Pro
 - Run `node scripts/check-pr-guardrails.mjs --branch <branch> --base origin/main`. For simulation changes follow `Unity/Phase2.md` and check both resumed and uninterrupted paths.
 - Verify player changes on Windows with `./Unity/Tools/Verify.ps1`. Record the commit and run ID for both clean cycles. Report portable, Editor, player and human results separately.
 - Run browser checks from `Reference/HTML` for browser changes. They verify the browser reference only.
-- When another tool needs to act, give a ready-to-paste prompt naming the owner, branch or PR, scope, verification steps and completion criteria.
+- Track off-computer work in GitHub Issues (`Closes #<num>` in PRs). When a PR merges to `main`, update `NOW.md` (Antigravity) and delete merged branches and finished local worktrees.
+- When another tool needs to act, give a ready-to-paste prompt naming the owner, GitHub Issue/PR, `origin/main` base, scope, verification steps and completion criteria.
