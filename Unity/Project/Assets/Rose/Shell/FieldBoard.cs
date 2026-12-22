@@ -14,7 +14,8 @@ namespace Rose.Shell
         static readonly Color Red = new Color32(255, 122, 91, 255);
         static readonly Color Copy = new Color32(239, 248, 249, 255);
         static readonly Color Muted = new Color32(169, 197, 204, 255);
-        readonly Dictionary<int, GUIStyle> labels = new Dictionary<int, GUIStyle>();
+        readonly Dictionary<(int size, bool center, bool bold, bool wrap), GUIStyle> labels =
+            new Dictionary<(int, bool, bool, bool), GUIStyle>();
         readonly GUIContent line = new GUIContent();
         static readonly string[] Numerals = { "1", "2", "3" };
         string pointHint;
@@ -33,26 +34,26 @@ namespace Rose.Shell
         static void Box(float x, float y, float w, float h, Color color) =>
             Paint(new Rect(x, y, w, h), Texture2D.whiteTexture, color);
 
-        GUIStyle Style(int size, bool center, bool bold = false)
+        GUIStyle Style(int size, bool center, bool bold = false, bool wrap = false)
         {
-            int k = (center ? -size : size) * (bold ? 100 : 1);
+            var k = (size,center,bold,wrap);
             if (labels.TryGetValue(k, out GUIStyle style)) return style;
             style = new GUIStyle
             {
                 font = terminal,
                 fontStyle = bold ? FontStyle.Bold : FontStyle.Normal,
                 fontSize = size,
-                wordWrap = true,
+                wordWrap = wrap,
                 alignment = center ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft
             };
             labels.Add(k, style);
             return style;
         }
 
-        void Label(Rect rect, string text, int size, Color tint, bool center = false, bool bold = false)
+        void Label(Rect rect, string text, int size, Color tint, bool center = false, bool bold = false, bool wrap = false)
         {
             if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(text)) return;
-            var style = Style(size, center, bold);
+            var style = Style(size, center, bold, wrap);
             style.normal.textColor = tint;
             GUI.Label(rect, text, style);
         }
@@ -62,15 +63,15 @@ namespace Rose.Shell
             if (Event.current.type != EventType.Repaint) return;
             int size = large ? 23 : 19;
             line.text = value;
-            while (size > 14 && Style(size, false).CalcHeight(line, bounds.width) > bounds.height) size--;
+            while (size > 14 && Style(size, false, wrap:true).CalcHeight(line, bounds.width) > bounds.height) size--;
             if (smoke)
             {
                 measured = true;
                 smallest = Mathf.Min(smallest, size);
-                if (Style(size, false).CalcHeight(line, bounds.width) > bounds.height)
+                if (Style(size, false, wrap:true).CalcHeight(line, bounds.width) > bounds.height)
                     Debug.LogError("ROSE_CAPTION_OVERFLOW " + room.Beat);
             }
-            Label(bounds, value, size, Copy);
+            Label(bounds, value, size, Copy, wrap:true);
         }
 
         bool Key(Rect r, string text, string badge = "", bool selected = false, bool warning = false,
@@ -250,17 +251,17 @@ namespace Rose.Shell
         {
             float mid = h/2+1;
             GUI.DrawTexture(new Rect(20,mid-13,42,26),art.Stamp);
-            Label(new Rect(73,1,32,h),"31",21,Gold,false,true);
+            Label(new Rect(65,mid-15,42,30),"31",21,Gold,true,true);
             Box(110,mid-9,1,18,Edge);
-            Label(new Rect(124,1,133,h),room.Outside ? "PASSAGE" : "REC ROOM",20,Copy,false,true);
+            Label(new Rect(124,mid-15,138,30),room.Outside ? "PASSAGE" : "REC ROOM",20,Copy,false,true);
             string state = Status();
             if (state.Length > 0)
             {
                 Color lamp = state == "REC" ? Red : room.OnLine || room.Ring ? Gold : Mint;
-                Box(w-106,mid-13,86,26,Ink);
-                Glow(new Vector2(w-92,mid),30,30,new Color(lamp.r,lamp.g,lamp.b,.32f));
-                Box(w-96,mid-4,8,8,lamp);
-                Label(new Rect(w-85,mid-13,62,26),state,16,lamp,true,true);
+                Box(w-118,mid-13,98,26,Ink);
+                Glow(new Vector2(w-104,mid),30,30,new Color(lamp.r,lamp.g,lamp.b,.32f));
+                Box(w-108,mid-4,8,8,lamp);
+                Label(new Rect(w-97,mid-13,74,26),state,16,lamp,true,true);
             }
             else
             {

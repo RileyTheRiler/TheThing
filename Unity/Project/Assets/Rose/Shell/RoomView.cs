@@ -62,7 +62,8 @@ namespace Rose.Shell
         void Pilot(Vector2 f)
         {
             Glow(f,102,28,Shadow);
-            Paint(new Rect(f.x-34,f.y-11,68,22),art.Ring,Gold);
+            if (!Behind(f,176) && !Behind(f,336))
+                Paint(new Rect(f.x-34,f.y-11,68,22),art.Ring,Gold);
             float stride = distance - (stepped ? direction.magnitude*(1-clock.Blend) : 0);
             float phase = Mathf.Repeat(stride,3)/3;
             bool mid = !reduced && stepped && phase > .15f && phase < .82f;
@@ -93,17 +94,39 @@ namespace Rose.Shell
             }
         }
 
+        void DrawRotated(Rect bounds, FieldArt.Cutout sprite, Color tint, Vector2 pivot, float degrees)
+        {
+            // Both the room and the portrait have a scaled, translated canvas.
+            // Rotate in that canvas before applying its transform to the screen.
+            var canvas = GUI.matrix;
+            var color = GUI.color;
+            var anchor = new Vector3(pivot.x,pivot.y);
+            var local = Matrix4x4.TRS(anchor,Quaternion.Euler(0,0,degrees),Vector3.one)
+                * Matrix4x4.Translate(-anchor);
+            try
+            {
+                GUI.matrix = canvas * local;
+                if (smoke && !Check(Vector3.Distance(canvas.MultiplyPoint3x4(anchor),
+                    GUI.matrix.MultiplyPoint3x4(anchor)) < .01f, "sprite pivot drift")) return;
+                GUI.color = tint;
+                sprite.Draw(bounds);
+            }
+            finally
+            {
+                GUI.color = color;
+                GUI.matrix = canvas;
+            }
+        }
+
         void Arm(Vector2 shoulder, Vector2 hand, Color sleeve, Color mitten)
         {
             // Fixed roots at the painted cuffs, with the bend over the bench.
             var elbow = Vector2.Lerp(shoulder,hand,.47f) + new Vector2(0,4);
-            var saved = GUI.matrix;
             void Segment(Vector2 a, Vector2 b)
             {
                 var d = b-a;
-                GUIUtility.RotateAroundPivot(Mathf.Atan2(-d.x,d.y)*180/Mathf.PI,a);
-                Paint(new Rect(a.x-7,a.y-6,14,Vector2.Distance(a,b)+12),art.Sleeve,sleeve);
-                GUI.matrix = saved;
+                DrawRotated(new Rect(a.x-7,a.y-6,14,Vector2.Distance(a,b)+12),art.Sleeve,sleeve,
+                    a,Mathf.Atan2(-d.x,d.y)*180/Mathf.PI);
             }
             Segment(shoulder,elbow);
             Segment(elbow,hand);
@@ -113,18 +136,17 @@ namespace Rose.Shell
 
         void Deck(Rect body, float time)
         {
+            if (Event.current.type != EventType.Repaint) return;
             art.Recorder.Draw(body);
             bool rewind = room.TurnAway && time < .91f;
             bool playing = room.Playback && time < 1.6f;
             if (reduced || !(room.Recording || playing || rewind)) return;
-            var saved = GUI.matrix;
             for (int i = 0; i < 2; i++)
             {
                 var hub = new Vector2(body.x + body.width*(.29f+i*.417f),body.y+body.height*.37f);
                 float radius = body.width*.185f;
-                GUIUtility.RotateAroundPivot(time * (rewind ? -540 : 175),hub);
-                GUI.DrawTexture(new Rect(hub.x-radius,hub.y-radius,2*radius,2*radius),art.Reel);
-                GUI.matrix = saved;
+                DrawRotated(new Rect(hub.x-radius,hub.y-radius,2*radius,2*radius),art.Reel,
+                    Color.white,hub,time * (rewind ? -540 : 175));
             }
         }
 
@@ -141,23 +163,19 @@ namespace Rose.Shell
 
             Glow(new Vector2(256,327),423,79,Shadow);
             art.Table.Draw(new Rect(113,248,286,101));
-            GUI.DrawTexture(new Rect(223,266,77,35),art.Tools);
+            Glow(new Vector2(234,293),43,19,Shadow);
+            art.TapeRoll.Draw(new Rect(221,269,26,26));
+            if (!room.Signed)
+                DrawRotated(new Rect(249,295,49,6),art.Pencil,Color.white,new Vector2(249,298),-12);
             Glow(new Vector2(179,304),157,55,Shadow);
             Deck(new Rect(139,253,80,60),time);
             // Lid raised for the opening favor. Tape holds it only if Mac helped.
-            if (!room.CoverHeld)
+            art.BatteryCover.Draw(new Rect(room.CoverHeld ? 130 : 124,261,15,40));
+            if (room.CoverHeld)
             {
-                Box(130,261,9,40,Ink);
-                Box(131,263,4,36,Muted);
-                Box(135,264,2,34,Slate);
-                Box(129,265,3,6,Gold);
-                Box(129,287,3,6,Gold);
-            }
-            else
-            {
-                Box(132,268,12,5,new Color32(215,193,142,255));
-                Box(132,284,12,5,new Color32(215,193,142,255));
-                art.Inscription.Draw(new Rect(249,255,42,23));
+                art.UpperStrip.Draw(new Rect(128,266,18,8));
+                art.LowerStrip.Draw(new Rect(128,286,18,8));
+                art.Inscription.Draw(new Rect(249,253,42,23));
             }
             if (room.Recording)
             {
@@ -177,8 +195,12 @@ namespace Rose.Shell
             }
             if (reach>0)
             {
-                Arm(new Vector2(316,232),Vector2.Lerp(new Vector2(316,235),new Vector2(329,lampY+13+press),reach),Rust,Charcoal);
-                Arm(new Vector2(356,232),Vector2.Lerp(new Vector2(356,235),new Vector2(343,lampY+13+press),reach),Rust,handOff?Skin:Charcoal);
+                var left = new Vector2(329,lampY+13+press);
+                if (handOff)
+                    left = Vector2.Lerp(left,new Vector2(305,263+GlovePass(time)*16),
+                        Mathf.SmoothStep(0,1,(time-.55f)/.14f));
+                Arm(new Vector2(316,232),Vector2.Lerp(new Vector2(316,235),left,reach),Rust,handOff?Skin:Charcoal);
+                Arm(new Vector2(356,232),Vector2.Lerp(new Vector2(356,235),new Vector2(343,lampY+13+press),reach),Rust,Charcoal);
             }
             if (room.Beat == SceneBeat.Cover && room.Speaker == Source.Recorder && time < .77f)
                 Arm(new Vector2(195,232),new Vector2(207,262+6*Mathf.Sin(time*5)),Fern,Charcoal);
@@ -186,18 +208,29 @@ namespace Rose.Shell
                 Arm(new Vector2(154,232),new Vector2(158,262),Fern,Charcoal);
             if (handOff)
             {
-                float pass = GlovePass(time);
-                var palm = GlovePosition(pass);
-                if (pass<.72f && time>.6f) Arm(new Vector2(316,232),new Vector2(305,263+pass*16),Rust,Skin);
+                var palm = GlovePosition(GlovePass(time));
                 Glow(new Vector2(palm.x,palm.y+12),50,24,Shadow);
                 art.Mitt.Draw(new Rect(palm.x-14,palm.y-19,28,39));
             }
-            if (room.Signed)
+            if (room.Signed) SignTag(time);
+        }
+
+        void SignTag(float time)
+        {
+            // Write at the near edge of Norris's seat, then slide the tag forward.
+            float release = Mathf.SmoothStep(0,1,(time-.83f)/.32f);
+            art.Note.Draw(new Rect(248,249+32*release,50,33));
+            if (release>=1)
             {
-                art.Note.Draw(new Rect(242,278,53,35));
-                if (time<.83f)
-                    Arm(new Vector2(316,232),new Vector2(269+6*Mathf.Sin(time*26),280+time*15),Rust,Charcoal);
+                art.Pencil.Draw(new Rect(248,275.5f,43,5));
+                return;
             }
+            float t = Mathf.Min(time,.83f);
+            var stroke = new Vector2(262+t*30,274-4*t+2*Mathf.Sin(t*36));
+            var tip = Vector2.Lerp(stroke,new Vector2(248,278),release);
+            DrawRotated(new Rect(tip.x,tip.y-2.5f,43,5),art.Pencil,Color.white,tip,-19*(1-release));
+            var cuff = new Vector2(316,232);
+            Arm(cuff,Vector2.Lerp(tip+new Vector2(12,-4),cuff,release),Rust,Charcoal);
         }
 
         static float GlovePass(float time) => Mathf.SmoothStep(0,1,(time-.64f)/.54f);
@@ -311,8 +344,6 @@ namespace Rose.Shell
             float cough = room.Beat == SceneBeat.Quiet && time>.31f && time<.77f ? Mathf.Abs(Mathf.Sin((time-.31f)*14))*.6f : 0;
             Coat(4,new Vector2(176,264),room.TurnAway,bow);
             Coat(7,new Vector2(336,264),false,cough);
-            CrewLabel(176,"PALMER",PalmerZone,player,room.Speaker == Source.Palmer,live);
-            CrewLabel(336,"NORRIS",NorrisZone,player,room.Speaker == Source.Norris,live);
             Appliances(time);
             if (player.y>=224) Pilot(player);
             if (room.OnLine)
@@ -334,6 +365,9 @@ namespace Rose.Shell
                 Cable(receiver);
                 art.Handset.Draw(new Rect(receiver.x-9,receiver.y-19,18,38));
             }
+            // A flipped plate crosses the cuffs at the near edge of a seat.
+            CrewLabel(176,"PALMER",PalmerZone,player,room.Speaker == Source.Palmer,live);
+            CrewLabel(336,"NORRIS",NorrisZone,player,room.Speaker == Source.Norris,live);
         }
 
         void RoomView(int preview)

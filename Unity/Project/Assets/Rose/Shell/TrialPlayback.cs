@@ -11,12 +11,24 @@ namespace Rose.Shell
     {
         bool drivingTest;
 
-        // Only the explicit offline verification launch takes screenshots.
-        static void Capture(string name)
+        // Verify and CheckLayout move a fixed list of PNGs out of Player.
+        // Write extra views directly into each run's separate log directory.
+        static string EvidenceFolder()
         {
+            string[] args = Environment.GetCommandLineArgs();
+            int i = Array.IndexOf(args,"-logFile");
+            if (i >= 0 && i+1 < args.Length && Path.IsPathRooted(args[i+1]))
+                return Path.GetDirectoryName(args[i+1]);
+            return Path.Combine(Application.dataPath,"..");
+        }
+
+        // Only the explicit offline verification launch takes screenshots.
+        static void Capture(string name, bool besideLog = false)
+        {
+            string folder = besideLog ? EvidenceFolder() : Path.Combine(Application.dataPath,"..");
             var shot = ScreenCapture.CaptureScreenshotAsTexture();
-            File.WriteAllBytes(Path.Combine(Application.dataPath, "..", name + ".png"), shot.EncodeToPNG());
-            Destroy(shot);
+            try { File.WriteAllBytes(Path.Combine(folder,name + ".png"),shot.EncodeToPNG()); }
+            finally { Destroy(shot); }
         }
 
         static bool Check(bool ok, string step)
@@ -52,6 +64,8 @@ namespace Rose.Shell
             Debug.Log("ROSE_APPROACH_OK");
 
             drivingTest = true;
+            // Discard the real-time approach's fractional step before manual ticks.
+            clock.Reset();
             // Interrupt an approach without committing the choice. Continue only on explicit resume.
             SelectAction(0);
             Pause();
@@ -106,7 +120,11 @@ namespace Rose.Shell
                     SelectAction(0);
                     if (!Check(!Busy && room.Beat == SceneBeat.Cue,"broadcast guard")) yield break;
                 }
-                if (room.Outside && !Check(sound.BedPlaying(Noise.Passage), "passage wind")) yield break;
+                if (room.Outside)
+                {
+                    if (!Check(sound.BedPlaying(Noise.Passage), "passage wind")) yield break;
+                    Capture("passage",besideLog:true);
+                }
                 if (room.Beat == SceneBeat.Return)
                 {
                     if (!Check(sound.BedPlaying(Noise.Room), "room tone on return")) yield break;
@@ -159,7 +177,7 @@ namespace Rose.Shell
             OpenJournal();
             yield return frame;
             if (!Check(journal.Count > 1 && journal.Current.Caption == room.Caption, "journal latest")) yield break;
-            Capture("journal-" + Screen.width + "x" + Screen.height);
+            Capture("journal-" + Screen.width + "x" + Screen.height,besideLog:true);
             journal.Older();
             yield return frame;
             journal.Newer();
@@ -181,7 +199,7 @@ namespace Rose.Shell
             yield return frame;
             if (!Check(journal.Count == 4 && journal.Index == 1 && journal.Current.Caption == radio.Caption &&
                 journal.Current.Stamp == "T02   Noted T05", "retain older receipt without event ID")) yield break;
-            Capture("receipt-" + Screen.width + "x" + Screen.height);
+            Capture("receipt-" + Screen.width + "x" + Screen.height,besideLog:true);
 
             journal.ReplaceFrom(EvidenceFrame(first));
             if (!Check(journal.Count == 1 && journal.Current.Caption == first.Caption, "missing receipt fallback")) yield break;

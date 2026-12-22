@@ -9,8 +9,9 @@ namespace Rose.Shell
     sealed partial class FieldArt : IDisposable
     {
         public readonly Texture2D Floor, Passage, Faces, Rest, North, South, Side, Stride;
-        public readonly Texture2D Light, Ring, Tools, Reel, Sleeve, Grip;
+        public readonly Texture2D Light, Ring, Grip;
         public readonly Cutout Table, Radio, Door, Lamp, Recorder, Mitt, Note, Handset, Inscription;
+        public readonly Cutout Reel, Sleeve, TapeRoll, Pencil, BatteryCover, UpperStrip, LowerStrip;
         public readonly Texture2D Snow, Signal, Shade;
         readonly List<Texture2D> textures = new List<Texture2D>();
 
@@ -159,38 +160,19 @@ namespace Rose.Shell
 
         Texture2D Bake(string name, Tile t) => Bake(name, t.Width, t.Height, t.Pixels);
 
-        const int Ink = 0x10131c, Gun = 0x313947, Ice = 0xc3d2cb, Honey = 0xffce73;
-
-        // A single equipment sheet, measured from its top left. The in-room
+        // Sheet coordinates are measured from the top left. The in-room
         // controls and the speaker panel use the same illustrations.
         public readonly struct Cutout
         {
             readonly Texture2D sheet;
             readonly Rect uv;
+            public Cutout(Texture2D sheet) : this(sheet,0,0,sheet.width,sheet.height) {}
             public Cutout(Texture2D sheet, float x, float y, float width, float height)
             {
                 this.sheet = sheet;
                 uv = new Rect(x/sheet.width,1-(y+height)/sheet.height,width/sheet.width,height/sheet.height);
             }
             public void Draw(Rect destination) => GUI.DrawTextureWithTexCoords(destination,sheet,uv);
-        }
-
-        Texture2D RepairKit()
-        {
-            var t = new Tile(40,18);
-            t.Disc(6,10,6,0x39211a);
-            t.Disc(6,8,6,Ink);
-            t.Disc(6,7,5,Gun);
-            t.Disc(6,7,3,Honey);
-            t.Disc(6,7,2,0x73391d);
-            t.Box(8,11,10,2,Ink);
-            for (int i=0;i<18;i++)
-            {
-                t.Box(19+i,14-i/4,1,3,0x462216);
-                t.Dot(19+i,14-i/4,i>14?0xbc4432:Honey);
-            }
-            t.Dot(18,15,Ice);
-            return Bake("Tape and pencil",t);
         }
 
         // Keep the metal web and its three slots separate from the fixed hub.
@@ -261,9 +243,14 @@ namespace Rose.Shell
             Note = new Cutout(items,620,87,610,413);
             Inscription = new Cutout(items,5,749,613,341);
             Handset = new Cutout(items,806,589,256,627);
-            Tools = RepairKit();
-            Reel = Spool();
-            Sleeve = Quilt(false);
+            var repair = Sheet("repair",1254,1254,mips:true);
+            TapeRoll = new Cutout(repair,184,169,378,377);
+            BatteryCover = new Cutout(repair,815,59,228,537);
+            Pencil = new Cutout(repair,110,705,1030,113);
+            UpperStrip = new Cutout(repair,73,960,494,211);
+            LowerStrip = new Cutout(repair,682,956,497,211);
+            Reel = new Cutout(Spool());
+            Sleeve = new Cutout(Quilt(false));
             Grip = Quilt(true);
         }
 
