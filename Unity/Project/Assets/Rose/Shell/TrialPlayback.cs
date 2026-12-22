@@ -26,6 +26,12 @@ namespace Rose.Shell
             return false;
         }
 
+        static Rose.Public.Frame EvidenceFrame(params Rose.Public.Perception[] history)
+        {
+            var empty = Array.Empty<string>();
+            return new Rose.Public.Frame(empty, empty, empty, history);
+        }
+
         IEnumerator Start()
         {
             if (!smoke) yield break;
@@ -149,13 +155,24 @@ namespace Rose.Shell
 
             // Exercise the public evidence layout only in the isolated smoke player.
             var empty = Array.Empty<string>();
-            journal.ReplaceFrom(new Rose.Public.Frame(empty, empty, empty, new[] {
-                new Rose.Public.Perception(7, 2, 5, "RADIO", "A relay clicked twice.", "", "", empty, empty)
-            }));
+            var first = new Rose.Public.Perception(1, 3, 3, "PANEL", "The lamp went out.", "", "", empty, empty);
+            var radio = new Rose.Public.Perception(2, 2, 5, "RADIO", "A relay clicked twice.", "", "", empty, empty);
+            var third = new Rose.Public.Perception(3, 6, 6, "PANEL", "The lamp came on.", "", "", empty, empty);
+            var fourth = new Rose.Public.Perception(4, 6, 7, "RADIO", "The line went quiet.", "", "", empty, empty);
+            journal.ReplaceFrom(EvidenceFrame(first, radio));
+            journal.ReplaceFrom(EvidenceFrame(first, radio, third));
+            if (!Check(journal.Count == 3 && journal.Current.Caption == third.Caption, "follow latest receipt")) yield break;
+
+            journal.Older();
+            journal.ReplaceFrom(EvidenceFrame(first, radio, third, fourth));
             yield return frame;
+            if (!Check(journal.Count == 4 && journal.Index == 1 && journal.Current.Caption == radio.Caption &&
+                journal.Current.Stamp == "T02   Noted T05", "retain older receipt without event ID")) yield break;
             Capture("receipt-" + Screen.width + "x" + Screen.height);
-            if (!Check(journal.Count == 1 && journal.Current.Stamp == "Event 7   T02   Seen T05", "public receipt")) yield break;
-            journal.ReplaceFrom(new Rose.Public.Frame(empty, empty, empty, Array.Empty<Rose.Public.Perception>()));
+
+            journal.ReplaceFrom(EvidenceFrame(first));
+            if (!Check(journal.Count == 1 && journal.Current.Caption == first.Caption, "missing receipt fallback")) yield break;
+            journal.ReplaceFrom(EvidenceFrame());
             yield return frame;
             if (!Check(journal.Count == 0, "clear stale receipts")) yield break;
             Debug.Log("ROSE_JOURNAL_OK");

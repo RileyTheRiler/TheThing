@@ -33,9 +33,18 @@ namespace Rose.Presentation
     {
         public readonly struct Entry
         {
+            internal readonly long Number;
             public readonly string Source, Caption, Stamp;
+
+            internal Entry(Perception item)
+                : this(item.Source, item.Caption, $"T{item.Occurred:00}   Noted T{item.Observed:00}")
+            {
+                Number = item.Number;
+            }
+
             public Entry(string source, string caption, string stamp)
             {
+                Number = 0;
                 Source = source;
                 Caption = caption;
                 Stamp = stamp;
@@ -57,12 +66,18 @@ namespace Rose.Presentation
 
         public void ReplaceFrom(Frame frame)
         {
+            // Follow incoming reports only when already at the end. Numbers are
+            // observer-local, so callers must Reset when switching observers.
+            long? reading = IsEvidence && Index < Count - 1 ? Current.Number : (long?)null;
+            int? retained = null;
             Reset();
             IsEvidence = true;
             foreach (var item in frame.Events)
-                entries.Add(new Entry(item.Source, item.Caption,
-                    $"Event {item.Number}   T{item.Occurred:00}   Seen T{item.Observed:00}"));
-            Latest();
+            {
+                if (item.Number == reading) retained = entries.Count;
+                entries.Add(new Entry(item));
+            }
+            Index = retained ?? Math.Max(0, Count - 1);
         }
 
         public void Displayed(string source, string caption)
