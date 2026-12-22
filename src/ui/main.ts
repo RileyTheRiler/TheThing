@@ -16,6 +16,7 @@ import { createScore } from './music';
 import { createTimeline } from './timeline';
 import { createChannels, type Selection } from './channels';
 import { createTutorial } from './tutorial';
+import { createAmbientLife, isReducedMotionActive } from './ambient';
 import { start, restore, pad, position, deathDetails, type Entry } from './watch';
 
 const byId = (id: string) => document.getElementById(id)!;
@@ -342,7 +343,7 @@ function drawHypothermia() {
   banner.textContent = parts.join(' / ');
 }
 
-function render() {
+function render(liveStep = false) {
   drawHypothermia();
   const pos = view.player.pos;
   drawStation();
@@ -359,6 +360,7 @@ function render() {
   show('station', `${view.stationTemp}°C`);
   show('local', `${view.localTemp}°C`);
   show('power', view.powerOn ? 'Online' : 'Offline');
+  ambient.update(view, watch.lines, recent, liveStep);
   show('mood', view.crewMood);
   show('mutiny', view.mutiny);
   const social = byId('social');
@@ -475,7 +477,7 @@ function dispatch(action: PlayerAction) {
   observed ||= action.type === 'OBSERVE';
   questioned ||= action.type === 'INTERROGATE';
   drawLog(offset);
-  render();
+  render(true);
   const priority = recent.find(e => e.type === 'CONTRADICTION')
     ?? recent.find(e => e.type === 'TELL')
     ?? recent.find(e => e.type === 'BLOOD_TEST_RESULT')
@@ -826,12 +828,20 @@ function cue(alert: boolean, footstep = false) {
 }
 input('sound').disabled = !window.AudioContext;
 input('sound').onchange = () => {
-  if (!input('sound').checked) return;
+  const on = input('sound').checked;
+  ambient.notifyAudioToggle(on);
+  if (!on) return;
   audio ??= new AudioContext();
   void audio.resume();
   cue(false);
 };
-input('plain').onchange = () => document.body.classList.toggle('plain', input('plain').checked);
+const ambient = createAmbientLife({
+  plainToggle: input('plain'),
+  soundToggle: input('sound'),
+  stationValueEl: byId('station'),
+  localValueEl: byId('local'),
+  gaugesEl: byId('gauges'),
+});
 
 let previous: ReturnType<typeof start> | undefined;
 function rememberSelection() {
@@ -898,6 +908,7 @@ function initialize(nextWatch: typeof watch) {
   watch = nextWatch;
   deck.reset();
   view = watch.view;
+  ambient.reset(view);
   seed.value = '';
   advanced.open = false;
   expanded = false;
@@ -949,7 +960,7 @@ byId('tutorial-replay').onclick = () => tutorial.show();
 if (tutorial.enabled()) tutorial.show();
 
 // The receiver warms up without taking focus or swallowing the first command.
-if (!tutorial.panel.open && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+if (!tutorial.panel.open && !isReducedMotionActive()) {
   const boot = byId('boot');
   const events = new AbortController();
   const frames = ['USAP / 31   ·   Tuning receiver…', 'Carrier locked   ·   Winter 1982', 'Night watch   /   MacReady'];

@@ -269,6 +269,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
         draw(1);
       }, 1800);
       if (!before.length || document.body.classList.contains('plain') ||
+          document.body.classList.contains('reduced-motion') ||
           matchMedia('(prefers-reduced-motion: reduce)').matches) return draw(1);
       const start = performance.now();
       function animate(now: number) {

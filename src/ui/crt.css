@@ -26,7 +26,11 @@ body::after {
   content: "";
   position: fixed;
   inset: 0;
-  background: repeating-linear-gradient(transparent 0 2px, #0002 2px 3px);
+  z-index: 999;
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 2px, #00000033 2px 4px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 4%, transparent) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 60%, #0000004d 100%);
   pointer-events: none;
 }
 main { width: min(1080px, 97%); margin: auto; padding: 14px 0; display: grid; gap: 10px }
@@ -252,12 +256,34 @@ textarea { width: 100%; font: inherit; background: var(--fill); color: var(--bri
 #records, #reports, #highlights { margin: 12px 0; padding: 10px; max-height: 32dvh; overflow: auto; border-block: 1px dashed var(--line) }
 #reports div + div, #highlights div + div { margin-top: 8px }
 #review { margin-right: auto }
-body.plain { text-shadow: none; background: var(--bg) }
-body.plain::after { display: none }
+body.plain, body.no-crt { text-shadow: none; background: var(--bg) }
+body.plain::after, body.no-crt::after { display: none }
 @media (prefers-reduced-motion: no-preference) {
-  body:not(.plain) #signal { animation: link .55s ease-out }
-  body:not(.plain) .ready { animation: link .32s ease-out }
+  body:not(.plain):not(.reduced-motion) #signal { animation: link .55s ease-out }
+  body:not(.plain):not(.reduced-motion) .ready { animation: link .32s ease-out }
+  body:not(.plain):not(.reduced-motion) #log div:last-child::after {
+    animation: crt-cursor 1s steps(2, start) infinite;
+  }
+  body.power-glitch:not(.plain):not(.no-crt):not(.reduced-motion) main {
+    animation: crt-power-instability 420ms steps(4, end) 1;
+  }
+  body.power-glitch:not(.plain):not(.no-crt):not(.reduced-motion)::after {
+    animation: crt-scan-tear 420ms steps(4, end) 1;
+  }
   @keyframes link { from { opacity: .4 } to { opacity: 1 } }
+  @keyframes crt-cursor { 0%, 49% { opacity: 1 } 50%, 100% { opacity: 0 } }
+  @keyframes crt-power-instability {
+    0% { opacity: .62; filter: brightness(1.35) contrast(1.25) }
+    25% { opacity: .88; filter: brightness(.7) contrast(1.15) }
+    50% { opacity: .52; filter: brightness(1.2) contrast(1.3) }
+    75% { opacity: .92; filter: brightness(.85) }
+    100% { opacity: 1; filter: none }
+  }
+  @keyframes crt-scan-tear {
+    0%, 100% { background-position: 0 0, 0 0, 0 0 }
+    33% { background-position: 0 2px, 1px 0, 0 0 }
+    66% { background-position: 0 -2px, -1px 0, 0 0 }
+  }
 }
 @media (max-width: 1050px) {
   header { flex-wrap: wrap; gap: 8px }
@@ -568,7 +594,7 @@ body.plain::after { display: none }
 #last-action:empty, body:not(.guided) #last-action { display: none }
 #guidance #last-action { margin: 0 0 8px; color: var(--bright) }
 #expand-readings { margin: 6px 12px 0; min-height: 44px }
-.introductory:not(:has(#tutorial[open])) :is(#gauges, .readouts > section:last-child),
+.introductory:not(:has(#tutorial[open])) :is(#gauges, #ambient-telemetry, .readouts > section:last-child),
 body:has(#tutorial[open]) #expand-readings { display: none }
 #guidance h3 { font-size: 13px }
 #guidance p { margin: 4px 0 0; text-transform: none; font-size: 14px }
@@ -788,4 +814,77 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   #scan { flex: 1 0 100%; order: 1 }
   body:not(.split) .explore .scan { flex-wrap: nowrap }
   body:not(.split) .explore #scan { flex: 1; order: 0 }
+}
+
+/* Ambient Life telemetry readouts and Receiver toggles */
+.temp-trend {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  letter-spacing: .04em;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.temp-trend[data-trend="down"], .temp-trend[data-trend="up"] { color: var(--ink) }
+.temp-trend.urgent {
+  width: fit-content;
+  padding: 0 4px;
+  background: var(--bright);
+  color: var(--bg);
+  text-shadow: none;
+  font-weight: bold;
+}
+#ambient-telemetry {
+  margin: 0 16px 8px;
+  padding-top: 6px;
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--dim);
+  min-width: 0;
+}
+.ambient-row {
+  display: grid;
+  grid-template-columns: 12ch minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  padding: 2px 4px;
+  border-bottom: 1px dotted var(--line);
+  min-width: 0;
+}
+.ambient-row:last-child { border-bottom: none }
+.ambient-label {
+  color: var(--dim);
+  letter-spacing: .05em;
+  white-space: nowrap;
+}
+.ambient-row b {
+  color: var(--ink);
+  font-weight: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.ambient-row.urgent {
+  border-left: 2px solid var(--bright);
+  padding-left: 6px;
+  background: var(--fill);
+}
+.ambient-row.urgent .ambient-label, .ambient-row.urgent b {
+  color: var(--bright);
+  font-weight: bold;
+}
+.receiver-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0 0 8px;
+}
+@media (min-width: 761px) and (max-height: 860px) {
+  #ambient-telemetry { margin: 0 10px 4px; padding-top: 4px; font-size: 11px; gap: 2px }
+  .ambient-row { padding: 1px 3px }
+}
+@media (max-width: 760px) {
+  .temp-trend { font-size: 10px }
+  #ambient-telemetry { margin: 0 6px 4px; padding-top: 4px; font-size: 11px; gap: 2px }
+  .ambient-row { grid-template-columns: 10ch minmax(0, 1fr); gap: 6px; padding: 2px }
 }
