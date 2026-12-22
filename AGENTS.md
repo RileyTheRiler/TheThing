@@ -1,23 +1,25 @@
-# AGENTS — The Sick Rose
+# The Sick Rose — Unity development
 
-Build *The Sick Rose* (1982 terminal systemic thriller at U.S. Outpost 31) with Vite + TypeScript + Vitest + Playwright. Read `NOW.md` first.
+Read `NOW.md` first. All agents work on the Unity game in `RileyTheRiler/TheThing`.
+Start new work from `origin/main`. Check the branch, working tree and `Unity/Project/ProjectSettings/ProjectVersion.txt` before editing. Preserve anyone else's changes.
 
-## Architecture Rules
-- `src/sim/` MUST stay 100% headless TypeScript: zero DOM/browser/UI imports (enforced by `tsconfig.sim.json`) and deterministic `SeededRng` only.
-- `src/ui/` and `index.html` MUST be strictly a view layer over `src/sim/` (no game rules, RNG, or 2d6 math in UI code).
-- Keep `NOW.md` under 50 lines and `AGENTS.md` under 40 lines; record durable per-role lessons in `notes/claude.md`, `notes/chatgpt.md`, or `notes/integrator.md`.
-- Legacy Python files (`main.py`, `server.py`, `src/systems/`, etc.) are frozen reference only; do not extend or scan them (excluded via `.ignore` / `.claudeignore`; active code is strictly `src/sim/`, `src/ui/`, `index.html`, `tests/sim/`, `tests/e2e/`).
+## Source and boundaries
+- The game lives in `Unity/Project`. Use C# under `Assets/Rose`, pinned Unity 6000.7.0f1 and Windows x64 Mono. Read `Unity/README.md` for generation and build steps.
+- Keep gameplay deterministic in `Rose.Simulation`. Keep rules, random streams and private state out of presentation. Use the immutable `Rose.Public` contracts for commands, events and visible state.
+- Keep simulation and persistence free of Unity dependencies. Preserve replay order, save validation, privacy, accessibility and offline operation. Use no paid services or runtime network calls.
+- `Unity/Reference` compares C# with pinned M17 observations. `Reference/HTML` is the separate browser reference. Work on HTML only when expressly requested. Keep browser saves and dependencies out of the player.
+- Leave the frozen Python prototype alone. Do not scan or extend it. Historical notes and old branches describe earlier targets.
+- Keep `.meta` files with assets. Keep generated projects, players, local fixtures, logs and licenses out of Git.
 
-## 3-Tool Ownership (No Collisions)
-- **Claude (Systems & Simulation):** Owns `src/sim/`, `tests/sim/`, `notes/claude.md`, Monte Carlo harness, and save/load schema. Hands off `src/ui/`, `index.html`, CSS/CRT styling, `NOW.md`, and other roles' notes.
-- **ChatGPT (1982 CRT Terminal UI):** Owns `index.html`, `src/ui/` (`.ts`/`.css`), `notes/chatgpt.md` (including the locked 1-paragraph Style Guide), phosphor/scanline styling, overhead/ASCII layout, and audit visuals. Hands off `src/sim/`, game rules, RNG/2d6 math, `NOW.md`, and other roles' notes.
-- **Antigravity (Reviewer & Integrator):** Owns `NOW.md`, `AGENTS.md`, `.github/workflows/`, `scripts/`, `tests/e2e/`, `notes/integrator.md`, local Vitest + Playwright verification, and merging PRs to `main`.
+## Ownership
+- **Claude** handles `Public`, `Simulation`, `Persistence` and `Unity/Reference`. Coordinate public contract changes with presentation.
+- **ChatGPT / Codex** handles `Presentation`, `Shell` and `Assets/Resources`, including visuals, controls, captions, sound and accessibility.
+- **Antigravity** handles `Editor`, `EditTests`, `PlayTests`, packages, project settings, `Unity/Tools`, repository guidance, CI, verification and integration.
+- Keep durable lessons in your own `notes/claude.md`, `notes/chatgpt.md` or `notes/integrator.md`. Keep AGENTS under 40 lines and NOW under 50.
 
-## Verification Before Merge
-1. `node scripts/check-pr-guardrails.mjs` (`check-zero-spend.mjs` + `.github/workflows/pr-check.yml`) — passes ownership boundaries, doc line limits, and $0 spend audit.
-2. `npm run typecheck` — passes both headless `tsconfig.sim.json` and full `tsconfig.json`.
-3. `npm test` — all unit tests and seeded Monte Carlo runs pass with zero crashes/loops.
-4. `npm run test:e2e` — Playwright Chromium suite passes before merge to `main`.
-
-## Handoff Rule
-- Whenever another tool or reviewer needs to act, always give the user a ready-to-paste prompt naming the owner, relevant branch or PR, scope, verification steps, and completion criteria.
+## Verification and handoff
+- From the repository root run `pwsh -File ./Unity/Tools/Audit.ps1` and `pwsh -File ./Unity/Tools/Test.ps1 -Portable -ExploreRoom` for source checks.
+- Run `node scripts/check-pr-guardrails.mjs --branch <branch> --base origin/main`. For simulation changes follow `Unity/Phase2.md` and check both resumed and uninterrupted paths.
+- Verify player changes on Windows with `./Unity/Tools/Verify.ps1`. Record the commit and run ID for both clean cycles. Report portable, Editor, player and human results separately.
+- Run browser checks from `Reference/HTML` for browser changes. They verify the browser reference only.
+- When another tool needs to act, give a ready-to-paste prompt naming the owner, branch or PR, scope, verification steps and completion criteria.

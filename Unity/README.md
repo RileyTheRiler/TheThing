@@ -25,7 +25,7 @@ Use the [facilitator sheet](Trial.md). Run `Rose.exe -roseTrial` once per partic
 
 ## Reproduce on Windows x64
 
-Use PowerShell 7 from the M19 worktree root. Start Unity Hub with an active license. The pinned Windows Editor is 6000.7.0f1 (ea2b73bb28cf) with Windows x64 Mono support. Pass `-Editor 'D:\...\Editor'` for a nonstandard installation. The Editor directory contains Unity.exe. Keep TEMP short, with space for a clean Library, shader cache and two complete players. Use an interactive desktop with a working GPU.
+Use PowerShell 7 from the repository root on the main branch. Start Unity Hub with an active license. The pinned Windows Editor is 6000.7.0f1 (ea2b73bb28cf) with Windows x64 Mono support. Pass `-Editor 'D:\...\Editor'` for a nonstandard installation. The Editor directory contains Unity.exe. Keep TEMP short, with space for a clean Library, shader cache and two complete players. Use an interactive desktop with a working GPU.
 
 ```powershell
 ./Unity/Tools/Audit.ps1

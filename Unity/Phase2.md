@@ -1,5 +1,5 @@
 # Phase 2 · M17 turn reference
-Base 6073319, local codex/m20-simulation. Phase 2 authorized independently of the five unmeasured human trials. Preserve 916aa167 and Field. No real-time or Phase 3 work.
+The main branch includes the M20 C# checkpoint from b123fe1. Phase 2 is independent of the pending five-player trial. Preserve the Field rehearsal. Real-time changes and Phase 3 remain out of scope.
 
 1. Freeze versioned offline M17 observations. Require matching unsigned draws, zero restore, dice, shuffle and independent weather progression.
 2. Replay ordered inputs in Rose.Simulation and stop at first difference in acceptance, turn, public view, ordered offers or outcome. Require identical resumed and uninterrupted paths and safe rejection of incompatible saves.

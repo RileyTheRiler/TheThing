@@ -1,5 +1,8 @@
-# Exclude frozen legacy Python prototype and build/test noise from agent search & indexing.
-# Active codebase lives strictly in: src/sim/, src/ui/, tests/sim/, tests/e2e/, index.html
+# Active project: Unity/Project. Keep private build outputs and historical sources out of search.
+/Unity/Artifacts/
+/Unity/Project/Library/
+/Unity/Project/Temp/
+/Reference/HTML/
 *.py
 *.bat
 *.sh

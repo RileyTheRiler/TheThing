@@ -1,24 +1,8 @@
 ---
-description: How to implement a new feature or system in The Thing
+description: Implement and verify a feature in the Unity project for The Sick Rose
 ---
 
-Before implementing any new feature, bug fix, or refactor, you MUST follow these steps to ensure consistency across the multi-agent workflow.
-
-1. **Review Local Standards**
-   - Read [AGENT_GUIDELINES.md](file:///c:/Users/riley/Desktop/The%20Thing/docs/AGENT_GUIDELINES.md) to understand current enums, event-bus patterns, and core logic locations.
-   - Review [TruthLog.md](file:///c:/Users/riley/Desktop/The%20Thing/docs/TruthLog.md) for canonical simulation rules.
-
-2. **Audit for Redundancy**
-   - Check `src/core/resolution.py` to see if the math you need already exists.
-   - Check `src/systems/` to see if a similar system is already in place.
-
-3. **Design for Decoupling**
-   - Identify which events your system needs to listen to (e.g., `TURN_ADVANCE`, `POWER_FAILURE`).
-   - Define any new `EventType` enums in `src/core/event_system.py`.
-
-4. **Implementation Plan**
-   - Create your `implementation_plan.md` as per the standard workflow.
-   - Ensure you use the unified `Prowess`, `Logic`, and `Influence` attributes if interacting with characters.
-
-5. **Verify in Sandbox**
-   - Create a verification script in `tests/v-scripts/` to validate your changes in isolation before integrating into `engine.py`.
+1. Read [NOW.md](../../NOW.md) and [AGENTS.md](../../AGENTS.md). Confirm the checkout branches from `origin/main` and the Editor version matches `Unity/Project/ProjectSettings/ProjectVersion.txt`.
+2. Work under `Unity/Project/Assets` within the assigned role. Keep rules in the headless C# simulation and present only public state. Preserve asset metadata.
+3. Follow [Unity/README.md](../../Unity/README.md) for tests and player builds. Use [Phase 2](../../Unity/Phase2.md) for simulation comparisons. Record portable and Windows results separately.
+4. Keep `Reference/HTML` for explicitly requested browser work. Leave the Python prototype and private artifacts alone.
