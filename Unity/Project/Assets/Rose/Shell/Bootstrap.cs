@@ -8,6 +8,8 @@ namespace Rose.Shell
     public sealed partial class Bootstrap : MonoBehaviour
     {
         public Controls Controls { get; } = new Controls();
+        readonly ObservationLog journal = new ObservationLog();
+        bool reviewing;
         RoomWalk walk;
         Rehearsal room => walk.Room;
         FieldArt art;
@@ -60,6 +62,8 @@ namespace Rose.Shell
 
         void Load(RoomWalk next)
         {
+            journal.Reset();
+            reviewing = false;
             walk = next;
             last = walk.Position;
             direction = Vector2Int.down;
@@ -114,9 +118,17 @@ namespace Rose.Shell
             Persist();
         }
 
+        void OpenJournal()
+        {
+            if (!Controls.Paused) Pause();
+            journal.Latest();
+            reviewing = true;
+        }
+
         void Toggle()
         {
             if (!Controls.Paused) { Pause(); return; }
+            reviewing = false;
             Controls.ResumeExplicitly();
             confirm = false;
             noticeTime = 0;
@@ -215,6 +227,15 @@ namespace Rose.Shell
             if (!smoke)
             {
                 if (Input.GetKeyDown(KeyCode.M)) Mute();
+                if (reviewing)
+                {
+                    if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.J)) reviewing = false;
+                    else if (Input.GetKeyDown(KeyCode.LeftArrow)) journal.Older();
+                    else if (Input.GetKeyDown(KeyCode.RightArrow)) journal.Newer();
+                    else if (Input.GetKeyDown(KeyCode.Space)) Toggle();
+                    return;
+                }
+                if (!confirm && Input.GetKeyDown(KeyCode.J)) { OpenJournal(); return; }
                 if (Input.GetKeyDown(KeyCode.Escape)) { Back(); return; }
                 if (Input.GetKeyDown(KeyCode.Space)) { Toggle(); return; }
                 if (Controls.Paused)
