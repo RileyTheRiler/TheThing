@@ -1,0 +1,8 @@
+{
+  "name": "Rose.Presentation",
+  "references": [
+    "Rose.Public"
+  ],
+  "autoReferenced": false,
+  "noEngineReferences": true
+}

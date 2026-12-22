@@ -37,11 +37,11 @@ header, h2, .stats, .meter, .legend, .row, form, .directions {
   gap: 8px;
 }
 header { justify-content: start; gap: 16px; font-size: 13px; letter-spacing: 1px }
-svg { width: 84px }
+header > svg { width: 84px }
 h1 { margin: 0; font-size: 28px; letter-spacing: .12em; color: var(--bright) }
 nav { margin-left: auto; display: flex; gap: 8px }
 #help { background: var(--fill) }
-#help:hover, #help:focus-visible { background: var(--ink) }
+#help:active, #help:focus-visible { background: var(--ink) }
 dialog {
   width: min(94%, 570px);
   max-height: 92dvh;
@@ -176,7 +176,13 @@ button, input, select {
 input { width: 14ch; cursor: text }
 .directions button { flex: 1; white-space: nowrap }
 button:disabled, select:disabled { color: var(--dim); border-color: var(--line); opacity: .72; cursor: default }
-button:enabled:hover, button:focus-visible, .amber #theme { background: var(--ink); color: var(--bg) }
+button:enabled:active, button:focus-visible, .amber #theme { background: var(--ink); color: var(--bg) }
+/* Emulated mouse events can otherwise light an unrelated command after a
+   touch dialog closes or the command row reflows between turns. */
+@media (hover: hover) {
+  button:enabled:hover, #help:hover, #locate:hover { background: var(--ink); color: var(--bg) }
+  #controls [data-key=x]:enabled:hover { background: #ffb4a4; color: #220905 }
+}
 :focus-visible { outline: 2px solid var(--bright); outline-offset: 1px }
 kbd { font: inherit; font-weight: bold }
 kbd::before { content: "[" }
@@ -196,7 +202,7 @@ form { justify-content: end; flex-wrap: wrap }
 @media (max-width: 760px) {
   .panels { grid-template-columns: 100% }
   main { grid-template-columns: 100% }
-  svg { display: none }
+  header > svg { display: none }
   h1 { font-size: 20px }
   header { font-size: 11px }
   .stats strong { font-size: 17px }
@@ -225,7 +231,15 @@ body { min-height: 100vh }
 #grid .scanned { border-color: var(--bright); background: var(--fill) }
 #grid .scanned::before { color: var(--bright) }
 .name { padding: 1px 0; border: none; border-bottom: 1px dotted var(--line); background: none; color: inherit }
-#receipt { padding: 5px 12px; font-size: 14px; text-transform: none; border-top: 1px dashed var(--line); color: var(--bright) }
+.receiver-copy { display:flex; align-items:center; min-height:34px; border-bottom:1px dashed var(--line) }
+#receipt { padding: 5px 12px; font-size: 14px; text-transform: none; color: var(--bright); flex:1; overflow-wrap:anywhere }
+#ack, #turn-log { margin: 3px 6px; font-size: 12px; font-weight: bold; white-space: nowrap }
+#turn-log { padding-inline: 5px }
+#turn-log[data-extra=alert] { color: #ffb39d; border-color: #ff9679; background: #481e16 }
+#turn-log[data-extra=reply] { color: #b5f8ee; border-color: #81c3ce; background: #073032 }
+#turn-log[data-extra]:is(:hover,:focus-visible) { color: var(--bg); background: var(--bright) }
+#turn-log:not([hidden]) + #ack { margin-left: 0 }
+#ack:disabled { opacity: 1; border-color: transparent }
 #filter { margin-right: auto }
 .Alerts { color: var(--bright); font-weight: bold }
 #hypothermia:empty { display: none }
@@ -253,7 +267,27 @@ textarea { width: 100%; font: inherit; background: var(--fill); color: var(--bri
 #reports div + div, #highlights div + div { margin-top: 8px }
 #review { margin-right: auto }
 body.plain { text-shadow: none; background: var(--bg) }
-body.plain::after { display: none }
+body.plain::after, body.contrast::after { display: none }
+body.contrast {
+  --dim: #a2edbc; --line: #5baf77; --ink: #a4ffbb; --bright: #e7ffeb;
+  --fill: #103523; --bg: #000805;
+  text-shadow: none; background: var(--bg);
+}
+body.amber.contrast {
+  --dim: #ffcd82; --line: #c18941; --ink: #ffd270; --bright: #fff0cd;
+  --fill: #3a260f; --bg: #0b0600;
+}
+body.contrast #deck { filter: brightness(1.17) }
+body.contrast :is(button, input, select, textarea):focus-visible {
+  outline: 3px double var(--bright); outline-offset: 1px;
+}
+body.contrast #grid :is(.fog.vent, .fog.clue, .sill.fog) { opacity: .75 }
+@media (forced-colors: active) {
+  button[aria-pressed=true], #controls .route-command, #grid .current-target { text-decoration: underline }
+  #grid .sill { background: CanvasText }
+  #grid .sill[data-state=LOCKED] { outline: 1px dashed Highlight }
+  #survey-chart [aria-selected] button { outline: 2px solid Highlight; outline-offset: -4px }
+}
 @media (prefers-reduced-motion: no-preference) {
   body:not(.plain) #signal { animation: link .55s ease-out }
   body:not(.plain) .ready { animation: link .32s ease-out }
@@ -395,7 +429,55 @@ body.plain::after { display: none }
 .channels button[aria-pressed="true"] {
   background: var(--ink); border-color: var(--ink); color: var(--bg); text-shadow: none;
 }
-.channels button:hover { border-color: var(--bright) }
+.channels button[aria-pressed=false]:is(:hover,:focus-visible),
+#file-sources button[aria-pressed=false]:is(:hover,:focus-visible) {
+  border-color: var(--bright); color: var(--bright); background: var(--fill);
+}
+#timeline-channels::before { content: 'Channel'; align-self: center; margin-right: 3px }
+@media (max-width: 640px), (max-height: 460px) {
+  #timeline-channels::before { display: none }
+}
+/* Each source opens a slice of the ranked receipt. */
+#file[open], #report[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto }
+#file { width: min(94%, 660px) }
+:is(#file,#report) .paper { overflow: auto; scrollbar-color: var(--line) var(--bg); overflow-wrap: anywhere }
+#file-sources {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+  margin-bottom: 12px;
+}
+#file-sources > * {
+  display: flex; flex-direction: column; align-items: start;
+  border: 1px solid var(--line); padding: 8px 10px; text-align: left;
+  text-transform: none; font-size: 13px; line-height: 1.4;
+}
+#file-sources strong { text-transform: uppercase; font-size: 12px; margin-bottom: 3px }
+#file-sources button { border-color: var(--dim) }
+#file-sources button strong::after { content: ' ▾' }
+#file-sources button[aria-pressed=true] { background: var(--ink); color: var(--bg); text-shadow: none }
+#file-sources button[aria-pressed=true] strong { color: inherit }
+#file-sources button[aria-pressed=true] strong::after { content: ' ×' }
+#file [data-conflict] {
+  display: inline-block; font-size: 12px; background: var(--fill); color: var(--bright);
+  border: 1px solid var(--line); padding: 1px 5px; margin-left: 6px;
+}
+#file [data-conflict="PHYSICAL"] { border-color: var(--ink) }
+#file #records, #file #reports { max-height: none; overflow: visible; padding-inline: 0 }
+#records b { font-size: 13px }
+#notes { margin-top: 6px }
+@media (max-width: 520px) {
+  #file .paper { font-size: 13px; padding: 10px }
+  #file-sources > * { font-size: 12px; padding: 6px }
+  #file-sources strong { font-size: 11px }
+  #file .personnel { gap: 10px; margin-bottom: 8px }
+  #file footer { padding: 6px; gap: 6px; font-size: 13px }
+}
+@media (max-height: 460px) {
+  #file .paper { font-size: 13px; padding: 8px }
+  #file .personnel { margin-bottom: 8px }
+  #file #portrait { flex-basis: 76px }
+  #file #last { margin-block: 4px }
+  #file footer { padding: 5px }
+}
 #file-channels { margin-block: 8px 12px }
 #forensics h3 { font-size: 13px; color: var(--dim) }
 #timeline-count, #log-count { white-space: nowrap }
@@ -427,15 +509,19 @@ body.plain::after { display: none }
   width: min(94%, 690px);
   height: min(88dvh, 690px);
   display: grid;
-  grid-template-rows: auto auto auto minmax(80px, 1fr) auto;
+  grid-template-rows: auto auto auto auto minmax(80px, 1fr) auto;
 }
 .timeline-filters {
   display: grid;
   grid-template-columns: 1fr 1fr auto;
   align-items: end;
   gap: 12px;
-  padding: 15px;
+  padding: 15px 15px 12px;
 }
+#timeline-kinds { padding: 0 15px 15px }
+#timeline-kinds button { flex: 1 1 auto; padding-inline: 5px }
+.timeline-turn h3:focus { align-self: start; background: var(--ink); color: var(--bg); text-shadow: none }
+#timeline-records [data-discovery]:focus { background: var(--fill); outline-offset: 2px }
 .timeline-filters label { min-width: 0; color: var(--dim); font-size: 12px; letter-spacing: .08em }
 .timeline-filters select { display: block; width: 100%; margin-top: 5px; font-size: 15px }
 .timeline-summary {
@@ -464,6 +550,17 @@ body.plain::after { display: none }
 .timeline-turn h3 { font-size: 14px; padding-top: 4px }
 .timeline-turn > div { border-left: 2px solid var(--line); padding-left: 14px }
 .timeline-turn:first-child > div { border-color: var(--ink) }
+.turn-order {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  background: var(--fill); color: var(--dim); padding: 6px 9px; gap: 3px 9px; font-size: 13px;
+}
+.turn-order:not(:last-child) { margin-bottom: 8px }
+.turn-order strong { color: var(--bright) }
+.turn-changes, .turn-quiet { flex-basis: 100% }
+.turn-changes { color: var(--ink); border-top: 1px solid var(--line); padding-top: 3px }
+.turn-sightings { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px }
+.turn-sightings button { font-size: 12px; color: #b5f8ee; border-color: #81c3ce; background: #092025; padding: 4px }
+.turn-sightings button:is(:hover,:focus-visible) { color: #04171a; background: #b5f8ee }
 .timeline-turn summary { cursor: pointer; color: var(--dim); padding: 7px 0 }
 .timeline-turn summary:hover { color: var(--bright) }
 .timeline-turn details, .transmission + .transmission { margin-top: 10px }
@@ -478,42 +575,60 @@ body.plain::after { display: none }
   .timeline-turn { grid-template-columns: 5ch minmax(0, 1fr); padding: 10px 0 }
   .timeline-turn > div { padding-left: 10px }
   .timeline-turn summary { padding: 12px 0 }
-  .timeline-filters { padding: 10px; gap: 8px }
+  .timeline-filters { grid-template-columns: 2fr 3fr auto; padding: 10px 10px 8px; gap: 8px }
+  #timeline-kinds { padding: 0 10px 10px }
 }
 @media (max-width: 520px) {
   .radio h2 { display: grid; grid-template-columns: 1fr auto }
   #session { grid-area: 1 / 2 }
   #filter { max-width: 100%; width: 100% }
-  .timeline-filters { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) }
-  .timeline-filters select { font-size: 13px; padding-inline: 4px }
-  #timeline-reset { grid-column: 1 / -1 }
-  .timeline-summary { padding-inline: 10px; font-size: 11px }
+  #timeline[open] { height: min(92dvh, 690px) }
+  .timeline-filters {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3.2fr) auto;
+    padding: 7px 6px 5px; gap: 4px;
+  }
+  .timeline-filters select, #timeline-reset { font-size: 12px; padding-inline: 2px }
+  #timeline-reset { padding-inline: 5px }
+  #timeline-reset span { display: none }
+  #timeline-kinds { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); padding: 0 6px 6px }
+  #timeline-kinds button { grid-column: span 2; border-radius: 6px; padding: 2px }
+  #timeline-kinds button:nth-child(n+4) { grid-column: span 3 }
+  .timeline-summary { padding: 5px 6px; font-size: 11px; row-gap: 3px }
+  #timeline footer { padding: 5px 7px }
   #timeline footer span { font-size: 12px }
 }
-@media (max-height: 460px) and (min-width: 480px) {
+@media (max-width: 343px) {
+  .timeline-filters select { font-size: 11px }
+}
+/* Keep the full set of choices visible alongside the log on a short phone. */
+@media (max-height: 520px) and (min-width: 480px) {
   #timeline[open] {
     height: 92dvh;
-    grid-template-columns: max(164px, 28%) minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-columns: max(156px, 26%) minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   }
-  #timeline-title, #timeline footer { grid-column: 1 / -1 }
-  #timeline .timeline-order { display: none }
-  #timeline .timeline-summary { gap: 5px; flex-wrap: wrap }
-  #timeline .channels { font-size: 11px; gap: 4px }
-  #timeline .channels button { padding-inline: 5px }
+  #timeline-title { grid-column: 1 / -1 }
+  #timeline .timeline-order, #timeline footer span { display: none }
+  #timeline .timeline-summary { flex-wrap: wrap; padding: 4px 6px; gap: 4px }
+  #timeline .channels { font-size: 11px; gap: 3px; letter-spacing: 0 }
+  #timeline .channels button { padding: 2px; white-space: normal }
   #timeline-count { font-size: 11px }
   .timeline-filters {
-    grid-area: 2 / 1 / 4;
+    grid-area: 2 / 1 / 5;
     grid-template-columns: 1fr;
     align-content: start;
-    padding: 8px;
+    padding: 6px;
     gap: 6px;
     overflow: auto;
     border-right: 1px dashed var(--line);
   }
-  .timeline-filters select { padding-inline: 4px; font-size: 13px }
-  .timeline-summary { padding: 5px 10px; font-size: 11px; border-top: 0 }
-  #timeline footer { padding: 4px 8px }
+  .timeline-filters select { font-size: 12px; padding-inline: 2px }
+  #timeline-kinds { display: flex; padding: 5px 4px; flex-wrap: wrap }
+  #timeline-kinds button { border-radius: 6px; flex: 1 1 59px }
+  #timeline-kinds :is([data-filter=""], [data-filter=blood]) { flex-basis: 44px }
+  #timeline-records { grid-area: 4 / 2 / 6 }
+  #timeline footer { grid-area: 5 / 1; padding: 4px 6px }
+  #timeline footer button { width: 100% }
 }
 
 /* Guided tour: a transparent full-screen layer with a spotlight cut into its shade. */
@@ -586,7 +701,10 @@ body:has(#tutorial[open]) #expand-readings { display: none }
 #incident-options summary { cursor: pointer; padding: 8px; color: var(--bright) }
 #incident-options label, #id-help { display: block; padding: 4px 8px }
 #id-help { color: var(--dim) }
-#seed { width: 14ch }
+#seed { width: 14ch; scroll-margin-block: 4px }
+@media (max-width: 950px), (pointer: coarse) {
+  #watch-form #seed { font-size: 16px }
+}
 #tutorial .coach { max-height: calc(100dvh - 16px); overflow-y: auto }
 @media (max-height: 480px) {
   #tutorial:not(.centered) .coach { max-height: 62dvh; width: min(96vw, 640px) }
@@ -599,12 +717,19 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   #guidance { order: -5; flex-wrap: wrap; gap: 6px }
   #guidance > div { flex-basis: 100% }
   #try-action { flex: 1 }
-  nav { display: grid; grid-template-columns: 1fr 1fr }
   #session { overflow-wrap: anywhere; max-width: 16ch }
   #tutorial footer button { padding-inline: 5px; font-size: 12px }
 }
 
-#volume { width: 8em; accent-color: var(--ink) }
+.sound-mix {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 0 16px;
+  margin-bottom: 14px; border-block: 1px dashed var(--line); font-size: 14px;
+}
+.sound-mix label { display: flex; align-items: center; min-height: 44px; gap: 6px; cursor: pointer }
+.sound-mix label:has(#volume) { grid-column: 1 / -1 }
+.sound-mix label:focus-within { color: var(--bright) }
+#gain-readout { min-width: 4ch; text-align: right }
+#volume { width: 0; flex: 1; min-width: 44px; accent-color: var(--ink); cursor: pointer }
 .map.explore #grid, .map.explore .legend { display: none }
 #deck { width: 100%; aspect-ratio: 13/8; background: #061729; image-rendering: pixelated }
 #display { font-size: 12px; padding: 3px 9px }
@@ -618,20 +743,40 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   .explore #deck { flex: 1 0 0; min-height: 320px; aspect-ratio: auto }
 }
 @media (max-width: 760px) {
-  body[data-view=map] main:has(.explore) > section:has(#controls),
-  body:not([data-view]) main:has(.explore) > section:has(#controls) { order: -1 }
+  body:not(:is([data-view=crew], [data-view=radio])) #console { order: -1 }
   #deck { aspect-ratio: 1.25 }
 }
 .explore + .readouts table { height: calc(100% - 36px) }
 
 /* Field view keeps the same controls and readings as the terminal. */
 .personnel { display:flex; align-items:center; gap:16px; margin-bottom:14px }
+#contact { display:flex; align-items:center; gap:9px }
+#contact-file { padding:0; flex:0 0 44px; width:44px; height:44px; border:1px solid var(--dim) }
+#contact-file:is(:focus-visible, :hover) { outline:2px solid var(--bright); outline-offset:1px }
+#console h2:has(#contact-file:not([hidden])) { padding-block: 2px }
+@media (max-width:359px), (max-height:480px) and (max-width:950px) {
+  #console h2:has(#contact-file:not([hidden])) { font-size:11px; flex-wrap:nowrap }
+  #contact { gap:5px }
+}
+
+/* A file is still available while the opaque portrait atlas loads. */
+#portrait, #contact-file, .photo {
+  background: url('./faces.webp') 0 0 / 400% 200%,
+    radial-gradient(circle closest-side at 50% 34%, var(--dim) 53%, transparent 58%) 0 0 / 100% 100%,
+    radial-gradient(ellipse 40% 42% at 50% 100%, var(--dim) 88%, transparent 92%) 0 0 / 100% 100% var(--fill);
+}
 #portrait {
   flex: 0 0 clamp(76px, 23vw, 128px); aspect-ratio:1;
-  background: url('./faces.webp') 0 0 / 400% 200%;
   border: 1px solid var(--line); box-shadow: inset 0 0 15px #00142180;
 }
-#layout, #field-status { display:none }
+#layout, #field-status, #split-mood, #route-readout:empty,
+.scan:has(#route-readout:not(:empty)) #scan { display:none }
+#route-readout { flex:1; color:var(--bright) }
+#route-readout.blocked { color:#ffb483 }
+#social[data-mutiny="MUTINY"] #mutiny { background:var(--alarm); color:#220905; padding:1px 4px }
+@media (min-width:761px) {
+  .split .explore #split-mood { display:block; font-size:12px }
+}
 .deck-head { gap:10px; flex-wrap:wrap }
 #field-status { white-space:pre-wrap; font-size:12px }
 .explore { position:relative }
@@ -667,21 +812,24 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   body:not(.split) main:has(.explore) #controls :is(button,select) { font-size:13px; padding:6px }
   body:not(.split) main:has(.explore) #controls .directions { flex-basis:auto; gap:4px }
   body:not(.split):not(:has(#tutorial[open])) main:has(.explore) #controls .row > :disabled { display:none }
-  body:not(.split) main:has(.explore) #controls .row:not(:has(:enabled)) { flex:0; margin:0 }
+  body:not(.split):not(:has(#tutorial[open])) main:has(.explore) #controls .row:not(:has(:enabled)) { flex:0; margin:0 }
   body:not(.split) main:has(.explore) .map { border-color:#436364 }
 }
 @media (max-width:760px) {
   .explore .deck-head { justify-content:space-between; padding:3px 7px }
   .explore #field-status { display:block; flex-basis:100%; text-align:left; font-size:11px }
   .explore .deck-head { row-gap:2px }
-  body:not(:has(#tutorial[open])):not(.guided) main:has(.explore) .readouts > :first-child { order:0 }
+  body:not(:has(#tutorial[open])):not(.guided) .readouts > :first-child { order:0 }
   .explore #deck { height: clamp(210px, 100dvh - 595px, min(88vw, 440px)); aspect-ratio: auto }
-  main:has(.explore) nav { display:flex; gap:4px }
-  main:has(.explore) nav button { font-size:11px; padding:2px; white-space:normal }
+  nav { gap:4px }
+  nav button { font-size:11px; padding:2px; white-space:normal }
+  nav kbd { display: none }
 }
 
 @media (max-width: 359px) {
-  main:has(.explore) nav button { font-size: 10px }
+  nav button { font-size: 10px }
+  .mast .base { display: none }
+  .explore #field-status { font-size: 10px }
   .explore #deck { height: clamp(164px, 100dvh - 476px, 225px) }
   .explore .scan, .explore #sector { font-size: 11px }
   .explore #sector { max-width: 42% }
@@ -704,7 +852,7 @@ body:has(#tutorial[open]) #expand-readings { display: none }
 
 /* Keep movement beside the overhead map on landscape phones. */
 @media (min-width: 568px) and (max-width: 950px) and (max-height: 480px) {
-  body:not(.split) main:has(.explore) { grid-template-columns: minmax(0, 1fr) 40% }
+  body:not(.split) main:has(.explore) { grid-template-columns: minmax(0, 1fr) max(40%, 256px) }
   main:has(.explore) > :not(.panels, #console), .explore + .readouts { grid-column: 1 / -1 }
   main:has(.explore) header { flex-wrap: nowrap; font-size: 10px }
   main:has(.explore) nav { width: auto; flex: 1 }
@@ -721,9 +869,76 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   main:has(.explore) #console h2 { flex-wrap: wrap; gap: 4px }
 }
 @media (min-width: 568px) and (max-width: 760px) and (max-height: 480px) {
-  main:has(.explore) > #console, .explore + .readouts > section { grid-column: 1 / -1 }
+  main:has(.explore) #console, .explore + .readouts > section { grid-column: 1 / -1 }
   body:not(.split):not(:is([data-view=crew], [data-view=radio])) main:has(.explore) #console { grid-column: 2 }
   body:not(:has(#tutorial[open])) main:has(.explore) #controls .row > :disabled { display: none }
+}
+
+
+/* Keep the latest reply and the next action together, including on phones. */
+#vitals { white-space: nowrap; font-size: 12px; border-left: 1px solid var(--line); padding-left: 8px }
+#vitals.wounded { color: #ffb483 }
+#target:enabled { border-left: 3px solid var(--ink); color: var(--bright) }
+#controls [data-key=x]:enabled { border-color: #ff927f; color: #ffb4a4 }
+#controls [data-key=x]:enabled:is(:active, :focus-visible) { background: #ffb4a4; color: #220905 }
+@media (min-width: 1051px) {
+  body:not(.split) main:has(.explore) #console { display: grid; grid-template-columns: auto minmax(0, 1fr) }
+  body:not(.split) main:has(.explore) #console h2 { gap: 18px }
+  body:not(.split) main:has(.explore) #controls { grid-column: 1 / -1 }
+  body:not(.split) main:has(.explore) .receiver-copy { border-left: 2px solid var(--ink) }
+}
+@media (max-width: 950px), (pointer: coarse) {
+  .receiver-copy { min-height: 50px }
+}
+@media (max-width: 760px) {
+  .mast { display: grid; grid-template-columns: auto 1fr; width: 100%; align-items: center }
+  .mast br, .mast .base { display: none }
+  main:has(.explore) { gap: 4px }
+  main:has(.explore) header { gap: 4px }
+  .mast .setup { grid-area: 1 / 2 / span 2; text-align: right }
+  .map:not(.explore) #field-status { display: block; flex-basis: 100%; text-align: left; font-size: 11px }
+  #vitals { padding-left: 4px; font-size: 11px }
+  .explore .deck-head { column-gap: 6px }
+  .explore #location { text-align: left; flex: 1 }
+  .explore #sector { width: max(32%, 116px); font-size: 11px }
+  .explore #scan .local-reading { display: none }
+  .explore .scan { gap: 5px }
+  #receipt { padding: 4px 6px }
+  #controls [data-key="."] kbd { display: none }
+}
+@media (max-width: 567px), (max-width: 760px) and (min-height: 481px) {
+  /* Keep movement and the crew selector in fixed slots. Inactive vent
+     controls stay available for the walkthrough, below the active rows. */
+  body:not(:has(#tutorial[open])) #controls {
+    display: flex; flex-wrap: wrap; align-items: stretch; gap: 5px;
+  }
+  body:not(:has(#tutorial[open])) #controls > .row:first-child { display: contents }
+  #controls .directions { flex: 4 1 0; gap: 5px }
+  #controls [data-key="."] { flex: 1 1 0 }
+  #controls #destination { flex: 1 1 54% }
+  #controls [data-key=v] { flex: 1 1 35% }
+  /* Station duty can put active crew actions in slot 1. Keep the
+     off-vent row below them, including at a radio room door. */
+  #controls :is(#destination, [data-key=v]):disabled { order: 2 }
+  #controls .row:not(:first-child), #controls #door-actions { flex-basis: 100%; margin: 0 }
+  #controls .row:nth-of-type(2) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  /* Keep combat and the accusation slot within reach on a busy turn.
+     Leave unavailable commands in the grid, after the active ones. */
+  body:not(:has(#tutorial[open])) #controls .row:nth-of-type(2) > button:disabled:not([data-key=c]) { order: 1 }
+  body:not(:has(#tutorial[open])) #controls .row:nth-of-type(2) > [data-key=x]:enabled { grid-area: 2 / 3 }
+  #controls kbd { display: none }
+  #controls #target { width: 100% }
+  #controls .row:last-child button { flex: 1 1 28%; font-size: 12px }
+  #controls .row:last-child:not(:has(:enabled)) { order: 2 }
+}
+@media (min-width: 568px) and (max-width: 950px) and (max-height: 480px) {
+  main:has(.explore) .mast { width: auto; display: block; font-size: 10px }
+  main:has(.explore) .mast h1 { font-size: 17px }
+  main:has(.explore) .mast .base { display: none }
+  main:has(.explore) .mast br { display: none }
+  main:has(.explore) #controls kbd { display: none }
+  main:has(.explore) #controls .directions { flex: 4 1 0; gap: 3px }
+  main:has(.explore) #controls [data-key="."] { flex: 1 1 0; padding-inline: 2px }
 }
 
 /* Door controls and field observations */
@@ -744,7 +959,30 @@ body:has(#tutorial[open]) #expand-readings { display: none }
 @media (max-width: 760px) {
   #controls :is(button, select) { padding-inline: 4px }
 }
-#field-report[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto }
+#field-report[open] { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto }
+#trace-filters { padding: 8px; border-bottom: 1px dashed var(--line) }
+#trace-filters button { flex: auto; padding-inline: 4px }
+#field-report .trace-tools { margin: 5px 0 0; display: flex; gap: 6px; font-size: 13px }
+#field-report [data-locate] { font-size: 13px }
+#trace-records .tread { align-items: center }
+#map-reference { flex: 1; color: #a1ffef; overflow-wrap: anywhere }
+#grid span.map-pin { opacity: 1; outline: 2px dashed #a1ffef; outline-offset: -1px }
+.deck-head:has(#return-player:not([hidden])) #location::before { content: 'You · '; color: var(--dim) }
+#return-player { padding: 4px 6px; font-size: 12px; border-color: #a1ffef; white-space: nowrap }
+#locate { padding: 4px 8px; font-size: 12px; color: var(--bright) }
+#locate:is(:active,:focus-visible) { color: var(--bg) }
+.personnel:has(#locate:not([hidden])) p { margin: 5px 0 8px }
+@media (max-width: 460px) {
+  #trace-records { padding: 10px }
+  #trace-filters { display: grid; grid-template-columns: 1fr 1fr }
+  #trace-filters button { border-radius: 6px }
+  #trace-records .tread { display: grid; grid-template-columns: 1fr auto; border-top: 1px dotted var(--line) }
+  .tread span:nth-child(even) { text-align: right }
+  #trace-records .tread:has([data-locate]) { grid-template-columns: 1fr auto auto }
+  .tread [data-locate] { grid-area: 1 / 3 / span 2 }
+  .tread b { min-width: 0 }
+  .deck-head:has(#return-player:not([hidden])) #location { max-width: none; flex: 1; min-width: 0 }
+}
 #field-report .paper {
   overflow: auto; overscroll-behavior: contain; scrollbar-color: var(--line) var(--bg);
   font-size: 14px; overflow-wrap: anywhere;
@@ -789,3 +1027,166 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   body:not(.split) .explore .scan { flex-wrap: nowrap }
   body:not(.split) .explore #scan { flex: 1; order: 0 }
 }
+
+/* Declassified watch. Keep transport fixed while either record scrolls. */
+#report { width: min(96%, 655px) }
+#watch-course { border-left: 3px solid var(--ink); color: var(--bright); padding-left: 10px; font-size: 13px }
+.report-tools { display: flex; gap: 6px; margin-bottom: 15px; font-size: 13px }
+#reconstruct { flex: 1; font-weight: bold; letter-spacing: .04em; background: var(--ink); color: var(--bg) }
+#reconstruct:is(:hover,:focus-visible) { background: var(--bright) }
+#fates button { background: none; border: 0; border-bottom: 1px dotted var(--dim); padding: 0 4px; color: var(--bright) }
+#fates button::after { content: ' ↗' }
+#fates button:is(:hover,:focus-visible) { color: var(--bg); background: var(--bright) }
+#report footer { gap: 6px }
+@media (max-width: 570px) {
+  #report footer button { flex: 1; padding-inline: 3px; font-size: 12px }
+  #report .paper { font-size: 13px; padding: 10px }
+  #report :is(th, td) { padding-inline: 2px }
+  .report-tools { font-size: 12px }
+}
+#reconstruction[open] {
+  width: min(96%, 1160px); height: min(92dvh, 790px);
+  display: grid; grid-template-rows: auto auto auto auto minmax(0,1fr) auto;
+  grid-template-columns: minmax(0,1fr);
+}
+#reconstruction-title { flex-wrap: wrap }
+#recon-id { font-size: 12px; color: var(--dim) }
+.recon-controls, .recon-transport, #recon-stamp {
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px; justify-content: space-between;
+}
+.recon-controls { flex-wrap: wrap; border-bottom: 1px dashed var(--line); font-size: 13px }
+.recon-controls button { white-space: nowrap }
+.recon-transport { font-size: 13px; background: var(--fill) }
+.recon-track { flex: 1; min-width: 0; position: relative }
+#recon-jump { flex: 1; min-width: 0; text-overflow: ellipsis; width: 0 }
+.recon-key { display: grid; gap: 7px; line-height: 1; font-size: 11px }
+.recon-key span + span { color: #9addf5 }
+#reconstruction[data-layer=known] .recon-key :last-child,
+#reconstruction[data-layer=truth] .recon-key :first-child { visibility: hidden }
+#recon-marks { position: absolute; inset: 0 9px; pointer-events: none }
+#recon-marks i { position: absolute; top: 0; bottom: 0; width: 3px; transform: translateX(-50%) }
+#recon-marks span { position: absolute; width: 100%; bottom: calc(50% + 6px); background: var(--ink) }
+#recon-marks .actual-bar { top: calc(50% + 6px); background: #9addf5 }
+#recon-marks .change .actual-bar { background: #ff977b }
+#recon-marks .change .actual-bar::after {
+  content: ''; position: absolute; bottom: -2px; left: -2px; width: 7px; height: 7px;
+  transform: rotate(45deg); background: #ff977b;
+}
+#recon-legend b, #recon-content [data-conversion] b { color: #ff977b }
+#recon-content [data-conversion] { border-left: 3px solid #ff977b; background: #2d110d; color: #ffcfb9 }
+#recon-slider {
+  position: relative; margin: 0; padding: 0; border: 0; display: block;
+  width: 100%; height: 44px; accent-color: var(--ink); cursor: ew-resize; background: transparent;
+}
+#recon-stamp { justify-content: start; border-bottom: 1px solid var(--line); font-size: 13px }
+#recon-turn { flex: none; padding: 3px 6px; color: var(--bg); background: var(--ink); text-shadow: none }
+#recon-content {
+  display: grid; align-items: start; grid-template-columns: repeat(2,minmax(0,1fr));
+  align-content: start; overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-color: var(--line) var(--bg); padding: 14px; gap: 14px;
+  text-transform: none; line-height: 1.45; overflow-wrap: anywhere;
+}
+#recon-content:focus-visible { outline-offset: -2px }
+#recon-content:has(section[hidden]) { grid-template-columns: minmax(0,1fr) }
+#recon-content section { border: 1px solid var(--line) }
+#recon-content h3, #recon-lessons summary {
+  background: var(--fill); padding: 9px 12px; font-size: 14px; text-transform: uppercase;
+}
+#recon-truth h3 { background: var(--ink); color: var(--bg); text-shadow: none }
+#recon-content section div, #recon-content p { padding: 10px 12px; margin: 0 }
+#recon-content section div + div { border-top: 1px dashed var(--line) }
+#recon-content b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--dim) }
+#recon-content .turning-point b { color: var(--bright) }
+#recon-content .turning-point b::before { content: '◆ ' }
+#recon-fix {
+  grid-column: 1 / -1; display: flex; gap: 14px; align-items: center;
+  margin: 0; padding: 10px 12px; border: 1px dashed var(--line); font-size: 13px;
+}
+#recon-fix svg { flex: none; width: 145px; border: 1px solid var(--line) }
+/* Keep the ring just inside the edge of a neighbouring contact. */
+#recon-fix .shared circle[stroke] { r: .72px; stroke-width: .18 }
+#recon-fix figcaption div { margin-top: 6px; color: #ffc3ac }
+#recon-fix span { display: block; margin: 4px 0 }
+#recon-fix span::before { content: '■ '; color: #ffae42 }
+#recon-content #recon-fix b { color: var(--bright) }
+#recon-lessons { grid-column: 1 / -1; border: 1px dashed var(--line) }
+#recon-lessons summary { cursor: pointer; font-weight: bold }
+#reconstruction footer { align-items: center; font-size: 13px; gap: 6px }
+@media (min-width: 925px) and (min-height: 601px) {
+  #recon-content:has(#recon-fix:not([hidden])) { grid-template-columns: repeat(2, minmax(0, 1fr)) var(--map-width, 220px) }
+  #recon-content:has(#recon-truth[hidden]):has(#recon-fix:not([hidden])) { grid-template-columns: minmax(0,1fr) var(--map-width, 220px) }
+  #recon-fix { grid-column: -2 / -1; grid-row: 1; display: grid; padding: 10px }
+  #recon-fix svg { width: 100% }
+}
+@media (max-width: 840px) and (min-height: 601px) {
+  .recon-controls { gap: 5px; padding: 5px 7px }
+  #recon-layers { flex-basis: 100% }
+  #recon-layers button { flex: 1 }
+  #recon-scope, #recon-jump { padding-inline: 2px }
+}
+@media (max-width: 640px) {
+  #recon-content { grid-template-columns: minmax(0,1fr); font-size: 14px; gap: 8px; padding: 8px }
+  .recon-controls, .recon-transport, #recon-stamp, #reconstruction footer { padding: 5px 7px; gap: 5px }
+  #recon-scope, #recon-jump { font-size: 12px; min-width: 0 }
+  #recon-layers { flex: 1 0 100%; min-width: 0 }
+  .recon-key { font-size: 9px; gap: 9px }
+  #recon-layers button { padding: 3px; flex: auto; white-space: normal }
+  #recon-stamp { font-size: 12px }
+  #recon-content section div, #recon-content p, #recon-content h3 { padding: 6px 8px }
+  #recon-fix { padding: 7px; gap: 8px; font-size: 12px }
+  #recon-fix svg { width: 76px }
+  #recon-id, #reconstruction footer span { display: none }
+  #reconstruction footer button { flex: 1 }
+}
+@media (max-height: 600px) and (min-width: 480px) {
+  #reconstruction[open] {
+    height: 98dvh; max-height: 98dvh;
+    grid-template-columns: 165px minmax(0,1fr);
+    grid-template-rows: auto auto auto minmax(0,1fr) auto;
+  }
+  #reconstruction-title, .recon-transport, #recon-stamp { grid-column: 1 / -1 }
+  .recon-controls, .recon-transport, #recon-stamp, #reconstruction footer { padding: 3px 6px; gap: 4px }
+  .recon-controls { grid-area: 4 / 1; align-content: start; overflow-y: auto; border: 0 }
+  #recon-scope, #recon-layers, #recon-jump { flex: 1 0 100%; max-width: 100%; width: 100%; font-size: 11px; padding-inline: 0 }
+  #recon-layers { display: grid; grid-template-columns: 44px 1fr; gap: 4px }
+  #recon-layers button { padding: 2px; white-space: normal }
+  #recon-layers [data-filter=truth] { grid-column: 1 / -1 }
+  #recon-fix svg { width: 64px }
+  #recon-content { grid-area: 4 / 2 / 6 / 3; padding: 4px; font-size: 13px; gap: 6px }
+  #recon-content h3 { padding: 5px; font-size: 12px }
+  #reconstruction footer { grid-area: 5 / 1 }
+  #reconstruction footer span { display: none }
+  #reconstruction footer button { flex: 1 }
+}
+@media (max-height: 380px) and (min-width: 480px) {
+  #recon-layers { grid-template-columns: 44px 1fr 1fr; gap: 3px }
+  #recon-layers button { line-height: 1.1 }
+  #recon-layers [data-filter=truth] { grid-column: auto }
+}
+
+#recon-content button[data-near] {
+  width: 100%; display: block; border: 0; border-top: 1px dashed var(--line); text-align: left;
+  font-size: 12px; padding: 9px 12px; text-transform: uppercase;
+}
+#recon-content section .archive-summary {
+  padding: 6px 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 2px 10px; font-size: 13px;
+}
+#recon-fix .reported-room {
+  stroke: #ff987f; stroke-width: .18; fill: #632519; opacity: 1; stroke-dasharray: .55 .23;
+}
+#recon-fix .room-note { color: #ff987f; font-weight: bold }
+#recon-fix figcaption { font-size: 12px }
+#recon-layers button { border-radius: 0 }
+@media (max-width: 450px) {
+  #reconstruction[open] { width: 98vw; height: 97dvh; max-height: 97dvh; max-width: 98vw }
+  #recon-prev span, #recon-next span { display: none }
+  #recon-layers button { font-size: 11px }
+}
+#recon-truth .earlier {
+  display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; margin: 12px 0 0;
+  padding-top: 9px; border-top: 1px dashed #ac7565; text-transform: uppercase;
+}
+.earlier strong { flex-basis: 100%; color: #ffbfaa }
+.earlier button { padding-inline: 6px; font-size: 12px; background: var(--case, #201111); color: #ffcfba; border-color: #eb9f85 }
+.earlier button:is(:focus-visible, :hover) { background: #ffcfba; color: #210e08 }

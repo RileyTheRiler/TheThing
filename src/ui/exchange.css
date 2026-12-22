@@ -1,0 +1,74 @@
+/* A reply shares the reading strip with the map. A stop, an active
+   hover or a deliberate map inspection always gets the strip back. */
+#exchange {
+  container: exchange / inline-size;
+  flex: 1; min-width: 0; height: 44px; margin: 0; padding: 0 5px;
+  display: flex; justify-content: center; gap: 1ch; align-items: center;
+  background: #092025; color: #b5f8ee; border-color: #81c3ce;
+  font-size: 12px; line-height: 1.2;
+}
+#exchange:is(:hover,:focus-visible) { color: #04171a; background: #b5f8ee }
+#exchange strong { color: inherit; text-shadow: none }
+#exchange .exchange-short { display: grid; gap: 2px; font-size: 11px }
+.exchange-line, .exchange-link { display: none }
+@container exchange (max-width: 106px) {
+  #exchange .exchange-short { font-size: 10.5px; letter-spacing: -.025em; line-height: 1.15; gap: 0 }
+}
+@container exchange (min-width: 235px) {
+  #exchange .exchange-short { display: flex; gap: 1ch; font-size: 12px }
+}
+@container exchange (min-width: 610px) {
+  #exchange .exchange-short { display: none }
+  #exchange :is(.exchange-line,.exchange-link) { display: block }
+  .exchange-link { white-space: nowrap }
+  .exchange-line {
+    min-width: 0; overflow: hidden; max-height: 3.45em; line-height: 1.15;
+    text-transform: none; text-align: left; text-wrap: pretty; overflow-wrap: anywhere;
+  }
+}
+.map:has(#return-player:not([hidden])) #exchange,
+.scan:has(#route-readout:not(:empty),#walk-notice:not(:empty)) #exchange { display: none }
+.map:has(#return-player[hidden]) .scan:has(#exchange:not([hidden])):has(#route-readout:empty):has(#walk-notice:empty) {
+  & #scan, & #bearing { display: none }
+  & #sector { max-width: 40%; font-size: 11px; padding-inline: 2px; width: 90px }
+  @media (max-width: 440px), (max-height: 480px), (min-width: 761px) and (max-width: 1050px) {
+    gap: 3px; padding-inline: 2px;
+    & #traces { font-size: 11px; padding-inline: 3px; width: 13ch }
+    & #exchange { padding-inline: 2px }
+  }
+}
+#turn-log { white-space: pre-line; line-height: 1.2 }
+/* A full copy is one keypress away. Give an overflowing headline a real
+   last line instead of exposing half of the next row of pixels. */
+body:not(:has(#tutorial[open])) #console .receiver-copy:has(#turn-log:not([hidden])) #receipt {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
+  overflow: hidden; font-size: 12px; line-height: 15px; padding-block: 3px;
+  @container (min-width: 660px) {
+    font-size: 14px; line-height: 17px; -webkit-line-clamp: 2;
+  }
+}
+@media (min-width: 1051px) and (max-width: 1250px) and (min-height: 481px) {
+  body:not(:has(#tutorial[open])) main {
+    & #bulletin { min-height: 46px }
+    & #orders { line-height: 1.25 }
+    & .explore { --deck-clearance: 339px }
+    @media (pointer: coarse) { & .explore { --deck-clearance: 398px } }
+  }
+}
+#exchange.loss { color: #ffcab9; border-color: #fa9b7a; background: #351912 }
+#exchange.loss:is(:hover,:focus-visible) { color: #200a04; background: #ffb79b }
+#last-order {
+  width: 100%; min-height: 48px; display: flex; flex-wrap: wrap;
+  align-items: center; gap: 5px 16px; text-align: left; padding: 8px;
+  color: #a1ffef; border-color: #81c3ce; background: #092025; font-size: 13px;
+}
+#last-order span { margin-right: auto; font-size: 12px }
+#last-order:is(:hover,:focus-visible) { color: #04171a; background: #b5f8ee }
+#last-order strong { color: inherit; text-shadow: none }
+#last-order:is(:hover,:focus-visible) b { color: inherit; text-shadow: none }
+@media (max-width: 555px) {
+  #last-order { display: grid; gap: 4px 8px; grid-template-columns: minmax(0,1fr) 7ch }
+  #last-order b, #last-order span { grid-column: 1 }
+  #last-order span { grid-row: 2 }
+  #last-order strong { grid-area: 1 / 2 / 3; text-align: center; font-size: 12px; line-height: 1.15 }
+}

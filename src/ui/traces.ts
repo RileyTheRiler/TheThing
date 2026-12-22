@@ -36,6 +36,21 @@ function print(ctx: CanvasRenderingContext2D, mark: Print) {
   ctx.restore();
 }
 
+// Use the very same tread, colour and bearing in the field report.
+// This is a key to the mark. On the map its age still controls opacity.
+export function imprint(mark: PlayerView['tracks'][number]) {
+  const card = document.createElement('canvas');
+  card.width = card.height = 64;
+  card.setAttribute('aria-hidden', 'true');
+  try {
+    const ctx = card.getContext('2d');
+    if (!ctx) return;
+    ctx.translate(32 - center(mark.x), 32 - center(mark.y));
+    print(ctx, { ...mark, freshness: 1 });
+    return card;
+  } catch { return; }
+}
+
 const marks: Record<EvidenceKind, string> = {
   BLOOD: '#ff6559', BODY: '#ffaf8f', VENT_DISTURBED: '#7ee9ff',
   TAMPERING: '#ffe090', BROKEN_DOOR: '#cbd5e0',
@@ -49,13 +64,39 @@ const glyphs: Record<EvidenceKind, string> = {
   TAMPERING: 'M0 -9 H6 L1 -2 H7 L-4 10 L-1 2 H-7 Z',
   BROKEN_DOOR: 'M-7 -6 H-3 L0 -2 L3 -6 H7 L2 0 L7 6 H3 L0 2 L-3 6 H-7 L-2 0 Z',
 };
-const symbols = new Map(Object.entries(glyphs).map(([kind, path]) => [kind, new Path2D(path)]));
+const symbols = new Map<EvidenceKind, Path2D>();
+
+// The discovery itself is public. A field cover has no face, uniform,
+// cause or association with anyone passing through the same square.
+function cover(ctx: CanvasRenderingContext2D, item: EvidenceView) {
+  ctx.save();
+  ctx.translate(center(item.x), center(item.y)+9);
+  ctx.rotate(-.32);
+  ctx.fillStyle = '#000b';
+  ctx.fillRect(-36, -15, 72, 30);
+  ctx.fillStyle = '#919994';
+  ctx.fillRect(-33,-11,66,22);
+  ctx.fillRect(-26,-13,42,26);
+  ctx.fillStyle = '#566169';
+  ctx.fillRect(-32,5,63,6);
+  ctx.fillRect(-28,-4,57,3);
+  ctx.fillStyle = '#c3cbc3';
+  ctx.fillRect(-24,-11,39,3);
+  ctx.fillRect(-28,-1,38,3);
+  for (const x of [-17, 13]) {
+    ctx.fillStyle = '#2c3135';
+    ctx.fillRect(x,-14,6,28);
+    ctx.fillStyle = '#d9b06b';
+    ctx.fillRect(x,-6,6,4);
+  }
+  ctx.restore();
+}
 
 // Small tags sit near the corners so a print, a vent and a person can coexist.
 // An outline is a remembered location, never a report of current activity.
-function tag(ctx: CanvasRenderingContext2D, item: EvidenceView, slot: number) {
+function tag(ctx: CanvasRenderingContext2D, item: EvidenceView, x: number, y: number) {
   ctx.save();
-  ctx.translate(center(item.x) + (slot%2 ? -26 : 26), center(item.y) - 26 + Math.floor(slot/2)*28);
+  ctx.translate(x, y);
   ctx.rotate(Math.PI/4);
   ctx.fillStyle = '#07121d';
   ctx.fillRect(-12,-12,24,24);
@@ -65,12 +106,14 @@ function tag(ctx: CanvasRenderingContext2D, item: EvidenceView, slot: number) {
   ctx.rotate(-Math.PI/4);
   if (item.visibleNow) {
     ctx.fillStyle = marks[item.kind];
+    if (!symbols.has(item.kind)) symbols.set(item.kind, new Path2D(glyphs[item.kind]));
     ctx.fill(symbols.get(item.kind)!);
   }
   ctx.restore();
 }
 
-// Project just the public snapshot. Build masks on turn changes, not per animation frame.
+// Project just the public snapshot. Only the overhead renderer requests
+// canvas paths. Cache them for this turn, including while the camera moves.
 export function projectField(env: EnvironmentView, player: PlayerView) {
   const view = {
     ...env,
@@ -78,10 +121,14 @@ export function projectField(env: EnvironmentView, player: PlayerView) {
     evidence: player.evidence,
   };
   const lit = new Set(view.visibleTiles.map(tileIndex));
-  const vision = new Path2D();
-  for (const { x, y } of view.visibleTiles) vision.rect(x * tile, y * tile, tile, tile);
-  const fog = new Path2D(vision);
-  fog.rect(0, 0, station.width*tile, station.height*tile);
+  let vision: Path2D | undefined, fog: Path2D | undefined;
+  function sight() {
+    if (!vision) {
+      vision = new Path2D();
+      for (const { x, y } of view.visibleTiles) vision.rect(x * tile, y * tile, tile, tile);
+    }
+    return vision;
+  }
   const clues = new Map<number, EvidenceView[]>();
   for (const item of view.evidence) {
     const key = tileIndex(item);
@@ -96,24 +143,37 @@ export function projectField(env: EnvironmentView, player: PlayerView) {
   }
 
   // Show one tag per kind on a tile. The report keeps every discovery.
-  const tags = [...clues.values()].map(items =>
-    [...new Map(items.map(item => [item.kind, item])).values()]);
-  function draw(ctx: CanvasRenderingContext2D) {
+  const tags = [...clues.values()].flatMap(items =>
+    [...new Map(items.map(item => [item.kind, item])).values()].map((item, i) => ({
+      item, x: center(item.x) + (i%2 ? -26 : 26), y: center(item.y) - 26 + Math.floor(i/2)*28,
+    })));
+  function draw(ctx: CanvasRenderingContext2D, crossing?: { id: string; angle: number }) {
     ctx.save();
-    ctx.fillStyle = '#010916c7';
-    ctx.fill(fog, 'evenodd');
     for (const door of view.doors) {
       ctx.globalAlpha = lit.has(tileIndex(door.a)) || lit.has(tileIndex(door.b)) ? 1 : .38;
-      paintDoor(ctx, door);
+      paintDoor(ctx, door, crossing?.id === door.id ? crossing.angle : 0);
     }
     ctx.globalAlpha = 1;
     // The view is oldest first. Show the most recent tread on an overlapping tile;
     // the field report retains all visible impressions and their directions.
     for (const mark of tracks.values()) print(ctx, mark);
-    for (const items of tags) items.forEach((item, i) => tag(ctx, item, i));
+    for (const { item } of tags) if (item.kind === 'BODY' && item.visibleNow) cover(ctx, item);
+    for (const { item, x, y } of tags) tag(ctx, item, x, y);
     ctx.restore();
   }
-  return { view, vision, lit, clues, tracks, draw };
+  const radio = player.station.readings.radio;
+  return { view, lit, clues, tracks, tags, draw, doors: player.doors, ended: player.ended,
+    get vision() { return sight(); },
+    get fog() {
+      if (!fog) {
+        fog = new Path2D(sight());
+        fog.rect(0, 0, station.width*tile, station.height*tile);
+      }
+      return fog;
+    },
+    storm: player.station.stormActive, localTemp: player.localTemp, room: player.player.room,
+    radio: radio?.turn === player.turn ? radio.value : undefined,
+    restrained: new Set(player.crew.filter(m => m.inSight && m.restrained).map(m => m.id)) };
 }
 
 export type Field = ReturnType<typeof projectField>;

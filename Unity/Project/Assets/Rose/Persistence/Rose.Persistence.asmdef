@@ -1,0 +1,8 @@
+{
+  "name": "Rose.Persistence",
+  "references": [
+    "Rose.Simulation"
+  ],
+  "autoReferenced": false,
+  "noEngineReferences": true
+}

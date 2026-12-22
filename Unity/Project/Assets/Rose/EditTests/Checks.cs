@@ -1,0 +1,282 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+using Rose.Public;
+using Rose.Presentation;
+using Rose.Persistence;
+using Rose.Simulation;
+
+namespace Rose.Tests
+{
+    public static class Checks
+    {
+        public static void Room()
+        {
+            foreach(var path in new[]{"000000000000","000010000000","00000010000","000000200000","001000100000","10000000"})
+            {
+                var game=new Rehearsal();
+                foreach(char c in path)
+                {
+                    if(game.Offers.Length==0) break;
+                    int i=c-'0';
+                    while(game.X!=game.Targets[i]) Require(game.Step(game.X<game.Targets[i]?9:8));
+                    Require(game.Step(i));
+                    var restored=new Rehearsal(game.History);
+                    Require(restored.Caption==game.Caption && restored.Recording==game.Recording &&
+                        restored.CoverHeld == game.CoverHeld);
+                    if (game.Recording) Require(game.CoverHeld);
+                    if (path.StartsWith("1")) Require(!game.CoverHeld);
+                    if(game.Beat==SceneBeat.Switch) Require(game.Recording==(i==0));
+                    if(game.Beat==SceneBeat.Question) Require(game.Offers.Length==(path.StartsWith("001") || path.StartsWith("1") ? 2 : 3));
+                    game=restored;
+                }
+                Require(game.Offers.Length==0);
+                Require(game.Glove==(path.Contains("2")||path.StartsWith("001")));
+            }
+        }
+        static RoomWalk Decide(RoomWalk walk, int action)
+        {
+            Require(walk.Approach(action));
+            for (int i = 0; i < 80; i++)
+            {
+                if (walk.Tick() != Footfall.Act) continue;
+                var restored = new RoomWalk(walk.Bookmark);
+                Require(restored.Position.Equals(walk.Position) && restored.Room.Caption == walk.Room.Caption);
+                Require(restored.Room.Speaker == walk.Room.Speaker);
+                return restored;
+            }
+            throw new Exception("Stalled action");
+        }
+
+        public static void Walk()
+        {
+            var walk = new RoomWalk();
+            Require(!walk.Walk(new Spot(0, 7)));
+            Require(walk.Approach(0));
+            walk.Tick();
+            walk.Tick(1);
+            Require(!walk.Moving && walk.Pending == -1 && walk.Room.Beat == SceneBeat.Favor);
+            foreach (var target in new[]{new Spot(0,0), new Spot(17,7), new Spot(-17,7),
+                new Spot(0,17), new Spot(0,0), new Spot(-15,24)})
+            {
+                Require(walk.Walk(target));
+                int ticks = 0;
+                while (walk.Moving)
+                {
+                    var p = walk.Position;
+                    Require(walk.Tick() == Footfall.Walk);
+                    var q = walk.Position;
+                    Require(RoomWalk.Open(q) && RoomWalk.Open(new Spot(q.X, p.Row)) &&
+                        RoomWalk.Open(new Spot(p.X, q.Row)));
+                    Require(Math.Abs(p.X-q.X) <= 1 && Math.Abs(p.Row-q.Row) <= 1 && ++ticks <= 60);
+                }
+                Require(walk.Position.Equals(target));
+            }
+            Reject<FormatException>(() => new RoomWalk("R1/7"));
+            Reject<FormatException>(() => new RoomWalk("R1/22/23"));
+            Reject<FormatException>(() => new RoomWalk("R19a/18"));
+
+            // The previous player walked to the door before hanging up.
+            var old = new Rehearsal();
+            for (int i = 0; i < 8; i++)
+            {
+                while (old.X != old.Targets[0]) Require(old.Step(old.X < old.Targets[0] ? 9 : 8));
+                Require(old.Step(0));
+            }
+            Require(old.Playback && old.Targets[0] == Rehearsal.Intercom);
+            var prior = new RoomWalk(old.History + new string('8', 34) + "00");
+            Require(prior.Room.Outside && prior.Position.Equals(RoomWalk.Place(Rehearsal.Exit)));
+            Require(Decide(prior, 0).Room.Speaker == Source.Palmer);
+
+            string Replay(int fps)
+            {
+                var clock = new WalkClock();
+                int tick = 0;
+                var run = new RoomWalk();
+                for (int f = 0; f < fps * 5; f++)
+                {
+                    int steps = clock.Add(1f/fps);
+                    for (int i=0;i<steps;i++)
+                    {
+                        if (tick == 0) run.Walk(new Spot(17, 7));
+                        if (tick == 15) run.Approach(0);
+                        run.Tick(tick == 5 ? -1 : 0);
+                        tick++;
+                    }
+                }
+                Require(tick == 50 && run.Room.Beat == SceneBeat.Cover);
+                return run.Bookmark;
+            }
+            Require(Replay(5) == Replay(30) && Replay(30) == Replay(60) && Replay(60) == Replay(120));
+        }
+
+        public static void Replies()
+        {
+            for (int promise = 0; promise < 2; promise++)
+            for (int reply = 0; reply < 3; reply++)
+            for (int glove = 0; glove <= (reply == 2 ? 1 : 0); glove++)
+            {
+                var walk = new RoomWalk();
+                foreach (int i in new[]{2,1,0,0,0,promise,0}) walk = Decide(walk, i);
+                Require(walk.Room.Beat == SceneBeat.Question && walk.Room.Offers.Length == 3);
+                string before = walk.Bookmark;
+                walk = Decide(walk, 0);
+                Require(walk.Room.Beat == SceneBeat.Cue && !walk.Room.Playback);
+                walk = Decide(walk, 1);
+                Require(walk.Bookmark == before);
+                walk = Decide(walk, reply);
+                if (reply == 0) walk = Decide(walk, 0);
+                Require(walk.Room.Playback == (reply == 0));
+                Require(walk.Position.Equals(RoomWalk.Place(Rehearsal.Intercom)));
+                walk = Decide(walk, 0);
+                Require(walk.Position.X == Rehearsal.Intercom);
+                walk = Decide(walk, 0);
+                Require(walk.Room.Outside && !walk.Walk(new Spot(0, 17)));
+                walk = Decide(walk, 0);
+                Require(walk.Room.Speaker == (reply == 0 ? Source.Palmer : Source.Norris));
+                if (reply == 0) Require(walk.Room.Caption.Contains("birthday") == (promise == 0));
+                walk = Decide(walk, 0);
+                if (reply == 2) walk = Decide(walk, glove);
+                Require(walk.Room.TurnAway == (reply == 0) && walk.Room.Signed == (reply == 1) &&
+                    walk.Room.Glove == (reply == 2 && glove == 0));
+                Require(!walk.Approach(0));
+            }
+        }
+
+        static void Require(bool ok)
+        {
+            if (!ok) throw new Exception("Contract check failed");
+        }
+
+        static void Reject<T>(Action action) where T : Exception
+        {
+            try { action(); }
+            catch (T) { return; }
+            throw new Exception("Expected " + typeof(T));
+        }
+
+        public static void Input()
+        {
+            var c = new Controls();
+            Require(c.Press("Tap") == c.Press("Click"));
+            c.Rebind("E", "F");
+            Require(c.Press("E") == null && c.Press("F") == Intent.Interact);
+            Reject<ArgumentException>(() => c.Rebind("J", "F"));
+            c.Press("Drag");
+            Require(c.Steering);
+            c.Press("Release");
+            Require(!c.Steering);
+            c.Press("Drag");
+            c.Suspend();
+            Require(!c.Steering && c.Press("W") == null);
+            c.ResumeExplicitly();
+            Require(!c.Steering && c.Press("W") == Intent.North);
+        }
+
+        public static void Audio()
+        {
+            var p = new Preferences { Mono = true };
+            p.SetLevel(Bus.Voice, 0.5f);
+            Require(p.Mix(Bus.Voice, 1, 0) == (0.25f, 0.25f));
+            Require(p.Mix(Bus.Music, 1, 1) == (1f, 1f));
+            p.Muted = true;
+            Require(p.Mix(Bus.Effects, 1, 1) == (0f, 0f));
+            Reject<ArgumentOutOfRangeException>(() => p.SetLevel(Bus.Voice, float.NaN));
+        }
+
+        public static void Foley()
+        {
+            foreach (Noise cue in Enum.GetValues(typeof(Noise)))
+            {
+                float[] a = RoomFoley.Samples(cue), b = RoomFoley.Samples(cue);
+                Require(a.Length == b.Length && a.Length > 0);
+                double energy = 0;
+                for (int i = 0; i < a.Length; i++)
+                {
+                    Require(a[i] == b[i] && Math.Abs(a[i]) < .65);
+                    energy += a[i] * a[i];
+                }
+                Require(energy / a.Length > .000003);
+                if (cue == Noise.Room || cue == Noise.Passage || cue == Noise.Reels)
+                    Require(Math.Abs(a[0] - a[a.Length - 1]) < .1);
+            }
+            var clicks = RoomFoley.Samples(Noise.Switch);
+            var retry = RoomFoley.Samples(Noise.Retry);
+            int i1 = RoomFoley.Rate * 12 / 100 + 10, i2 = RoomFoley.Rate * 38 / 100 + 10;
+            Require(clicks[i1] != 0 && clicks[i1] != retry[i1] && clicks[i2] == retry[i2]);
+        }
+
+        sealed class Sink : IOutput
+        {
+            public string Trace = "";
+            public void Draw(Frame frame, Preferences preferences)
+            {
+                Trace += string.Join(",", frame.Objects) + "|" + string.Join(",", frame.Actions)
+                    + "|" + string.Join(",", frame.Route);
+            }
+            public void Caption(Perception e) => Trace += "|" + e.Caption + " " + e.Direction;
+            public void Sound(string cue, string direction) => Trace += "|" + cue;
+        }
+
+        public static void Presentation()
+        {
+            var names = new[] { "public" };
+            var e = new Perception(3, 5, 9, "source", "signal", "left", "tone", names, names);
+            var view = new Frame(names, new[] { "a" }, new[] { "b" }, new[] { e });
+            names[0] = "changed";
+            Require(e.Participants[0] == "public" && e.Occurred != e.Observed);
+            Reject<ArgumentException>(() => new Frame(names, names, names, new[] { e, e }));
+            var sink = new Sink();
+            var p = new Preferences { Muted = true, ReducedMotion = true };
+            var presenter = new Presenter(0);
+            presenter.Show(view, p, sink);
+            Require(sink.Trace == "public|a|b|signal left");
+            p.Muted = false;
+            sink.Trace = "";
+            new Presenter(presenter.Delivered).Show(view, p, sink);
+            Require(sink.Trace == "public|a|b");
+            sink.Trace = "";
+            new Presenter(0).Show(view, p, sink);
+            Require(sink.Trace == "public|a|b|signal left|tone");
+        }
+
+        public static void Topics()
+        {
+            var a = new Topic("a", "speaker", "offer", "b");
+            var b = new Topic("b", null, "offer", null);
+            var used = new HashSet<string>();
+            void Validate(params Topic[] nodes) => Narrative.Validate("a", nodes,
+                new HashSet<string>(), new HashSet<string> { "offer" }, used);
+            Validate(a, b);
+            Reject<ArgumentException>(() => Validate(a));
+            Reject<ArgumentException>(() => Validate(a, b, new Topic("c", null, "offer", null)));
+            Reject<ArgumentException>(() => Validate(new Topic("a", "x", "offer", "a")));
+            used.Add("b");
+            Reject<ArgumentException>(() => Validate(a, b));
+        }
+
+        public static void Save()
+        {
+            var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".sav");
+            try
+            {
+                CheckpointStore.Save(path, new Checkpoint(1, 0, 0, 1, 2));
+                CheckpointStore.Save(path, new Checkpoint(2, 1, 3, 0, uint.MaxValue));
+                var loaded = CheckpointStore.Read(path);
+                Require(loaded.Tick == 2 && loaded.Sequence == 1 && loaded.Delivered == 3 &&
+                    loaded.WorldStream == 0 && loaded.WeatherStream == uint.MaxValue);
+                var data = File.ReadAllBytes(path);
+                data[6] ^= 1;
+                File.WriteAllBytes(path, data);
+                Reject<InvalidDataException>(() => CheckpointStore.Read(path));
+                Reject<InvalidDataException>(() => CheckpointStore.Save(path, loaded));
+                Require(CheckpointStore.Read(path + ".bak").Tick == 1);
+            }
+            finally
+            {
+                File.Delete(path);
+                File.Delete(path + ".bak");
+            }
+        }
+    }
+}

@@ -1,0 +1,92 @@
+/* Slip the bench instrument into the command header without moving the
+   controls. The sample stays labelled even when the crew selector changes. */
+#console:has(#sample:not([hidden])) > h2 { display: none }
+#sample {
+  --lamp: #ffc07d; --case: #111816;
+  display: grid; grid-template-columns: auto minmax(40px, 1fr) auto;
+  gap: 8px; align-items: center; padding: 2px 7px 2px 3px; min-height: 49px;
+  border-bottom: 1px solid var(--line); background: linear-gradient(90deg, var(--fill), var(--case) 55%);
+  min-width: min(412px, 100%); color: #aac8c3;
+}
+#sample-file {
+  display: flex; flex-wrap: nowrap; align-items: center; gap: 7px;
+  border: 0; padding: 0 6px 0 0; line-height: 1.24; text-align: left; font-size: 14px;
+  color: var(--bright); background: var(--bg); white-space: nowrap;
+}
+#sample-file .photo { flex: 0 0 44px; width: 44px; height: 44px; border: 1px solid var(--line) }
+#sample-file small { display: block; font-size: 11px; color: var(--dim); letter-spacing: .04em }
+#sample-file:is(:hover, :focus-visible) { outline: 1px solid var(--bright) }
+.wire-assembly { width: 100%; height: 44px; justify-self: center; max-width: 126px }
+.copper { stroke: var(--lamp) }
+.reaction { display: none }
+.sample-dial {
+  background: #0b100f; color: var(--lamp); border-inline: 2px solid currentColor;
+  width: 128px; padding: 4px; text-align: center; font-size: 12px; line-height: 1.27; letter-spacing: .035em;
+}
+.sample-dial b { display: block; font-size: 15px }
+#sample:is([data-phase=HEATING], [data-phase=READY]) .sample-dial {
+  background: linear-gradient(to right, var(--lamp) var(--level), #36352c var(--level)) bottom / 100% 3px no-repeat, #0b100f;
+  padding-block: 2px 6px;
+}
+#sample[data-phase=READY] { --lamp: #ffe4ad }
+#sample[data-phase=READY] .copper { stroke: #ff6841; filter: drop-shadow(0 0 3px #ed512e) }
+#sample[data-phase=READY] #sample-state { background: var(--lamp); color: var(--case); text-shadow: none }
+#sample[data-phase=NEGATIVE] { --lamp: #aff6ff }
+#sample[data-phase=POSITIVE] { --lamp: #ff947e; --case: #310e0a }
+#sample[data-phase=POSITIVE] .reaction { display: block }
+#sample[data-phase=STOPPED] { --lamp: #c5c8c4 }
+#sample[data-phase=STOPPED] .wire-assembly { opacity: .44 }
+#lab-record {
+  display: block; margin: 0 auto 5px; max-width: 94%; font-size: 12px;
+  padding: 4px; border-color: transparent; border-bottom: 1px dotted var(--dim);
+}
+#controls :is([data-key=h], [data-key=a]):enabled {
+  border-color: #ffe0a8; color: #ffd492; box-shadow: inset 3px 0 #fca851;
+}
+#controls :is([data-key=h], [data-key=a]):enabled:is(:hover, :focus-visible) { background: #ffe0a8; color: #111816 }
+@media (min-width: 951px) {
+  #console:has(#sample:not([hidden])) { display: grid; grid-template-columns: auto minmax(0, 1fr) }
+  #console:has(#sample:not([hidden])) #controls { grid-column: 1 / -1 }
+  #sample { width: 420px }
+  #console { --strip-width: 420px }
+}
+@media (max-width: 760px) {
+  #sample { min-width: 0; gap: 5px; padding-inline: 3px }
+  #sample-file { font-size: 12px; gap: 5px }
+  #sample-file small { font-size: 10px }
+  .sample-dial { width: 106px; font-size: 11px }
+  .sample-dial b { font-size: 13px }
+  #lab-record { font-size: 11px }
+}
+/* Dock the real Heat or Apply control in the instrument.
+   No proxy button, extra handler or second turn path. */
+#console { position: relative; --lab-key: clamp(55px, 17vw, 72px) }
+@media (min-width: 1051px) {
+  #console #sample { gap: 5px }
+  #sample-file { font-size: 12px }
+  .sample-dial { width: 106px; font-size: 11px }
+  .sample-dial b { font-size: 13px }
+}
+body:not(:has(#tutorial[open])) #console:has(#controls :is([data-key=h], [data-key=a]):enabled) #sample {
+  padding-right: calc(var(--lab-key) + 8px);
+}
+body:not(:has(#tutorial[open])) #console:has(#sample:not([hidden])) #controls :is([data-key=h], [data-key=a]):enabled {
+  position: absolute; top: 2px; right: calc(100% - var(--strip-width, 100%) + 3px);
+  width: var(--lab-key); height: 44px;
+  font-weight: bold; font-size: 13px; padding: 0; text-align: center;
+}
+@media (max-width: 359px) {
+  #sample { grid-template-columns: max-content minmax(0, 1fr) auto; gap: 3px }
+  #sample-file { padding: 0 2px 0 0; gap: 3px }
+  .sample-dial { width: 92px; letter-spacing: 0 }
+  .sample-dial b { font-size: 12px }
+}
+@media (min-width: 568px) and (max-width: 950px) and (max-height: 480px) {
+  #console { --lab-key: 56px }
+  #sample { gap: 3px; grid-template-columns: auto minmax(0, 1fr) auto; min-width: 0 }
+  #sample-file { padding: 0; font-size: 12px }
+  #sample-file small { font-size: 10px }
+  .sample-dial { width: 93px; font-size: 11px; letter-spacing: 0 }
+  .sample-dial b { font-size: 12px }
+  #sample:is([data-phase=HEATING], [data-phase=READY]) .photo { display: none }
+}

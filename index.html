@@ -1,30 +1,57 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-start="terminal">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>The Sick Rose • U.S. Outpost 31</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <title>The Sick Rose • M17 • U.S. Outpost 31</title>
   <link rel="stylesheet" href="/src/ui/crt.css">
+  <link rel="stylesheet" href="/src/ui/notebook.css">
+  <link rel="stylesheet" href="/src/ui/plan.css">
+  <link rel="stylesheet" href="/src/ui/instrument.css">
+  <link rel="stylesheet" href="/src/ui/briefing.css">
+  <link rel="stylesheet" href="/src/ui/manual.css">
+  <link rel="stylesheet" href="/src/ui/library.css">
+  <link rel="stylesheet" href="/src/ui/personnel.css">
+  <link rel="stylesheet" href="/src/ui/watchplot.css">
+  <link rel="stylesheet" href="/src/ui/survey.css">
+  <link rel="stylesheet" href="/src/ui/notes.css">
+  <link rel="stylesheet" href="/src/ui/manifest.css">
+  <link rel="stylesheet" href="/src/ui/console.css">
+  <link rel="stylesheet" href="/src/ui/navigation.css">
+  <link rel="stylesheet" href="/src/ui/exchange.css">
+  <link rel="stylesheet" href="/src/ui/field-watch.css">
+  <link rel="stylesheet" href="/src/ui/room-map.css">
+  <link rel="stylesheet" href="/src/ui/recall.css">
   <script type="module" src="/src/ui/main.ts"></script>
 </head>
 <body>
+<a id="jump-controls" href="#controls">Skip to turn controls</a>
 <main>
   <header>
     <svg viewBox="0 0 84 44" aria-hidden="true" fill="currentColor">
-      <path d="M0 36 23 10 30 18 44 0 61 21 67 13 84 36H73L66 23 68 33 45 9 55 28 43 18 28 36H16L24 19Z"/>
-      <path d="M0 39H84V42H0Z"/>
+      <g id="outpost-mark">
+        <path d="M0 36 23 10 30 18 44 0 61 21 67 13 84 36H73L66 23 68 33 45 9 55 28 43 18 28 36H16L24 19Z"/>
+        <path d="M0 39H84V42H0Z"/>
+      </g>
     </svg>
-    <div><h1>The Sick Rose</h1>U.S. Outpost 31 / Antarctica / 1982<br><b id="preset"></b> / <b id="mode"></b></div>
+    <div class="mast">
+      <h1>The Sick Rose</h1><span class="base">U.S. Outpost 31<span class="region"> / Antarctica</span> / 1982</span><br>
+      <span class="setup"><b id="preset"></b> / <b id="mode"></b></span>
+    </div>
     <nav aria-label="Terminal">
-      <button id="menu" aria-haspopup="dialog"><kbd>M</kbd> Station</button>
-      <button id="help" aria-haspopup="dialog" aria-controls="guide"><kbd>?</kbd> Walkthrough</button>
+      <button id="menu" aria-haspopup="dialog" aria-controls="station-menu" aria-keyshortcuts="M"><kbd>M</kbd> Station</button>
+      <button id="journal" aria-haspopup="dialog" aria-controls="notebook" aria-keyshortcuts="J"><kbd>J</kbd> Notebook</button>
+      <button id="help" aria-haspopup="dialog" aria-controls="guide" aria-keyshortcuts="?"><kbd>?</kbd> Manual</button>
       <button id="tutorial-open" aria-haspopup="dialog" aria-controls="tutorial">Tutorial</button>
-      <button id="theme" aria-label="Toggle amber phosphor" aria-pressed="false">Green / Amber</button>
+      <button id="theme" aria-label="Toggle amber phosphor" aria-pressed="false">Amber</button>
     </nav>
   </header>
   <div class="receiver">
     <div id="boot" hidden><span id="carrier"></span><button id="skip">Skip</button></div>
-    <div id="bulletin" role="status"><b id="signal"></b><span id="orders"></span></div>
+    <div id="bulletin" role="status">
+      <b id="signal"></b><span id="orders"></span>
+      <button id="select-exposed" hidden aria-controls="target" aria-describedby="orders"></button>
+    </div>
     <div id="crew-trust" role="group" aria-label="Station climate">
       <div id="social" role="status" aria-atomic="true">
         <span class="demeanor">
@@ -42,10 +69,10 @@
   <section id="guidance" hidden aria-label="Field guidance">
     <div aria-live="polite">
       <p id="last-action"></p>
-      <h3 id="lesson"></h3>
+      <div class="lesson-head"><h3 id="lesson"></h3><b id="lesson-cost"></b></div>
       <p id="advice"></p>
     </div>
-    <button id="try-action"></button>
+    <button id="try-action" aria-describedby="lesson-cost"></button>
     <button id="end-guidance">Hide hints</button>
   </section>
   <div class="views" role="group" aria-label="Station views">
@@ -55,13 +82,26 @@
   </div>
   <div class="panels">
     <section class="map">
-      <h2 class="deck-head"><button id="display" aria-controls="deck grid">Overhead</button><span id="location"></span>
-        <span id="field-status"></span>
+      <h2 class="deck-head"><button id="display" aria-controls="deck grid">Overhead</button><button id="overview" aria-haspopup="dialog" aria-controls="station-plan" aria-keyshortcuts="Z" title="Station plan · no turn"><kbd>Z</kbd> Plan</button><span id="location"></span><b id="vitals" title="MacReady health"></b>
+        <button id="return-player" hidden aria-label="Return to MacReady" title="Follow player · no turn">↩ You</button>
+        <span id="field-status"></span><span id="split-mood"></span>
         <button id="layout" aria-pressed="false">Split view</button>
       </h2>
-      <canvas id="deck" hidden role="img" aria-label="Overhead station view"></canvas>
-      <div id="grid" role="img" aria-label="Outpost 31, 20 by 20"></div>
-      <div class="scan"><select id="sector" aria-label="Inspect room"></select><span id="scan"></span>
+      <canvas id="deck" hidden role="img" aria-label="Overhead station view" aria-describedby="map-reading step-reading"></canvas>
+      <p id="map-reading" hidden></p>
+      <p id="step-reading" hidden></p>
+      <button id="plan-inset" hidden aria-label="Open station plan" aria-haspopup="dialog" aria-controls="station-plan" title="Expand station plan">
+        <b>Plan ↗</b><svg class="diagram" aria-hidden="true"></svg>
+      </button>
+      <div id="grid" role="img" aria-label="Outpost 31, 20 by 20" aria-describedby="map-reading step-reading"></div>
+      <div class="scan"><select id="sector" aria-label="Inspect room"></select><span id="scan"></span><span id="map-reference" hidden role="status"></span><span id="route-readout"></span>
+        <button id="plot-route" hidden aria-label="Set walking route">Route</button>
+        <span id="bearing" role="status" hidden></span>
+        <span id="walk-notice" role="status" aria-atomic="true"></span>
+        <button id="exchange" hidden aria-haspopup="dialog"></button>
+        <button id="walk" hidden aria-keyshortcuts="Y" aria-describedby="bearing walk-notice">Walk</button>
+        <button id="vent-pick" hidden aria-controls="destination" aria-describedby="bearing"></button>
+        <button id="clear-route" hidden aria-label="Clear walking route">Clear</button>
         <button id="traces" aria-haspopup="dialog" aria-controls="field-report">Traces</button>
       </div>
       <div class="legend"><span><b>@</b> You</span><span><b>A–Z</b> Crew</span><span><b>!</b> Exposed</span><span><b class="vent">+</b> Vent</span></div>
@@ -87,50 +127,84 @@
       <section class="roster">
         <h2>Crew manifest <span id="count"></span></h2>
         <table>
-          <thead><tr><th>Name</th><th>HP</th><th>Location</th><th title="Evidence score out of 100">Evidence</th><th>Status</th></tr></thead>
+          <thead><tr><th>Name</th><th>HP</th><th>Location</th><th title="Concern out of 100. Open a crew file to check the sources.">Evidence</th><th>Status</th></tr></thead>
           <tbody id="crew"></tbody>
         </table>
       </section>
       <section>
         <h2>Blood test <span id="phase"></span></h2>
         <div class="meter">Copper wire <meter id="wire" aria-label="Wire temperature"></meter><b id="heat"></b></div>
+        <button id="lab-record" hidden aria-controls="file" aria-haspopup="dialog"></button>
       </section>
     </div>
-  </div>
-  <section id="console">
-    <h2>Command input <span id="prompt" role="status"></span></h2>
-    <fieldset id="controls">
-      <div class="row">
-        <div class="directions">
-          <button data-key="n">↑ N</button><button data-key="s">↓ S</button>
-          <button data-key="e">→ E</button><button data-key="w">← W</button>
+    <section id="console">
+      <h2>Command input
+        <span id="contact"><button id="contact-file" class="photo" aria-haspopup="dialog" aria-controls="file" hidden></button>
+          <span id="prompt" role="status" aria-atomic="true"></span>
+        </span>
+      </h2>
+      <div id="sample" hidden role="group" aria-label="Blood test">
+        <button id="sample-file" aria-controls="file" aria-haspopup="dialog">
+          <span class="photo"></span>
+          <span><small id="sample-stamp"></small><b id="sample-name"></b></span>
+        </button>
+        <svg class="wire-assembly" viewBox="0 0 112 44" aria-hidden="true">
+          <g stroke="currentColor" stroke-width="1.4" fill="none">
+            <path d="M49 27v7c0 10 57 10 57 0v-7" fill="#163136"/>
+            <ellipse cx="77.5" cy="27" rx="28.5" ry="7.5" fill="#091823"/>
+            <path d="M53 32v3l5 2M92 37l7-2" stroke="#96bec0"/>
+            <ellipse cx="77" cy="27.5" rx="21" ry="4" fill="#902c27" stroke="#e7664d"/>
+            <path class="copper" d="M34 9h37q7 0 7 6v7" stroke-width="3"/>
+            <path d="M2 4h28v11H2zM30 6h6v7h-6z" fill="#3b3422" stroke="#d8b786"/>
+            <path d="M7 6v7m4-7v7m4-7v7m4-7v7" stroke="#948878"/>
+            <g class="reaction" stroke="#ff8769" stroke-width="2.4">
+              <path d="M64 26l8-8 4 5 6-16 3 16 6-10-2 15" fill="#d43a29"/>
+              <path d="M58 20l-3-4m38-7 3-4m-19 0-2-3"/>
+            </g>
+          </g>
+        </svg>
+        <div class="sample-dial" role="status" aria-atomic="true">
+          <b id="sample-state"></b><span id="sample-reading"></span>
         </div>
-        <select id="destination" aria-label="Vent destination"></select>
-        <button data-key="v">Vent jump</button>
-        <button data-key=".">Wait</button>
       </div>
-      <aside id="door-actions" aria-label="Nearby doors" hidden></aside>
-      <div class="row">
-        <select id="target" aria-label="Nearby crew target"></select>
-        <button data-key="o">Observe</button>
-        <button data-key="i">Question</button>
-        <button data-key="c">Accuse</button>
-        <button data-key="l">Release</button>
-        <button data-key="x">Attack</button>
-        <button data-key="b">Start test</button>
-        <button data-key="h">Heat</button>
-        <button data-key="a">Apply</button>
+      <div class="receiver-copy">
+        <div id="receipt" role="status" tabindex="-1"></div>
+        <button id="recall" hidden aria-controls="receipt" title="Recall the last transmission · no turn"></button>
+        <button id="turn-log" hidden aria-haspopup="dialog" aria-controls="timeline"></button>
+        <button id="ack" hidden aria-label="Acknowledge receiver bulletin" title="Acknowledge bulletin · no turn">Ack</button>
       </div>
-      <div class="row" aria-label="Station actions" role="group">
-        <button data-key="f">Fetch fuel</button>
-        <button data-key="u">Refuel</button>
-        <button data-key="r">Repair generator</button>
-        <button data-key="p">Repair radio</button>
-        <button data-key="k">Call rescue</button>
-      </div>
-    </fieldset>
-    <div id="receipt" role="status"></div>
-  </section>
+      <fieldset id="controls" tabindex="-1" aria-label="Turn commands" aria-describedby="prompt step-reading">
+        <div class="row">
+          <div class="directions">
+            <button data-key="n">↑ N</button><button data-key="s">↓ S</button>
+            <button data-key="e">→ E</button><button data-key="w">← W</button>
+          </div>
+          <button data-key=".">Wait</button>
+          <select id="destination" aria-label="Vent destination"></select>
+          <button data-key="v">Vent jump</button>
+        </div>
+        <aside id="door-actions" aria-label="Nearby doors" hidden></aside>
+        <div class="row">
+          <select id="target" aria-label="Nearby crew target" aria-describedby="prompt"></select>
+          <button data-key="o" aria-describedby="prompt">Observe</button>
+          <button data-key="i" aria-describedby="prompt">Question</button>
+          <button data-key="b" aria-describedby="prompt">Start test</button>
+          <button data-key="h">Heat</button>
+          <button data-key="a">Apply</button>
+          <button data-key="c" aria-describedby="prompt">Accuse</button>
+          <button data-key="l" aria-describedby="prompt">Release</button>
+          <button data-key="x" aria-describedby="prompt">Attack</button>
+        </div>
+        <div class="row station-actions" aria-label="Station actions" role="group">
+          <button data-key="f">Fetch fuel</button>
+          <button data-key="u">Refuel</button>
+          <button data-key="r">Repair generator</button>
+          <button data-key="p">Repair radio</button>
+          <button data-key="k">Call rescue</button>
+        </div>
+      </fieldset>
+    </section>
+  </div>
   <section class="radio">
     <h2>Event log
       <select id="filter" aria-label="Filter log"><option>All</option><option>Evidence</option><option>Alerts</option><option>Movement</option></select>
@@ -141,49 +215,188 @@
       <div class="channels" id="log-channels" role="group" aria-label="Event log categories"></div>
       <span id="log-count"></span>
     </div>
-    <div id="log" role="log" tabindex="0"></div>
+    <div id="log" role="log" tabindex="0" aria-label="Event log"></div>
   </section>
-  <form><button type="button" id="review" hidden>Incident report</button>
-    <label>Next game <select id="difficulty" aria-label="Difficulty preset"></select></label>
+  <form id="watch-form"><button type="button" id="review" hidden>Incident report</button>
+    <label>Difficulty <select id="difficulty" aria-label="Difficulty preset"></select></label>
     <label class="difficulty"><input type="checkbox" id="adaptive"> Adaptive Things</label>
     <details id="incident-options">
       <summary>Advanced</summary>
       <label>Incident ID <input id="seed" type="number" min="0" max="4294967295" placeholder="Auto" aria-describedby="id-help"></label>
       <small id="id-help">Leave blank for a new incident. Use the same ID and settings to repeat a starting situation.</small>
     </details>
-    <button type="submit"><kbd>G</kbd> New game</button>
+    <button type="submit" aria-keyshortcuts="G"><kbd>G</kbd> New game</button>
   </form>
 </main>
+<div id="field-watch" role="main" aria-label="Field view" hidden>
+  <div id="field-hud">
+    <button id="field-zone" aria-keyshortcuts="G" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16m6-14v16"/></svg>
+      <span></span>
+    </button>
+    <button id="field-alert" aria-haspopup="dialog" hidden><span></span><span class="field-sep"></span><span></span></button>
+    <button id="field-return" hidden>↩ Back to me</button>
+    <div id="field-life"><span></span><b></b></div>
+    <button id="field-menu" aria-keyshortcuts="M Escape" aria-haspopup="dialog" aria-label="Menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+    </button>
+  </div>
+  <div id="field-stage">
+    <span id="field-compass" hidden aria-hidden="true">
+      <svg viewBox="0 0 96 96">
+        <circle cx="48" cy="48" r="36"/>
+        <path d="M37 15 48 4 59 15"/>
+      </svg>
+    </span>
+    <div id="field-cast" aria-hidden="true"></div>
+    <svg id="field-air" preserveAspectRatio="none" aria-hidden="true"></svg>
+  </div>
+  <div id="field-board">
+    <button id="field-line" aria-haspopup="dialog">
+      <span class="field-photos" aria-hidden="true">
+        <span id="field-face" class="photo"></span>
+        <span id="field-partner" class="photo" hidden></span>
+      </span>
+      <span id="field-copy" aria-live="polite" aria-atomic="true"><b id="field-source"></b><span id="field-text"></span></span>
+      <span class="field-mark" aria-hidden="true">▸</span>
+    </button>
+    <div id="field-input">
+      <div id="field-steer" role="group" aria-label="Walk" aria-describedby="step-reading">
+        <button id="field-stick" aria-label="Drag to steer or tap for walking help" aria-haspopup="dialog" title="Drag to steer · tap for help"></button>
+      </div>
+      <div id="field-keys">
+        <button id="field-act" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v13H11l-5 4v-4H3ZM7 9h10M7 12h6"/></svg>
+          <span>Talk</span>
+        </button>
+        <button id="field-look" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15 15 6 6M8 11a3 3 0 013-3"/></svg>
+          <span>Look around</span>
+        </button>
+        <button id="field-go" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h14l4 4-4 4H3ZM11 13v9m0-20v3"/></svg>
+          <span>Walk to…</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+<dialog id="field-sheet" aria-labelledby="sheet-title" aria-describedby="sheet-message sheet-outlook">
+  <div id="sheet-head">
+    <svg class="station-stamp" viewBox="0 0 84 44" aria-hidden="true" fill="currentColor"><use href="#outpost-mark"/></svg>
+    <div><span id="sheet-tag"></span><span id="sheet-outlook"></span></div>
+    <button id="sheet-back" autofocus>Back</button>
+    <button id="sheet-exit" aria-label="Close to map" title="Close to map" hidden>×</button>
+  </div>
+  <div id="sheet-scroll">
+    <div id="sheet-lead">
+      <span class="photo" id="sheet-photo" aria-hidden="true" hidden></span>
+      <div><h2 id="sheet-title"></h2><p id="sheet-sub"></p></div>
+    </div>
+    <p id="sheet-message"></p>
+    <div id="sheet-extra"></div>
+    <div id="sheet-options"></div>
+    <p id="sheet-tip"></p>
+  </div>
+</dialog>
 <dialog id="station-menu" aria-labelledby="watch-title">
-  <h2 id="watch-title">Station command <span>31 / Winter 1982</span></h2>
-  <div class="paper">
-    <h3>Night watch · MacReady</h3>
-    <p>The last radio check came back in your own voice. You hadn’t touched the transmitter.</p>
-    <p>Keep the station warm. Identify and eliminate the Things before the station freezes or the watch ends. A clean sample only clears someone for that moment.</p>
-    <p>Start with Garry in the Rec Room. Observe him or draw blood. Select a name in the manifest to review evidence and write notes. Reading costs no turns.</p>
-    <p>Question nearby crew with <kbd>I</kbd>. Press <kbd>T</kbd> to compare statements and observations in the timeline.</p>
-    <h3>Station duty</h3>
-    <p>Read the tank at the Generator, count drums in Storage and check the radio in the Radio Room. T marks the turn of the last reading. A dash means no reading yet.</p>
-    <p>Calling McMurdo commits you to extraction. Restrain every surviving Thing before landing or one may escape on the helicopter. Blizzards can delay its arrival.</p>
-    <h3>Local tape</h3>
-    <p id="slot" role="status"></p>
-    <div class="row"><button id="save">Save watch</button><button id="load">Load watch</button></div>
-    <button id="undo" hidden>Recover previous watch</button>
-    <p>Saving replaces this browser’s tape with the full simulation and your notes. Inspecting saved data can reveal hidden identities. Loading replaces the current watch.</p>
-    <h3>Receiver</h3>
-    <p><label><input type="checkbox" id="plain"> Clear screen / reduce motion</label></p>
-    <label><input type="checkbox" id="sound"> Audio cues</label>
-    <label><input type="checkbox" id="soundtrack"> Music</label>
-    <label>Volume <input type="range" id="volume" min="0" max="100" value="55"></label>
-    <h3>Tutorial</h3>
-    <p><label><input type="checkbox" id="tutorial-pref"> Show tutorial on every launch</label></p>
-    <p><label>Field guidance <select id="guidance-mode">
-      <option value="guided">Guided</option><option value="hints">Hints only</option><option value="off">Off</option>
-    </select></label></p>
-    <p>Guided offers a next action. Hints only explains events as they happen. Off leaves the terminal to you.</p>
-    <button id="tutorial-replay">Start tutorial</button>
+  <h2 id="watch-title">Station command <span>Terminal M17</span></h2>
+  <div class="paper" tabindex="0" role="region" aria-label="Watch settings and briefing">
+    <div class="switches">
+      <section class="tape-slot">
+        <h3>On screen</h3>
+        <button id="field-switch" aria-pressed="false">Field view · simpler controls</button>
+        <b id="watch-reading"></b>
+        <label><input id="walking" type="checkbox" aria-describedby="walking-help"> Continuous walk</label>
+        <p id="walking-help">Hold a direction with the map in view, or choose Walk in Plan or Tile Detail. One turn per step. Release, press a key or tap to stop.</p>
+        <label><input id="pause-doors" type="checkbox" aria-describedby="door-help"> Pause before closed doors</label>
+        <p id="door-help">Sightings, clues and alerts interrupt a walk. You can cross an unlocked door before seeing inside.</p>
+        <h3>Quick tape</h3>
+        <p id="slot" role="status" tabindex="-1"></p>
+        <div class="row"><button id="save" aria-describedby="watch-reading slot">Save watch</button><button id="load" aria-describedby="slot">Load watch</button></div>
+        <div class="watch-tools">
+          <button id="open-library" aria-haspopup="dialog" aria-controls="library">Watch library</button>
+          <button id="open-setup" aria-haspopup="dialog" aria-controls="watch-setup">Set up watch</button>
+        </div>
+        <button id="undo" hidden>Recover previous watch<span id="previous-reading"></span></button>
+        <p>Tapes stay in this browser. Save replaces the quick tape and notes. Load replaces your watch and restarts sight records. The library has three more tapes. Inspecting a save can reveal hidden identities.</p>
+      </section>
+      <section>
+        <h3>Receiver</h3>
+        <label><input type="checkbox" id="plain"> Clear screen / reduce motion</label>
+        <label>Contrast <select id="contrast">
+          <option value="auto">System</option><option value="regular">Standard</option><option value="high">High</option>
+        </select></label>
+        <label><input type="checkbox" id="game-keys" checked aria-describedby="keys-help"> Game shortcuts</label>
+        <p id="keys-help">Turn off to play with Tab and buttons. Arrow keys scroll outside dialogs.</p>
+        <div class="sound-mix">
+          <label><input type="checkbox" id="sound"> Cues &amp; ambience</label>
+          <label><input type="checkbox" id="soundtrack"> Music</label>
+          <label>Volume <input type="range" id="volume" min="0" max="100" value="55">
+            <output id="gain-readout" for="volume" aria-hidden="true">55%</output>
+          </label>
+        </div>
+        <p id="audio-status" role="status" hidden></p>
+        <label><input type="checkbox" id="remember-display" aria-describedby="display-status"> Remember display, controls &amp; volume</label>
+        <p id="display-status" role="status">Keeps display, walking, shortcuts and volume here. Sound starts off.</p>
+      </section>
+      <section>
+        <h3>Tutorial</h3>
+        <label><input type="checkbox" id="tutorial-pref"> Show tutorial on every launch</label>
+        <label>Field guidance <select id="guidance-mode">
+          <option value="guided">Guided</option><option value="hints">Hints only</option><option value="off">Off</option>
+        </select></label>
+        <p>Guided offers a next action. Hints only explains events as they happen.</p>
+        <button id="tutorial-replay">Start tutorial</button>
+      </section>
+    </div>
+    <div class="briefing">
+      <h3>Night watch · MacReady</h3>
+      <p class="dispatch">The last radio check came back in your own voice. You hadn’t touched the transmitter.</p>
+      <p>Find and eliminate the imitations before the outpost freezes or the watch ends.</p>
+      <h3>Investigation</h3>
+      <p>Observe <kbd>O</kbd> or question <kbd>I</kbd> nearby crew. Compare stories in Notebook <kbd>J</kbd> and review a turn in Timeline <kbd>T</kbd>. Reading costs no turns.</p>
+      <p>Test a sample with hot wire. A clean result only clears the subject at the time of the test.</p>
+      <h3>Station duty</h3>
+      <p>Use Plan <kbd>Z</kbd> to find the Generator, Storage and Radio Room. Check equipment in person. T marks the last reading. A dash means no reading.</p>
+      <p>A rescue call is final. Restrain every surviving Thing before landing. A blizzard can delay the helicopter.</p>
+      <h3>After the watch</h3>
+      <p>Open Incident reconstruction to compare your log with the declassified report. Expand Map to follow recorded steps and jump between positions. Coverage starts when you begin or load a watch.</p>
+    </div>
   </div>
   <footer><button id="brief">Field manual</button><button data-close autofocus>Resume</button></footer>
+</dialog>
+<dialog id="watch-setup" aria-labelledby="setup-title">
+  <h2 id="setup-title">Set up watch <span>Outpost 31</span></h2>
+  <div id="setup-paper" tabindex="0" role="region" aria-label="Incident settings">
+    <div class="setup-origin">
+      <span>Current watch</span><b id="setup-current"></b>
+      <button id="setup-repeat" title="Copy the incident ID, difficulty and mode">Use current</button>
+      <button id="setup-fresh" title="Clear the incident ID only">Auto ID</button>
+    </div>
+    <div id="setup-fields"></div>
+    <p>A new watch replaces this one. Save first.</p>
+  </div>
+  <footer>
+    <span id="setup-preview" role="status" aria-atomic="true"></span>
+    <button id="setup-cancel" autofocus>Cancel</button>
+    <button id="setup-start" type="submit" form="watch-form" aria-describedby="setup-preview">Start</button>
+  </footer>
+</dialog>
+<dialog id="library" aria-labelledby="library-title">
+  <h2 id="library-title">Watch library <span>Station 31</span></h2>
+  <div class="tape-now"><b>On screen</b><span id="tape-active"></span></div>
+  <ol id="tape-rack" aria-label="Saved watches"></ol>
+  <div id="tape-choice" role="group" aria-labelledby="tape-intent" hidden>
+    <h3 id="tape-intent"></h3>
+    <p id="tape-subject"></p>
+    <label>Tape label <input id="tape-name" type="text" maxlength="28" autocomplete="off" spellcheck="false"></label>
+  </div>
+  <footer>
+    <span id="tape-status" role="status"></span>
+    <button id="tape-back" autofocus>Back</button>
+    <button id="tape-confirm" aria-describedby="tape-intent tape-status" hidden></button>
+  </footer>
 </dialog>
 <dialog id="timeline" aria-labelledby="timeline-title">
   <h2 id="timeline-title">Investigation timeline <span id="timeline-turn"></span></h2>
@@ -193,6 +406,9 @@
       <select id="timeline-kind">
         <option value="">All records</option>
         <option>Evidence</option>
+        <option value="social-alerts">Social / Alerts</option>
+        <option value="physical-doors">Physical / Doors</option>
+        <option value="EVIDENCE_FOUND">Discoveries</option>
         <option value="INTERROGATE">Questioning</option>
         <option value="CONTRADICTION">Contradictions</option>
         <option value="blood">Blood tests</option>
@@ -201,8 +417,9 @@
         <option>Station</option>
       </select>
     </label>
-    <button id="timeline-reset">Reset filters</button>
+    <button id="timeline-reset" aria-label="Reset filters">Reset<span> filters</span></button>
   </div>
+  <div class="channels" id="timeline-kinds" role="group" aria-label="Quick record types"></div>
   <div class="timeline-summary">
     <div class="channels" id="timeline-channels" role="group" aria-label="Timeline categories"></div>
     <span id="timeline-count" role="status"></span><span class="timeline-order">Newest turn first</span>
@@ -214,99 +431,336 @@
   <h2 id="file-title">Crew file <span id="identity"></span></h2>
   <div class="paper">
     <div class="personnel"><div id="portrait" aria-hidden="true"></div>
-      <div><h3 id="bio"></h3><p id="last"></p></div>
+      <div><h3 id="bio"></h3><p id="last"></p>
+        <p id="evidence-key" hidden>Evidence measures concern. A score alone cannot establish identity.</p>
+        <button id="locate" hidden aria-controls="deck grid">Show on map</button>
+      </div>
     </div>
+    <div id="file-sources" role="group" aria-label="Filter receipt by source"></div>
     <section id="death-report" hidden aria-labelledby="death-title"></section>
     <div id="history">
-      <div class="file-log-heading"><h3>Watch log</h3><button id="trace" aria-haspopup="dialog" aria-controls="timeline">View timeline</button></div>
+      <div class="file-log-heading"><h3>Watch log</h3><button id="trace" aria-haspopup="dialog" aria-controls="timeline">View in timeline</button></div>
       <div class="channels" id="file-channels" role="group" aria-label="Watch log categories"></div>
       <div id="file-content">
-        <div id="forensics" hidden><h3>Evidence receipt</h3><ol id="records" tabindex="0"></ol></div>
+        <div id="forensics" hidden>
+          <div class="receipt-header">
+            <h3 id="receipt-heading" tabindex="-1">Evidence receipt</h3>
+            <select id="receipt-order" aria-label="Receipt order" aria-controls="records" hidden>
+              <option value="rank">Ranked</option><option value="time">Newest first</option>
+            </select>
+          </div>
+          <ol id="records" tabindex="0" aria-labelledby="receipt-heading"></ol>
+        </div>
         <div id="reports" tabindex="0"></div>
       </div>
     </div>
-    <label for="notes">Private notes · this watch</label>
-    <textarea id="notes" rows="3" maxlength="800"></textarea>
-    <label><input type="checkbox" id="flag"> Mark for follow-up (*)</label>
+    <section id="file-notes" aria-labelledby="notes-heading">
+      <div class="note-title">
+        <h3 id="notes-heading"><label for="notes">Watch notes</label></h3>
+        <span id="notes-count"></span>
+      </div>
+      <textarea id="notes" rows="4" maxlength="800" aria-describedby="notes-help" spellcheck="false"></textarea>
+      <div class="note-tools">
+        <label><input type="checkbox" id="flag"> Mark for follow-up (*)</label>
+        <button id="undo-quote" hidden>Undo copy</button>
+      </div>
+      <p id="notes-help">Your notes are included when you save a watch and left out of the exported report.</p>
+    </section>
   </div>
-  <footer><button id="pick">Select target</button><button data-close autofocus>Close file</button></footer>
+  <footer><button id="pick">Select target</button>
+    <button id="jump-notes" aria-controls="notes">Notes</button>
+    <button data-close autofocus>Close file</button>
+  </footer>
+</dialog>
+<dialog id="citation" aria-labelledby="citation-title" aria-describedby="citation-help">
+  <h2 id="citation-title">Copy to notes <span id="citation-name"></span></h2>
+  <div class="paper" tabindex="0" aria-label="Selected receipt" role="region">
+    <b id="citation-stamp"></b>
+    <p id="citation-text"></p>
+    <p id="citation-help">Add the quote and your decision to this file's notes. The evidence score and the original record stay unchanged.</p>
+    <span id="citation-space" role="status"></span>
+  </div>
+  <footer>
+    <button id="citation-check">Recheck</button>
+    <button id="citation-aside">Set aside</button>
+    <button data-close autofocus>Cancel</button>
+  </footer>
+</dialog>
+<dialog id="station-plan" aria-labelledby="plan-title">
+  <h2 id="plan-title">Station plan <span id="plan-time"></span></h2>
+  <div id="plan-body">
+    <div id="plan-plot">
+      <div id="plan-board">
+        <svg class="diagram" aria-hidden="true"></svg>
+        <div id="plan-rooms" role="group" aria-label="Inspect room"></div>
+      </div>
+      <div class="plan-key">
+        <span><b class="here">■</b> You</span><span>● In sight</span><span>○ Last seen</span>
+        <span><b class="trace-key">◆</b> Trace</span><span><b class="vent-key">+</b> Vent</span><span><b class="visited-key"></b> Visited</span>
+      </div>
+    </div>
+    <div id="plan-panel">
+      <div class="plan-address">
+        <select id="plan-zone" aria-label="Station sector" autofocus></select>
+        <button id="plan-locate">On map</button>
+      </div>
+      <div id="plan-report" role="region" aria-label="Sector report" tabindex="0">
+        <div class="plan-options">
+          <div id="plan-status" role="status"></div>
+          <button id="plan-compare" hidden aria-controls="plan-course plan-board" title="Compare routes · no turn"></button>
+        </div>
+        <div id="plan-course" hidden>
+          <div aria-live="polite"><b id="plan-range"></b><span id="plan-via"></span></div>
+          <button id="plan-set" aria-describedby="plan-range plan-via" title="Update route · no turn">Set route</button>
+          <button id="plan-walk" hidden aria-describedby="plan-range plan-via walking-help">Walk</button>
+        </div>
+        <div id="plan-contents"></div>
+      </div>
+    </div>
+  </div>
+  <footer><button id="plan-home">Your sector</button><button id="plan-pin" aria-pressed="false">Pin inset</button>
+    <label class="walk-mode"><input id="plan-walking" type="checkbox" aria-label="Continuous walk" aria-controls="plan-walk" aria-describedby="walking-help">
+      <span>Continuous walk<small id="plan-cost">1 turn per step</small></span>
+    </label>
+    <button data-close>Close</button>
+  </footer>
+</dialog>
+<dialog id="notebook" aria-labelledby="notebook-title">
+  <h2 id="notebook-title">Field notebook <span id="book-stamp"></span></h2>
+  <div id="book-tools">
+    <div id="book-modes" role="group" aria-label="Notebook pages"></div>
+    <input type="search" id="book-search" aria-label="Search notebook" placeholder="Find a name, note or phrase" autocomplete="off" maxlength="100">
+    <span id="alibi-help">Check accounts against your own sightings.</span>
+    <div id="alibi-tools" role="group" aria-label="Filter turns in question" hidden>
+      <select id="alibi-scope" aria-label="Which turns to show">
+        <option value="statements">Accounts</option>
+        <option value="conflicts">Conflicts</option>
+        <option value="all">All turns</option>
+      </select>
+      <select id="alibi-crew" aria-label="Show turns involving this person"></select>
+      <div class="alibi-nav">
+        <button id="alibi-prev" aria-label="Previous matching turn" aria-controls="book-rows">←</button>
+        <select id="alibi-turn" aria-label="Turn in question"></select>
+        <button id="alibi-next" aria-label="Next matching turn" aria-controls="book-rows">→</button>
+      </div>
+    </div>
+    <div id="book-pair" hidden>
+      <select id="compare-left" aria-label="Left crew file"></select>
+      <select id="compare-right" aria-label="Right crew file"></select>
+    </div>
+    <div id="book-filters">
+      <select id="book-crew" aria-label="Filter by crew"></select>
+      <select id="book-source" aria-label="Evidence source"></select>
+      <select id="book-turn" aria-label="Recorded turn"></select>
+      <button id="book-order" aria-label="Oldest first" aria-pressed="false">Newest first</button>
+      <button id="book-flagged" aria-pressed="false" hidden>Flagged only</button>
+    </div>
+  </div>
+  <div id="book-rows" role="region" tabindex="0" aria-label="Notebook entries"></div>
+  <footer>
+    <button id="book-reset">Reset</button>
+    <span id="book-count" role="status" aria-atomic="true"></span>
+    <button data-close>Close</button>
+  </footer>
 </dialog>
 <dialog id="report" aria-labelledby="outcome">
   <h2 id="outcome">Incident report</h2>
   <div class="paper">
-    <h3><span id="verdict"></span><span id="rescue-verdict"></span></h3><p id="dispatch"></p><p id="summary"></p>
+    <h3><span id="verdict"></span><span id="rescue-verdict"></span></h3><p id="dispatch"></p>
+    <button id="last-order" hidden aria-controls="reconstruction" aria-haspopup="dialog"></button>
+    <p id="summary"></p>
     <h3 id="score"></h3><p id="results"></p>
+    <p id="watch-course"></p>
+    <div class="report-tools">
+      <button id="reconstruct" aria-haspopup="dialog" aria-controls="reconstruction">Incident reconstruction</button>
+      <button id="export-watch" title="Download the declassified log without private notes">Export .txt</button>
+    </div>
+    <details id="flight-record" hidden></details>
+    <details id="crew-orders" hidden></details>
     <h3>Declassified crew manifest</h3>
+    <p class="manifest-help">Select a name for the individual record or a turn for the full reconstruction.</p>
     <table><thead><tr><th>Name</th><th>Identity</th><th>Infected</th><th>Fate</th></tr></thead>
       <tbody id="fates"></tbody>
     </table>
     <h3>Final transmissions</h3><div id="highlights" tabindex="0"></div>
   </div>
-  <footer><button data-close autofocus>Review station</button><button id="replay">Replay incident</button></footer>
+  <footer><button data-close autofocus>Review station</button><button id="replay">Replay incident</button>
+    <button id="new-watch" title="Different incident with the same settings">New watch</button></footer>
+</dialog>
+<dialog id="personnel" aria-labelledby="personnel-title">
+  <h2 id="personnel-title">Declassified record <span id="personnel-id"></span></h2>
+  <div class="personnel-head">
+    <span class="photo" id="personnel-photo" aria-hidden="true"></span>
+    <select id="personnel-crew" aria-label="Crew member" autofocus></select>
+    <select id="personnel-scope" aria-label="Record detail">
+      <option value="key">Highlights</option>
+      <option value="sight">Sightings</option>
+      <option value="orders">Your orders</option>
+      <option value="all">All entries</option>
+    </select>
+    <b id="personnel-fate"></b>
+  </div>
+  <div id="personnel-paper" role="region" aria-label="Individual history" tabindex="0">
+    <div id="personnel-summary"></div>
+    <div id="personnel-lines"></div>
+  </div>
+  <footer>
+    <span id="personnel-count" role="status" aria-atomic="true"></span>
+    <button data-close>Back to report</button>
+  </footer>
+</dialog>
+<dialog id="reconstruction" aria-labelledby="reconstruction-title">
+  <h2 id="reconstruction-title">Incident reconstruction <span id="recon-id"></span></h2>
+  <div class="recon-controls">
+    <select id="recon-scope" aria-label="Turns to review">
+      <option value="key" title="Key turning points">Key turns</option>
+      <option value="all">All turns</option>
+    </select>
+    <select id="recon-jump" aria-label="Jump to recorded event"></select>
+    <div class="channels" id="recon-layers" role="group" aria-label="Reconstruction layers"></div>
+  </div>
+  <div class="recon-transport">
+    <button id="recon-prev" aria-label="Previous turn">◀<span> Prev</span></button>
+    <div class="recon-key" id="recon-key"><span>Known</span><span>Actual</span></div>
+    <div class="recon-track">
+      <div id="recon-marks" aria-hidden="true"></div>
+      <input id="recon-slider" aria-label="Review turn" aria-describedby="recon-legend" type="range" min="0" step="1" autofocus>
+    </div>
+    <button id="recon-next" aria-label="Next turn"><span>Next </span>▶</button>
+  </div>
+  <div id="recon-stamp" role="status" aria-atomic="true">
+    <b id="recon-turn"></b><span id="recon-position"></span>
+    <button type="button" id="recon-map" aria-controls="recon-fix" aria-expanded="false" hidden>Map</button>
+  </div>
+  <div id="recon-content" tabindex="0" role="region" aria-label="Turn records">
+    <section id="recon-known" aria-label="What you knew"></section>
+    <section id="recon-truth" aria-label="What actually happened"></section>
+    <figure id="recon-fix" hidden>
+      <svg class="diagram" aria-hidden="true"></svg>
+      <figcaption></figcaption>
+    </figure>
+    <details id="recon-lessons" hidden>
+      <summary>Adaptive hive lessons · final</summary><p></p>
+    </details>
+  </div>
+  <footer><span id="recon-legend">Bars count records · <b>◆</b> Confirmed change</span>
+    <span>← → Step · Home / End</span><button data-close>Back to report</button></footer>
 </dialog>
 <dialog id="field-report" aria-labelledby="field-heading">
   <h2 id="field-heading">Field report <span id="field-turn"></span></h2>
-  <div class="paper" tabindex="0"></div>
-  <footer><button autofocus>Back to map</button></footer>
+  <div class="channels" id="trace-filters" role="group" aria-label="Field report filters"></div>
+  <div class="paper" id="trace-records" tabindex="0"></div>
+  <footer><button autofocus>Back to map</button>
+    <button id="survey-open" aria-controls="survey" aria-haspopup="dialog" aria-keyshortcuts="D"><kbd>D</kbd> Tile detail</button>
+  </footer>
+</dialog>
+<dialog id="survey" aria-labelledby="survey-heading" aria-describedby="survey-tip">
+  <h2 id="survey-heading">Tile detail <span id="survey-turn"></span></h2>
+  <div class="survey-body">
+    <div id="survey-chart" role="grid" aria-label="Visible tiles, north up" aria-describedby="survey-tip"></div>
+    <div id="survey-card">
+      <h3 id="survey-title"></h3>
+      <div id="survey-range"></div>
+      <div id="survey-details" role="region" tabindex="0" aria-labelledby="survey-title"></div>
+      <div id="survey-key" aria-hidden="true">@ You · + Vent · # Furniture<br>◆ Evidence · ↑ Newest print</div>
+    </div>
+  </div>
+  <footer>
+    <button id="survey-home" title="Find MacReady">↩ You</button>
+    <span id="survey-tip">Select tile or use arrows</span>
+    <button id="survey-walk" hidden aria-describedby="survey-title survey-range">Walk</button>
+    <button id="survey-map" aria-controls="deck grid">On map</button>
+    <button data-close>Close</button>
+  </footer>
 </dialog>
 <dialog id="guide" aria-labelledby="guide-title">
   <h2 id="guide-title">Field manual <span id="page"></span></h2>
-  <div aria-live="polite" aria-atomic="true">
-    <article>
+  <aside id="manual-index">
+    <select id="manual-section" aria-label="Manual section" aria-controls="manual-paper"></select>
+    <div id="manual-contents" role="group" aria-label="Manual sections"></div>
+    <figure id="manual-position" aria-hidden="true">
+      <svg class="diagram"></svg>
+      <figcaption><b>■</b> You &nbsp; ● In sight<br>○ Last seen &nbsp; + Vent</figcaption>
+    </figure>
+  </aside>
+  <div id="manual-paper" aria-live="polite" aria-atomic="true" tabindex="0" role="region" aria-label="Manual page">
+    <div id="manual-now"></div>
+    <article data-chapter="Map &amp; traces" data-keys="nsew">
       <h3>Read the station map</h3>
-      <p>You wear the orange parka. Move with the arrow keys. Tap visible crew for files. Walls and furniture (<b>#</b>) block movement. Walk through a striped door or open it to see beyond.</p>
-      <p>Use Traces to review tracks and evidence. On the full CRT map, <b>@</b> marks you, MacReady. Find and eliminate the Things before the outpost freezes or time runs out.</p>
-      <p>Letters mark crew in sight. Remote scans show visit history and visible contacts only. Match them to the manifest. <b>Ch</b> and <b>Co</b> distinguish Childs and Copper. Only an exposed Thing gets a <b>!</b>.</p>
-      <p>Each action costs a turn. You can read this manual, change the display or select a target for free.</p>
-    </article>
-    <article hidden>
-      <h3>Move and observe</h3>
-      <p>Use the arrow keys or <kbd>N</kbd> north, <kbd>S</kbd> south, <kbd>E</kbd> east and <kbd>W</kbd> west. Each move takes you one square.</p>
-      <p>You may see crew beyond your reach. Move closer until their name appears in the target menu. Select them and press <kbd>O</kbd> to observe.</p>
-      <p>Press <kbd>I</kbd> to question nearby crew. Press <kbd>T</kbd> to compare accounts. Use Social for crew exchanges, Physical for clues and tests, or System for doors and station activity. Expand a turn for context.</p>
-      <p>Select a name to review evidence or take notes. Scores range from 0 to 100. A higher score means more cause for concern. Check with a blood test.</p>
-      <p>Press <kbd>C</kbd> to accuse someone before witnesses. They may restrain the suspect. Press <kbd>L</kbd> to release them. Failed accusations can turn the crew against you. Watch for a mutiny warning.</p>
-    </article>
-    <article hidden>
-      <h3>Jump through a vent</h3>
-      <p>Look for a floor grate overhead or switch to the CRT map for a boxed <b class="vent">+</b>. A dashed box marks a vent even when a crew member covers the symbol.</p>
-      <p>From the starting square, move south once with <kbd>S</kbd>. The “Off vent” menu now lists connected exits. Choose one and press <kbd>V</kbd> to jump.</p>
-      <p>Check the event log. If you snag in the duct, you stay put and spend the turn. You can try again.</p>
-    </article>
-    <article hidden>
-      <h3>Run a blood test</h3>
-      <ol>
-        <li>Choose a nearby crew member. Press <kbd>B</kbd> to draw a sample. Check the name above the wire gauge.</li>
-        <li>Press <kbd>H</kbd> once per turn until the gauge says <b>READY</b>. Other actions let the wire cool. Leaving range can cancel the test.</li>
-        <li>Press <kbd>A</kbd> to apply the wire. Read the event log for the result.</li>
-      </ol>
-      <p>A positive result exposes a Thing. A negative result records the sample turn. It can’t guarantee anyone’s future safety.</p>
-    </article>
-    <article hidden>
-      <h3>Keep the station running</h3>
-      <p><kbd>X</kbd> attacks the selected nearby target. Double-check the name first. Attacking a human raises paranoia.</p>
-      <p>Check the tank at the Generator. Fetch a drum in Storage with <kbd>F</kbd>, refuel at the Generator with <kbd>U</kbd> and restart it with <kbd>R</kbd>. A blackout during a blizzard drains heat faster.</p>
-      <p>In the Radio Room, repair with <kbd>P</kbd> or call rescue with <kbd>K</kbd>. The call is final. Restrain all surviving Things before the helicopter lands. Watch the ETA during storms.</p>
-      <p>Press <kbd>.</kbd> to wait one turn. Check the log for changes before your next move.</p>
-    </article>
-    <article hidden>
-      <h3>Keyboard shortcuts</h3>
+      <p>Find and eliminate the Things before time runs out or the station freezes. You wear orange. On the CRT, you’re <b>@</b>.</p>
+      <p class="manual-rule">Moves and actions cost a turn. Reading and planning are free.</p>
       <dl>
-        <dt>Arrows / N S E W</dt><dd>Move</dd>
-        <dt>V</dt><dd>Jump to selected vent</dd>
-        <dt>O / X</dt><dd>Observe / attack</dd>
-        <dt><kbd>I</kbd></dt><dd>Question</dd>
-        <dt><kbd>T</kbd></dt><dd>Investigation timeline</dd>
+        <dt>Move</dt><dd data-field-help="Tap an arrow to step. With Continuous walk on, drag the circle or your coat, hold a direction or tap lit floor to walk.">Use arrows or compass buttons. Hover to preview a path. Click for one step.</dd>
+        <dt><kbd>Y</kbd> Walk</dt><dd data-field-help="Choose Walk to, then a room to start. Tap your room name to plan first. A sighting or alert can stop you. Stop with any key or tap. Choose Walk to continue. Settings and Plan can switch Continuous walk off or pause at closed doors.">In Station or Plan, turn on Continuous walk. Hold a direction or choose Walk in Plan or Tile Detail. Keep the map in view for held buttons. Each step spends one turn. Stop with any key or tap. Select a timestamped stop to review the turn and open files for new contacts. Use Walk again to resume. Enable Pause before closed doors to check each threshold. A single visible contact beyond an open door also prompts a pause. A lock needs a separate order.</dd>
+        <dt>Doors</dt><dd data-field-help="Walk through unlocked doors. Tap your coat to see nearby doors and locks. Unlocking takes a separate action.">Walk through an unlocked door or open it to look ahead. Walls and furniture (<b>#</b>) block you.</dd>
+        <dt>People</dt><dd data-field-help="Tap a person to talk, see their last sighting or open their file. Edge arrows point to visible crew outside the frame. On the CRT, Ch is Childs, Co is Copper and ! marks an exposed Thing.">Tap a parka or name for its file. Arrows at the edge mark crew in sight beyond the frame. Your target is highlighted. <b>Ch</b> = Childs, <b>Co</b> = Copper, <b>!</b> = exposed Thing.</dd>
+        <dt><kbd>D</kbd> Detail</dt><dd data-field-help="Choose Inspect floor under Look around, or Shift-click a lit tile. Use the arrows to inspect without moving. Traces in the Casebook separates your prints from unknown tracks.">Tap visible floor overhead or Shift-click. Inspect with arrows. Select ↩ You to check directions and blockers. In Traces, compare your prints with unknown tracks.</dd>
+        <dt><kbd>Z</kbd> Plan</dt><dd>Set route shows one step at a time. Allow a turn for locks. A dashed frame marks a past location. ↩ You returns to your position.</dd>
+      </dl>
+    </article>
+    <article hidden data-chapter="Crew &amp; accounts" data-keys="oiclx">
+      <h3>Move and observe</h3>
+      <p data-field-help="Choose Talk or tap a person. Choose a name if there’s more than one person nearby.">Move closer until a name appears in the target menu.</p>
+      <dl>
+        <dt><kbd>O</kbd> Observe</dt><dd data-field-help="Look for a tell. Check Open file to see your earlier observations.">Look for visible tells. Select a name to review what you’ve seen and when.</dd>
+        <dt><kbd>I</kbd> Question</dt><dd data-field-help="Ask where they were. Choose Check this story to compare their statement to what you saw.">Ask where they were. Select their claim below the map to compare it with your notes for that turn. Use the + count for all transmissions. Red means an alert.</dd>
+        <dt><kbd>J</kbd> Notebook</dt><dd>Under Alibis, compare a claim with sightings and traces from the same turn. A contradiction alone cannot confirm infection.</dd>
+        <dt><kbd>T</kbd> Timeline</dt><dd>Filter by crew or source. Clear filters for your orders, even on quiet turns. Orders and sightings start when you begin or load a watch.</dd>
+        <dt><kbd>C</kbd> Accuse</dt><dd data-field-help="Choose More actions to accuse or untie someone. Witnesses may restrain the suspect. A failed accusation risks mutiny.">Witnesses may restrain the suspect. A failed accusation risks mutiny. <kbd>L</kbd> releases a restrained target.</dd>
+      </dl>
+      <p class="manual-rule" data-field-help="Full file &amp; notes opens your private notes. Save to keep them. They stay out of the exported report.">Use Note to copy a receipt into your private notes. Save to keep them. They stay out of the exported report.</p>
+    </article>
+    <article hidden data-chapter="Vent travel" data-keys="v">
+      <h3>Jump through a vent</h3>
+      <p>Find a floor grate on the overhead map. A boxed <b>+</b> marks a vent on the CRT. A dashed box remains if someone stands on it.</p>
+      <dl>
+        <dt>Find</dt><dd data-field-help="Step south once from the starting square. Tap your coat and choose Vent exits to see where the grate leads.">From your starting square, step south once with <kbd>S</kbd>. The vent menu now lists connected exits.</dd>
+        <dt>Compare</dt><dd>Choose a room in Plan. Select Via vent to trace the connections from a nearby grate. Walk ends at the grate. Set each exit and jump by hand. On foot brings back the walking chart.</dd>
+        <dt>Choose</dt><dd>Open Plan with <kbd>Z</kbd>. Follow the blue links from your position. Set exit selects the destination without spending a turn.</dd>
+        <dt><kbd>V</kbd> Jump</dt><dd>Check the selected exit before you jump. Read the receiver on arrival.</dd>
+      </dl>
+      <p class="manual-rule">A snag leaves you in place and costs a turn. You can try again.</p>
+    </article>
+    <article hidden data-chapter="Blood test" data-keys="bha">
+      <h3>Run a blood test</h3>
+      <p data-field-help="Choose Talk, then More actions and Test a sample. The sample stays with that person if you change targets.">Check the name above the wire gauge. A drawn sample stays with its subject when you change targets.</p>
+      <dl>
+        <dt><kbd>B</kbd> Draw</dt><dd data-field-help="Choose Draw sample when you’re close enough. Watch the name above the wire.">Select someone nearby. Start test takes the sample.</dd>
+        <dt><kbd>H</kbd> Heat</dt><dd data-field-help="Tap Heat wire or hold and release. A new alert can interrupt heating. The wire cools during other actions. Leaving range can cancel the test.">Heat once per turn until the gauge reads READY. Other actions let the wire cool. Leaving range can cancel the test.</dd>
+        <dt><kbd>A</kbd> Apply</dt><dd data-field-help="Apply the wire when ready. Check the result here or in the crew file.">Apply the wire. Read the verdict and its turn in the receiver or the subject’s crew file.</dd>
+      </dl>
+      <p class="manual-rule">A positive result exposes a Thing. A negative result clears the subject only at the time of the test.</p>
+    </article>
+    <article hidden data-chapter="Station &amp; rescue" data-keys="xfurpk.">
+      <h3>Keep the station running</h3>
+      <p>Visit equipment to check it. The turn on a gauge is the last reading you took. A blackout during a blizzard drains heat faster.</p>
+      <dl>
+        <dt>Power</dt><dd>Check the tank at the Generator. Fetch a drum in Storage with <kbd>F</kbd>. Return to the Generator, refuel with <kbd>U</kbd> and repair with <kbd>R</kbd>.</dd>
+        <dt>Radio</dt><dd>In the Radio Room, repair with <kbd>P</kbd> or call rescue with <kbd>K</kbd>. The call is final. Restrain all surviving Things before landing. Check the ETA during storms.</dd>
+        <dt><kbd>X</kbd> Attack</dt><dd data-field-help="Check your health. Choose Face danger to see your options. Striking can get you hurt. Attacking a human raises paranoia.">Check your HP and confirm the target. You can take damage on the turn you attack. If someone else is exposed, Select changes your target for free. Attacking a human raises paranoia.</dd>
+        <dt><kbd>.</kbd> Wait</dt><dd>Pass one turn. Check the log before your next move.</dd>
+      </dl>
+      <p class="manual-rule" data-field-help="Tap your coat for nearby controls. Tap the warning above the map for station readings.">After a blocked step, use the ↩ turn stamp to recall the last transmission.</p>
+    </article>
+    <article hidden data-chapter="Shortcuts">
+      <h3>Keyboard shortcuts</h3>
+      <p data-field-help="Turn game shortcuts on or off under Menu → Settings. Use Enter or Space to select a button, and the arrows to move between choices.">Switch game shortcuts on or off in Station. Press Tab on entry to skip to the turn controls. Select a button with Enter or Space.</p>
+      <dl>
+        <dt>Arrows / N S E W</dt><dd data-field-help="Tap to step or hold to walk when Continuous walk is on.">Move one square</dd>
+        <dt>V</dt><dd>Jump to the selected vent</dd>
+        <dt>O / I / X</dt><dd>Observe / Question / Attack</dd>
         <dt>C / L</dt><dd>Accuse / release</dd>
         <dt>B / H / A</dt><dd>Start test / heat / apply</dd>
-        <dt>F / U</dt><dd>Fetch fuel / refuel</dd>
-        <dt>P / K</dt><dd>Repair radio / call rescue</dd>
-        <dt>R / .</dt><dd>Repair / wait</dd>
-        <dt>M</dt><dd>Briefing, save, load, display and audio</dd>
-        <dt>G</dt><dd>Start a new incident. Enter an Incident ID under Advanced to repeat a setup.</dd>
-        <dt>? / Esc</dt><dd>Open / close manual</dd>
+        <dt>F / U / R</dt><dd>Fetch fuel / refuel / repair generator</dd>
+        <dt>P / K / .</dt><dd>Repair radio / call rescue / wait</dd>
+        <dt>Z / D / Y</dt><dd>Station plan / tile detail / walk marked route (if enabled)</dd>
+        <dt>J / T</dt><dd>Notebook / timeline</dd>
+        <dt>M</dt><dd data-field-help="Open the field menu for settings, saves and files.">Station settings and saves</dd>
+        <dt>G</dt><dd data-field-help="Plan how to go to a room. To start over, use Menu → Change watch.">New game. Set ID in Advanced.</dd>
+        <dt>? / Esc</dt><dd>Manual / close. Sections 1–6.</dd>
       </dl>
-      <p>Easy and Normal start in Classic mode. Hard enables Adaptive Things. You can override the mode before launch. Replay keeps both settings. Recover the previous watch in Station until you reload the page or replace it again.</p>
+      <p class="manual-rule" data-field-help="Esc closes a panel or goes back. On the map, Esc opens the menu. A key during a walk stops you.">Arrows scroll a focused log or change a menu. Esc returns to movement. Press once per turn.</p>
+      <p data-field-help="The three suggested watches are independent. Custom incident lets you choose difficulty, mode and incident ID. Save before switching watches.">Hard starts in Adaptive, Easy and Normal in Classic. Change modes at setup. Replay keeps your settings. Recover the last watch in Station until you reload or replace it.</p>
     </article>
   </div>
   <footer>
@@ -319,7 +773,17 @@
   <div class="spot" aria-hidden="true"></div>
   <div class="coach">
     <h2><span id="tutorial-title"></span> <span id="tutorial-step"></span></h2>
+    <div class="call-sign">
+      <svg viewBox="0 0 84 44" aria-hidden="true" fill="currentColor"><use href="#outpost-mark"/></svg>
+      <div><strong>The Sick Rose</strong><span>Antarctica / Winter 1982</span></div>
+    </div>
     <p id="tutorial-text" aria-live="polite"></p>
+    <div class="duty-slip">
+      <b>■ Keep the generator running</b>
+      <span>Move or act · 1 turn</span>
+      <span>Read or tour · Free</span>
+    </div>
+    <button id="field-start">Switch to Field view</button>
     <button id="guided-start">Play with guidance</button>
     <label class="tutorial-auto"><input type="checkbox" id="tutorial-auto"> Show tutorial on every launch</label>
     <footer>

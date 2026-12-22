@@ -1,0 +1,147 @@
+/* A course is a reading. Only the existing turn commands spend time. */
+.diagram .walk-base, .diagram .walk-line { stroke-linejoin: round }
+.diagram .walk-base { stroke: #001319; stroke-width: .30 }
+.diagram .walk-line, .diagram .walk-end { stroke: #a1ffef; stroke-width: .16 }
+.diagram .walk-line { stroke-dasharray: .43 .19 }
+#plan-course {
+  display: flex; justify-content: space-between; align-items: center; gap: 5px;
+  padding: 8px 6px; background: #092025; border-left: 3px solid #a1ffef;
+}
+#plan-contents .plan-reading {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 4px;
+  font-size: 12px; text-transform: uppercase; color: var(--ink);
+}
+#plan-course b { display: block; color: #a1ffef }
+#plan-via { color: #cbdee0; font-size: 12px }
+#plan-set, #plot-route, #clear-route { flex: none; color: #a1ffef; border-color: #a1ffef; white-space: nowrap; padding-inline: 6px }
+:is(#plan-set, #plot-route, #clear-route):is(:hover, :focus-visible) { color: #04171a; background: #a1ffef }
+#bearing { color: #a1ffef; flex: 1; font-weight: bold; text-wrap: pretty }
+#bearing.at-lock { color: #ffab8b }
+#controls button.route-command {
+  border-color: #a1ffef;
+  box-shadow: inset 0 -4px #a1ffef;
+  color: #a1ffef;
+  background: #10353b;
+}
+#controls button.route-command:is(:hover, :focus-visible) { color: #04171a; background: #a1ffef }
+#grid span.route-step { outline: 2px solid #a1ffef; outline-offset: -2px }
+.scan:has(#bearing:not([hidden])) :is(#sector, #scan),
+.scan:has(#route-readout:not(:empty)) #bearing { display: none }
+@media (max-width: 760px), (max-height: 480px), (any-pointer: coarse) {
+  #plot-route, #clear-route { font-size: 12px; min-width: 44px; min-height: 44px; padding-inline: 4px }
+  #plan-course { font-size: 12px; padding: 4px }
+  #plan-via { font-size: 11px }
+  .scan:has(#plot-route:not([hidden])) #sector { min-width: 65px; width: max-content; max-width: 43%; font-size: 10.5px }
+}
+#plan-contents .exit-choice { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px }
+#plan-contents .exit-choice button { gap: 3px }
+#plan-contents button[data-exit] {
+  min-width: 10ch; justify-content: center; border: 1px solid #97eeff; margin-top: 3px;
+  color: #97eeff; font-size: 12px;
+}
+#plan-contents button[data-exit]:is([aria-pressed=true], :hover, :focus-visible) {
+  background: #97eeff; color: #03152a;
+}
+
+#station-menu:not(:has(#walking:checked)) :is(label:has(#pause-doors),#door-help) { display: none }
+#station-menu label:has(#pause-doors) { margin: -6px 0 6px 1em }
+#station-plan .walk-mode {
+  display: flex; flex: 1; justify-content: center; align-items: center;
+  min-height: 44px; cursor: pointer; gap: 5px; padding: 2px;
+  border: 1px solid var(--line); background: var(--fill);
+}
+#station-plan .walk-mode:has(:checked) { border-color: var(--bright) }
+#station-plan .walk-mode:focus-within { outline: 2px solid var(--bright); outline-offset: -2px }
+#station-plan .walk-mode span { color: var(--ink); text-align: center; max-width: none; line-height: 1.15 }
+#plan-walking { margin: 0; cursor: pointer }
+#plan-cost { display: block; color: var(--dim); font-size: 11px; margin-top: 2px }
+@media (max-width: 359px) {
+  #station-plan footer { padding-inline: 5px; gap: 3px }
+  #station-plan .walk-mode { gap: 3px }
+  #plan-cost { font-size: 10px }
+}
+/* Same strip in both map modes. A stop replaces the distance, never
+   the field or a target. Keep the route available for a fresh press. */
+body:has(#walking:checked) .directions button {
+  touch-action: none; user-select: none; -webkit-touch-callout: none;
+}
+#walk, #plan-walk, #survey-walk {
+  flex: none; min-width: 6.4ch; font-weight: bold; color: var(--bg); background: var(--bright);
+  border-color: var(--bright); padding-inline: 5px;
+}
+#walk:disabled, #plan-walk:disabled, #survey-walk:disabled { background: var(--fill); color: var(--dim); border-color: var(--line) }
+#walk-notice:not(:empty) ~ #walk:enabled:not(:hover,:focus-visible) {
+  color: var(--bright); background: var(--fill);
+}
+.walking #walk { color: #210c05; background: #ffb79b; border-color: #ffdacb }
+/* A report can replace the bearing on a small map. Keep the remaining
+   walking distance with the command, even without mouse hover. */
+.scan:has(#walk-review,#exchange:not([hidden])) #walk[data-left]::after {
+  content: attr(data-left); display: block; font-size: 10px; font-weight: normal;
+  letter-spacing: -.025em; line-height: 1.15;
+}
+#walk-notice { flex: 1; min-width: 0; color: var(--bright); font-weight: bold; text-wrap: pretty }
+#walk-review {
+  width: 100%; color: #b5f8ee; background: #092025; border-color: #81c3ce;
+  font: inherit; line-height: 1.15; padding: 2px 3px; white-space: normal; text-wrap: pretty;
+}
+#walk-review::after { content: '\00a0↗' }
+#walk-review:is(:hover, :focus-visible) { color: #04171a; background: #b5f8ee }
+@media (max-width: 760px), (max-height: 480px), (any-pointer: coarse) {
+  #walk-review { min-height: 44px }
+}
+#walk-notice:empty,
+.scan:has(#walk-notice:not(:empty)) :is(#scan,#bearing),
+.scan:has(#route-readout:not(:empty)) #walk-notice,
+.walking .scan #route-readout,
+.walking .scan:has(#bearing:not([hidden])) :is(#sector,#scan) { display: none }
+.walking .scan #bearing:not([hidden]) { display: block }
+/* Pausing by hand always restores the bearing. Wide charts can also
+   keep it next to an incident without crowding the compass. */
+.scan:has(#bearing:not([hidden])) #walk-notice.paused { display: none }
+.scan:has(#walk-notice.paused):has(#route-readout:empty) #bearing:not([hidden]) { display: block }
+@media (min-width: 951px) {
+  body:not(.split) .explore .scan:has(#walk-notice:not(:empty)):has(#route-readout:empty) #bearing:not([hidden]) {
+    display: block;
+  }
+  body:not(.split) .explore .scan:has(#bearing:not([hidden])) #walk-notice:not(:empty,.paused) {
+    border-left: 2px solid currentColor; padding-left: 10px;
+  }
+  body:not(.shortcuts-off,.walking,.split) .explore #walk:enabled::before { content: '[Y] ' }
+}
+@media (max-width: 760px), (max-height: 480px), (any-pointer: coarse) {
+  #walk, #plan-walk { min-height: 44px; min-width: 52px; font-size: 12px }
+}
+@media (max-width: 440px), (max-height: 480px), (min-width: 761px) and (max-width: 1050px) {
+  .scan:has(:is(#walk,#vent-pick):not([hidden])) { gap: 3px; padding-inline: 2px }
+  .scan:has(:is(#walk,#vent-pick):not([hidden])) :is(#bearing,#walk-notice,#traces,#clear-route) { font-size: 11px }
+  .scan:has(:is(#walk,#vent-pick):not([hidden])) #traces { padding-inline: 3px; width: 13ch }
+}
+#plan-course:has(#plan-walk:not([hidden])) { display: grid; grid-template-columns: minmax(0,1fr) auto auto }
+@media (max-width: 650px), (max-height: 480px) {
+  #plan-course:has(#plan-walk:not([hidden])) {
+    grid-template-columns: 1fr 1fr;
+    & > div { grid-column: 1 / -1 }
+  }
+  #plan-course:has(#plan-walk:not([hidden])) #plan-range,
+  #plan-course:has(#plan-walk:not([hidden])) #plan-via { display: inline }
+  #plan-course:has(#plan-walk:not([hidden])) #plan-via::before { content: ' / ' }
+}
+
+/* A static chain of grates is distinct from an approach on foot.
+   Only the current connected exit can be selected in the console. */
+.diagram .duct-course { stroke: #97eeff; stroke-width: .19; stroke-dasharray: .7 .14 .14 .14 }
+.diagram .duct-stop { stroke: #97eeff; stroke-width: .17; fill: #102a3c }
+#plan-compare, #vent-pick {
+  color: #97eeff; border: 1px solid #6fcedf; background: #04171a;
+  font-size: 12px; min-height: 44px;
+}
+.plan-options { display: flex; gap: 3px; align-items: stretch }
+.plan-options #plan-status { flex: 1; display: flex; align-items: center }
+#plan-compare { flex: 0 0 48%; padding: 2px 4px; white-space: pre-line; line-height: 1.15 }
+@media (max-width: 359px), (max-height: 355px) {
+  #station-plan .plan-options :is(#plan-status,#plan-compare) { font-size: 11px; padding: 2px 4px }
+  #station-plan #plan-panel { gap: 4px }
+}
+#vent-pick { flex: none; white-space: pre-line; min-width: 52px; padding: 2px 4px; line-height: 1.2 }
+:is(#plan-compare, #vent-pick):is(:hover,:focus-visible) { color: #04171a; background: #97eeff }
