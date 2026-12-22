@@ -106,3 +106,25 @@ export function createScore(ctx: AudioContext) {
     },
   };
 }
+
+// Short one-shots share the effects bus with footsteps, independent of music.
+export function ambientTone(ctx: AudioContext, bus: GainNode, kind: 'drop' | 'relay' | 'pipe') {
+  const tones = {
+    drop: [144, 37, .64, .09],
+    relay: [1260, 880, .045, .023],
+    pipe: [430, 250, .105, .035],
+  } as const;
+  const [from, to, duration, peak] = tones[kind];
+  const at = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const env = ctx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(from, at);
+  osc.frequency.exponentialRampToValueAtTime(to, at + duration);
+  env.gain.setValueAtTime(0, at);
+  env.gain.linearRampToValueAtTime(peak, at + .005);
+  env.gain.exponentialRampToValueAtTime(.0001, at + duration);
+  osc.connect(env).connect(bus);
+  osc.start(at);
+  osc.stop(at + duration);
+}

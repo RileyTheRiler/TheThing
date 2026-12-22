@@ -1,4 +1,5 @@
-import type { CrewDossier } from '../sim/perception';
+import { isReducedMotionActive } from './ambient';
+import type { CrewDossier, PlayerView } from '../sim/perception';
 import { getRoomNameAt } from '../sim/map';
 import type { Coord, CrewId } from '../sim/types';
 import { buildFloor, center, station, tile } from './station';
@@ -28,6 +29,7 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
   let crew: Actor[] = [], before: Actor[] = [];
   let player: Coord = {x:0,y:0};
   let field: Field;
+  let stormActive = false;
   let sector = '', angle = 0;
   let frame = 0, scale = 1, progress = 1;
   let signals: ReturnType<typeof signalsFor> = [];
@@ -118,17 +120,20 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     ctx.save();
     ctx.translate(-ox,-oy);
     ctx.drawImage(floor,0,0);
-    if (!field.view.powerOn) {
-      ctx.fillStyle = '#03071bc4';
+    const { powerOn } = field.view;
+    if (!powerOn) {
+      ctx.fillStyle = '#030c22b5';
       ctx.fillRect(ox,oy,w,h);
-      for (const r of station.rooms) {
-        const x = center(r.x2), y = center(r.y1);
-        const glow = ctx.createRadialGradient(x,y,0,x,y,180);
-        glow.addColorStop(0,'#ff3016ad');
-        glow.addColorStop(1,'#ff000000');
-        ctx.fillStyle = glow;
-        ctx.fillRect(x-180,y-180,360,360);
-      }
+    }
+    // Light the floor before sight masks, traces and parkas.
+    for (const r of station.rooms) {
+      const x = center(r.x2), y = center(r.y1);
+      const radius = tile * (powerOn ? 2 : 1.6);
+      const glow = ctx.createRadialGradient(x,y,0,x,y,radius);
+      glow.addColorStop(0, powerOn ? '#ffbd653e' : '#74eaff75');
+      glow.addColorStop(1, powerOn ? '#ffab4200' : '#39baff00');
+      ctx.fillStyle = glow;
+      ctx.fillRect(x-radius,y-radius,2*radius,2*radius);
     }
     if (me) {
       ctx.save();
@@ -148,10 +153,21 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
     field.draw(ctx);
     const shade = ctx.createRadialGradient(ox+w/2,oy+h/2,h*.32,ox+w/2,oy+h/2,Math.hypot(w,h)/2);
     shade.addColorStop(0,'#01091400');
-    shade.addColorStop(1,document.body.classList.contains('blizzard') ? '#a4e3ff9c' : '#010914aa');
+    shade.addColorStop(1,stormActive ? '#a4e3ff55' : '#010914aa');
     ctx.fillStyle = shade;
     ctx.fillRect(ox,oy,w,h);
     ctx.restore();
+    // A short gust on the existing turn clock. Keep it in the outer rim.
+    if (stormActive) {
+      ctx.save();
+      ctx.fillStyle = '#d7f6ff70';
+      for (let i = 0; i < 54; i++) {
+        const x = (i * 137 + t * 38) % w;
+        const inset = (i * 17 % 31) + t * 5;
+        ctx.fillRect(x, i % 2 ? inset : h - inset - 2, 5 + i % 9, 2);
+      }
+      ctx.restore();
+    }
     hits = moving.sort((a,b)=>a.y-b.y).map(m => {
       const a = m.actor;
       const group = crew.filter(b => b.x === a.x && b.y === a.y);
@@ -239,8 +255,11 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
       sector = id;
       if (!frame) draw(1);
     },
-    update(living: CrewDossier[], pos: Coord, snapshot: Field, fresh: readonly Entry[]) {
+    update(living: CrewDossier[], view: Pick<PlayerView, 'player' | 'station' | 'localTemp' | 'stationTemp'>, snapshot: Field, fresh: readonly Entry[]) {
+      const pos = view.player.pos;
       field = snapshot;
+      stormActive = view.station.stormActive;
+      canvas.classList.toggle('frost', view.localTemp <= -15 || view.stationTemp <= -15);
       canvas.title = '';
       canvas.style.cursor = 'default';
       hits = [];
@@ -268,12 +287,10 @@ export function createDeck(canvas: HTMLCanvasElement, toggle: HTMLElement, open:
         clearSignals();
         draw(1);
       }, 1800);
-      if (!before.length || document.body.classList.contains('plain') ||
-          document.body.classList.contains('reduced-motion') ||
-          matchMedia('(prefers-reduced-motion: reduce)').matches) return draw(1);
+      if (!before.length || isReducedMotionActive()) return draw(1);
       const start = performance.now();
       function animate(now: number) {
-        const t = clamp((now-start)/285,1);
+        const t = isReducedMotionActive() ? 1 : clamp((now-start)/285,1);
         draw(t);
         frame = t<1 ? requestAnimationFrame(animate) : 0;
       }

@@ -12,11 +12,11 @@ import { createDeck, coats } from './deck';
 import { station } from './station';
 import { projectField } from './traces';
 import { arrows as trackArrows, createFieldControls, createSchematic } from './field';
-import { createScore } from './music';
+import { ambientTone, createScore } from './music';
 import { createTimeline } from './timeline';
 import { createChannels, type Selection } from './channels';
 import { createTutorial } from './tutorial';
-import { createAmbientLife, isReducedMotionActive } from './ambient';
+import { registerAmbientAudioHooks, createAmbientLife, isReducedMotionActive } from './ambient';
 import { start, restore, pad, position, deathDetails, type Entry } from './watch';
 
 const byId = (id: string) => document.getElementById(id)!;
@@ -201,7 +201,7 @@ function inspect() {
 function drawMap() {
   const visible = view.crew.filter(m => m.alive && m.inSight);
   const field = projectField(watch.environment, view);
-  deck.update(visible, view.player.pos, field, recent);
+  deck.update(visible, view, field, recent);
   drawSills(field);
   drawFieldControls(view);
   for (const { cell, pos, vent, furniture, doors } of cells) {
@@ -769,6 +769,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-close]'
 }
 
 let audio: AudioContext | undefined;
+let effects: GainNode | undefined;
 let score: ReturnType<typeof createScore> | undefined;
 const enabled = input('soundtrack');
 const volume = input('volume');
@@ -779,6 +780,7 @@ function syncScore() {
     view.bloodTest.phase !== 'IDLE' ? 'test' : 'watch');
 }
 function mixMusic() {
+  if (effects) effects.gain.value = input('sound').checked && !document.hidden ? volume.valueAsNumber / 100 : 0;
   score?.update(enabled.checked && !document.hidden, volume.valueAsNumber / 100);
 }
 function toggleMusic(on: boolean) {
@@ -796,7 +798,7 @@ volume.oninput = mixMusic;
 document.addEventListener('visibilitychange', mixMusic);
 
 function cue(alert: boolean, footstep = false) {
-  if (!input('sound').checked || !audio) return;
+  if (!input('sound').checked || !audio || !effects || document.hidden) return;
   const now = audio.currentTime;
   if (footstep && !alert) {
     // Low boot impact with a short second contact on steel.
@@ -810,7 +812,7 @@ function cue(alert: boolean, footstep = false) {
       level.gain.setValueAtTime(.0001, at);
       level.gain.linearRampToValueAtTime(.095, at + .007);
       level.gain.exponentialRampToValueAtTime(.0001, at + .12);
-      boot.connect(level).connect(audio.destination);
+      boot.connect(level).connect(effects);
       boot.start(at);
       boot.stop(at+.13);
     }
@@ -822,7 +824,7 @@ function cue(alert: boolean, footstep = false) {
   tone.type = 'triangle';
   gain.gain.setValueAtTime(0.045, now);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + (alert ? .48 : .09));
-  tone.connect(gain).connect(audio.destination);
+  tone.connect(gain).connect(effects);
   tone.start();
   tone.stop(now + .5);
 }
@@ -832,9 +834,32 @@ input('sound').onchange = () => {
   ambient.notifyAudioToggle(on);
   if (!on) return;
   audio ??= new AudioContext();
+  if (!effects) {
+    effects = audio.createGain();
+    effects.connect(audio.destination);
+  }
+  mixMusic();
   void audio.resume();
   cue(false);
 };
+
+function playAmbient(kind: Parameters<typeof ambientTone>[2]) {
+  if (audio?.state === 'running' && effects && effects.gain.value > 0 && !document.hidden) {
+    ambientTone(audio, effects, kind);
+  }
+}
+
+registerAmbientAudioHooks({
+  onAudioToggle: mixMusic,
+  onPowerFailure: () => playAmbient('drop'),
+  onEquipmentActivity: ({ tag }) => {
+    if (tag !== 'TELEMETRY' && tag !== 'GEN FAULT') playAmbient('relay');
+  },
+  onAcousticReport: ({ signal }) => {
+    if (['ENGINE IGNITION', 'DUCT METALLIC CLANG', 'STRUGGLE / IMPACT'].includes(signal)) playAmbient('pipe');
+  },
+});
+
 const ambient = createAmbientLife({
   plainToggle: input('plain'),
   soundToggle: input('sound'),

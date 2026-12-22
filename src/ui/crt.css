@@ -888,3 +888,9 @@ body:has(#tutorial[open]) #expand-readings { display: none }
   #ambient-telemetry { margin: 0 6px 4px; padding-top: 4px; font-size: 11px; gap: 2px }
   .ambient-row { grid-template-columns: 10ch minmax(0, 1fr); gap: 6px; padding: 2px }
 }
+
+/* Inset ice rim leaves the canvas box and pointer coordinates intact. */
+#deck.frost {
+  outline: 2px solid #b6efff99;
+  outline-offset: -2px;
+}

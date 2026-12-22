@@ -27,3 +27,7 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 1. `npm run typecheck`
 2. `npm run build`
 3. `node scripts/check-zero-spend.mjs`
+
+## Overhead ambience
+- Paint room light below visibility and cast layers. Keep storm drift on the existing turn clock and frost inside the canvas bounds.
+- Route one-shots through the effects gain, separate from music. Only user controls may start or resume audio. Ignore routine telemetry and reserve the shutdown drop for the public power transition.
