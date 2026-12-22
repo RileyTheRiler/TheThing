@@ -12,6 +12,7 @@ import {
 import {
   FOOTPRINT_TTL,
   playerVisibleTiles,
+  publicEvidenceId,
   type DoorState,
   type EvidenceView,
   type Tread,
@@ -560,7 +561,12 @@ export function getPlayerView(state: SimState): PlayerView {
         .filter((c) => c.crewIds.includes(id))
         .map((c) => ({ ...c, crewIds: [...c.crewIds] })),
       vaporClears: [...(p.vaporClears[id] ?? [])],
-      physicalClues: state.forensics.physical.filter((c) => c.crewId === id).map((c) => ({ ...c })),
+      physicalClues: state.forensics.physical
+        .filter((c) => c.crewId === id)
+        .map((c) => ({
+          ...c,
+          evidenceId: c.evidenceId === null ? null : publicEvidenceId(state.environment, c.evidenceId),
+        })),
       lastInterrogatedTurn: state.forensics.lastInterrogatedTurn[id] ?? null,
       restrained: isRestrained(state, id),
       evidenceScore: computeEvidenceScore(state, id),
@@ -641,7 +647,15 @@ function visibleEvidence(state: SimState): EvidenceView[] {
   const known = new Set(env.discovered);
   return env.evidence
     .filter((e) => known.has(e.id))
-    .map((e) => ({ id: e.id, kind: e.kind, x: e.x, y: e.y, turn: e.turn, detail: e.detail, visibleNow: seen.has(tileIndex(e)) }));
+    .map((e) => ({
+      id: publicEvidenceId(env, e.id)!,
+      kind: e.kind,
+      x: e.x,
+      y: e.y,
+      turn: e.turn,
+      detail: e.detail,
+      visibleNow: seen.has(tileIndex(e)),
+    }));
 }
 
 export function copyDeathReport(r: DeathReport): DeathReport {

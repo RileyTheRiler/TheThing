@@ -16,3 +16,5 @@ export * from './harness';
 export * from './environment';
 export * from './topology';
 export * from './contracts';
+export * from './observer';
+export * from './saveSlot';
