@@ -1,10 +1,13 @@
-param([switch]$Capture)
+param(
+    [switch]$Capture,
+    [string]$Mono = 'C:/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Data/MonoBleedingEdge'
+)
 $ErrorActionPreference='Stop'
 Push-Location (Split-Path $PSScriptRoot)
 try {
     $out='Artifacts/Reference'
     New-Item -ItemType Directory -Force $out | Out-Null
-    $pin='F0A8D76892CE3983860539C5F70A9AB64CDB32FAB9BDDDECCAA18A75097291C2'
+    $pin='AA4129A69200BA7C44802CE759935758896F28F94900ABC2831B3308BF999D73'
     if ($Capture) {
         node Reference/capture.mjs $pin
         if ($LASTEXITCODE) {throw 'capture failed'}
@@ -15,7 +18,6 @@ try {
     }
     node Reference/check.mjs --prepare
     if ($LASTEXITCODE) {throw 'fixture preparation failed'}
-    $mono='C:/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Data/MonoBleedingEdge'
     function Invoke-ReferenceTool {
         & "$mono/bin/mono.exe" @args
         if ($LASTEXITCODE) {throw 'reference failed'}

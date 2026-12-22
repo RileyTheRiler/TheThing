@@ -31,6 +31,14 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 - Test fixtures (Vitest and Playwright) stage dead crew with HP left and `restrained` turns in the future, so the loader must accept both. Run Playwright after tightening `save.ts`.
 - Porting: `new SeededRng(0)` starts from a substitute seed; GameKit's `Mulberry32` does not. Restoring a state of 0 goes through the same substitution each turn.
 
+## Unity Phase 2 Parity (`Rose.Simulation`, `Unity/Reference`)
+- M17 silently ignores an action type it does not know: the turn passes like a wait. Capture commands must go through `action()` in `capture.mjs`, which throws on unknown text and checks that the encoding round-trips. `{type:'OBSERVE:garry'}` once looked like a rejected observation.
+- OBSERVE: 2d6+1 against 8, with dice drawn only if the target is alive and in reach. A failed roll is accepted and logs nothing, so measure acceptance by the dice, not the log. Breath is checked at or below 0°C whether or not the roll passed. A passed roll on a Thing draws once more for the slip.
+- M17's hidden `suspicion` feeds only the bots and balance tools, so the C# port leaves it out.
+- To compare one player command alone, set the turn limit to the next turn. The game ends after the player phase and the crew never act.
+- Run.ps1 works on Linux with `-Mono <folder>`: link `bin/mono.exe` to Mono and put Roslyn's `net472` files in `lib/mono/4.5`. It needs Node 26 and the pinned commit from `codex/m17-open-stride`.
+- Balance fact, unchanged in the port: a passed observation (58%) names a Thing with no false results.
+
 ## Verification Before Handoff
 1. `npm run typecheck`
 2. `npm test`

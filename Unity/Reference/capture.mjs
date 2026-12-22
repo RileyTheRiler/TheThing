@@ -53,10 +53,17 @@ const twin=createGame(1), original=publicData(twin)
 twin.crew.garry.infected=!twin.crew.garry.infected
 twin.rngState=0
 assert.deepEqual(publicData(twin),original)
-const action=k=>k.startsWith('VENT_MOVE:')?{type:'VENT_MOVE',destVentId:k.slice(10)}:k.length===1?{type:'MOVE',dir:k}:k.includes('/')?
- {type:'DOOR',doorId:k.split('/')[0],op:k.split('/')[1]}:
- k==='INTERROGATE'?{type:k,targetId:'garry'}:{type:k}
-const key=a=>a.dir??(a.destVentId?"VENT_MOVE:"+a.destVentId:a.doorId?a.doorId+'/'+a.op:a.type)
+// Reject unknown text. M17 ignores an action type it does not know, which looks like a wait.
+const action=k=>{
+ const [type,id]=k.split(':')
+ if(/^[NSEW]$/.test(k))return {type:'MOVE',dir:k}
+ if(k.includes('/'))return {type:'DOOR',doorId:k.split('/')[0],op:k.split('/')[1]}
+ if(id&&type==='VENT_MOVE')return {type,destVentId:id}
+ if(id&&['OBSERVE','INTERROGATE'].includes(type))return {type,targetId:id}
+ if(k==='WAIT'||k==='CALL_RESCUE')return {type:k}
+ throw Error('Unknown command '+k)
+}
+const key=a=>a.dir??(a.doorId?a.doorId+'/'+a.op:[a.type,a.targetId??a.destVentId].filter(Boolean).join(':'))
 const cases=[]
 function replay(name,commands,settings={},setup=()=>{},seed=1){
  let s=createGame(seed,settings)
@@ -64,6 +71,7 @@ function replay(name,commands,settings={},setup=()=>{},seed=1){
  const initial=serializeState(s),frames=[]
  for(const k of commands){
   const before=publicData(s),input=action(k)
+  assert.equal(key(input),k,name+' encoding')
   const offered=[...before.offers,...before.doors].some(o=>JSON.stringify(o.action)===JSON.stringify(input))
   const hidden=structuredClone(s)
   hidden.rngState^=123
@@ -74,6 +82,11 @@ function replay(name,commands,settings={},setup=()=>{},seed=1){
   }
   assert.deepEqual(publicData(hidden),before,name+' private twin '+k)
   const resumed=deserializeState(serializeState(s))
+  // A failed observation leaves no log entry. Dice drawn before the crew act show it was accepted.
+  const probe=deserializeState(serializeState(s))
+  probe.maxTurns=probe.turn+1
+  step(probe,input)
+  const drew=probe.rngState!==s.rngState
   step(s,input)
   step(resumed,input)
   assert.equal(s.rngState,resumed.rngState)
@@ -89,6 +102,8 @@ function replay(name,commands,settings={},setup=()=>{},seed=1){
     ? before.view.doors[input.doorId]!==v.doors[input.doorId]
     : input.type==='CALL_RESCUE'
     ? before.view.station.rescueEta===null && v.station.rescueEta!==null
+    : input.type==='OBSERVE'
+    ? drew
     : input.type==='INTERROGATE'
     ? v.log.some(entry=>entry.turn===v.turn && entry.type==='INTERROGATE')
     : input.type==='WAIT' && v.turn>before.view.turn)
@@ -104,11 +119,21 @@ function replay(name,commands,settings={},setup=()=>{},seed=1){
  console.log(name,frames.map(f=>f.offered?'+':'-').join(''),s.turn,s.endReason,s.endDetail)
 }
 replay('grid',['S','S','S','rec_s/LOCK','S','rec_s/UNLOCK','rec_s/OPEN','S','WAIT','N'],{maxTurns:9})
-replay('testimony',['INTERROGATE','WAIT'])
+replay('testimony',['INTERROGATE:garry','WAIT'])
 replay('rescue',['CALL_RESCUE',...Array(30).fill('WAIT')],{},s=>{s.crew.macready.pos={x:12,y:2};perceiveTurn(s,s.events.length)})
 replay('snag',['S','VENT_MOVE:v_cw','VENT_MOVE:v_se'])
 replay('crawl',['S','VENT_MOVE:v_cw','N'],{},undefined,2)
 replay('watch',Array(32).fill('WAIT'))
+const look=id=>id.length===1?id:'OBSERVE:'+id
+const G='garry'
+// First look, an unseen target, MacReady, an unknown name, the last turn, then past the end.
+replay('observe',[G,G,'childs','macready','nobody',G,G].map(look),{maxTurns:6})
+// Questioned first, then watched through infection, blackout, cold and death.
+replay('scrutiny',['INTERROGATE:garry',...[G,'W',G,G,G,'blair',G,G,G,G,G,G,'W','norris','copper','norris','nobody',
+ 'S',G,'copper',G,'fuchs','fuchs','fuchs','E','palmer'].map(look)],{},undefined,61)
+// Several exposed targets, which M17 accepts without offering.
+replay('exposed',['INTERROGATE:garry',...[G,G,G,'E',G,G,'S','E',G,G,'macready',G,'E','norris','norris','norris',
+ 'fuchs','fuchs','norris','blair'].map(look)],{},undefined,205)
 for(const door of m.DOORS)for(const [a,b] of [[door.a,door.b],[door.b,door.a]]){
  const d={...doors}
  const dir=m.directionToward(a,b)
@@ -164,7 +189,37 @@ for(const seed of seeds) for(const vent of m.VENTS) for(const dest of m.VENTS){
  emit(seed,m.tileIndex(vent.coord),dest.id,ids.join(','),
   +state.events.some(x=>x.type==='VENT'),m.tileIndex(player.pos),+player.inVent,state.rngState)
 }
-const payload=JSON.stringify({revision,version:2,cases,rows})
+// Observation alone. The turn limit falls straight after the player phase, so the crew never act.
+const observe=(stream,targetId,infected,condition,from,to,temp)=>{
+ const state=createGame(1,{maxTurns:1}), target=state.crew[targetId]
+ state.rngState=stream
+ state.stationTemp=temp
+ state.crew.macready.pos=tile(from)
+ if(target && !target.isPlayer){
+  target.pos=tile(to)
+  target.infected=infected
+  target.exposed=condition==='exposed'
+  if(condition==='dead'){target.alive=false;target.hp=0}
+ }
+ const log=state.perception.log.length
+ step(state,{type:'OBSERVE',targetId})
+ const view=getPlayerView(state), seen=view.crew.find(c=>c.id===targetId)
+ return [+(state.rngState!==stream),seen?.evidenceScore??'-',
+  seen?.tells.map(t=>t.kind+'@'+t.turn+'='+t.detail).join('/')??'-',seen?.vaporClears.join(',')??'-',
+  view.log.slice(log).filter(x=>x.type!=='GAME_END').map(x=>x.type+'>'+(x.subjectId??'')+'='+x.message).join('/'),state.rngState]
+}
+for(let stream=1;stream<=128;stream++)for(const infected of [false,true])for(const temp of [12,-2.5,-3,-30.5])
+ emit(stream,'garry',+infected,'well',147,148,temp,...observe(stream,'garry',infected,'well',147,148,temp))
+// Same room, closed doorway, wall, corridor sight out of reach, cold Kennel.
+for(const stream of seeds.filter(Boolean))for(const condition of ['well','exposed','dead'])
+for(const [from,to] of [[147,148],[207,227],[206,226],[227,229],[342,343]])for(const temp of [12,10]){
+ const human=observe(stream,'childs',false,condition,from,to,temp), thing=observe(stream,'childs',true,condition,from,to,temp)
+ if(!human[0])assert.deepEqual(human,thing,'private rejection')
+ emit(stream,'childs',0,condition,from,to,temp,...human)
+ emit(stream,'childs',1,condition,from,to,temp,...thing)
+}
+for(const id of ['macready','nobody'])emit(1,id,0,'well',147,147,12,...observe(1,id,false,'well',147,147,12))
+const payload=JSON.stringify({revision,version:3,cases,rows})
 const {createHash}=await import('node:crypto')
 const digest=createHash('sha256').update(payload).digest('hex')
 if(process.argv[2]?.toLowerCase()!==digest) throw Error('Capture drift. Retained previous fixture. New hash '+digest)
