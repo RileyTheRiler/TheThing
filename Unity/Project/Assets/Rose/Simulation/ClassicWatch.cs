@@ -1,0 +1,284 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using static Rose.Simulation.M17.Layout;
+
+namespace Rose.Simulation.M17
+{
+    // Short, classic watches. The component probes run without crew.
+    public sealed partial class ReferenceTurn
+    {
+        bool watch;
+        readonly int[] infectionOrder;
+        static readonly string[] Id={"macready","childs","blair","garry","copper","palmer","norris","fuchs"};
+        static readonly string[] Role={"Pilot","Mechanic","Biologist","Commander","Doctor","Assistant Mechanic","Geologist","Biologist"};
+        static readonly int[] MaxHp={6,5,4,4,4,4,3,4};
+        static readonly string[] RoomsById={"infirmary","mess_hall","radio_room","storage","sleeping_quarters","rec_room","lab","kennel","hangar","generator"};
+        static readonly int[] Offset={0,2,0,-3,1,3,0,-10,-8,6};
+        int[] pos={147,357,252,148,42,347,57,52};
+        int[] hp=(int[])MaxHp.Clone();
+        bool[] infected=new bool[8];
+        (int tile,int turn,bool searched)?[] seen=new (int,int,bool)?[8];
+        Dictionary<string,int> visits=new Dictionary<string,int>();
+        List<object> log=new List<object>();
+        List<(int p,int date,string dir,bool mine,string tread)> tracks=new List<(int,int,string,bool,string)>();
+        double temperature=12;
+        int paranoia=10;
+        bool radio=true, power=true, damaged;
+        int tampering=-1;
+
+        public static ReferenceTurn Classic(uint seed,int limit)
+        {
+            var game=new ReferenceTurn(seed,limit){watch=true};
+            foreach(int i in game.infectionOrder.Take(2)) game.infected[i]=true;
+            game.Remember();
+            return game;
+        }
+        void CopyWatch(ReferenceTurn source)
+        {
+            if (!watch) return;
+            pos=(int[])source.pos.Clone();
+            hp=(int[])source.hp.Clone();
+            infected=(bool[])source.infected.Clone();
+            seen=source.seen.ToArray();
+            exposed=source.exposed.ToArray();
+            venting=source.venting.ToArray();
+            checkIns=(int[,])source.checkIns.Clone();
+            warnings=source.warnings.ToArray();
+            deaths=source.deaths.ToList();
+            reports=source.reports.ToList();
+            marks=source.marks.ToList();
+            clues=source.clues.ToArray();
+            visits=new Dictionary<string,int>(source.visits);
+            log=source.log.ToList();
+            tracks=source.tracks.ToList();
+        }
+        static int Distance(int a,int b)=>Math.Abs(a%20-b%20)+Math.Abs(a/20-b/20);
+        static readonly int[] PathOrder={-20,1,20,-1};
+        int Cost(int a,int b)
+        {
+            if (b<0 || b>=400 || Distance(a,b)!=1 || edges[a,b]<0 || Array.IndexOf(Furniture,b)>=0) return 10000;
+            return Clear(a,b,false)?1:4;
+        }
+        void Walk(int i,int target)
+        {
+            int p=pos[i];
+            var dist=Enumerable.Repeat(10000,400).ToArray();
+            var queue=new Queue<int>();
+            dist[target]=0;
+            queue.Enqueue(target);
+            while(queue.Count>0)
+            {
+                int a=queue.Dequeue();
+                foreach(int d in PathOrder)
+                {
+                    int b=a+d, cost=Cost(a,b);
+                    if (cost>=10000 || dist[b]<=dist[a]+cost) continue;
+                    dist[b]=dist[a]+cost;
+                    queue.Enqueue(b);
+                }
+            }
+            if(infected[i])
+            {
+                int best=p;
+                foreach(int n in Neighbors(p)) if(dist[n]+2<dist[best]) best=n;
+                if(best!=p){venting[i]=true;pos[i]=best;VentExit(i);return;}
+            }
+            if(p==target) return;
+            foreach(int d in PathOrder)
+            {
+                int b=p+d, cost=Cost(p,b);
+                if(cost>=10000 || cost+dist[b]!=dist[p]) continue;
+                if(cost==4) doors[edges[p,b]-1]="CLOSED";
+                else RecordMove(i,b,"NESW"[Array.IndexOf(PathOrder,d)].ToString());
+                return;
+            }
+        }
+        IEnumerable<int> Others(int i)
+        {
+            int room=Room(pos[i]);
+            for(int j=0;j<8;j++)
+                if(i!=j && hp[j]>0 && (room<0?Reach(pos[i],pos[j]):Room(pos[j])==room)) yield return j;
+        }
+        void Hunt(int i)
+        {
+            var others=Others(i).ToArray();
+            if(exposed[i] && others.Any(j=>!infected[j]))
+            {
+                Fight(i,others.First(j=>!infected[j]));
+                return;
+            }
+            if(others.Length==1 && !infected[others[0]])
+            {
+                int j=others[0];
+                int roll=main.Range(1,6)+main.Range(1,6)+(power?0:j==0?1:2)+(hp[j]<MaxHp[j]?1:0)-(j==0||j==1?1:0);
+                if(roll>=10) infected[j]=true;
+                else if(roll>=7) Damage(j,1,Name(i)+"'s covert attack");
+                else
+                {
+                    Damage(i,1,Name(j)+"'s defense");
+                    if(hp[i]>0 && j!=0) Walk(i,Vents.OrderBy(v=>Distance(pos[i],v)).First());
+                }
+                if(j==0 && roll<10)
+                {
+                    exposed[i]=true;
+                    if(roll>=7)
+                    {
+                        paranoia=Math.Min(100,paranoia+15);
+                        log.Add(new {turn=Turn,type="ASSIMILATION",message=$"MacReady fights off an ambush by {Name(i)} (-1 HP).",subjectId=Id[i]});
+                    }
+                }
+                return;
+            }
+            if(Room(pos[i])==9 && power && others.Length==0)
+            {
+                tampering=pos[i];
+                power=false;
+                paranoia=Math.Min(100,paranoia+10);
+                damaged=main.Draw()/4294967296.0<0.35;
+                log.Add(new {turn=Turn,type="SABOTAGE",message="Power cuts out across Outpost 31! Someone has been at the generator."});
+                return;
+            }
+            if(Room(pos[i])==2 && radio && others.Length==0){radio=false;tampering=pos[i];return;}
+            var prey=Enumerable.Range(0,8).Where(j=>hp[j]>0 && !infected[j] && !Others(j).Any())
+                .OrderBy(j=>Distance(pos[i],pos[j])).ToArray();
+            if(prey.Length==0 && !power)
+                prey=Enumerable.Range(0,8).Where(j=>hp[j]>0 && !infected[j]).OrderBy(j=>Distance(pos[i],pos[j])).ToArray();
+            Walk(i,prey.Length==0?357:pos[prey[0]]);
+        }
+        void AdvanceCrew()
+        {
+            var previous=pos.ToArray();
+            tampering=-1;
+            pos[0]=Position;
+            if(Ended) log.Add(new {turn=Turn,type="GAME_END",message=$"Simulation ended on turn {Turn}: TURN_LIMIT."});
+            else
+            {
+                for(int i=1;i<8;i++)
+                {
+                    if(hp[i]<=0) continue;
+                    if(infected[i]) Hunt(i);
+                    else if(Others(i).Any(j=>exposed[j])) Fight(i,Others(i).First(j=>exposed[j]));
+                    else if(!power && (i==1 || i==5 || temperature<=-10)) Repair(i);
+                    else if(Prowess[i]>=3 && Enumerable.Range(1,7).Any(j=>hp[j]>0 && exposed[j]))
+                        Walk(i,pos[Enumerable.Range(1,7).First(j=>hp[j]>0 && exposed[j])]);
+                    else if(paranoia>=35 && main.Draw()/4294967296.0<0.65) Walk(i,147);
+                    else if(main.Draw()<0x80000000u)
+                    {
+                        int r=main.Range(0,9);
+                        Walk(i,(Rooms[r,0]+Rooms[r,2])/2+20*((Rooms[r,1]+Rooms[r,3])/2));
+                    }
+                    if(!Enumerable.Range(1,7).Any(j=>infected[j] && hp[j]>0))
+                    {
+                        victory=true;
+                        log.Add(new {turn=Turn,type="GAME_END",message=$"Simulation ended on turn {Turn}: HUMANS_WIN."});
+                        break;
+                    }
+                }
+                if(!victory) Cold();
+            }
+            if(tampering>=0) Mark("TAMPERING",tampering,$"Fresh tool marks and torn wiring in {Place(tampering)}.");
+            FinishDeaths();
+            if(hp[0]==0)
+            {
+                log.Add(new {turn=Turn,type="GAME_END",message=$"Simulation ended on turn {Turn}: MACREADY_DEAD."});
+                return;
+            }
+            if(!Ended) CheckIns(previous);
+            Remember();
+        }
+        static object Coord(int p)=>new {x=p%20,y=p/20};
+        static string RoomId(int p)=>Room(p)<0?null:RoomsById[Room(p)];
+        bool Sight(int i)=>i==0 || (hp[0]>0 && hp[i]>0 && (Reach(Position,pos[i])||Visible(Position,pos[i],power)));
+        void Remember()
+        {
+            if(RoomId(Position) is string id) visits[id]=Turn;
+            for(int i=1;i<8;i++)
+                if(Sight(i)) seen[i]=(pos[i],Turn,false);
+                else if(seen[i] is var old && old.HasValue && old.Value.turn<Turn && Visible(Position,old.Value.tile,power))
+                    seen[i]=(old.Value.tile,old.Value.turn,true);
+        }
+        void RecordMove(int i,int p,string dir)
+        {
+            venting[i]=false;
+            pos[i]=p;
+            tracks.Add((p,Turn,dir,i==0,hp[i]<MaxHp[i]?"BLOOD":"BOOT"));
+            if(i!=0) return;
+            string place=Room(p)<0?$"Corridor ({p%20},{p/20})":RoomTitles[Room(p)];
+            log.Add(new {turn=Turn,type="MOVE",message=$"MacReady moves {dir} to {place}."});
+        }
+        static readonly string[] RoomTitles={"Infirmary","Mess Hall","Radio Room","Storage","Sleeping Quarters","Rec Room","Lab","Kennel","Hangar","Generator"};
+        static readonly string[] DoorTitles={"Infirmary south door","Infirmary / Mess Hall door","Mess Hall / Rec Room door","Mess Hall east door","Radio Room west door","Radio Room south door","Radio Room / Storage door","Storage south door","Sleeping Quarters north door","Sleeping Quarters / Rec Room door","Sleeping Quarters south door","Rec Room south door","Rec Room east door","Lab west door","Lab east door","Lab south door","Kennel / Hangar door","Hangar east door","Generator west door","Generator north door"};
+        static string Title(string id)=>char.ToUpperInvariant(id[0])+id.Substring(1).ToLowerInvariant();
+        static string Name(int i)=>i==0?"MacReady":Title(Id[i]);
+        bool Target(int i)=>i!=0 && Sight(i) && Reach(Position,pos[i]);
+        IEnumerable<object> Commands()
+        {
+            if(Ended) yield break;
+            foreach(string dir in Moves(Position))
+                yield return new {action=new {type="MOVE",dir},label="Move "+dir};
+            foreach(int tile in Neighbors(Position))
+            {
+                string destVentId=VentIds[Array.IndexOf(Vents,tile)];
+                yield return new {action=new {type="VENT_MOVE",destVentId},label="Crawl to vent "+destVentId};
+            }
+            for(int i=1;i<8;i++)
+            {
+                if(!Target(i)) continue;
+                if(exposed[i])
+                {
+                    yield return new {action=new {type="ATTACK",targetId=Id[i]},label="Attack "+Name(i)};
+                    yield return new {action=new {type="INTERROGATE",targetId=Id[i]},label="Question "+Name(i)};
+                    continue;
+                }
+                foreach(var pair in new[]{("OBSERVE","Observe"),("INTERROGATE","Question"),
+                    ("BLOOD_TEST_START","Blood test"),("ACCUSE","Accuse"),("ATTACK","Attack")})
+                    yield return new {action=new {type=pair.Item1,targetId=Id[i]},label=pair.Item2+" "+Name(i)};
+            }
+            if(Room(Position)==2 && radio && !Eta.HasValue && Turn+1<=limit-29)
+                yield return new {action=new {type="CALL_RESCUE"},label="Call McMurdo for rescue"};
+            yield return new {action=new {type="WAIT"},label="Wait"};
+        }
+        IEnumerable<object> DoorCommands()
+        {
+            foreach(string cmd in Offers())
+            {
+                if(!cmd.Contains("/")) continue;
+                var parts=cmd.Split('/');
+                yield return new {action=new {type="DOOR",doorId=parts[0],op=parts[1]},
+                    label=Title(parts[1])+" "+DoorTitles[Array.IndexOf(Names,parts[0])]};
+            }
+        }
+        // Opening watch only. No private actor references in the exported snapshot.
+        public object PublicFrame()
+        {
+            var empty=Array.Empty<object>();
+            object none=null;
+            int p=Position;
+            var crew=Enumerable.Range(0,8).Select(i=>new {
+                id=Id[i],name=Name(i),role=Role[i],isPlayer=i==0,alive=hp[i]>0,
+                inSight=Sight(i),inReach=Target(i),pos=Sight(i)?Coord(pos[i]):null,
+                hp=Sight(i)?(int?)hp[i]:null,maxHp=MaxHp[i],lastSeen=Sighting(i),exposed=exposed[i],
+                bloodTest=none,tells=empty,statements=i==speaker && statement!=null?new[]{statement}:empty,contradictionCount=0,contradictions=empty,
+                vaporClears=empty,physicalClues=clues[i]==null?empty:new[]{clues[i]},lastInterrogatedTurn=i==speaker?(int?)1:null,restrained=false,evidenceScore=i==0?0:exposed[i]?100:ventClue(i)?45:20
+            }).ToArray();
+            var view=new {
+                turn=Turn,maxTurns=limit,powerOn=power,stationTemp=temperature,
+                localTemp=temperature+(Room(p)<0?-4:Offset[Room(p)]),paranoia,
+                player=new {pos=Coord(p),room=RoomId(p),hp=hp[0],maxHp=6,
+                    stats=new {prowess=3,logic=3,influence=3},inVent=InVent},
+                crew,roomVisits=new Dictionary<string,int>(visits),crewMood="guarded",mutiny="NONE",
+                station=new {stormActive=Storm,carryingFuel=false,rescueEta=Eta,
+                    readings=new {fuel=none,fuelDrums=none,radio=Room(p)==2?new {value=radio?"ONLINE":"SABOTAGED",turn=Turn}:none}},
+                bloodTest=new {phase="IDLE",targetId=none,wireTemp=20,startedTurn=none},
+                log=log.ToArray(),deathReports=reports.ToArray(),
+                hypothermia=new {active=temperature<=-30,nextStrikeTurn=temperature<=-30?(int?)(Turn/4*4+4):null,lethalForPlayer=temperature<=-30 && hp[0]==1},
+                doors=Enumerable.Range(0,Names.Length).ToDictionary(i=>Names[i],i=>doors[i]),
+                evidence=Evidence(),tracks=tracks.Where(t=>hp[0]>0 && Turn-t.date<8 && Visible(p,t.p,power))
+                    .Select(t=>new {x=t.p%20,y=t.p/20,t.dir,t.tread,age=Turn-t.date,t.mine}).ToArray(),
+                ended=Ended,endReason=hp[0]==0?"MACREADY_DEAD":victory?"HUMANS_WIN":Ended?"TURN_LIMIT":null,endDetail=none
+            };
+            return new {view,offers=Commands().ToArray(),doors=DoorCommands().ToArray()};
+        }
+    }
+}
