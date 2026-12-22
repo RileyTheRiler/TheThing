@@ -49,7 +49,7 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 - Order of draws: 2d6, which turn, then for a lie the room, whether to name someone, and whom, then the opener, then a slip on a 12. Humans never lie. A Thing lies only when it was alone, in a corridor or the Generator, or had attacked or sabotaged that turn (`acts`, private).
 - `whereabouts` holds the truth for 12 turns, and a question reaches back 5. Contradictions use only MacReady's own room that turn, earlier statements and clues he watched. An innocent person can still be named in someone else's dispute.
 - Clues are read at the end of the turn, before check-ins, and checked against statements already made.
-- To find the next parity gap, play random M17 games in C# and group them by first difference. In 1,200 games none began with a question, contradiction or clue.
+- To find the next parity gap, play random M17 games in C# and group them by first difference. In 1,450 games none began with a question, contradiction or clue.
 
 ## Verification Before Handoff
 1. `npm run typecheck`

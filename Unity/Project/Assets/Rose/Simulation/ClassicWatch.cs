@@ -121,6 +121,13 @@ namespace Rose.Simulation.M17
                 Fight(i,others.First(j=>!infected[j]));
                 return;
             }
+            if(exposed[i])
+            {
+                // Nothing left to hide, so it goes straight for the nearest human.
+                var humans=Enumerable.Range(0,8).Where(j=>hp[j]>0 && !infected[j]).OrderBy(j=>Distance(pos[i],pos[j])).ToArray();
+                if(humans.Length>0) Walk(i,pos[humans[0]]);
+                return;
+            }
             if(others.Length==1 && !infected[others[0]])
             {
                 int j=others[0];
