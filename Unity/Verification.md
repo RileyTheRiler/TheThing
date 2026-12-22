@@ -1,3 +1,63 @@
+# Phase 1 · Field Rec Room · Local verification
+
+**Base** `ff630bbbd91a42c7d0c803d18c6d9d687fdbec87` on `codex/m19-rec-room`. This is a local working-tree build. Its input hashes identify the playable revision. Evidence stays in the ignored `Unity/Artifacts/916aa167/` directory. No browser changes, integration, remote operations or Phase 2 work.
+
+[Player](Artifacts/916aa167/Play/Rose.exe) · [Fresh take](Artifacts/916aa167/Fresh-trial.lnk) · [Windows ZIP](Artifacts/916aa167/The-Sick-Rose-Phase-1-Win64.zip) · [Trial sheet](Trial.md) · [Opening](Artifacts/916aa167/2/room.png) · [Phone-shaped window](Artifacts/916aa167/390x844/room.png) · [Sound sample](Artifacts/916aa167/foley.wav)
+
+## Page 12 review
+
+The Game Design and Technical Design proposals, the earlier M19 verification and the five-player plan set the scope. The creator preferred M16's look and gameplay. This revision uses the existing 2D Field artwork, free walking, click and drag steering, and a single speaker panel. The generated M19 room geometry remains available in the Editor. The passage is still a captioned departure and return. The [architecture notes](Architecture.md) list the art sources and save boundaries.
+
+| Beat | What the player can do | Evidence |
+| --- | --- | --- |
+| Help Palmer | Walk or click to approach. Ask about the tape or hold the battery cover. The lid changes when secured. | [Recorder](Artifacts/916aa167/2/recording.png) |
+| Witness the fault | Leave the tape running or stop early. Norris braces the switch. The two clicks and admission can only play back on a full take. | [Lamp](Artifacts/916aa167/2/switch.png) |
+| Promise or decline | Answer Palmer, then take Garry's call. A full take allows three replies. The cue screen identifies the audience and recalls a promise if given. Back comes first. | [Call](Artifacts/916aa167/2/call.png) · [Confirmation](Artifacts/916aa167/2/confirm.png) |
+| Leave and return | Hang up at the intercom and separately choose the door. The affected person speaks first. Palmer responds differently when a promise was broken. Reporting only the fault leads to a signed tag. | [Return](Artifacts/916aa167/2/palmer.png) · [Tag](Artifacts/916aa167/2/tag.png) |
+| Give Norris the line | See the handoff, return for a barehanded retry and take or leave the glove. | [Handset](Artifacts/916aa167/2/handset.png) · [Offer](Artifacts/916aa167/2/offer.png) · [Glove](Artifacts/916aa167/2/glove.png) |
+
+## Verification
+
+Run the commands in [README](README.md) with Unity 6000.7.0f1 on Windows. Local package inputs and the installed Editor were used. The runtime has no online dependency. The audit passed the assembly boundaries, package pins and 46 GUIDs. All nine standalone checks passed, including a common walking script driven by the production step accumulator at 5, 30, 60 and 120 fps. Actual device frame rates remain unmeasured.
+
+| Clean cycle | Input files | Repeat generation | Edit Mode | Play Mode | Windows x64 Mono | Player |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 85 | Stable | 10/10 | 1/1 | Strict, zero errors | Exit 0 |
+| 2 | 85 | Stable | 10/10 | 1/1 | Strict, zero errors | Exit 0 |
+
+All 14 corresponding 960 × 540 captures matched byte for byte. Each smoke player walked to Palmer in real time, interrupted a pending choice and advanced the remaining paths in accelerated ticks. Both exercised backing out of playback, a broken promise, a muted glove replay through a temporary PlayerPrefs key, and a stopped tape with a signed tag. Additional Windows launches at 390 × 844, 800 × 480 and 1280 × 720 passed the same checks and caption bounds. The Direct3D 12 log reported an unsuccessful info queue query (0x80004002). The first 1280 × 720 check also logged a Mono thread abort warning during shutdown after both success markers. Rendering, frame capture and exits succeeded.
+
+[Extra validation](Artifacts/916aa167/extra.txt) reached all four interaction spots from each of 551 walkable cells. The 2,204 routes included 38,032 legal steps with a maximum length of 44. Dialogue exploration covered 79 complete paths with at most one return from tape confirmation. It checked 11,388 position and state reloads, including manual steps and the battery cover. The first harness is preserved as `RecRoomValidation.cs` in the run folder.
+
+**Repeatable coverage.** The [extended check](Tools/ExploreRoom.cs) runs with `./Unity/Tools/Test.ps1 -ExploreRoom` outside the Editor. Its [results](Artifacts/916aa167/explore.txt) cover all 303,601 ordered pairs of open cells, including staying put. All 5,655,470 steps were legal. Every path matched an independently computed minimum tick count, with a longest route of 47. The same 79 dialogue paths and 11,388 reloads passed. This optional coverage and the report were added after packaging. The 85 [project inputs](Artifacts/916aa167/2/inputs.txt) remain unchanged.
+
+**Interactive review.** In a separate 1152 × 656 trial session, I muted the player, held the cover with the pointer, recorded the fault, promised privacy and answered via CALL. Pressing 1 twice cued and backed out. Clicking Cue and pressing 2 played the tape. Hanging up at the wall and returning through the door elicited Palmer’s broken-promise line and turn away. Tested pause, large text, reduced motion and low volume. The trial closed with exit 0. An earlier Field iteration also completed the handset route with actual pointer and keyboard input, including drag, Tab, Esc and clicking the glove. The final automated checks repeat that branch.
+
+Two locally rendered audio mixes were auditioned. The attached WAV is a 16-second listening sequence rendered offline from the selected generator. It includes the step, tape motor, switch, intercom and playback motif. Spoken lines are captioned. Physical touch, sound quality on other speakers and timing by independent first-time players remain unverified.
+
+## Packaged player
+
+The ZIP contains 192 runtime files from clean cycle 2 plus README.txt. All file hashes matched on extraction. The extracted player [ran at 1280 × 720](Artifacts/916aa167/UnpackedTest/launch.log), completed every smoke marker, reproduced all 14 corresponding frames and exited 0. The Mono shutdown warning did not recur. The local Fresh-trial shortcut points to the extracted player with `-roseTrial`. It stays outside the ZIP.
+
+ZIP SHA-256 `4833A809C3C2B2323733DDB91E0FA5E6B1958CAE300DBB722D7EF452EB1DA767`
+
+A [local source snapshot](Artifacts/916aa167/Source/) preserves the project seed, tools and notes alongside the evidence. The original M19 and previous Field ZIP hashes still match the earlier reports.
+
+**Trial gate.** None of the developer or automated checks counts as a human trial. The goals of 4/5 unaided replies, 3/5 personal reasons and 4/5 causal explanations are still pending. Remain in the one-room rehearsal.
+
+
+## Previous local reports
+
+# Phase 1 Field revision on ff630bb
+
+Local run b41c386d under Unity/Artifacts. The ZIP hash is A81C6C584A5D73791BF83688F7F968F92080E727F53634F01E74BCC0C9FBDC7C.
+
+Audit passed 33 GUIDs and assembly and package checks. Verify passed all six standalone groups. Both clean imports passed repeat generation, 7 Edit Mode and 1 Play Mode tests each, strict Windows x64 Mono builds and standalone launches. Each player validated the art dimensions and walked to Palmer in real time before advancing the broadcast and muted save/reload glove paths with accelerated commands. Opening captures were inspected at 960 by 540. Package checked the two input lists and archived runtime files. Earlier 022af18a and fc3d7815 runs stopped on input changes and are excluded.
+
+GDD page 12 review. The playable sequence covers Palmer’s recording, the switch failure, privacy decision, three replies when captured, departure and the affected person initiating the return. The early stop now clears REC and removes playback. The glove can be taken or left. The Field art and click movement follow player preference. Movement remains within the front aisle and the passage is captioned. Gestures are simple sprite poses and props. The scene waits for player choices and has no verified five-minute duration.
+
+The README trial sheet remains blank. The 4/5 unaided reply, 3/5 personal reason and 4/5 causal recall gates are unmeasured. No subjective audio, manual input, phone or performance signoff for this revision. Remain in Phase 1.
+
 # M19 Rec Room · local evidence
 
 Base 39dcad103d53cf30e9a048f5e10634b69d881e2c. Run 1519be5e under Unity/Artifacts. The ZIP lists the base and source hashes because packaging preceded the local commit.

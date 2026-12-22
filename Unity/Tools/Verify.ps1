@@ -76,7 +76,7 @@ foreach ($pass in 1,2) {
     foreach ($dep in $deps.PSObject.Properties) {
         if ($lock.dependencies.($dep.Name).version -ne $dep.Value) { throw "Package drift $($dep.Name)" }
     }
-    Test-Suite EditMode EditTests @('Input','Audio','Presentation','Topics','Save','Room','RoomScene')
+    Test-Suite EditMode EditTests @('Input','Audio','Presentation','Topics','Save','Room','Walk','Replies','Foley','RoomScene')
     Test-Suite PlayMode PlayTests @('RoomPlayer')
     $player = "$cycle/Player/Rose.exe"
     $old = $env:ROSE_PLAYER
@@ -88,10 +88,18 @@ foreach ($pass in 1,2) {
         throw 'Missing successful Windows build report'
     }
     Invoke-JobProcess $player '-roseSmoke -screen-fullscreen 0 -screen-width 960 -screen-height 540' launch 120
-    if (!(Select-String -Path "$cycle/launch.log" -SimpleMatch -Pattern 'ROSE_ROOM_FRAME_OK 6000.7.0f1')) {
-        throw 'No rendered frame'
+    foreach ($marker in 'ROSE_ROOM_FRAME_OK 6000.7.0f1','ROSE_FIELD_OK 960x540','ROSE_APPROACH_OK','ROSE_PLAYBACK_OK') {
+        if (!(Select-String -Path "$cycle/launch.log" -SimpleMatch -Pattern $marker)) { throw "Missing $marker" }
     }
-    Move-Item "$cycle/Player/room.png" "$cycle/room.png"
+    if (Select-String -Path "$cycle/launch.log" -Pattern 'ROSE_FAILED|ROSE_CAPTION_OVERFLOW|Exception:') {
+        throw 'Playback failure'
+    }
+    foreach ($frame in 'room','route','aisle','handset','recording','switch','call','confirm','palmer','rewind','offer','glove','tag','pause') {
+        Move-Item "$cycle/Player/$frame.png" "$cycle/$frame.png"
+    }
+    if ($pass -eq 2 -and (Get-FileHash "$run/1/room.png").Hash -ne (Get-FileHash "$cycle/room.png").Hash) {
+        throw 'Opening captures differ'
+    }
     $editable = Join-Path $cycle 'Project'
     New-Item $editable -ItemType Directory | Out-Null
     foreach ($folder in 'Assets','Packages','ProjectSettings') {
