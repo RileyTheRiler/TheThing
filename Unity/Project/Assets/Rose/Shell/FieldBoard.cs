@@ -295,6 +295,8 @@ namespace Rose.Shell
             Label(new Rect(start,middle+3,w-m-start,24),Detail(),16,Muted);
 
             float captionTop = y+portraitSize+5;
+            if (Event.current.type == EventType.Repaint)
+                journal.Displayed(Name(room.Speaker), room.Caption);
             Caption(new Rect(m+2,captionTop,span-4,Choice(0,tall).y-captionTop-5),room.Caption);
             if (n == 0)
             {
@@ -335,8 +337,32 @@ namespace Rose.Shell
             }
         }
 
+        void JournalBoard(float h, float top, float m, float span)
+        {
+            float half = (span-10)/2;
+            string title = journal.IsEvidence ? "EVIDENCE" : "CAPTION LOG";
+            Label(new Rect(m,top+6,span,36),title,19,Mint);
+            if (journal.Count == 0)
+                Label(new Rect(m,top+52,span,80),"No entries to review.",18,Muted);
+            else
+            {
+                var item = journal.Current;
+                Label(new Rect(m+span-94,top+6,94,36),$"{journal.Index+1} / {journal.Count}",16,Muted,true);
+                Box(m,top+46,span,2,Edge);
+                Box(m,top+46,span*(journal.Index+1)/journal.Count,2,Mint);
+                Label(new Rect(m,top+54,span,32),item.Source,large ? 22 : 19,Gold);
+                Label(new Rect(m,top+86,span,30),item.Stamp,15,Muted);
+                Caption(new Rect(m,top+120,span,h-top-243),item.Caption);
+            }
+            if (Key(new Rect(m,h-112,half,46),"< Older",disabled: journal.Index == 0)) journal.Older();
+            if (Key(new Rect(m+half+10,h-112,half,46),"Newer >",disabled: journal.Index+1 >= journal.Count)) journal.Newer();
+            if (Key(new Rect(m,h-58,half,45),"Back  [Esc]")) reviewing = false;
+            if (Key(new Rect(m+half+10,h-58,half,45),"Resume [Space]")) Toggle();
+        }
+
         void PauseBoard(float h,float top,float m,float span)
         {
+            if (reviewing) { JournalBoard(h,top,m,span); return; }
             string body = protectedSave
                 ? "This save is incompatible. You’re playing as a guest. Replacing the take will overwrite the old save."
                 : "WASD, arrows or click to walk. Drag from the orange coat to steer. Release to stop. Tab and Enter choose. Esc backs out.";
@@ -355,7 +381,9 @@ namespace Rose.Shell
             { large = !large; Persist(); }
             if (Key(new Rect(m,y+104,span,46),soft ? "Volume     Low" : "Volume     Normal","B"))
             { soft = !soft; RefreshAudio(); Persist(); }
-            if (Key(new Rect(m,y+156,span,46),"New take","R")) Restart();
+            float width = (span-10)/2;
+            if (Key(new Rect(m,y+156,width,46),"Journal [J]")) OpenJournal();
+            if (Key(new Rect(m+width+10,y+156,width,46),"New take [R]")) Restart();
             Transport(h,m,span);
         }
     }

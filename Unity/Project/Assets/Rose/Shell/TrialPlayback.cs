@@ -27,6 +27,12 @@ namespace Rose.Shell
             return false;
         }
 
+        static Rose.Public.Frame EvidenceFrame(params Rose.Public.Perception[] history)
+        {
+            var empty = Array.Empty<string>();
+            return new Rose.Public.Frame(empty, empty, empty, history);
+        }
+
         IEnumerator Start()
         {
             if (!smoke) yield break;
@@ -149,6 +155,40 @@ namespace Rose.Shell
             Pause();
             yield return frame;
             Capture("pause");
+            var bookmark = walk.Bookmark;
+            OpenJournal();
+            yield return frame;
+            if (!Check(journal.Count > 1 && journal.Current.Caption == room.Caption, "journal latest")) yield break;
+            Capture("journal-" + Screen.width + "x" + Screen.height);
+            journal.Older();
+            yield return frame;
+            journal.Newer();
+            if (!Check(journal.Index == journal.Count-1 && Controls.Paused && walk.Bookmark == bookmark &&
+                !sound.Playing, "silent review")) yield break;
+
+            // Exercise the public evidence layout only in the isolated smoke player.
+            var empty = Array.Empty<string>();
+            var first = new Rose.Public.Perception(1, 3, 3, "PANEL", "The lamp went out.", "", "", empty, empty);
+            var radio = new Rose.Public.Perception(2, 2, 5, "RADIO", "A relay clicked twice.", "", "", empty, empty);
+            var third = new Rose.Public.Perception(3, 6, 6, "PANEL", "The lamp came on.", "", "", empty, empty);
+            var fourth = new Rose.Public.Perception(4, 6, 7, "RADIO", "The line went quiet.", "", "", empty, empty);
+            journal.ReplaceFrom(EvidenceFrame(first, radio));
+            journal.ReplaceFrom(EvidenceFrame(first, radio, third));
+            if (!Check(journal.Count == 3 && journal.Current.Caption == third.Caption, "follow latest receipt")) yield break;
+
+            journal.Older();
+            journal.ReplaceFrom(EvidenceFrame(first, radio, third, fourth));
+            yield return frame;
+            if (!Check(journal.Count == 4 && journal.Index == 1 && journal.Current.Caption == radio.Caption &&
+                journal.Current.Stamp == "T02   Noted T05", "retain older receipt without event ID")) yield break;
+            Capture("receipt-" + Screen.width + "x" + Screen.height);
+
+            journal.ReplaceFrom(EvidenceFrame(first));
+            if (!Check(journal.Count == 1 && journal.Current.Caption == first.Caption, "missing receipt fallback")) yield break;
+            journal.ReplaceFrom(EvidenceFrame());
+            yield return frame;
+            if (!Check(journal.Count == 0, "clear stale receipts")) yield break;
+            Debug.Log("ROSE_JOURNAL_OK");
             Debug.Log("ROSE_FIELD_OK " + Screen.width + "x" + Screen.height + " smallest caption " + smallest);
             Debug.Log("ROSE_ROOM_FRAME_OK " + Application.unityVersion + " muted resume glove");
             Application.Quit(0);
