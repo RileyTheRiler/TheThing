@@ -18,7 +18,7 @@
 - From the repository root use PowerShell 7. Run `./Unity/Tools/Audit.ps1` and `./Unity/Tools/Test.ps1 -Portable -ExploreRoom` for the cross-platform checks.
 - The imported baseline passes 9 shared checks, 303,601 route pairs, 79 dialogue paths and 11,388 reloads. The M17 comparison covers 1,895 rows and 81 strict frames across six scenarios.
 - On Windows, run `./Unity/Reference/Run.ps1 -Capture` for M17 comparisons and `./Unity/Tools/Verify.ps1` for two clean player cycles. Verify generation, 10 Edit Mode tests, 1 Play Mode test, build and smoke launch in each.
-- [Earlier Windows evidence](Unity/Verification.md) covers the rehearsal. The promoted revision still needs its own licensed Windows run. Keep artifacts and private traces local.
+- [Windows verification](Unity/Verification.md#windows-verification-on-main) passed on `3efd4de` (PR #318), run `85af08e7`. Both clean cycles passed generation and regeneration, 10/10 Edit Mode tests, 1/1 Play Mode test, Windows x64 build and graphical smoke launch. Opening captures matched. All three window sizes passed. Keep artifacts and private traces local.
 
 ## Other versions
 - The [HTML reference](Reference/HTML/) is an isolated Vite project for comparison. Its 355 Vitest checks and 55 Playwright tests describe the browser only. The pre-move snapshot is tagged `html-reference-pre-unity`.

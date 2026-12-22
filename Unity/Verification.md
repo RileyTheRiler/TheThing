@@ -1,3 +1,29 @@
+# Windows verification on main
+
+**Passed on 22 December 2026** · Run `85af08e7` · [PR #318](https://github.com/RileyTheRiler/TheThing/pull/318) · [Tested commit `3efd4de`](https://github.com/RileyTheRiler/TheThing/commit/3efd4de1b02b19a7ae79775052a27635bc37c469)
+
+Unity 6000.7.0f1 (`ea2b73bb28cf`) built the Field Rec Room rehearsal for Windows x64 Mono. Both graphical launches used the NVIDIA GeForce RTX 5050 Laptop GPU.
+
+## Clean Windows cycles
+
+| Check | Cycle 1 | Cycle 2 |
+| --- | --- | --- |
+| Scene generation and repeat generation | Passed | Passed |
+| Edit Mode | 10/10 | 10/10 |
+| Play Mode | 1/1 | 1/1 |
+| Windows x64 build | 0 errors, 113,244,502 bytes | 0 errors, 113,244,498 bytes |
+| Graphical smoke launch at 960×540 | Passed, exit 0 | Passed, exit 0 |
+
+Both cycles used identical source inputs and independent project libraries. Regeneration preserved the scene assets within each cycle. Both launches confirmed approach, playback, field rendering and muted resume. The two opening captures matched byte for byte. The second player also passed the window layout checks at 390×844, 800×480 and 1280×720.
+
+## Shared checks and simulation coverage
+
+- The assembly and package audit passed, including 50 GUIDs. All nine shared checks passed. Room exploration covered 303,601 route pairs, 79 dialogue paths and 11,388 bookmark reloads.
+- The separate headless M17 comparison passed 1,895 rows and 81 strict frames across six scenarios. A temporary file lock interrupted fixture preparation. Replaying the captured fixture succeeded on retry.
+- [Phase 2 coverage gaps](Phase2.md#remaining-scope) remain open. The [five-player trial](Trial.md) is pending. Window checks do not establish physical touch usability or subjective audio quality.
+
+Follow the [Windows build guide](README.md) to reproduce the checks. Evidence stays local under `Unity/Artifacts/85af08e7/`. Each numbered folder contains the test XML, logs, screenshots and player. The verified second executable is `2/Player/Rose.exe`. The reports below describe earlier revisions.
+
 # Phase 1 · Field Rec Room · Local verification
 
 **Base** `ff630bbbd91a42c7d0c803d18c6d9d687fdbec87` on `codex/m19-rec-room`. This is a local working-tree build. Its input hashes identify the playable revision. Evidence stays in the ignored `Unity/Artifacts/916aa167/` directory. No browser changes, integration, remote operations or Phase 2 work.
