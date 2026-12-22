@@ -23,7 +23,7 @@ namespace Rose.Editor
             if (!success) throw new InvalidOperationException(reason);
         }
 
-                static void Furnish()
+        static void Furnish()
         {
             var room=new GameObject("Rec Room");
             var palette=new System.Collections.Generic.Dictionary<string,Material>();
@@ -129,7 +129,8 @@ namespace Rose.Editor
             GraphicsSettings.defaultRenderPipeline = pipeline;
             QualitySettings.renderPipeline = pipeline;
             PlayerSettings.companyName = "Outpost";
-            PlayerSettings.productName = "The Sick Rose Rec Room";
+            PlayerSettings.productName = "The Sick Rose Field";
+            PlayerSettings.resizableWindow = true;
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
             PlayerSettings.defaultScreenWidth = 960;
             PlayerSettings.defaultScreenHeight = 540;
@@ -165,6 +166,11 @@ namespace Rose.Editor
             Check(scene.rootCount == 2 && GameObject.Find("Recorder") && GameObject.Find("Norris") && Camera.main && Camera.main.orthographic &&
                 Camera.main.GetComponent<Bootstrap>() && Camera.main.GetComponent<AudioListener>(),
                 "Invalid Rec Room");
+            Check(PlayerSettings.productName == "The Sick Rose Field" && PlayerSettings.resizableWindow,
+                "Invalid Field profile");
+            foreach (var sheet in new[]{"quarters","faces","parkas","rest","north","south","stride"})
+                Check(AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/" + sheet + ".bytes"),
+                    "Missing Field sheet " + sheet);
             Debug.Log("ROSE_ROOM_SCENE_OK");
         }
 

@@ -22,13 +22,127 @@ namespace Rose.Tests
                     while(game.X!=game.Targets[i]) Require(game.Step(game.X<game.Targets[i]?9:8));
                     Require(game.Step(i));
                     var restored=new Rehearsal(game.History);
-                    Require(restored.Caption==game.Caption);
+                    Require(restored.Caption==game.Caption && restored.Recording==game.Recording &&
+                        restored.CoverHeld == game.CoverHeld);
+                    if (game.Recording) Require(game.CoverHeld);
+                    if (path.StartsWith("1")) Require(!game.CoverHeld);
+                    if(game.Beat==SceneBeat.Switch) Require(game.Recording==(i==0));
+                    if(game.Beat==SceneBeat.Question) Require(game.Offers.Length==(path.StartsWith("001") || path.StartsWith("1") ? 2 : 3));
                     game=restored;
                 }
                 Require(game.Offers.Length==0);
                 Require(game.Glove==(path.Contains("2")||path.StartsWith("001")));
             }
         }
+        static RoomWalk Decide(RoomWalk walk, int action)
+        {
+            Require(walk.Approach(action));
+            for (int i = 0; i < 80; i++)
+            {
+                if (walk.Tick() != Footfall.Act) continue;
+                var restored = new RoomWalk(walk.Bookmark);
+                Require(restored.Position.Equals(walk.Position) && restored.Room.Caption == walk.Room.Caption);
+                Require(restored.Room.Speaker == walk.Room.Speaker);
+                return restored;
+            }
+            throw new Exception("Stalled action");
+        }
+
+        public static void Walk()
+        {
+            var walk = new RoomWalk();
+            Require(!walk.Walk(new Spot(0, 7)));
+            Require(walk.Approach(0));
+            walk.Tick();
+            walk.Tick(1);
+            Require(!walk.Moving && walk.Pending == -1 && walk.Room.Beat == SceneBeat.Favor);
+            foreach (var target in new[]{new Spot(0,0), new Spot(17,7), new Spot(-17,7),
+                new Spot(0,17), new Spot(0,0), new Spot(-15,24)})
+            {
+                Require(walk.Walk(target));
+                int ticks = 0;
+                while (walk.Moving)
+                {
+                    var p = walk.Position;
+                    Require(walk.Tick() == Footfall.Walk);
+                    var q = walk.Position;
+                    Require(RoomWalk.Open(q) && RoomWalk.Open(new Spot(q.X, p.Row)) &&
+                        RoomWalk.Open(new Spot(p.X, q.Row)));
+                    Require(Math.Abs(p.X-q.X) <= 1 && Math.Abs(p.Row-q.Row) <= 1 && ++ticks <= 60);
+                }
+                Require(walk.Position.Equals(target));
+            }
+            Reject<FormatException>(() => new RoomWalk("R1/7"));
+            Reject<FormatException>(() => new RoomWalk("R1/22/23"));
+            Reject<FormatException>(() => new RoomWalk("R19a/18"));
+
+            // The previous player walked to the door before hanging up.
+            var old = new Rehearsal();
+            for (int i = 0; i < 8; i++)
+            {
+                while (old.X != old.Targets[0]) Require(old.Step(old.X < old.Targets[0] ? 9 : 8));
+                Require(old.Step(0));
+            }
+            Require(old.Playback && old.Targets[0] == Rehearsal.Intercom);
+            var prior = new RoomWalk(old.History + new string('8', 34) + "00");
+            Require(prior.Room.Outside && prior.Position.Equals(RoomWalk.Place(Rehearsal.Exit)));
+            Require(Decide(prior, 0).Room.Speaker == Source.Palmer);
+
+            string Replay(int fps)
+            {
+                var clock = new WalkClock();
+                int tick = 0;
+                var run = new RoomWalk();
+                for (int f = 0; f < fps * 5; f++)
+                {
+                    int steps = clock.Add(1f/fps);
+                    for (int i=0;i<steps;i++)
+                    {
+                        if (tick == 0) run.Walk(new Spot(17, 7));
+                        if (tick == 15) run.Approach(0);
+                        run.Tick(tick == 5 ? -1 : 0);
+                        tick++;
+                    }
+                }
+                Require(tick == 50 && run.Room.Beat == SceneBeat.Cover);
+                return run.Bookmark;
+            }
+            Require(Replay(5) == Replay(30) && Replay(30) == Replay(60) && Replay(60) == Replay(120));
+        }
+
+        public static void Replies()
+        {
+            for (int promise = 0; promise < 2; promise++)
+            for (int reply = 0; reply < 3; reply++)
+            for (int glove = 0; glove <= (reply == 2 ? 1 : 0); glove++)
+            {
+                var walk = new RoomWalk();
+                foreach (int i in new[]{2,1,0,0,0,promise,0}) walk = Decide(walk, i);
+                Require(walk.Room.Beat == SceneBeat.Question && walk.Room.Offers.Length == 3);
+                string before = walk.Bookmark;
+                walk = Decide(walk, 0);
+                Require(walk.Room.Beat == SceneBeat.Cue && !walk.Room.Playback);
+                walk = Decide(walk, 1);
+                Require(walk.Bookmark == before);
+                walk = Decide(walk, reply);
+                if (reply == 0) walk = Decide(walk, 0);
+                Require(walk.Room.Playback == (reply == 0));
+                Require(walk.Position.Equals(RoomWalk.Place(Rehearsal.Intercom)));
+                walk = Decide(walk, 0);
+                Require(walk.Position.X == Rehearsal.Intercom);
+                walk = Decide(walk, 0);
+                Require(walk.Room.Outside && !walk.Walk(new Spot(0, 17)));
+                walk = Decide(walk, 0);
+                Require(walk.Room.Speaker == (reply == 0 ? Source.Palmer : Source.Norris));
+                if (reply == 0) Require(walk.Room.Caption.Contains("birthday") == (promise == 0));
+                walk = Decide(walk, 0);
+                if (reply == 2) walk = Decide(walk, glove);
+                Require(walk.Room.TurnAway == (reply == 0) && walk.Room.Signed == (reply == 1) &&
+                    walk.Room.Glove == (reply == 2 && glove == 0));
+                Require(!walk.Approach(0));
+            }
+        }
+
         static void Require(bool ok)
         {
             if (!ok) throw new Exception("Contract check failed");
@@ -68,6 +182,28 @@ namespace Rose.Tests
             p.Muted = true;
             Require(p.Mix(Bus.Effects, 1, 1) == (0f, 0f));
             Reject<ArgumentOutOfRangeException>(() => p.SetLevel(Bus.Voice, float.NaN));
+        }
+
+        public static void Foley()
+        {
+            foreach (Noise cue in Enum.GetValues(typeof(Noise)))
+            {
+                float[] a = RoomFoley.Samples(cue), b = RoomFoley.Samples(cue);
+                Require(a.Length == b.Length && a.Length > 0);
+                double energy = 0;
+                for (int i = 0; i < a.Length; i++)
+                {
+                    Require(a[i] == b[i] && Math.Abs(a[i]) < .65);
+                    energy += a[i] * a[i];
+                }
+                Require(energy / a.Length > .000003);
+                if (cue == Noise.Room || cue == Noise.Passage || cue == Noise.Reels)
+                    Require(Math.Abs(a[0] - a[a.Length - 1]) < .1);
+            }
+            var clicks = RoomFoley.Samples(Noise.Switch);
+            var retry = RoomFoley.Samples(Noise.Retry);
+            int i1 = RoomFoley.Rate * 12 / 100 + 10, i2 = RoomFoley.Rate * 38 / 100 + 10;
+            Require(clicks[i1] != 0 && clicks[i1] != retry[i1] && clicks[i2] == retry[i2]);
         }
 
         sealed class Sink : IOutput

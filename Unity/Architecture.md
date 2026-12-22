@@ -1,8 +1,29 @@
-# Phase 1 · One minute of Antarctica
+# Phase 1 · Field Rec Room
 
-Rehearsal is a pure C# state machine. Its private fields track the recorded switch test, promise and answer. The Unity shell drives the public command and observation interface at 10 Hz. Its only simulation dependency is Rehearsal. It uses public captions, legal offers, positions and visible prop states. The older generic presentation and checkpoint fixtures remain independent. No campaign clock or browser save conversion is involved.
+## Role and boundaries
 
-R1 records accepted movement and choices in order. Offer ordering is part of that version. A load replays silently, rejecting impossible actions. The Windows shell saves via PlayerPrefs after decisions and on pause or exit. The recorder, intercom and witnesses remain in the room. Power stays on throughout. The passage is an audio-caption transition. All geometry, materials, dialogue and synthesized tones are generated locally from this source.
+This is the single-room rehearsal from GDD page 12. The creator preferred the M16 Field look and gameplay over the initial 2.5D treatment. The player therefore draws the supplied 2D room, crew, portraits and actions on a fixed canvas. The generated M19 geometry remains editable and is excluded from the runtime camera. The two layouts use a 900 × 512 landscape canvas and a 390 × 844 portrait canvas. This revision does not import the browser simulation or advance to Phase 2.
+
+## Runtime
+
+- **Rehearsal** owns the public caption, named source, available choices, actor positions for each choice, recording, switch, call and return. A recording carries the switch and admission only if it was still running. A separate confirmation sends the tape. A promise changes Palmer's response. The recipient initiates the return exchange.
+- **RoomWalk** validates movement and approaches on a 35 × 25 grid inside this room. A route can use either side of the table or the strip behind the seats. Steps cannot cross blocked corners. A manual step, a new destination or pause drops the pending choice. The action is checked again after arrival. There is no station clock.
+- **Bootstrap** samples keyboard, clicks and drag steering. It interpolates accepted steps at ten ticks per second. RoomView draws visible state and FieldBoard shows a single report with its legal replies. The view tracks focus and presentation timing. No timing requirement is imposed on reading.
+- **RoomSound** separates room tone, the cassette motor, steps and one-shot events. RoomFoley generates deterministic mono samples locally. Mute and focus loss stop all channels. Resume restores only sustained sounds. The reduced motion option keeps the key information in captions and stable prop poses.
+- **Storage** uses the Field product's PlayerPrefs profile. A bookmark holds accepted R1 commands and the last valid row. Replay accepts the old M19 hang-up position only while decoding its history. The opening, pause, actions and exit use stable positions. In-flight routes are deliberately discarded. Invalid data opens a guest take and stays protected until an explicit replacement. The trial flag ignores preferences and skips gameplay writes.
+
+## Local art provenance
+
+The creator's existing project supplies the M16 artwork at `295ae285107cbbbb3c379f203ecebcdcdcee5a43`. The same WebP inputs are present at `ff630bb`. PNG copies are stored as Unity TextAssets in `Project/Assets/Resources/`. No original browser file is modified. Use is limited to this local project. Authorship and external redistribution rights have not been independently established.
+
+| Source under src/ui | Unity use |
+| --- | --- |
+| quarters.webp | Lower-right Rec Room tile |
+| faces.webp | Speaker portraits for MacReady, Palmer, Garry and Norris |
+| parkas.webp | Side poses with the original Field connected-matte treatment |
+| rest.webp, north.webp, south.webp, stride.webp | Planted and directional walking poses |
+
+The Rec Room props, controls, gestures and generated audio are authored in Unity source. Consolas is requested from Windows at runtime. No typeface is redistributed. Keep packaging separate from any publication decision.
 
 ## Historical M18 design
 # Phase 0 boundaries

@@ -2,117 +2,233 @@ using System;
 
 namespace Rose.Simulation
 {
-    // Commands are indices into the current public offers. Replay rebuilds all memories.
+    public enum SceneBeat
+    {
+        Favor, Cover, Quiet, Switch, Check, Confidence, Buzz, Question,
+        Cue, Answer, Door, Passage, Return, Offering, Glove, Last
+    }
+
+    // A named source is a public observation. Portraits never infer it from text.
+    public enum Source { Palmer, Norris, Mac, Garry, Recorder, Door, Tag, Glove }
+
     public sealed class Rehearsal
     {
+        public const int Palmer = -7, Norris = 7, Exit = -17, Intercom = 17;
         public string History { get; private set; } = "R1";
         public int X { get; private set; }
         public string Caption { get; private set; }
         public string[] Offers { get; private set; }
         public int[] Targets { get; private set; }
-        public bool Outside => beat == 12;
-        public bool Recording => beat == 2 || beat == 3;
-        public bool Ring => beat == 6;
-        public bool Glove => beat == 15;
-        public bool Removed => beat == 14 || Glove;
-        public bool Flash => beat == 3 || beat == 14;
-        int beat, reply;
+        public Source Speaker { get; private set; }
+        public SceneBeat Beat { get; private set; }
+        public bool Outside => Beat == SceneBeat.Passage;
+        public bool CoverHeld { get; private set; }
+        public bool Recording => Beat == SceneBeat.Quiet || (Beat == SceneBeat.Switch && take);
+        public bool Ring => Beat == SceneBeat.Buzz;
+        public bool Glove => Beat == SceneBeat.Glove;
+        public bool Flash => Beat == SceneBeat.Switch || Beat == SceneBeat.Offering ||
+            (Beat == SceneBeat.Check && skipped);
+        bool skipped;
+        public bool TurnAway => Beat == SceneBeat.Last && reply == 0;
+        public bool Signed => Beat == SceneBeat.Last && reply == 1;
+        public bool OnLine => Beat == SceneBeat.Question || Beat == SceneBeat.Cue || Beat == SceneBeat.Answer;
+        public bool Playback => Beat == SceneBeat.Answer && reply == 0;
+
+        int reply;
         bool promise, take;
 
         public Rehearsal(string history = "R1")
         {
-            Show(0,"PALMER   /   Mac, got a thumb to spare? This battery door keeps popping open.",
-                "Help Palmer","Check lamp", "Ask about tape");
-            if (!history.StartsWith("R1",StringComparison.Ordinal) || history.Length > 8192)
-                throw new FormatException();
-            foreach (char c in history.Substring(2))
-                if (!Step(c-'0')) throw new FormatException();
+            Show(SceneBeat.Favor, Source.Palmer,
+                "Mac, got a thumb to spare? This battery cover keeps popping open.",
+                Palmer, "Hold the cover for Palmer", "Test lamp without tape", "Ask about the tape");
+            Targets[1] = Norris;
+            if (history == null || !history.StartsWith("R1", StringComparison.Ordinal) || history.Length > 8192)
+                throw new FormatException("Invalid rehearsal history");
+            for (int i = 2; i < history.Length; i++)
+            {
+                int command = history[i] - '0';
+                // Original M19 accepted Hang up at the door. Only replay may use that position.
+                if (Beat == SceneBeat.Answer && command == 0 && X == Exit) Targets[0] = Exit;
+                if (!Step(command)) throw new FormatException("Invalid rehearsal command");
+            }
         }
 
-        void Show(int id,string line,params string[] choices)
+        void Show(SceneBeat beat, Source speaker, string line, int target, params string[] choices)
         {
-            beat=id;
-            Caption=line;
-            Offers=choices;
-            Targets=new int[choices.Length];
-            for(int i=0;i<choices.Length;i++)
-                Targets[i]= id==0 && i==1 ? 7 : id<=2 ? -7 : id<=5 ? 7 :
-                    id<=9 ? 17 : id<=12 ? -17 : reply==0 ? -7 : 7;
+            Beat = beat;
+            Speaker = speaker;
+            Caption = line;
+            Offers = choices;
+            Targets = new int[choices.Length];
+            for (int i = 0; i < choices.Length; i++) Targets[i] = target;
         }
 
         public bool Step(int action)
         {
-            if(History.Length>=8192) return false;
-            if(action==8 || action==9)
+            if (History.Length >= 8192) return false;
+            if (action == 8 || action == 9)
             {
-                if(Outside || Math.Abs(X+(action==8?-1:1))>17) return false;
-                X+=action==8?-1:1;
+                int next = X + (action == 8 ? -1 : 1);
+                if (Outside || next < Exit || next > Intercom) return false;
+                X = next;
+                if (History[History.Length - 1] == (action == 8 ? '9' : '8'))
+                {
+                    History = History.Substring(0, History.Length - 1);
+                    return true;
+                }
             }
             else
             {
-                if(action<0 || action>=Offers.Length || X!=Targets[action]) return false;
+                if (action < 0 || action >= Offers.Length || X != Targets[action]) return false;
+                bool backingOut = Beat == SceneBeat.Cue && action == 1;
                 Advance(action);
+                // Repeated previews cannot grow a valid save beyond its limit.
+                if (backingOut && History[History.Length - 1] == '0')
+                {
+                    History = History.Substring(0, History.Length - 1);
+                    return true;
+                }
             }
-            if(action>=8 && History.EndsWith(action==8?"9":"8",StringComparison.Ordinal))
-                History=History.Substring(0,History.Length-1);
-            else History+=(char)('0'+action);
+            History += (char)('0' + action);
             return true;
         }
 
         void Advance(int a)
         {
-            switch(beat)
+            switch (Beat)
             {
-                case 0:
-                    if(a==1) Show(4,"NORRIS   /   It passed this morning. Here, try it with these mitts on.  [Switch sticks]","Ask who tested it");
-                    else Show(1,a==2?"PALMER   /   My kid wants a minute of Antarctica. Sent her a picture. She says pictures don't make any noise.":"[Tape tears]   Palmer binds the cover under your thumb. A little girl's handwriting fills the label.   ONE MINUTE, DAD.","Press record","Ask about her");
+                case SceneBeat.Favor:
+                    CoverHeld = a == 0;
+                    skipped = a == 1;
+                    if (skipped)
+                        Show(SceneBeat.Check, Source.Norris,
+                            "[Switch sticks] It passed this morning. Here, try it with these mitts on.",
+                            Norris, "Ask who tested it");
+                    else
+                        Show(SceneBeat.Cover, a == 2 ? Source.Palmer : Source.Recorder,
+                            a == 2 ? "My kid wants a minute of Antarctica. Sent her a picture. She says pictures don't make any noise."
+                                   : "[Tape tears] Palmer binds the cover under your thumb. A little girl's writing fills the label. ONE MINUTE, DAD.",
+                            Palmer, a == 2 ? "Hold cover and record" : "Press record", a == 2 ? "Ask about his daughter" : "Ask about the label");
                     break;
-                case 1:
-                    if(a==1) Show(1,"PALMER   /   Six on Sunday. She thinks the wind here ought to sound different. Let's find out.","Press record");
-                    else Show(2,"[Reels turning]   Wind in the seams. Eleven seconds in, Norris coughs. Palmer bows without making a sound.","Keep rolling","Stop tape");
+                case SceneBeat.Cover:
+                    if (a == 0) CoverHeld = true;
+                    if (a == 1)
+                        Show(SceneBeat.Cover, Source.Palmer,
+                            "Six on Sunday. She thinks the wind here ought to sound different. Let's find out.",
+                            Palmer, CoverHeld ? "Press record" : "Hold cover and record");
+                    else
+                        Show(SceneBeat.Quiet, Source.Recorder,
+                            "[Reels turn] Wind in the seams. Eleven seconds in, Norris coughs. Palmer bows without making a sound.",
+                            Palmer, "Keep rolling", "Stop the tape");
                     break;
-                case 2:
-                    take=a==0;
-                    Show(3,(take?"[Recording]":"[Reels stop]")+"   Norris braces the emergency lamp against his ribs. Both thumbs on TEST. A thin flash, then dark.","Watch his hands");
+                case SceneBeat.Quiet:
+                    take = a == 0;
+                    Show(SceneBeat.Switch, Source.Norris, take
+                        ? "[Two clicks on tape] Both thumbs on TEST. A thin flash, then dark. “I signed it off.”"
+                        : "[Reels stop] Norris braces the lamp. Both thumbs on TEST. Two clicks, a thin flash, then dark.",
+                        Norris, "Go over to Norris");
                     break;
-                case 3:
-                    if(take) Show(5,"[Click, click. Reels stop]   NORRIS   /   I signed it off.   PALMER   /   Mac, that's for her. Just us in here. Promise?","Promise privacy","Decline and ask");
-                    else Show(4,"NORRIS   /   Not a word of that on there, is there?","Ask who tested it");
+                case SceneBeat.Switch:
+                    if (take)
+                        Show(SceneBeat.Confidence, Source.Palmer,
+                            "[Reels stop] Mac, that's for her. Just us in here. Promise?",
+                            Norris, "Promise to keep it private", "Decline and ask Norris");
+                    else
+                        Show(SceneBeat.Check, Source.Norris, "Not a word of that on there, is there?",
+                            Norris, "Ask who tested it");
                     break;
-                case 4: case 5:
-                    promise=beat==5 && a==0;
-                    Show(6,(promise?"MACREADY   /   Stays here.":"MACREADY   /   Who cleared it?   NORRIS   /   I did.")+"   [Intercom buzz cuts in]","Lift handset");
+                case SceneBeat.Check:
+                case SceneBeat.Confidence:
+                    promise = Beat == SceneBeat.Confidence && a == 0;
+                    Show(SceneBeat.Buzz, promise ? Source.Mac : Source.Norris, promise
+                        ? "Stays here.  [Intercom buzzes on the right]"
+                        : "You ask who cleared the lamp. “I did.”  [Intercom buzzes on the right]",
+                        Intercom, "Lift the handset");
                     break;
-                case 6:
-                    if(take) Show(7,"GARRY   /   Generator crew's heading out. Can I send that lamp with them? Who ran the check?","Cue tape","Fault only","Let Norris answer");
-                    else Show(7,"GARRY   /   Can I send that lamp out? Who ran the check?   [No switch test on tape]","Fault only","Let Norris answer");
+                case SceneBeat.Buzz:
+                    Question();
                     break;
-                case 7:
-                    reply=a+(take?0:1);
-                    if(reply==0) Show(8,"[Channel open to Garry]   Palmer holds out the recorder. Your thumb rests on PLAY.","Play to Garry","Back");
+                case SceneBeat.Question:
+                    reply = a + (take ? 0 : 1);
+                    if (reply == 0)
+                        Show(SceneBeat.Cue, Source.Recorder, promise
+                            ? "Garry is on the line. You told Palmer this take would stay private. Your thumb rests on PLAY."
+                            : "Palmer holds out the recorder. Garry is on the line. Your thumb rests on PLAY.",
+                            Intercom, "Play the tape to Garry", "Back to replies");
                     else FinishCall();
                     break;
-                case 8:
-                    if(a==1) AdvanceCallBack();
+                case SceneBeat.Cue:
+                    if (a == 1) Question();
                     else FinishCall();
                     break;
-                case 10: Show(11,"[Line goes dead]   Palmer peels a curl of tape off his wrist. The wind catches the door.","Step outside"); break;
-                case 11: Show(12,"PASSAGE   /   [Wind through the door seal]   Behind you the table goes quiet.","Return"); break;
-                case 12:
-                    Show(13,reply==0?(promise?"PALMER   /   Just us, huh? Tell me how I cut Garry out of her birthday now.":"PALMER   /   You did say you wouldn't promise. Next take, you stand outside."):
-                        reply==1?"NORRIS   /   You left my name out. Hold the tag while I write it in.":"NORRIS   /   Mac. Come here a second. Watch it this time.",reply==0?"Give him space":reply==1?"Hold the tag":"Watch the test");
+                case SceneBeat.Answer:
+                    Show(SceneBeat.Door, Source.Door,
+                        "[Line goes dead] Palmer peels a curl of tape off his wrist. The wind catches the door.",
+                        Exit, "Step outside");
                     break;
-                case 13:
-                    if(reply==2) Show(14,"[Switch clicks]   Norris slips one glove off and tries again.   NORRIS   /   You tell me if that's too thick.","Take glove","Leave it");
-                    else Show(16,reply==1?"[Pencil scratches]   N. NORRIS  /  DO NOT ISSUE":"[Rewind]   Palmer turns his chair away from you.");
+                case SceneBeat.Door:
+                    Show(SceneBeat.Passage, Source.Door,
+                        "[Wind through the door seal] Behind you the table goes quiet.",
+                        Exit, "Return to the Rec Room");
                     break;
-                case 14: Show(a==0?15:16,a==0?"The wool is still warm in your hand.":"Norris folds the glove into his pocket."); break;
+                case SceneBeat.Passage:
+                    if (reply == 0)
+                        Show(SceneBeat.Return, Source.Palmer, promise
+                            ? "Just us, huh? Tell me how I cut Garry out of her birthday now."
+                            : "You did say you wouldn't promise. Next take, you stand outside.",
+                            Palmer, "Give Palmer the recorder");
+                    else if (reply == 1)
+                        Show(SceneBeat.Return, Source.Norris,
+                            "You left my name out. Hold the tag while I write it in.", Norris, "Hold the tag");
+                    else
+                        Show(SceneBeat.Return, Source.Norris,
+                            "Mac. Come here a second. Watch it this time.", Norris, "Watch the test");
+                    break;
+                case SceneBeat.Return:
+                    if (reply == 2)
+                        Show(SceneBeat.Offering, Source.Norris,
+                            "[Switch clicks] Norris slips one glove off and tries again. “You tell me if that's too thick.”",
+                            Norris, "Take the glove", "Leave it");
+                    else if (reply == 1)
+                        Show(SceneBeat.Last, Source.Tag, "[Pencil scratches] N. NORRIS  /  DO NOT ISSUE", Norris);
+                    else
+                        Show(SceneBeat.Last, Source.Recorder, "[Rewind] Palmer turns his back to you.", Palmer);
+                    break;
+                case SceneBeat.Offering:
+                    if (a == 0) Show(SceneBeat.Glove, Source.Glove, "The wool is still warm in your hand.", Norris);
+                    else Show(SceneBeat.Last, Source.Glove, "Norris folds the glove into his pocket.", Norris);
+                    break;
+                default:
+                    throw new InvalidOperationException("No action here");
             }
         }
 
-        void AdvanceCallBack() { beat=6; Advance(0); }
-        void FinishCall() => Show(10,reply==0?"[Playback]   Click, click. I signed it off.   GARRY   /   Norris, bring me your sheet.":
-            reply==1?"MACREADY   /   Switch sticks. Hold the lamp.   GARRY   /   Right. Send me a signed tag.":
-            "NORRIS   /   Garry? My check. Pull it. I'll run it again barehanded.","Hang up");
+        void Question()
+        {
+            if (take)
+                Show(SceneBeat.Question, Source.Garry,
+                    "Generator crew's heading out. Can I send that lamp with them? Who ran the check?",
+                    Intercom, "Cue the recording", "Report the fault only", "Let Norris answer");
+            else
+                Show(SceneBeat.Question, Source.Garry,
+                    "Can I send that lamp out? Who ran the check?  [No switch test on tape]",
+                    Intercom, "Report the fault only", "Let Norris answer");
+        }
+
+        void FinishCall()
+        {
+            if (reply == 0)
+                Show(SceneBeat.Answer, Source.Garry,
+                    "[Playback] Click, click. “I signed it off.”  [Garry] Norris, bring me your sheet.",
+                    Intercom, "Hang up");
+            else if (reply == 1)
+                Show(SceneBeat.Answer, Source.Garry,
+                    "[Mac] Switch sticks. Hold the lamp.  [Garry] Right. Send me a signed tag.",
+                    Intercom, "Hang up");
+            else
+                Show(SceneBeat.Answer, Source.Norris,
+                    "Garry? My check. Pull it. I'll run it again barehanded.", Intercom, "Hang up");
+        }
     }
 }

@@ -1,4 +1,4 @@
-param([string]$Editor = 'C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor')
+param([string]$Editor = 'C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor', [switch]$ExploreRoom)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $assets = "$root/Project/Assets/Rose"
@@ -22,3 +22,7 @@ Compile-Rose Persistence @('Simulation')
 $refs = Get-ChildItem $work -Filter *.dll | ForEach-Object { "/reference:$($_.FullName)" }
 Invoke-MonoTool "$mono/lib/mono/4.5/csc.exe" /nologo /langversion:8 /warnaserror "/out:$work/Checks.exe" @refs "$assets/EditTests/Checks.cs" "$PSScriptRoot/Standalone.cs"
 Invoke-MonoTool "$work/Checks.exe"
+if ($ExploreRoom) {
+    Invoke-MonoTool "$mono/lib/mono/4.5/csc.exe" /nologo /langversion:8 /warnaserror /optimize+ "/out:$work/ExploreRoom.exe" @refs "$PSScriptRoot/ExploreRoom.cs"
+    Invoke-MonoTool "$work/ExploreRoom.exe"
+}

@@ -7,26 +7,34 @@ foreach ($i in 1,2) {
     foreach ($stage in 'generate','repeat','EditMode','PlayMode','build','launch') {
         if (!($results -match "^$stage exit=0 ")) { throw "Missing $stage success in $dir" }
     }
-    if (!(Select-String -Path "$dir/launch.log" -Pattern '^ROSE_ROOM_FRAME_OK 6000\.7\.0f1 ')) {
-        throw 'Missing player smoke marker'
+    foreach($marker in 'ROSE_APPROACH_OK','ROSE_PLAYBACK_OK','ROSE_FIELD_OK 960x540','ROSE_ROOM_FRAME_OK 6000.7.0f1') {
+        if (!(Select-String -Path "$dir/launch.log" -SimpleMatch -Pattern $marker)) { throw "Missing $marker" }
+    }
+    if (Select-String -Path "$dir/launch.log" -Pattern 'ROSE_FAILED|ROSE_CAPTION_OVERFLOW|Exception:') {
+        throw 'Playback failure'
     }
 }
 if (Compare-Object (Get-Content "$root/1/inputs.txt") (Get-Content "$root/2/inputs.txt")) {
     throw 'Clean input hashes differ'
+}
+if ((Get-FileHash "$root/1/room.png").Hash -ne (Get-FileHash "$root/2/room.png").Hash) {
+    throw 'Opening captures differ'
 }
 $base = (Get-Content "$root/base.txt" -Raw).Trim()
 $source = (Resolve-Path "$root/2/Player").Path
 $zip = "$root/The-Sick-Rose-Phase-1-Win64.zip"
 $info = @"
 THE SICK ROSE   /   REC ROOM   /   WINDOWS X64
-M19 local source on M18 base $base
-Unity 6000.7.0f1   /   URP 3D Forward   /   Mono
+Field revision $Run on local base $base
+Unity 6000.7.0f1   /   2D Field   /   Mono
 
 Extract the entire archive and open Rose.exe.
-A/D walk, 1-3 or tap to approach and act. Space pauses. Alt+F4 exits.
-Pause and choose New take twice to restart.
-Try giving Norris the handset. Leave and come back. Replay and broadcast after promising privacy.
-This rehearsal uses one aisle and a captioned passage. Touch hardware and human timing remain untested.
+Move with WASD, arrows, a click on the floor or a drag from the orange coat.
+Click a choice, use its number or use Tab and Enter. Esc backs out. Space pauses. Alt+F4 exits.
+M toggles sound. While paused, use B for volume, V for motion and L for text size.
+Pause and confirm New take to restart. The Field profile is separate from the M19 save.
+For a fresh take without gameplay saves use .\Rose.exe -roseTrial
+This is one room and a captioned passage. Physical touch and human timing remain untested.
 To repeat the automated check run .\Rose.exe -roseSmoke -logFile smoke.log
 Look for ROSE_ROOM_FRAME_OK and exit code 0.
 
@@ -36,7 +44,7 @@ $(Get-Content "$root/2/inputs.txt" -Raw)
 $files = @(Get-ChildItem $source -Recurse -File | Where-Object {
     $_.FullName -notmatch 'BackUpThisFolder|BurstDebugInformation'
 })
-if ($files.Name -match 'TestRunner|nunit|Rose\.(Editor|EditTests|PlayTests)|\.(pdb|log|sav|ulf|bak)$') {
+if ($files.Name -match 'TestRunner|nunit|Rose\.(Editor|EditTests|PlayTests)|\.(pdb|log|sav|ulf|bak|png|wav|cs|ps1)$') {
     throw 'Unexpected development data'
 }
 $archive = [IO.Compression.ZipFile]::Open($zip,'Create')
