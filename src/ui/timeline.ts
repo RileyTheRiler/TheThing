@@ -1,6 +1,6 @@
 import type { CrewDossier, PlayerView } from '../sim/perception';
-import type { CrewId } from '../sim/types';
-import type { Entry } from './watch';
+import type { Contradiction, CrewId } from '../sim/types';
+import { pad, recordLabel, type Entry } from './watch';
 import { createChannels, type Selection } from './channels';
 
 interface TimelineSource {
@@ -8,24 +8,46 @@ interface TimelineSource {
   lines: readonly Entry[];
 }
 
-// Event codes also cover failed attempts. A survivor who fights off an
-// ambush gets an ASSIMILATION event in the public log.
-const labels: Record<NonNullable<Entry['type']>, string> = {
-  MOVE: 'Movement', VENT: 'Vent', OBSERVE: 'Observation', INTERROGATE: 'Questioning',
-  BLOOD_TEST_START: 'Blood sample', BLOOD_TEST_HEAT: 'Wire heat', BLOOD_TEST_RESULT: 'Blood result',
-  ATTACK: 'Combat', ASSIMILATION: 'Ambush', DEATH: 'Death', SABOTAGE: 'Station alert',
-  REPAIR: 'Station report', THERMAL: 'Temperature', GAME_END: 'End of watch',
-  CONTRADICTION: 'Contradiction', TELL: 'Tell', ACCUSE: 'Accusation', RESTRAIN: 'Restraint',
-  MUTINY: 'Crew unrest', DOOR: 'Door', EVIDENCE_FOUND: 'Field evidence',
-};
-
 // A testimony dispute may be filed under two names, even though the public
 // transmission has just one subject. Never guess a speaker from anonymous text.
 function subjects(line: Entry, crew: CrewDossier[]) {
   return crew.filter(member => member.id === line.subjectId || member.id === line.partnerId ||
-    (line.type === 'CONTRADICTION' && member.contradictions.some(
-      c => c.turn === line.turn && c.message === line.message,
-    )));
+    line.conflict?.crewIds.includes(member.id));
+}
+
+const sources = {
+  SELF: 'Changed account', WITNESS: 'Your sighting',
+  TESTIMONY: 'Two accounts', PHYSICAL: 'Trace on file',
+};
+
+// Separate the time under dispute from the time of questioning. Only quote
+// records already on file at that point. A later sighting cannot prove an alibi.
+function comparison(conflict: Contradiction, people: CrewDossier[], quoted: Set<string>) {
+  const notes = document.createElement('dl');
+  notes.className = 'comparison';
+  function cite(turn: number, name: string, text: string) {
+    // Two disputes can arise from the same interview, e.g. a changed story
+    // that also conflicts with a sighting. Quote it once in the turn group.
+    const key = `${turn}/${name}/${text}`;
+    if (quoted.has(key)) return;
+    quoted.add(key);
+    const stamp = document.createElement('dt');
+    stamp.textContent = `T${pad(turn)} · ${name}`;
+    const quote = document.createElement('dd');
+    quote.textContent = text;
+    notes.append(stamp, quote);
+  }
+  for (const person of people) {
+    if (!conflict.crewIds.includes(person.id)) continue;
+    const statements = person.statements.filter(s => s.aboutTurn === conflict.aboutTurn && s.turn <= conflict.turn);
+    const relevant = conflict.kind === 'SELF' ? statements : statements.slice(-1);
+    for (const s of relevant) cite(s.turn, person.name, s.text);
+    if (conflict.kind !== 'PHYSICAL') continue;
+    for (const c of person.physicalClues) {
+      if (c.placedTurn === conflict.aboutTurn && c.turn <= conflict.turn) cite(c.turn, 'Seen', c.detail);
+    }
+  }
+  return notes;
 }
 
 function matchesKind(line: Entry, kind: string) {
@@ -44,17 +66,17 @@ export function createTimeline(current: () => TimelineSource, openFile: (id: Cre
   const reset = panel.querySelector<HTMLButtonElement>('#timeline-reset')!;
   const channels = createChannels(panel.querySelector('#timeline-channels')!, records, draw);
 
-  function transmission(line: Entry, people: CrewDossier[]) {
+  function transmission(line: Entry, people: CrewDossier[], quoted?: Set<string>) {
     const item = document.createElement('div');
     item.className = 'transmission';
     item.dataset.channel = line.channel;
     const heading = document.createElement('div');
     const label = document.createElement('b');
-    label.textContent = line.type ? labels[line.type] : line.category;
-    if (line.type === 'THERMAL' && line.subjectId) label.textContent = 'Hypothermia warning';
-    if (line.partnerId) label.textContent = 'Check-in';
-    if (line.channel === 'PHYSICAL' && line.type === 'OBSERVE') label.textContent = 'Physical clue';
-    if (line.channel === 'PHYSICAL' && line.type === 'CONTRADICTION') label.textContent = 'Physical contradiction';
+    label.textContent = recordLabel(line);
+    const statement = line.type === 'INTERROGATE' && people[0]?.statements.find(
+      s => s.turn === line.turn && line.message.endsWith(s.text),
+    );
+    if (statement) label.textContent += ' · about T' + pad(statement.aboutTurn);
     heading.append(label);
     for (const person of people) {
       const link = document.createElement('button');
@@ -64,7 +86,20 @@ export function createTimeline(current: () => TimelineSource, openFile: (id: Cre
       link.onclick = () => openFile(person.id, channels.value);
       heading.append(link);
     }
-    item.append(heading, line.message);
+    item.append(heading);
+    if (line.conflict) {
+      item.classList.add('dispute');
+      const source = document.createElement('strong');
+      source.textContent = `T${pad(line.conflict.aboutTurn)} / ${sources[line.conflict.kind]}`;
+      item.append(source);
+      // When isolating discrepancies, bring their sources out of the
+      // collapsed context without counting them again as matching events.
+      if (kind.value === 'CONTRADICTION' && quoted) {
+        const notes = comparison(line.conflict, people, quoted);
+        if (notes.childElementCount) item.append(notes);
+      }
+    }
+    item.append(line.message);
     return item;
   }
 
@@ -90,6 +125,7 @@ export function createTimeline(current: () => TimelineSource, openFile: (id: Cre
       const title = document.createElement('h3');
       title.textContent = 'T' + String(turn).padStart(2, '0');
       const events = document.createElement('div');
+      const quoted = new Set<string>();
       const context = document.createElement('details');
       const summary = document.createElement('summary');
       context.append(summary);
@@ -97,7 +133,7 @@ export function createTimeline(current: () => TimelineSource, openFile: (id: Cre
       for (const { line, people, hit } of rows) {
         if (hit) {
           matches++;
-          events.append(transmission(line, people));
+          events.append(transmission(line, people, quoted));
         } else {
           others++;
           context.append(transmission(line, people));
@@ -120,12 +156,12 @@ export function createTimeline(current: () => TimelineSource, openFile: (id: Cre
     records.scrollTop = 0;
   }
 
-  function show(id?: CrewId, category: Selection = 'ALL') {
+  function show(id?: CrewId, category: Selection = 'ALL', recordType = '') {
     channels.select(category);
     const { view } = current();
     crew.replaceChildren(new Option('All crew', ''), ...view.crew.map(m => new Option(m.name, m.id)));
     crew.value = id ?? '';
-    kind.value = '';
+    kind.value = recordType;
     stamp.textContent = `Turn ${String(view.turn).padStart(2, '0')}`;
     draw();
     panel.showModal();

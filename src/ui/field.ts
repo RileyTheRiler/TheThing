@@ -1,9 +1,9 @@
 import { getDoorActions, stepBlocker, type DoorAction } from '../sim/environment';
 import { directionToward, getRoomNameAt, tileIndex } from '../sim/map';
 import type { PlayerView } from '../sim/perception';
-import type { Direction } from '../sim/types';
+import type { CrewId, Direction } from '../sim/types';
 import { station } from './station';
-import { pad, position } from './watch';
+import { pad, position, type Entry } from './watch';
 import type { Field } from './traces';
 
 export const arrows: Record<Direction, string> = { N: '↑', S: '↓', W: '←', E: '→' };
@@ -17,22 +17,43 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = '') {
   return item;
 }
 
-function fieldReport() {
+function fieldReport(openFile: (id: CrewId) => void) {
   const button = document.querySelector<HTMLButtonElement>('#traces')!;
   const panel = document.querySelector<HTMLDialogElement>('#field-report')!;
   const body = panel.querySelector<HTMLElement>('.paper')!;
   const turn = panel.querySelector('#field-turn')!;
-  panel.querySelector('button')!.onclick = () => panel.close();
+  panel.querySelector('footer button')!.addEventListener('click', () => panel.close());
 
-  function show(env: PlayerView) {
+  function show(env: PlayerView, lines: readonly Entry[]) {
     turn.textContent = 'Turn ' + pad(env.turn);
     body.replaceChildren(node('h3', 'Physical evidence'));
     if (!env.evidence.length) body.append(node('p', 'No physical evidence found.'));
-    for (const item of env.evidence) {
+    // A trace can be refreshed outside the player's sight. Date the public
+    // discovery, never a later change to the tile. Missing dates stay blank.
+    const logged = new Map<number, number>();
+    for (const { event, turn } of lines) {
+      if (event?.kind === 'EVIDENCE_FOUND' && event.evidenceId != null) logged.set(event.evidenceId, turn);
+    }
+    const evidence = [...env.evidence].sort((a, b) => Number(b.visibleNow) - Number(a.visibleNow)
+      || (logged.get(b.id) ?? -1) - (logged.get(a.id) ?? -1));
+    for (const item of evidence) {
       const row = node('p');
       const state = item.visibleNow ? 'In sight' : 'Remembered';
       const kind = item.kind.replaceAll('_', ' ').toLowerCase();
-      row.append(node('b', kind + ' · ' + position(item)), node('span', state), node('br'), item.detail);
+      const stamp = logged.get(item.id);
+      const label = stamp === undefined ? state : state + ' / Logged T' + pad(stamp);
+      row.append(node('b', kind + ' · ' + position(item)), node('span', label), node('br'), item.detail);
+      // Link only a named public clue with this exact evidence ID. A person
+      // sharing a tile or a boot tread is never grounds for attribution.
+      for (const m of env.crew) {
+        const clue = m.physicalClues.find(c => c.evidenceId === item.id);
+        if (!clue) continue;
+        const link = node('button', `T${pad(clue.turn)} · ${m.name} file`);
+        link.setAttribute('aria-haspopup', 'dialog');
+        link.setAttribute('aria-controls', 'file');
+        link.onclick = () => openFile(m.id);
+        row.append(link);
+      }
       body.append(row);
     }
     body.append(node('h3', 'Visible tracks'));
@@ -52,23 +73,24 @@ function fieldReport() {
     panel.scrollTop = body.scrollTop = 0;
   }
 
-  return (env: PlayerView) => {
+  return (env: PlayerView, lines: readonly Entry[]) => {
     const count = env.tracks.length + env.evidence.length;
     button.textContent = count ? 'Traces · ' + count : 'Traces';
-    button.onclick = () => show(env);
+    button.onclick = () => show(env, lines);
     button.title = env.evidence.length + ' evidence markers / ' + env.tracks.length + ' visible prints';
   };
 }
 
 // This panel never synthesizes a command from a door's state. Each button
 // dispatches the exact option the simulation supplied for this turn.
-export function createFieldControls(controls: HTMLFieldSetElement, dispatch: (action: DoorAction) => void) {
-  const report = fieldReport();
+export function createFieldControls(controls: HTMLFieldSetElement, dispatch: (action: DoorAction) => void,
+  openFile: (id: CrewId) => void) {
+  const report = fieldReport(openFile);
   const doors = controls.querySelector<HTMLElement>('#door-actions')!;
   const movement = controls.querySelectorAll<HTMLButtonElement>('.directions button');
 
-  return (view: PlayerView) => {
-    report(view);
+  return (view: PlayerView, lines: readonly Entry[]) => {
+    report(view, lines);
     const active = document.activeElement;
     const focused = active instanceof HTMLButtonElement && doors.contains(active) ? active.dataset.door : undefined;
     doors.replaceChildren();
@@ -99,6 +121,7 @@ export function createFieldControls(controls: HTMLFieldSetElement, dispatch: (ac
       const dir = button.dataset.key!.toUpperCase() as Direction;
       const obstruction = stepBlocker(view.doors, view.player.pos, dir);
       button.title = obstruction ? obstacles[obstruction] : '';
+      button.classList.toggle('locked', obstruction === 'LOCKED');
     }
   };
 }
