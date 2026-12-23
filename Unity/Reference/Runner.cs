@@ -6,7 +6,7 @@ using Rose.Public;
 using Rose.Simulation;
 using Rose.Simulation.M17;
 
-class Runner
+static partial class Runner
 {
     static int line;
     static StreamReader expected;
@@ -57,10 +57,12 @@ class Runner
         var twin=state.Snapshot(ReferenceTurn.Version);
         object Hidden(string field)=>typeof(ReferenceTurn).GetField(field,Private).GetValue(twin);
         var baseline=Json.Serialize(state.PublicFrame());
+        string choice=state.ChooseForMacReady();
         void Same(string variant)
         {
             if(baseline!=Json.Serialize(twin.PublicFrame()))
                 throw new Exception($"privacy {variant} at {state.Turn}");
+            if(choice!=twin.ChooseForMacReady()) throw new Exception($"MacReady acted on hidden {variant} at {state.Turn}");
         }
         var infected=(bool[])Hidden("infected");
         var exposed=(bool[])Hidden("exposed");
@@ -95,6 +97,11 @@ class Runner
             if(health[i]>0 && !(bool)((System.Collections.Generic.Dictionary<string,object>)crew[i])["inSight"])
                 health[i]=health[i]==1?2:health[i]-1;
         Same("unseen health");
+        // People he cannot see could be anywhere else out of sight.
+        for(int i=1;i<health.Length;i++)
+            if(health[i]>0 && !(bool)Map(crew[i])["inSight"])
+                Hidden<int[]>(twin,"pos")[i]=new[]{42,47,357,342,52}.First(t=>!ReferenceTurn.Reach(state.Position,t) && !state.Visible(state.Position,t,true));
+        Same("whereabouts");
     }
 
     static readonly string[] Crew={"macready","childs","blair","garry","copper","palmer","norris","fuchs"};
@@ -144,7 +151,7 @@ class Runner
         for(int i=1;i<8;i++) Hidden<int[]>(state,"pos")[i]=i==7 || crowd.Contains(i)?147:357;
         int slips=int.Parse(f[1]), breaths=int.Parse(f[2]);
         for(int i=0;i<slips+breaths;i++)
-            Hidden<List<(int,int,string,string)>>(state,"tells").Add((15,7,i<slips?"LINGUISTIC_SLIP":"BREATH_VAPOR",""));
+            Get<List<(int,int,string,string)>>(Hidden<Array>(state,"minds").GetValue(0),"Tells").Add((15,7,i<slips?"LINGUISTIC_SLIP":"BREATH_VAPOR",""));
         if(f[3]!="-") Hidden<(int,bool)?[]>(state,"results")[7]=(int.Parse(f[3]),false);
         if(!(bool)typeof(ReferenceTurn).GetMethod("Accuse",Private).Invoke(state,new object[]{7}))
             throw new Exception("accusation refused");
@@ -152,6 +159,46 @@ class Runner
         Check(string.Join("|",f.Take(6)),string.Join("/",Log(state).Select(x=>x["type"]+"="+x["message"])),
             string.Join("|",new[]{2,3,4,7}.Select(i=>trust[i,0]+"|"+(i==7?"-":trust[i,7].ToString()))),
             Hidden<int?[]>(state,"restrained")[7].HasValue?1:0,Hidden<int>(state,"paranoia"),state.MainState);
+    }
+
+    // MacReady playing himself. Two numbers and a reason, a watch that somebody else plays, or a Thing near a door.
+    static void Choice(string row)
+    {
+        string[] f=row.Split('|');
+        if(f.Length==4 && char.IsDigit(f[1][0]))
+        {
+            var state=ReferenceTurn.Classic(1,120);
+            for(int i=1;i<7;i++) Hidden<int[]>(state,"hp")[i]=0;
+            var doors=Hidden<string[]>(state,"doors");
+            for(int d=0;d<doors.Length;d++) doors[d]="OPEN";
+            typeof(ReferenceTurn).GetProperty("Position").SetValue(state,int.Parse(f[0]));
+            Place(state,0,int.Parse(f[0]));
+            Place(state,7,int.Parse(f[1]));
+            Hidden<int[]>(state,"hp")[0]=int.Parse(f[2]);
+            Hidden<bool[]>(state,"exposed")[7]=true;
+            Run(state,"Remember",0);
+            Check(f[0],f[1],f[2],state.ChooseForMacReady());
+            return;
+        }
+        var game=ReferenceTurn.Classic(uint.Parse(f[0]),120);
+        var chosen=new List<string>();
+        foreach(string played in f.Length==4?new string[120]:f[1].Split(' '))
+        {
+            if(game.Ended) break;
+            chosen.Add(Choose(game));
+            game.Step(played??chosen.Last());
+        }
+        if(f.Length==4) Check(f[0],Hidden<string>(game,"ending"),game.MainState,string.Join(" ",chosen));
+        else Check(f[0],f[1],string.Join(" ",chosen));
+    }
+    // Choosing changes nothing, and he only does what a player in his place could do.
+    static string Choose(ReferenceTurn state)
+    {
+        string input=state.ChooseForMacReady();
+        uint before=state.MainState;
+        var offered=((IEnumerable<(string id,string target,string input)>)Run(state,"Choices")).Select(c=>c.input);
+        Require(input==state.ChooseForMacReady() && before==state.MainState && offered.Contains(input),"choice "+input);
+        return input;
     }
 
     static void Observation(string row)
@@ -259,7 +306,8 @@ class Runner
     {
         const string impossible="That is not possible now.";
         var session=living?ClassicSession.WithLivingCrew(seed,limit):new ClassicSession(seed,limit);
-        var twin=living?ReferenceTurn.Living(seed,limit):ReferenceTurn.Classic(seed,limit);
+        // The reference also keeps everyone's records, so any effect they had on the watch would show up here.
+        var twin=(living?ReferenceTurn.Living(seed,limit):ReferenceTurn.Classic(seed,limit)).RecordEveryone();
         var choice=new Stream32(seed^0x51ed270b);
         int late=0;
         while(session.Read().Actions.Count>0)
@@ -288,10 +336,12 @@ class Runner
                 ?parts[1]+"/"+parts[0]:action;
             var command=session.Prepare(action);
             Require(session.TrySubmit(command,out string rejection) && rejection==null,"offer refused "+action);
+            var earlier=twin.Snapshot(ReferenceTurn.Version);
             Require(twin.Step(input),"reference refused "+action);
             if(session.Read().Actions.Count>0) Refuse(session,command,"That moment has passed.");
 
             var after=session.Read();
+            Records(earlier,twin,input,after);
             Require(session.Tick==twin.Turn && ReferenceEquals(after,session.Read()),"turn");
             Require(string.Join("\n",after.Events.Take(before.Events.Count).Select(Show))==history,"rewrote history");
             for(int i=0;i<after.Events.Count;i++) Require(after.Events[i].Number==i+1,"numbering");
@@ -475,7 +525,270 @@ class Runner
         turns=0;
         for(uint seed=100;seed<140;seed++) turns+=Watch(seed,seed%4==0?6:40,true).turns;
         Inquiries();
+        StagedRecords();
+        StagedChoices();
+        StagedNights();
+        RandomNights();
+        Balance();
+        Require(sameSpot>0,"nobody shared MacReady's view");
         Console.WriteLine($"PASS 40 living crew sessions, {turns} turns, and staged inquiries");
+        Console.WriteLine($"PASS {learned} entries in crew records, {sameSpot} turns beside MacReady");
+    }
+
+    static int learned, sameSpot;
+    static string Memory(ReferenceTurn state,string who)=>Json.Serialize(state.MemoryOf(who));
+    static bool IsClue(Perception e)=>new[]{" climbs out of the vent grate in "," stands alone over fresh tool marks",
+        " is bleeding, leaving a blood trail "," tracks fresh Kennel/Hangar snow "}.Any(e.Caption.Contains);
+    // One turn of everyone's records: complete, private to each person and explained by what they could see or hear.
+    static void Records(ReferenceTurn before,ReferenceTurn after,string input,Frame macready)
+    {
+        Require(Show(after.Through("macready"))==Show(macready),"MacReady's record");
+        var view=Map(Map(Json.DeserializeObject(Json.Serialize(after.PublicFrame())))["view"]);
+        var mine=Map(Json.DeserializeObject(Json.Serialize(after.MemoryOf("macready"))));
+        Require(Json.Serialize(mine["evidence"])==Json.Serialize(view["evidence"]) &&
+            Json.Serialize(mine["roomVisits"])==Json.Serialize(view["roomVisits"]) &&
+            Json.Serialize(mine["readings"])==Json.Serialize(Map(view["station"])["readings"]),"MacReady's memory");
+
+        string[] old=Crew.Select(who=>Memory(before,who)).ToArray();
+        var oldFrames=Crew.Select(before.Through).ToArray();
+        // An uninterrupted record and one carried on from a snapshot are the same, and neither disturbs the other.
+        var copy=before.Snapshot(ReferenceTurn.Version);
+        copy.Step(input);
+        int[] from=Hidden<int[]>(before,"pos"), to=Hidden<int[]>(after,"pos");
+        bool lit=Hidden<bool>(before,"power"), stillLit=Hidden<bool>(after,"power");
+        // Nobody moves more than once a turn, so these are the only places anyone was.
+        bool Close(int o,int i)=>new[]{from[o],to[o]}.Any(a=>new[]{from[i],to[i]}.Any(b=>ReferenceTurn.Reach(a,b)));
+        bool Seen(int o,int i)=>o==i || Close(o,i) || new[]{from[o],to[o]}.Any(a=>new[]{from[i],to[i]}.Any(b=>
+            before.Visible(a,b,lit||stillLit) || after.Visible(a,b,lit||stillLit)));
+        var fresh=new Perception[8][];
+        var memories=new string[8];
+        for(int o=0;o<8;o++)
+        {
+            string who=Crew[o], name=char.ToUpper(who[0])+who.Substring(1);
+            var was=before.Through(who);
+            var now=after.Through(who);
+            var again=copy.Through(who);
+            // Entries never change, so the ones already there are the same objects.
+            Require(was.Events.SequenceEqual(oldFrames[o].Events) && Memory(before,who)==old[o],"disturbed a record");
+            Require(now.Events.Take(was.Events.Count).SequenceEqual(was.Events),"rewrote a record");
+            Require(again.Objects.SequenceEqual(now.Objects) && again.Events.Count==now.Events.Count && again.Events.Skip(was.Events.Count)
+                .Select(Show).SequenceEqual(now.Events.Skip(was.Events.Count).Select(Show)) &&
+                Memory(copy,who)==(memories[o]=Memory(after,who)),"copied record "+who);
+            fresh[o]=now.Events.Skip(was.Events.Count).ToArray();
+            for(int n=0;n<now.Events.Count;n++)
+                Require(now.Events[n].Number==n+1 && now.Events[n].Audience.Single()==who,"record order "+who);
+            if(o==0) continue;
+            learned+=fresh[o].Length;
+            Require(now.Actions.Count==0,"crew were offered actions");
+            if(Hidden<int[]>(before,"hp")[o]<=0) Require(fresh[o].Length==0,"the dead learned something");
+            var found=((object[])Map(Json.DeserializeObject(Json.Serialize(after.MemoryOf(who))))["evidence"])
+                .Select(x=>Map(x)["turn"]+" "+Map(x)["detail"]).ToArray();
+            foreach(var e in fresh[o])
+            {
+                Require(e.Observed==after.Turn && !e.Caption.Contains("subtle anomaly") && !e.Caption.Contains("Observed: ") &&
+                    !e.Caption.Contains("Under questioning: "),"someone else's judgement");
+                if(e.Source=="Station") continue;
+                int speaker=Array.IndexOf(Crew,e.Source.ToLowerInvariant());
+                Require(e.Source==name?Enumerable.Range(0,8).Any(i=>i!=o && Seen(o,i) &&
+                        (e.Participants.Contains(Crew[i]) || e.Caption.ToLowerInvariant().Contains(Crew[i]))) ||
+                        e.Caption.StartsWith(name) || e.Caption.StartsWith("HYPOTHERMIA WARNING: "+name) ||
+                        // Only MacReady runs tests.
+                        ((e.Caption.StartsWith("NEGATIVE. ") || e.Caption.StartsWith("POSITIVE! ")) && Seen(o,0)) ||
+                        // The one who did it.
+                        (e.Participants.Contains(who) && (e.Caption.StartsWith("The radio set has been smashed") || e.Caption.StartsWith("Power cuts out"))) || found.Contains(e.Occurred+" "+e.Caption)
+                    :e.Caption.StartsWith(e.Source+" reports ") || Close(o,speaker) ||
+                        // Close enough to the one who asked.
+                        (e.Caption.StartsWith(e.Source+": ") && Enumerable.Range(0,8).Any(i=>Close(o,i) && Close(i,speaker))),
+                    $"unexplained entry for {who}: {e.Caption}");
+            }
+            // From the same spot, the same traces.
+            if(to[o]!=to[0] || Hidden<int[]>(after,"hp")[o]<=0 || Hidden<int[]>(after,"hp")[0]<=0) continue;
+            sameSpot++;
+            string[] Clues(int i)=>fresh[i].Where(e=>IsClue(e) && !e.Participants.Contains(who) && !e.Participants.Contains(Crew[0]))
+                .Select(e=>e.Caption).ToArray();
+            Require(Clues(0).SequenceEqual(Clues(o)),"different traces from one spot");
+        }
+        // One person's record holds nothing the others keep to themselves.
+        for(int o=1;o<8;o++)
+        {
+            string who=Crew[o], known=memories[o];
+            var record=after.Through(who);
+            var changed=after.Snapshot(ReferenceTurn.Version);
+            var seen=changed.Through(who).Objects;
+            int here=to[o];
+            for(int i=0;i<8;i++)
+            {
+                if(i==o) continue;
+                if(!Hidden<bool[]>(changed,"exposed")[i]) Hidden<bool[]>(changed,"infected")[i]=!Hidden<bool[]>(changed,"infected")[i];
+                for(int j=0;j<8;j++) if(j!=i) Hidden<int[,]>(changed,"trust")[i,j]=100-Hidden<int[,]>(changed,"trust")[i,j];
+                if(seen.Contains(Crew[i]) || Hidden<int[]>(changed,"hp")[i]<=0) continue;
+                Hidden<int[]>(changed,"hp")[i]=Hidden<int[]>(changed,"hp")[i]==1?2:1;
+                int hideout=new[]{42,47,357,342,52}.First(t=>!ReferenceTurn.Reach(here,t) && !after.Visible(here,t,true));
+                Hidden<int[]>(changed,"pos")[i]=hideout;
+                if(i==0) typeof(ReferenceTurn).GetProperty("Position").SetValue(changed,hideout);
+            }
+            Hidden<Stream32>(changed,"main").State^=123;
+            Hidden<Stream32>(changed,"weather").State^=456;
+            foreach(var gauge in new[]{"fuel","drums"})
+                typeof(ReferenceTurn).GetField(gauge,Private).SetValue(changed,Hidden<int>(changed,gauge)+1);
+            typeof(ReferenceTurn).GetField("radio",Private).SetValue(changed,!Hidden<bool>(changed,"radio"));
+            var minds=Hidden<Array>(changed,"minds");
+            var blank=Hidden<Array>(ReferenceTurn.Classic(1,1).RecordEveryone(),"minds");
+            for(int i=0;i<8;i++) if(i!=o) minds.SetValue(blank.GetValue(i),i);
+            var shown=changed.Through(who);
+            Require(Memory(changed,who)==known && shown.Objects.SequenceEqual(record.Objects) && shown.Events.SequenceEqual(record.Events),"private state in the record of "+who);
+        }
+    }
+    // The staged crew with records, and their entries once the turn's reports settle.
+    static ReferenceTurn Witnesses()
+    {
+        var state=Stage().RecordEveryone();
+        typeof(ReferenceTurn).GetField("doubtful",Private).SetValue(state,new List<(int,int,int,string)>());
+        return state;
+    }
+    static string[] Told(ReferenceTurn state,int o)
+    {
+        Run(state,"Discover",o);
+        return state.Through(Crew[o]).Events.Select(e=>e.Source+"> "+e.Caption).ToArray();
+    }
+    static void StagedRecords()
+    {
+        const int grate=167;
+        foreach(var refuse in new Action[]{()=>ReferenceTurn.Classic(1,9).Through("garry"),()=>Witnesses().Through("nobody")})
+            try { refuse(); throw new Exception("session showed a missing record"); } catch(ArgumentException) {}
+        foreach(var refuse in new Action[]{()=>Witnesses().RecordEveryone(),()=>new ReferenceTurn(1,9).RecordEveryone(),
+            ()=>{var late=ReferenceTurn.Classic(1,9); late.Step("WAIT"); late.RecordEveryone();}})
+            try { refuse(); throw new Exception("session started a record late"); } catch(InvalidOperationException) {}
+
+        // Garry watches Fuchs leave the vent, then catches the lie about it. Blair, in the Lab, knows nothing.
+        var state=Witnesses();
+        Place(state,7,grate);
+        Trace(state,"VENT_DISTURBED",grate);
+        for(int o=0;o<8;o++) Run(state,"RecordClues",o);
+        string climbed="Fuchs climbs out of the vent grate in the Rec Room.";
+        Require(Told(state,3).SequenceEqual(new[]{"Garry> "+climbed,"Garry> trace"}) && Told(state,2).Length==0,"vent witness");
+        Require(Reports(state).Single()==climbed,"MacReady's vent witness");
+        var type=typeof(ReferenceTurn).GetNestedType("Statement",Private);
+        object said=Activator.CreateInstance(type);
+        foreach(var field in new Dictionary<string,object>{{"Speaker",7},{"About",0},{"Room",6},{"Companions",new int[0]},{"Text","\"Lab.\""}})
+            type.GetField(field.Key).SetValue(said,field.Value);
+        Run(state,"CrewHearAccount",0,said);
+        Require(Told(state,3).Last()=="Garry> Fuchs claims the Lab on turn 0, but Garry watched them climb out of the vent in the Rec Room.",
+            "caught in a lie");
+        Require(Told(state,7).SequenceEqual(new[]{"Fuchs> Fuchs: \"Lab.\"","Fuchs> trace"}) && Told(state,2).Length==0,
+            "the speaker's own words");
+
+        // MacReady is watched like anyone else.
+        state=Witnesses();
+        typeof(ReferenceTurn).GetProperty("Position").SetValue(state,grate);
+        Place(state,0,grate);
+        Trace(state,"VENT_DISTURBED",grate);
+        Run(state,"RecordClues",3);
+        Require(Told(state,3)[0]=="Garry> MacReady climbs out of the vent grate in the Rec Room.","MacReady watched");
+
+        // Garry is tested, attacked and tied up. He feels it happen, and Blair hears of it over the intercom.
+        state=Witnesses();
+        Hidden<Stream32>(state,"main").State=1;
+        typeof(ReferenceTurn).GetField("test",Private).SetValue(state,("READY",3,95,0));
+        Require((bool)Run(state,"ApplyWire"),"staged test");
+        Require(Told(state,3).Single()=="Garry> NEGATIVE. Garry's blood hisses normally. Confirmed human." &&
+            Told(state,2).Single()=="MacReady> MacReady reports over the intercom: Garry's blood test is clean.","test news");
+        Hidden<int?[]>(state,"restrained")[3]=0;
+        Require((bool)Run(state,"Release",3) && Told(state,3).Last()=="Garry> MacReady cuts Garry loose." &&
+            Told(state,2).Last()=="MacReady> MacReady reports over the intercom: Garry has been cut loose.","release news");
+        Require((bool)Run(state,"Strike",3),"staged attack");
+        Run(state,"SettleTrust");
+        Require(Told(state,3).Any(x=>x.StartsWith("Garry> MacReady attacks Garry (")) &&
+            Told(state,2).Contains("Station> Word goes round that MacReady attacked Garry."),"attack news");
+
+        // A death: seen by one, found by another and announced to the rest.
+        state=Witnesses();
+        Place(state,2,357);
+        Run(state,"Damage",7,9,"Childs");
+        Run(state,"SettleReports");
+        Require(Told(state,7).Any(x=>x=="Fuchs> Fuchs was killed by Childs.") &&
+            Told(state,3).Single()=="Station> Fuchs misses the head count and is found dead in the Lab.","head count");
+        state=Witnesses();
+        Run(state,"Damage",7,9,"Childs");
+        Run(state,"SettleReports");
+        Require(Told(state,2)[0]=="Blair> Fuchs was killed by Childs." &&
+            Told(state,3).Single()=="Blair> Blair reports over the intercom: Fuchs is found dead in the Lab.","death news");
+
+        // A failed ambush out of sight: only the two of them know.
+        for(uint stream=1;;stream++)
+        {
+            state=Witnesses();
+            Place(state,7,252);
+            Hidden<Stream32>(state,"main").State=stream;
+            Run(state,"Hunt",7);
+            if(Hidden<int[]>(state,"hp")[7]!=3) continue;
+            Run(state,"SettleReports");
+            string fought="Blair fights off an ambush by Fuchs.";
+            Require(Told(state,2).Contains("Blair> "+fought) && Told(state,7).Contains("Fuchs> "+fought) &&
+                Told(state,3).Length==0 && !Reports(state).Contains(fought),"private ambush");
+            break;
+        }
+    }
+
+    static void StagedChoices()
+    {
+        // Garry and Copper are both with him, both just questioned. What he is told decides whom he tests first.
+        ReferenceTurn Both()
+        {
+            var staged=Stage();
+            Hidden<int[]>(staged,"hp")[4]=4;
+            Place(staged,4,149);
+            Hidden<int?[]>(staged,"questioned")[3]=Hidden<int?[]>(staged,"questioned")[4]=0;
+            return staged;
+        }
+        void Say(ReferenceTurn staged,int who,int about)
+        {
+            Place(staged,who,146);
+            Run(staged,"Learn",who,"SAW_VENT",about,0,6,-1,-1);
+            Run(staged,"Confer");
+            Place(staged,who,251);
+        }
+        var state=Both();
+        Require(state.ChooseForMacReady()=="BLOOD_TEST_START:garry","no word against anyone");
+        Say(state,2,4);
+        Require(state.ChooseForMacReady()=="BLOOD_TEST_START:copper","ignored a report");
+        // He was with Copper in the Rec Room himself, so the next one is a lie and the liar carries no weight.
+        state=Both();
+        Hidden<List<(int,int[])>>(state,"whereabouts")[0].Item2[4]=5;
+        Say(state,2,4);
+        Require(Reports(state).Last().Contains("but Copper was with MacReady") && state.ChooseForMacReady()=="BLOOD_TEST_START:garry","believed a liar");
+        // Nor does somebody who turns out to be a Thing.
+        state=Both();
+        Say(state,2,4);
+        Hidden<bool[]>(state,"exposed")[2]=true;
+        Get<(int,int,bool)?[]>(Hidden<Array>(state,"minds").GetValue(0),"Seen")[2]=null;
+        Require(state.ChooseForMacReady()=="BLOOD_TEST_START:garry","believed a Thing");
+        // A clean test wipes the slate.
+        state=Both();
+        Say(state,2,4);
+        Hidden<(int,bool)?[]>(state,"results")[4]=(0,false);
+        Require(state.ChooseForMacReady()=="BLOOD_TEST_START:garry","held an old report against him");
+
+        try { new ReferenceTurn(1,9).ChooseForMacReady(); throw new Exception("session chose without a watch"); }
+        catch(InvalidOperationException) {}
+
+        int turns=0, wins=0;
+        for(uint seed=1;seed<=60;seed++)
+        {
+            var game=ReferenceTurn.Living(seed,120);
+            while(!game.Ended)
+            {
+                if(game.Turn%5==0) CheckPrivacy(game);
+                string input=Choose(game);
+                var copy=game.Snapshot(ReferenceTurn.Version);
+                game.Step(input);
+                copy.Step(input);
+                Require(copy.Ended==game.Ended && copy.MainState==game.MainState && copy.ChooseForMacReady()==game.ChooseForMacReady(),"resumed choice");
+            }
+            turns+=game.Turn;
+            if(Hidden<string>(game,"ending")=="HUMANS_WIN") wins++;
+        }
+        Console.WriteLine($"PASS 60 living watches played by MacReady himself, {turns} turns, {wins} human wins");
     }
 
     static object[] Findings(ReferenceTurn state)=>
@@ -849,6 +1162,7 @@ class Runner
         if(observations!=1206) throw new Exception("observation rows "+observations);
         foreach(var row in talks) Check(row);
         foreach(string row in File.ReadLines(args[0]).Skip(line).Take(1920).ToArray()) Accusation(row);
+        foreach(string row in File.ReadLines(args[0]).Skip(line).ToArray()) Choice(row);
         if(expected.ReadLine()!=null) throw new Exception("extra rows");
         Console.WriteLine($"PASS {line} M17 subset rows");
         Sessions();

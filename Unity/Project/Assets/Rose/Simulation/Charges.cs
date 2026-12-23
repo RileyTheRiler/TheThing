@@ -25,24 +25,27 @@ namespace Rose.Simulation.M17
             // Two people, one word against the other. The crowd leans toward whoever it trusts more.
             double lean=crowd.Average(w=>trust[w,i]-trust[w,t]);
             int roll=main.Range(1,6)+main.Range(1,6)+(lean>=25?2:lean>=10?1:lean<=-10?-2:0);
-            bool near=hp[0]>0 && (Reach(Position,pos[i]) || Reach(Position,pos[t]));
+            bool Close(int o)=>Near(o,i) || Near(o,t);
             string scene=Place(pos[t]);
             if(roll<8)
             {
                 foreach(int w in crowd) Sway(w,i,-8);
                 Sway(t,i,-15);
-                if(near) Note("ACCUSE",$"{Name(i)} accuses {Name(t)}. Nobody buys it.",t);
-                else if(Sight(i) || Sight(t)) Note("ACCUSE",$"{Name(i)} and {Name(t)} are shouting at each other in {scene}.",Sight(t)?t:i);
+                foreach(int o in Everyone)
+                    if(Close(o)) Put(o,"ACCUSE",$"{Name(i)} accuses {Name(t)}. Nobody buys it.",t);
+                    else if(Sight(o,i) || Sight(o,t))
+                        Put(o,"ACCUSE",$"{Name(i)} and {Name(t)} are shouting at each other in {scene}.",Sight(o,t)?t:i);
                 return true;
             }
             foreach(int w in crowd) Sway(w,t,-25);
             Sway(t,i,-25);
             bool tied=roll>=12 || crowd.Average(w=>trust[w,t])<30;
-            if(near) Note("ACCUSE",$"{Name(i)} accuses {Name(t)}. {string.Join(", ",crowd.Select(Name))} {(crowd.Length==1?"is":"are")} convinced.",t);
+            foreach(int o in Everyone) if(Close(o)) Put(o,"ACCUSE",$"{Name(i)} accuses {Name(t)}. {string.Join(", ",crowd.Select(Name))} {(crowd.Length==1?"is":"are")} convinced.",t);
             if(!tied) return true;
             restrained[t]=Turn;
-            if(near || Sight(t)) Note("RESTRAIN",$"{Name(i)} ties {Name(t)} to a chair ({scene}).",t);
-            else Announce(i,$"{Name(t)} is tied up in {The(Room(pos[t]))}.",t);
+            foreach(int o in Everyone)
+                if(Close(o) || Sight(o,t)) Put(o,"RESTRAIN",$"{Name(i)} ties {Name(t)} to a chair ({scene}).",t);
+                else Announce(o,i,$"{Name(t)} is tied up in {The(Room(pos[t]))}.",t);
             return true;
         }
         // A clean blood test is known to all. Whoever reaches the person first cuts them loose.
@@ -54,13 +57,13 @@ namespace Rose.Simulation.M17
             if(t<0) return false;
             restrained[t]=null;
             Sway(t,i,10);
-            if(Sight(i) || Sight(t)) Note("RESTRAIN",$"{Name(i)} cuts {Name(t)} loose.",t);
-            else Announce(i,$"{Name(t)} has been cut loose.",t);
+            foreach(int o in Everyone)
+                if(Sight(o,i) || Sight(o,t)) Put(o,"RESTRAIN",$"{Name(i)} cuts {Name(t)} loose.",t);
+                else Announce(o,i,$"{Name(t)} has been cut loose.",t);
             return true;
         }
-        // The whole station hears who is tied up, so MacReady's list is never out of date.
-        void Announce(int i,string news,int about)=>
-            Note("RESTRAIN",$"{Name(i)} reports {(power?"over the intercom":"out of breath, having run through the dark")}: {news}",about,i);
+        // The whole station hears who is tied up, so nobody's list is ever out of date.
+        void Announce(int o,int i,string news,int about)=>Put(o,"RESTRAIN",Announcement(i,news),about,i);
         // Whoever had them tied up takes it badly when MacReady lets them go.
         void Resent(int i)
         {

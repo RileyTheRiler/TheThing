@@ -38,6 +38,7 @@ namespace Rose.Simulation.M17
             Sway(i,j,3);
             if(j==0) { if(Sight(i)) Note("OBSERVE",$"{Name(i)} has been looking for MacReady.",i); }
             else if(Sight(i) || Sight(j)) Note("OBSERVE",$"{Name(i)} finds {Name(j)} in {Place(pos[j])}.",j);
+            CrewSee(i,j,$"{Name(i)} finds {Name(j)} in {Place(pos[j])}.",j);
         }
         // Lowest priority, and only while the station is lit and above freezing.
         bool Search(int i)
@@ -58,6 +59,7 @@ namespace Rose.Simulation.M17
                 if(lost<0) return false;
                 searches[i]=new Hunting{Who=lost,Since=Turn};
                 if(lost>0 && hp[0]>0 && Reach(Position,pos[i])) Note("OBSERVE",$"{Name(i)} goes to look for {Name(lost)}.",lost);
+                CrewHear(i,$"{Name(i)} goes to look for {Name(lost)}.",lost);
             }
             var hunt=searches[i].Value;
             int who=hunt.Who;

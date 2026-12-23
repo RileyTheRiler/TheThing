@@ -7,7 +7,7 @@ Push-Location (Split-Path $PSScriptRoot)
 try {
     $out='Artifacts/Reference'
     New-Item -ItemType Directory -Force $out | Out-Null
-    $pin='8B78B484714FD67C557A049D117B61A56B038883299C9935DA42FE73C219E5B0'
+    $pin='3FE7A140C23B9EA7D51E6A59FDDDB22379F1E35EEE652D075436B9CB87F0A9DA'
     if ($Capture) {
         node Reference/capture.mjs $pin
         if ($LASTEXITCODE) {throw 'capture failed'}
@@ -28,7 +28,7 @@ try {
         $refs=@(if ($name -eq 'Simulation') {"/r:$out/Rose.Public.dll"})
         Invoke-ReferenceTool $csc /nologo /warnaserror /target:library "/out:$out/Rose.$name.dll" @refs @files
     }
-    Invoke-ReferenceTool $csc /nologo /warnaserror /r:System.Web.Extensions.dll "/r:$out/Rose.Public.dll" "/r:$out/Rose.Simulation.dll" "/out:$out/Runner.exe" Reference/Runner.cs
+    Invoke-ReferenceTool $csc /nologo /warnaserror /r:System.Web.Extensions.dll "/r:$out/Rose.Public.dll" "/r:$out/Rose.Simulation.dll" "/out:$out/Runner.exe" Reference/Runner.cs Reference/Nights.cs
     Invoke-ReferenceTool "$out/Runner.exe" "$out/expected.txt"
     node Reference/check.mjs
     if ($LASTEXITCODE) {throw 'trace failed'}
