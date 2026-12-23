@@ -359,6 +359,25 @@ namespace Rose.Shell
                 CommitDecision();
                 if (!Check(watch.Turn == 14 && !watch.Deciding && watch.Response != null,
                     "one decision only")) yield break;
+                ToggleHistory();
+                var past = watch.History;
+                if (!Check(past.Current?.Report == watch.Response && past.Earlier?.Report.Source == "Copper",
+                    "past contact")) yield break;
+                yield return frame;
+                Capture("crew-history" + size, true);
+                journal.Latest();
+                journal.TogglePin();
+                int pin = journal.PinnedIndex;
+                past.Older();
+                HistoryNote();
+                if (!Check(Controls.Paused && reviewing && journal.Comparing && journal.PinnedIndex == pin &&
+                    journal.Current.Caption == past.Current?.Report.Caption && watch.Turn == 14,
+                    "history back to notes")) yield break;
+                yield return frame;
+                Toggle();
+                Back();
+                if (!Check(!watch.ReadingHistory && watch.Investigating && journal.PinnedIndex == pin &&
+                    watch.Turn == 14, "return to decision")) yield break;
                 Pause();
                 SwitchHearing();
                 if (!Check(watch == prior && watch.Turn == 5 && file == watch.Investigation && !Controls.Paused,
@@ -368,10 +387,15 @@ namespace Rose.Shell
                 if (!Check(watch.Living && !watch.Guest && SmokeAction("INTERROGATE:garry"),
                     "living watch")) yield break;
                 var livingJournal = journal;
+                var firstEncounter = watch.History.Current?.Report;
                 watch = LiveWatch.Open(slot + "-living", 2, true);
                 if (!Check(watch.Living && !watch.Guest && watch.Turn == 1 && SameJournal(livingJournal) &&
                     LiveWatch.Open(slot, 1, true).Guest && LiveWatch.Open(slot, 1).Turn == 5,
                     "separate living journal")) yield break;
+                watch.Investigation.Select("garry");
+                if (!Check(firstEncounter != null && watch.History.Current?.Report.Caption == firstEncounter.Caption,
+                    "resumed encounter")) yield break;
+                Debug.Log("ROSE_HISTORY_OK");
                 watch = prior;
                 Debug.Log("ROSE_CREW_OK");
 

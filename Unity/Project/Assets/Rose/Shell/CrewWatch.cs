@@ -27,6 +27,17 @@ namespace Rose.Shell
             return watch;
         }
 
+        readonly CrewHistory history = new CrewHistory();
+        public CrewHistory History
+        {
+            get
+            {
+                history.Show(Frame, Investigation.Subject);
+                return history;
+            }
+        }
+        public bool ReadingHistory { get; set; }
+
         readonly CrewRecord record = new CrewRecord();
         public CrewRecord Record
         {

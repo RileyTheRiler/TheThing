@@ -11,24 +11,18 @@ namespace Rose.Shell
             float span = tall ? width-36 : width-426, bottom = tall ? 414 : height;
             var record = watch.Record;
             Box(0,0,width,height,Panel);
-            Label(new Rect(18,0,span-113,44),CrewTitle,18,Mint);
-            Box(18+span-108,8,108,28,Slate);
-            Label(new Rect(18+span-108,8,108,28),$"TURN {watch.Turn:00}",15,Gold,true);
+            string who = watch.Investigation.Subject;
+            bool past = watch.ReadingHistory;
+            string title = past ? (who == null ? "HISTORY" : CrewName(who).ToUpperInvariant()+" + YOU") :
+                tall ? CrewTitle.Replace("   /   "," ") : CrewTitle;
+            Label(new Rect(18,0,span-210,44),title,17,Mint);
+            Box(18+span-204,8,62,28,Slate);
+            Label(new Rect(18+span-204,8,62,28),$"T{watch.Turn:00}",15,Gold,true);
+            if (Key(new Rect(18+span-134,1,134,44),past ? "Accounts [H]" : "History [H]",selected:past))
+            { ToggleHistory(); return; }
 
-            float card = (bottom-162)/2;
-            CrewCard(18,46,span,card,record.Current,true,record.Quiet);
-            CrewCard(18,52+card,span,card,record.Alongside,false,false);
-
-            float row = bottom-104;
-            if (Key(new Rect(18,row,84,44),"< Older",disabled:record.Index == 0)) record.Older();
-            if (Key(new Rect(18+span-84,row,84,44),"Newer >",disabled:!record.CanAdvance)) record.Newer();
-            var middle = new Rect(108,row,span-180,44);
-            string other = OtherSpeaker();
-            if (other != null)
-            {
-                if (Key(middle,$"{CrewName(other)} [F]")) { FollowSpeaker(); return; }
-            }
-            else Label(middle,record.Current == null ? "Crew file" : $"{record.Index+1} / {record.Count}",16,Muted,true);
+            if (past) HistoryCards(span,bottom);
+            else if (AccountCards(record,span,bottom)) return;
             float half = (span-8)/2;
             if (Key(new Rect(18,bottom-54,half,44),$"Journal [J]  {journal.Count}")) { OpenJournal(); return; }
             if (Key(new Rect(26+half,bottom-54,half,44),"Pause [Space]")) { Toggle(); return; }
@@ -37,7 +31,38 @@ namespace Rose.Shell
             CrewPanel(width-372,top,354,height-top,tall);
         }
 
-        void CrewCard(float x, float y, float width, float height, Perception item, bool first, bool quiet)
+        bool AccountCards(CrewRecord record, float span, float bottom)
+        {
+            float card = (bottom-162)/2;
+            CrewCard(18,46,span,card,record.Current,true,record.Quiet);
+            CrewCard(18,52+card,span,card,record.Alongside,false,false);
+            float row = bottom-104;
+            if (Key(new Rect(18,row,84,44),"< Older",disabled:record.Index == 0)) record.Older();
+            if (Key(new Rect(18+span-84,row,84,44),"Newer >",disabled:!record.CanAdvance)) record.Newer();
+            var middle = new Rect(108,row,span-180,44);
+            string other = OtherSpeaker();
+            if (other != null)
+            {
+                if (Key(middle,$"{CrewName(other)} [F]")) { FollowSpeaker(); return true; }
+            }
+            else Label(middle,record.Current == null ? "Crew file" : $"{record.Index+1} / {record.Count}",16,Muted,true);
+            return false;
+        }
+
+        void HistoryCards(float span, float bottom)
+        {
+            var history = watch.History;
+            float card = (bottom-162)/2;
+            CrewCard(18,46,span,card,history.Current?.Report,true,false,history.Current);
+            CrewCard(18,52+card,span,card,history.Earlier?.Report,false,false,history.Earlier);
+            float row = bottom-104;
+            if (Key(new Rect(18,row,84,44),"< Older",disabled:history.Index == 0)) history.Older();
+            if (Key(new Rect(18+span-84,row,84,44),"Newer >",disabled:history.Index+1 >= history.Count)) history.Newer();
+            if (Key(new Rect(108,row,span-180,44),"Field Notes [E]",disabled:history.Count == 0)) HistoryNote();
+        }
+
+        void CrewCard(float x, float y, float width, float height, Perception item, bool first, bool quiet,
+            CrewHistory.Moment? moment = null)
         {
             Box(x,y,width,height,Ink);
             Box(x,y,3,height,first ? Gold : Edge);
@@ -47,6 +72,13 @@ namespace Rose.Shell
                 string text = first ? (quiet ? "Nothing stands out." : "No reports on file yet.") :
                     "The crew investigate too. They can challenge a story or tie someone up while you act.";
                 if (!first && watch.Frame.Actions.Count == 0) text = "The watch has ended. Review the journal for the final reports.";
+                if (watch.ReadingHistory)
+                {
+                    heading = first ? "BETWEEN YOU" : "EARLIER";
+                    text = first ? "No encounters recorded yet." : watch.History.Count == 0 ?
+                        "Look here for their words, your decisions and how they acted around you." :
+                        "This is the first encounter in your notes.";
+                }
                 Label(new Rect(x+12,y+4,width-24,24),heading,15,Muted);
                 Caption(new Rect(x+12,y+29,width-24,height-33),text);
                 return;
@@ -56,13 +88,14 @@ namespace Rose.Shell
             string caption = item.Caption;
             if (caption.StartsWith(item.Source+": \"", System.StringComparison.Ordinal))
                 caption = caption.Substring(item.Source.Length+2);
-            bool portrait = item.Source != "Station" && caption.Length <= (width > 400 ? 140 : 78);
+            bool portrait = item.Source != "Station" && caption.Length <= (width > 400 ? 140 : 78) &&
+                (width > 400 || item.Observed == item.Occurred);
             float face = width > 400 ? 90 : 62;
-            if (portrait) CrewPortrait(new Rect(x+10,y+10,face,face),item.Source);
+            if (portrait) CrewPortrait(new Rect(x+10,y+10,face,face),moment?.Portrait ?? item.Source);
             float inset = portrait ? face+20 : 12;
             string stamp = item.Occurred == item.Observed ? $"T{item.Observed:00}" :
                 $"T{item.Occurred:00}  Noted T{item.Observed:00}";
-            Label(new Rect(x+inset,y+3,width-inset-8,26),item.Source+"   /   "+stamp,15,first ? Gold : Mint);
+            Label(new Rect(x+inset,y+3,width-inset-8,26),(moment?.Heading ?? item.Source)+"  /  "+stamp,15,first ? Gold : Mint);
             Caption(new Rect(x+inset,y+30,width-inset-8,height-34),caption);
         }
 
@@ -106,11 +139,22 @@ namespace Rose.Shell
             Label(new Rect(x,y+85+face,width,30),person,18,untie >= 0 ? Gold : Mint);
 
             float foot = y+height-164;
-            var news = watch.Record.News;
+            var record = watch.Record;
+            var news = record.News;
+            var history = watch.History;
+            if (watch.ReadingHistory && (news == history.Current?.Report || news == history.Earlier?.Report))
+                news = null;
+            // On meeting again, bring back the last encounter if there is no
+            // new development. A date says when it happened, not how they feel now.
+            if (!watch.ReadingHistory && news?.Observed != watch.Turn &&
+                history.Current?.Report is Perception last && last != record.Current && last != record.Alongside)
+                news = last;
             string update = news != null ? $"T{news.Observed:00}   {news.Caption}" :
+                watch.ReadingHistory && history.Count > 0 ?
+                $"Encounter {history.Index+1} of {history.Count}. Open Field Notes to pin it for comparison." :
                 "Choose a crew member. Reading is free. Acting costs a turn.";
             string sample = CrewRecord.Sample(watch.Frame);
-            if (sample != null && sample != who)
+            if (sample != null && sample != who && record.Warning?.Observed != watch.Turn)
                 update = $"A test is in progress. Select {CrewName(sample)} to continue it.";
             Caption(new Rect(x,y+115+face,width,foot-y-120-face),update);
 
