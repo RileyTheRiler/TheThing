@@ -10,35 +10,28 @@ namespace Rose.Shell
         static readonly Color Pencil = new Color32(84,127,133,255);
         static readonly Color Parka = new Color32(255,124,56,255);
 
-        // A tap on a room previews a walk. Sills and grates remain landmarks.
-        void StationChart(Rect area)
+        // The printed floor is common to both observers. Routes, reports and
+        // other annotations belong to the observer drawing on top of it.
+        void StationFloor(Rect area, int hereX, int hereY, System.Func<int,bool> highlightRoom = null,
+            bool northDoor = false)
         {
-            if (Event.current.type != EventType.Repaint) return;
-            var map = watch.Map;
-            var plan = map.Plan;
-            var here = map.Here;
             float dx = area.width/StationPlan.Size, dy = area.height/StationPlan.Size;
             float X(int col) => area.x+(col+.5f)*dx;
             float Y(int row) => area.y+(row+.5f)*dy;
             Box(area.x,area.y,area.width,area.height,Paper);
 
-            bool ongoing = watch.Frame.Actions.Count != 0;
             for (int i=0; i<StationPlan.Rooms.Count; i++)
             {
                 var room = StationPlan.Rooms[i];
                 int col = room.X, row = room.Y, w = room.Width, h = room.Height;
-                bool highlight = plan.Open ? plan.Destination == i : ongoing && (
-                    (i == StationPlan.Radio && watch.RadioRun && map.Signal == null && watch.Turn < LiveWatch.CallBy) ||
-                    (i == StationPlan.Storage && watch.Blackout && !map.HasDrum && map.Refuel == null) ||
-                    (i == StationPlan.Generator && (map.HasDrum || map.PowerReport == "Power out")));
+                bool highlight = highlightRoom != null && highlightRoom(i);
                 float x = area.x+col*dx+1, y = area.y+row*dy+1;
                 float width = w*dx-2, height = h*dy-2;
-                bool current = map.Located && here.X >= col && here.X < col+w && here.Y >= row && here.Y < row+h;
+                bool current = hereX >= col && hereX < col+w && hereY >= row && hereY < row+h;
                 Color edge = current ? Mint : highlight ? Gold : Pencil;
                 Box(x,y,width,height,edge);
                 Box(x+1.5f,y+1.5f,width-3,height-3,current ? RoomInk : Slate);
-                float top = (current && here.Y <= row+1) ||
-                    (highlight && plan.Open && plan.Steps > 0 && plan.Door(plan.Selected).Side == "North")
+                float top = (current && hereY <= row+1) || (highlight && northDoor)
                     ? y+height-22 : y+2;
                 Label(new Rect(x,top,width,20),room.Sign,area.width < 400 ? 14 : 16,
                     highlight ? Gold : current ? Mint : Muted,true);
@@ -59,6 +52,25 @@ namespace Rose.Shell
                 Box(x-4,y-3,8,6,Ink);
                 Box(x-3,y-1,6,2,Pencil);
             }
+        }
+
+        // A tap on a room previews a walk. Sills and grates remain landmarks.
+        void StationChart(Rect area)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            var map = watch.Map;
+            var plan = map.Plan;
+            var here = map.Here;
+            bool ongoing = watch.Frame.Actions.Count != 0;
+            bool Highlight(int i) => plan.Open ? plan.Destination == i : ongoing && (
+                (i == StationPlan.Radio && watch.RadioRun && map.Signal == null && watch.Turn < LiveWatch.CallBy) ||
+                (i == StationPlan.Storage && watch.Blackout && !map.HasDrum && map.Refuel == null) ||
+                (i == StationPlan.Generator && (map.HasDrum || map.PowerReport == "Power out")));
+            StationFloor(area,map.Located ? here.X : -1,here.Y,Highlight,
+                plan.Open && plan.Steps > 0 && plan.Door(plan.Selected).Side == "North");
+            float dx = area.width/StationPlan.Size, dy = area.height/StationPlan.Size;
+            float X(int col) => area.x+(col+.5f)*dx;
+            float Y(int row) => area.y+(row+.5f)*dy;
             for (int i=0; i<map.Count; i++)
             {
                 var stop = map.At(i);
@@ -89,12 +101,16 @@ namespace Rose.Shell
             {
                 string action = watch.Frame.Actions[map.Nearby(localFirst+i)];
                 if (!StationMap.Destination(action,out var stop)) continue;
-                float x = X(stop.X), y = Y(stop.Y);
-                Box(x-10,y-10,20,20,Ink);
-                Box(x-9,y-9,18,18,Gold);
-                Label(new Rect(x-10,y-10,20,20),(i+1).ToString(),15,Ink,true);
+                VentNumber(X(stop.X),Y(stop.Y),i+1);
             }
             if (map.Located) Marker(X(here.X),Y(here.Y));
+        }
+
+        void VentNumber(float x, float y, int number)
+        {
+            Box(x-10,y-10,20,20,Ink);
+            Box(x-9,y-9,18,18,Gold);
+            Label(new Rect(x-10,y-10,20,20),number.ToString(),15,Ink,true);
         }
 
         static void Marker(float px, float py)

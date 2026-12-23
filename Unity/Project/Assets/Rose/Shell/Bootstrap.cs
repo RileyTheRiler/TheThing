@@ -10,7 +10,9 @@ namespace Rose.Shell
         public Controls Controls { get; } = new Controls();
         readonly ObservationLog captions = new ObservationLog();
         LiveWatch watch;
-        ObservationLog journal => watch?.Journal ?? captions;
+        AlienWatch alien;
+        bool InWatch => watch != null || alien != null;
+        ObservationLog journal => alien?.Journal ?? watch?.Journal ?? captions;
         bool reviewing;
         RoomWalk walk;
         Rehearsal room => walk.Room;
@@ -45,6 +47,11 @@ namespace Rose.Shell
             terminal = Font.CreateDynamicFontFromOSFont("Consolas", 18);
             if (!trial && !smoke && Flag("-roseClassic"))
             {
+                if (Flag("-roseAlien"))
+                {
+                    OpenNight();
+                    return;
+                }
                 watch = Flag("-roseRadioRun") ? LiveWatch.RadioCase() :
                     Flag("-roseBlackout") ? LiveWatch.BlackoutCase() :
                     Flag("-rosePractice") ? LiveWatch.PracticeCase() :
@@ -111,8 +118,8 @@ namespace Rose.Shell
         }
 
         void OnApplicationQuit() => Persist();
-        void OnApplicationFocus(bool value) { if (!value && !smoke && (walk != null || watch != null)) Pause(); }
-        void OnApplicationPause(bool value) { if (value && !smoke && (walk != null || watch != null)) Pause(); }
+        void OnApplicationFocus(bool value) { if (!value && !smoke && (walk != null || InWatch)) Pause(); }
+        void OnApplicationPause(bool value) { if (value && !smoke && (walk != null || InWatch)) Pause(); }
 
         void OnDestroy()
         {
@@ -128,6 +135,7 @@ namespace Rose.Shell
             watch?.CancelDecision();
             Controls.Suspend();
             confirm = false;
+            if (alien != null) { alien.Cancel(); return; }
             if (watch != null) { watch.CancelCall(); watch.StopWalk(); return; }
             StopInput();
             RefreshAudio();
@@ -137,7 +145,7 @@ namespace Rose.Shell
         void OpenJournal()
         {
             if (!Controls.Paused) Pause();
-            if (watch == null) captions.Latest();
+            if (!InWatch) captions.Latest();
             reviewing = true;
         }
 
@@ -148,13 +156,20 @@ namespace Rose.Shell
             Controls.ResumeExplicitly();
             confirm = false;
             noticeTime = 0;
-            if (watch == null) RefreshAudio();
+            if (!InWatch) RefreshAudio();
         }
 
         void Restart()
         {
             if (!Controls.Paused) Pause();
             if (!confirm) { confirm = true; return; }
+            if (alien != null)
+            {
+                alien = alien.Restart(WatchSeed());
+                ResetNight();
+                Toggle();
+                return;
+            }
             if (watch != null)
             {
                 watch = watch.Restart(WatchSeed());
@@ -197,6 +212,7 @@ namespace Rose.Shell
                 if (confirm) confirm = false;
                 else Toggle();
             }
+            else if (alien != null) NightBack();
             else if (watch != null && watch.Deciding) watch.CancelDecision();
             else if (watch != null && watch.Calling) watch.CancelCall();
             else if (watch != null && watch.Investigating) ToggleInvestigation();
@@ -255,7 +271,7 @@ namespace Rose.Shell
             if (smoke && drivingTest) return;
             if (!smoke)
             {
-                if (watch == null && Input.GetKeyDown(KeyCode.M)) Mute();
+                if (!InWatch && Input.GetKeyDown(KeyCode.M)) Mute();
                 if (reviewing)
                 {
                     NotebookKeys();
@@ -264,6 +280,7 @@ namespace Rose.Shell
                 if (!confirm && Input.GetKeyDown(KeyCode.J)) { OpenJournal(); return; }
                 if (Input.GetKeyDown(KeyCode.Escape)) { Back(); return; }
                 if (Input.GetKeyDown(KeyCode.Space)) { Toggle(); return; }
+                if (alien != null) { NightKeys(); return; }
                 if (watch != null) { WatchKeys(); return; }
                 if (Controls.Paused)
                 {

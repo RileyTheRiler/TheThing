@@ -68,6 +68,12 @@ namespace Rose.Presentation
         // top of each room. Only the printed thresholds connect adjacent spaces.
         static readonly int[] roomAt = new int[Area];
         static readonly List<int>[] links = new List<int>[Area];
+        public static string SignAt(int x, int y)
+        {
+            int room = roomAt[y*Size+x];
+            return room < 0 ? "HALL" : Rooms[room].Sign;
+        }
+
         static StationPlan()
         {
             for (int i=0; i<Area; i++) roomAt[i] = -1;
