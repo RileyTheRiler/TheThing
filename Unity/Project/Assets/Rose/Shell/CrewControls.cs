@@ -6,21 +6,25 @@ namespace Rose.Shell
     public sealed partial class Bootstrap
     {
         LiveWatch otherCase;
-        string CrewTitle => watch.Hearing ? (watch.SecondCase ? "THE CHAIR   /   2" : "THE CHAIR   /   1") : "LIVING CREW";
+        string CrewTitle => watch.CrewCase ? (watch.ThinIce ? "THIN ICE" : "THE CHAIR") +
+            (watch.SecondCase ? "   /   2" : "   /   1") : "LIVING CREW";
 
-        void SwitchHearing()
+        void SwitchHearing() => SwitchCrewCase(false);
+        void SwitchThinIce() => SwitchCrewCase(true);
+
+        void SwitchCrewCase(bool thinIce)
         {
             if (!Controls.Paused || reviewing || confirm || watch.Drill) return;
-            if (watch.Hearing)
+            if (watch.CrewCase)
             {
-                if (heldWatch == null) return;
+                if (heldWatch == null || watch.ThinIce != thinIce) return;
                 watch = heldWatch;
                 heldWatch = null;
             }
             else
             {
                 heldWatch = watch;
-                watch = LiveWatch.ChairCase();
+                watch = thinIce ? LiveWatch.ThinIceCase() : LiveWatch.ChairCase();
             }
             otherCase = null;
             ResetWatchFocus();
@@ -29,9 +33,10 @@ namespace Rose.Shell
 
         void OtherCase()
         {
-            if (!Controls.Paused || reviewing || confirm || !watch.Hearing) return;
+            if (!Controls.Paused || reviewing || confirm || !watch.CrewCase) return;
             var current = watch;
-            watch = otherCase ?? LiveWatch.ChairCase(!current.SecondCase);
+            watch = otherCase ?? (current.ThinIce ? LiveWatch.ThinIceCase(!current.SecondCase) :
+                LiveWatch.ChairCase(!current.SecondCase));
             otherCase = current;
             ResetWatchFocus();
             Toggle();

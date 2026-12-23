@@ -26,8 +26,13 @@ namespace Rose.Shell
             {
                 if (Input.GetKeyDown(KeyCode.R)) Restart();
                 else if (!confirm && Input.GetKeyDown(KeyCode.L)) large = !large;
+                else if (!confirm && Input.GetKeyDown(KeyCode.V)) SwitchThinIce();
                 else if (!confirm && Input.GetKeyDown(KeyCode.H)) SwitchHearing();
-                else if (!confirm && Input.GetKeyDown(KeyCode.N)) OtherCase();
+                else if (!confirm && Input.GetKeyDown(KeyCode.N))
+                {
+                    if (watch.CrewCase) OtherCase();
+                    else ToggleInterruptions();
+                }
                 else if (!confirm && Input.GetKeyDown(KeyCode.T)) SwitchDrill(false);
                 else if (!confirm && Input.GetKeyDown(KeyCode.B)) SwitchDrill(true);
                 return;
@@ -43,6 +48,7 @@ namespace Rose.Shell
                 return;
             }
             if (watch.Walking) { WalkingKeys(); return; }
+            if (watch.Encounter != null) { EncounterKeys(); return; }
             if (Input.GetKeyDown(KeyCode.P)) { TogglePlan(); return; }
             if (Input.GetKeyDown(KeyCode.M)) { ToggleMap(); return; }
             if (Input.GetKeyDown(KeyCode.I)) { ToggleInvestigation(); return; }
@@ -102,6 +108,7 @@ namespace Rose.Shell
         {
             bool paused = Controls.Paused;
             if (!paused && watch.Deciding) { DecisionBoard(w,h,tall); return; }
+            if (!paused && watch.Encounter != null) { EncounterBoard(w,h,tall); return; }
             if (!paused && watch.Living && watch.Investigating) { CrewBoard(w,h,tall); return; }
             if (!paused && watch.Calling) { RadioDecision(w,h,tall); return; }
             if (!paused && watch.Mapping && !watch.Investigating) { MapBoard(w,h,tall); return; }
@@ -202,9 +209,12 @@ namespace Rose.Shell
             if (watch.Practice) instructions = "Practice case. Check two accounts of the same shift. You can try another path at any time. Nothing is saved.";
             if (watch.RadioRun) instructions = "Radio Run. Reach the Radio Room and decide by turn 10. A call takes one turn. Your goal is survival. This run is temporary.";
             if (watch.Blackout) instructions = "Blackout. Take fuel from Storage to the Generator. Restart it if the power goes out. A failed attempt takes a turn. Nothing is saved.";
-            if (watch.Living) instructions = "The crew investigate and accuse each other. Check both accounts before taking sides. A failed accusation can cost you their trust." +
+            if (watch.Living) instructions = "The crew investigate and accuse each other. Alerts bring an encounter to you. Turn them off to read the reports later in your journal." +
                 (watch.Guest ? " This watch is temporary." : "");
             if (watch.Hearing) instructions = "The Chair. You joined mid-shift. Compare accounts before acting. Switch cases to try the other hearing. Both are temporary.";
+            if (watch.ThinIce) instructions = watch.SecondCase ?
+                "Garry saw you come through the vent. Find out what he has to say or risk an accusation. Switch cases to go back to Childs and Palmer." :
+                "You came out of a vent near the Generator. Compare both accounts. Switch cases to face Garry. Both cases are temporary.";
             if (confirm) instructions = "Replace this watch and its journal? Press Esc to keep it.";
             Caption(new Rect(m,60,span,h-395),instructions);
             if (confirm)
@@ -213,16 +223,17 @@ namespace Rose.Shell
                 if (Key(new Rect(m,h-58,span,45),"Keep watch  [Esc]")) confirm = false;
                 return;
             }
-            if (watch.Hearing)
+            float half = (span-10)/2;
+            if (watch.CrewCase)
             {
                 if (Key(new Rect(m,h-324,span,46),"Switch cases","N")) { OtherCase(); return; }
-                if (heldWatch != null && Key(new Rect(m,h-271,span,46),"Leave cases and return","H"))
-                { SwitchHearing(); return; }
+                if (heldWatch != null && Key(new Rect(m,h-271,span,46),"Leave cases and return",watch.ThinIce ? "V" : "H"))
+                { SwitchCrewCase(watch.ThinIce); return; }
             }
             else if (!watch.Drill)
             {
-                if (Key(new Rect(m,h-324,span,46),"The Chair   /   Crew case","H")) { SwitchHearing(); return; }
-                float half = (span-10)/2;
+                if (Key(new Rect(m,h-324,half,46),"The Chair","H")) { SwitchHearing(); return; }
+                if (Key(new Rect(m+half+10,h-324,half,46),"Thin Ice","V")) { SwitchThinIce(); return; }
                 if (Key(new Rect(m,h-271,half,46),"Radio Run","T")) { SwitchDrill(false); return; }
                 if (Key(new Rect(m+half+10,h-271,half,46),"Blackout","B")) { SwitchDrill(true); return; }
             }
@@ -232,9 +243,12 @@ namespace Rose.Shell
                 return;
             }
             if (Key(new Rect(m,h-218,span,46),large ? "Text   Large" : "Text   Standard","L")) large = !large;
-            if (Key(new Rect(m,h-165,span,46),"Journal","J")) OpenJournal();
+            bool alerts = watch.Living && !watch.CrewCase;
+            if (Key(new Rect(m,h-165,alerts ? half : span,46),"Journal","J")) { OpenJournal(); return; }
+            if (alerts && Key(new Rect(m+half+10,h-165,half,46),watch.Interruptions ? "Alerts on" : "Alerts off","N"))
+                ToggleInterruptions();
             if (Key(new Rect(m,h-112,span,46),watch.Drill ? "Restart run" :
-                watch.Practice || watch.Hearing ? "Restart case" : "New watch","R")) Restart();
+                watch.Practice || watch.CrewCase ? "Restart case" : "New watch","R")) Restart();
             if (Key(new Rect(m,h-58,span,45),"Resume [Space]")) Toggle();
         }
     }

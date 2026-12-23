@@ -11,11 +11,11 @@ namespace Rose.Shell
         static readonly Color Parka = new Color32(255,124,56,255);
 
         // A tap on a room previews a walk. Sills and grates remain landmarks.
-        void StationChart(Rect area)
+        void StationChart(Rect area, StationPlan preview = null)
         {
             if (Event.current.type != EventType.Repaint) return;
             var map = watch.Map;
-            var plan = map.Plan;
+            var plan = preview ?? map.Plan;
             var here = map.Here;
             float dx = area.width/StationPlan.Size, dy = area.height/StationPlan.Size;
             float X(int col) => area.x+(col+.5f)*dx;

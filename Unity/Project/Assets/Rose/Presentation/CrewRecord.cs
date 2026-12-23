@@ -26,12 +26,15 @@ namespace Rose.Presentation
         static bool From(Perception item, string id) =>
             string.Equals(item.Source, id, StringComparison.OrdinalIgnoreCase);
 
-        internal static string Byline(Perception item)
+        internal static string Byline(Perception item) => CrewId(item.Source);
+
+        internal static string CrewId(string name)
         {
-            switch (item.Source?.ToLowerInvariant())
+            string id = name?.ToLowerInvariant();
+            switch (id)
             {
                 case "garry": case "fuchs": case "copper": case "norris":
-                case "palmer": case "blair": case "childs": return item.Source.ToLowerInvariant();
+                case "palmer": case "blair": case "childs": return id;
                 default: return null;
             }
         }
@@ -44,6 +47,9 @@ namespace Rose.Presentation
             return draw?.Participants[0];
         }
 
+        internal static bool IsWarning(Perception item) => item.Source == "MacReady" &&
+            item.Caption == "Conversations stop when MacReady walks in. Someone has moved the flamethrower.";
+
         public void Show(Frame source, string id, Perception reply = null, string quietTarget = null)
         {
             if (frame == source && subject == id) return;
@@ -53,9 +59,7 @@ namespace Rose.Presentation
             Warning = null;
             foreach (var item in frame.Events)
             {
-                if (item.Source == "MacReady" &&
-                    item.Caption == "Conversations stop when MacReady walks in. Someone has moved the flamethrower.")
-                    Warning = item;
+                if (IsWarning(item)) Warning = item;
                 if (id != null && (From(item,id) || item.Participants.Contains(id))) entries.Add(item);
             }
 

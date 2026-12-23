@@ -113,6 +113,20 @@ namespace Rose.Shell
             if (sample != null && sample != who)
                 update = $"A test is in progress. Select {CrewName(sample)} to continue it.";
             Caption(new Rect(x,y+115+face,width,foot-y-120-face),update);
+            CrewActions(x,foot,width);
+        }
+
+        // The same subject, offers and confirmation gates apply whether the
+        // player opened a file or a witness interrupted the watch.
+        void CrewActions(float x, float foot, float width)
+        {
+            var file = watch.Investigation;
+            var map = watch.Map;
+            var scene = watch.Encounter;
+            string who = file.Subject;
+            int untie = map.Offer("RELEASE:"+who);
+            int accuse = map.Offer("ACCUSE:"+who);
+            float half = (width-8)/2;
 
             bool Do(int col,int row,int action,string text,string key,bool warning = false)
             {
@@ -123,16 +137,23 @@ namespace Rose.Shell
             }
 
             int confront = Confrontation();
+            int test = SampleAction();
             if (file.Question < 0 && file.Observe < 0 && confront < 0)
-                Label(new Rect(x,foot,width,47),"Review only",16,Muted,true);
+            {
+                if (scene == null) Label(new Rect(x,foot,width,47),"Review only",16,Muted,true);
+                else if (test < 0 && untie < 0 && accuse < 0 && OutOfReach(x,foot,width)) return;
+            }
             if (Do(0,0,file.Question,"Question","Q") || Do(1,0,file.Observe,"Observe","O") ||
                 Do(1,0,confront,"Attack","X",true)) return;
-            int test = SampleAction();
-            if (test >= 0 && Do(0,1,test,sample == null ? "Test" : ActionLabel(watch.Frame.Actions[test]),"B")) return;
-            if (untie >= 0 ? Do(1,1,untie,"Untie","U",true) :
-                Do(1,1,map.Offer("ACCUSE:"+who),"Accuse","C",true)) return;
-            if (Do(0,2,map.Offer("WAIT"),"Wait",".")) return;
-            if (Key(new Rect(x+half+8,foot+106,half,47),"Map","M")) ToggleMap();
+            if (test >= 0 && Do(0,1,test,watch.SampleInProgress ? ActionLabel(watch.Frame.Actions[test]) : "Test","B")) return;
+            if (untie >= 0 ? Do(1,1,untie,"Untie","U",true) : Do(1,1,accuse,"Accuse","C",true)) return;
+            if (Do(0,2,map.Offer("WAIT"),scene == null ? "Wait" : "Listen",".")) return;
+            var last = new Rect(x+half+8,foot+106,half,47);
+            if (scene == null)
+            {
+                if (Key(last,"Map","M")) ToggleMap();
+            }
+            else if (Key(last,"Crew file","I")) EncounterFile();
         }
     }
 }
