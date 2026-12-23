@@ -65,6 +65,14 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 - A lunge during a test leaves no blood and no body, as in M17.
 - The save format stayed at `/4` because old command lists replay the same. 200 watches saved by the previous build resumed unchanged.
 
+## Living Crew (`Inquiries.cs`)
+- Everything is behind `living`. Classic must never draw dice or log differently because of it.
+- Crew act on `glimpses`, never on a true position they cannot see. Keep it that way for any new behavior.
+- A Thing must copy each new crew habit while watched (`Pretend`), or the habit proves someone is human.
+- Reports from one person must never be conclusive. About six ambushes a watch fail against crew who live to name the attacker, so the Thing accuses them back.
+- Two participants on an event mean conflicting accounts to Codex's investigation screen. Name one person otherwise.
+- Bump `rose-living` when a rule changes. Classic saves stay on their own format.
+
 ## Endings (`Finish` in `WatchEvents.cs`)
 - `Finish` runs after MacReady acts, after each crew member and after the cold. The first match wins, in M17's order. An early end skips the rest of the crew, the cold, the whereabouts record and check-ins. Marks and clues still settle.
 - A tied-up Thing does not spoil the landing. Mutiny is checked between the landing and the freeze.

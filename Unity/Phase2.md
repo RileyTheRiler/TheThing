@@ -84,6 +84,31 @@ session = ClassicSession.Resume(saved);
 
 `Run.ps1` also plays 24 sessions through public actions. Each turn it compares the streams and log with the reference turn, checks history, refusals and hidden-state twins, and regularly continues from a restored save. Gaps listed below also apply to live sessions.
 
+## Living crew
+
+`ClassicSession.WithLivingCrew(seed, maxTurns)` starts a watch whose crew investigate for themselves. This goes beyond M17, so it is a separate kind of watch. `new ClassicSession(...)` and every M17 comparison are unchanged. Commands and frames have the same shape. Saves start with `rose-living/1`, `Resume` reads both kinds, and `LivingCrew` tells them apart. No player screen starts one yet.
+
+- **Noticing.** At the end of each turn everyone remembers who and what they can see. Someone who sees a person alone over a fresh vent grate or torn wiring knows who it was. This is the rule MacReady's own clues use, and it applies to him too: anyone who sees him leave a vent trusts him less, and he is told if he can see them.
+- **Checking.** One free person at a time takes up a fresh trace, walks to it and examines it. Then they look for whoever they last saw nearest to it, at the place they last saw them, and ask about that turn. They may check the answer with someone it names. Emergencies come first: fights, repairs, refuelling and hunting an exposed Thing.
+- **Judging.** Everyone in earshot weighs an answer against where they were and what they have already heard, including answers given to MacReady. Humans tell the truth, but anyone may refuse. A dispute counts against both people, so an innocent person can lose trust.
+- **Telling.** Someone who trusts MacReady at 30 or more tells him one thing at a time when he is within reach. Those with serious news go to where they last saw him. MacReady also hears any questioning within reach, and it counts as if he had asked.
+- **Fear.** Nobody stays alone with someone they trust at 25 or less, and they stop trading quiet words.
+- **Things.** A Thing goes through the same motions only while a human can see it, and only after its M17 chances to strike or sabotage. It may blame a human for a trace. After a failed ambush on a crew member, both sides accuse each other in the same words. If MacReady was with the accused at the time, he catches the false report.
+
+New event captions, all with one participant unless noted:
+
+| Source | Caption |
+| --- | --- |
+| The person reporting | `Garry: "I saw Fuchs climb out of the vent in the Lab 3 shifts back."` Names the accused, both people for a dispute, or the reporter when only a scene was found |
+| MacReady | `Garry stops to examine the vent grate in Lab.` |
+| MacReady | `Garry asks Fuchs to account for 3 shifts back.` The answer follows as an ordinary account, or `Fuchs won't answer Garry.` |
+| MacReady | `Garry is questioning Fuchs, too far off to hear.` |
+| MacReady | `Garry will not stay alone with Fuchs.` |
+| MacReady | `Garry watches MacReady climb out of the vent, and says nothing.` |
+| MacReady | `Fuchs puts Garry in the Lab on turn 12, but Garry was with MacReady in the Rec Room.` |
+
+`Run.ps1` plays 40 of these watches with the same history, refusal, privacy and restore checks as Classic. It also checks that no honest witness holds something false against anyone, and stages each rule above on its own. Crew do not yet accuse, tie up or test anyone themselves, look for missing people, or question MacReady.
+
 ## Remaining scope
 
 No mismatch remains in these thirty traces. The earlier first divergence at grid step 1 was missing VENT_MOVE. Later differences included an extra patrol draw, premature evidence expiry, blackout mechanics and witness selection before all deaths had resolved.

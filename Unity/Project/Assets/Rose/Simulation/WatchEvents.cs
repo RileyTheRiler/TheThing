@@ -242,6 +242,8 @@ namespace Rose.Simulation.M17
             {
                 if(!Present(i)||!Present(j)||Room(pos[i])!=Room(pos[j])) continue;
                 if(checkIns[i,j]>0 && Turn-checkIns[i,j]<12) continue;
+                // People who fear each other have nothing quiet to say.
+                if(living && (trust[i,j]<=25 || trust[j,i]<=25)) continue;
                 checkIns[i,j]=Turn;
                 Confide(i,j);
                 if(Sight(i))
