@@ -145,9 +145,9 @@ namespace Rose.Simulation.M17
                 else if(Sight(o,asker) || Sight(o,i))
                     Put(o,null,$"{Name(asker)} is questioning {Name(i)}, too far off to hear.",Sight(o,i)?i:asker);
         }
-        void CrewHearAccount(int asker,Statement said)
+        void CrewHearAccount(int asker,Statement said,bool all=false)
         {
-            foreach(int o in Crew) if(Near(o,asker) || Near(o,said.Speaker)) Hear(o,said);
+            foreach(int o in Crew) if(all || Near(o,asker) || Near(o,said.Speaker)) Hear(o,said);
         }
 
         // Keeps a place for a death among this turn's lines, for everyone who lived to hear of it and for the victim.

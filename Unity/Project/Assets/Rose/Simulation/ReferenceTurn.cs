@@ -219,6 +219,12 @@ namespace Rose.Simulation.M17
                 AdvanceCrew();
                 return available;
             }
+            if (Night && input.StartsWith("HAIL:",StringComparison.Ordinal))
+            {
+                available=QuestionCrew(Array.IndexOf(Id,input.Substring(5)),true);
+                AdvanceCrew();
+                return available;
+            }
             if (watch && Confront(input) is bool confronted)
             {
                 AdvanceCrew();

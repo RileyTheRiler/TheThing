@@ -222,7 +222,7 @@ namespace Rose.Simulation.M17
                     else if(paranoia>=35 && main.Draw()/4294967296.0<0.65) Walk(i,147);
                     else if(main.Draw()<0x80000000u)
                     {
-                        int r=main.Range(0,9);
+                        int r=Night && i==Quarry?Rounds[main.Range(0,Rounds.Length-1)]:main.Range(0,9);
                         Walk(i,(Rooms[r,0]+Rooms[r,2])/2+20*((Rooms[r,1]+Rooms[r,3])/2));
                     }
                     if(Finish()) break;
@@ -269,6 +269,8 @@ namespace Rose.Simulation.M17
                 else if(Sight(o,i)) seen[i]=(At(i),Turn,false);
                 else if(seen[i] is var old && old.HasValue && old.Value.turn<Turn && Visible(here,old.Value.tile,power))
                     seen[i]=(old.Value.tile,old.Value.turn,true);
+                // On the night everyone starts from where the others work, and can find them gone from there too.
+                else if(Night && Turn>0 && !seen[i].HasValue && Visible(here,Start(i),power)) seen[i]=(Start(i),0,true);
         }
         // Boots carry snow out of the Kennel and Hangar for a few steps.
         static bool Snowy(int room)=>room==7 || room==8;
