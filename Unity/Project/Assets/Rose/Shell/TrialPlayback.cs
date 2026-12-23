@@ -76,6 +76,28 @@ namespace Rose.Shell
 
         bool SmokeAction(string action) => ChooseWatchAction(watch.Frame.Actions.ToList().IndexOf(action));
 
+        bool VentToSouthHall() => night.Choose("MOVE:N") && night.Choose("VENT_MOVE:v_ne_in") &&
+            night.Choose("VENT_MOVE:v_ce_in") && night.Choose("VENT_MOVE:v_se_in");
+
+        bool NightQuestionAt(int turn)
+        {
+            for (long i=night.Turn; i<turn; i++)
+            {
+                if (!night.Moving && !night.Begin(true)) return false;
+                night.Advance();
+            }
+            return night.Turn == turn && !night.Moving && night.Page == NightPage.Question &&
+                night.Reports.OnAir && !night.Choose("WAIT") && !night.Begin();
+        }
+
+        bool ReachDawn(string result)
+        {
+            for (long i=night.Turn; i<NightWatch.Dawn; i++)
+                if (!night.Choose(night.Questioned ? "ANSWER:truth" : "WAIT")) return false;
+            return night.Ended && night.Turn == NightWatch.Dawn && night.Reports.Outcome != null &&
+                night.Frame.Events.Last().Caption.EndsWith(": "+result+".",StringComparison.Ordinal);
+        }
+
         bool SameJournal(ObservationLog previous)
         {
             if (!journal.IsEvidence || journal.Count != previous.Count || journal.Index != journal.Count-1)
@@ -462,6 +484,108 @@ namespace Rose.Shell
                     "return from guest run")) yield break;
                 Debug.Log("ROSE_RADIO_OK");
 
+                // Same opening, different opportunities. Reading a statement
+                // takes no time. Listening gives the crew a turn to move.
+                Pause();
+                SwitchThinIce();
+                var scene = watch.Encounter;
+                if (!Check(watch.ThinIce && watch.Guest && watch.Turn == 9 && scene?.BothWatched == true &&
+                    scene.First == "childs" && scene.Second == "palmer" && scene.Lead.Source == "Childs" &&
+                    watch.Investigation.InReach("childs") && watch.Investigation.InReach("palmer"),
+                    "witnesses at the grate")) yield break;
+                yield return frame;
+                Capture("thin-ice" + size, true);
+                var originalRoute = watch.Map.Plan;
+                EncounterPlan();
+                if (!Check(watch.Map.Preview?.Destination == StationPlan.Generator &&
+                    !originalRoute.Open && watch.CanWalkToReport && !watch.Walking && watch.Turn == 9,
+                    "preview the reported place")) yield break;
+                yield return frame;
+                Capture("reported-place" + size, true);
+                Back();
+                if (!Check(watch.Map.Plan == originalRoute && watch.Encounter == scene && watch.Turn == 9,
+                    "return to witnesses")) yield break;
+                EncounterNote(scene.Lead);
+                if (!Check(reviewing && journal.Current.Caption == scene.Lead.Caption &&
+                    !SmokeAction("WAIT") && watch.Turn == 9, "witness note")) yield break;
+                Toggle();
+                if (!Check(SmokeAction("INTERROGATE:childs") && watch.Encounter?.Lead.Source == "Palmer" &&
+                    watch.Encounter.Alongside == scene.Lead && watch.Encounter.Reaction == watch.Response &&
+                    watch.Encounter.Heading == "Both cite T08",
+                    "two accounts")) yield break;
+                yield return frame;
+                Capture("two-accounts" + size, true);
+                if (!Check(!SmokeAction("ACCUSE:palmer") && watch.Deciding, "hold charge")) yield break;
+                Back();
+                if (!Check(!watch.Deciding && watch.Turn == 10 && watch.Encounter != null,
+                    "return to exchange")) yield break;
+
+                watch = watch.Restart(1);
+                EncounterPlan();
+                WalkToReport();
+                if (!Check(watch.Turn == 10 && watch.Encounter?.Lead.Source == "Palmer" &&
+                    watch.Map.Preview == null && !watch.Walking && watch.Map.Plan.Destination == StationPlan.Generator,
+                    "stop for a witness and keep the route")) yield break;
+                watch = watch.Restart(1);
+                if (!Check(!SmokeAction("BLOOD_TEST_START:childs") && watch.Deciding, "hold sample")) yield break;
+                CommitDecision();
+                EncounterPlan();
+                WalkToReport();
+                if (!Check(watch.SampleInProgress && watch.Map.Preview != null && !watch.CanWalkToReport &&
+                    !watch.Walking && watch.Turn == 10, "keep the sample while planning")) yield break;
+                watch = watch.Restart(1);
+                if (!Check(SmokeAction("OBSERVE:childs") && watch.QuietTarget == "childs" &&
+                    watch.Response == null && watch.Encounter?.Lead.Source == "Palmer" &&
+                    !watch.Frame.Events.Any(e => e.Caption == "Nothing stands out."), "separate quiet look")) yield break;
+                watch = watch.Restart(1);
+                if (!Check(SmokeAction("WAIT") && !watch.Investigation.InReach("childs") &&
+                    !SmokeAction("INTERROGATE:childs") && SmokeAction("INTERROGATE:palmer") &&
+                    watch.Turn == 11 && watch.Encounter?.Lead.Source == "Childs" &&
+                    watch.Encounter.Alongside == watch.Response && watch.Response?.Source == "Palmer" &&
+                    watch.CanPlotReport && StationPlan.Rooms[watch.Encounter.ReportedRoom].Name == "Hangar",
+                    "challenge the latest account")) yield break;
+                yield return frame;
+                Capture("alibi-challenge" + size, true);
+                var firstCase = watch;
+                Pause();
+                OtherCase();
+                if (!Check(watch.ThinIce && watch.SecondCase && watch.Encounter?.First == "garry" &&
+                    SmokeAction("INTERROGATE:garry") && watch.Encounter?.Lead.Source == "Garry" &&
+                    watch.Investigation.InReach("garry"), "question the witness")) yield break;
+                watch = watch.Restart(1);
+                if (!Check(!SmokeAction("ACCUSE:garry") && watch.PendingAction == "ACCUSE:garry" &&
+                    watch.Turn == 4, "hold accusation")) yield break;
+                CommitDecision();
+                if (!Check(watch.Turn == 5 && !watch.Investigation.InReach("garry") &&
+                    watch.Encounter?.Lead.Caption == "Garry will not stay alone with MacReady." &&
+                    watch.Encounter.Reaction == watch.Response, "witness backs away")) yield break;
+                yield return frame;
+                Capture("keeping-clear" + size, true);
+                Pause();
+                OtherCase();
+                if (!Check(watch == firstCase && watch.Turn == 11, "keep first exchange")) yield break;
+                Pause();
+                SwitchThinIce();
+                if (!Check(watch == prior && watch.Turn == 5 && watch.Investigation == file &&
+                    !Controls.Paused && heldWatch == null, "return from thin ice")) yield break;
+
+                watch = LiveWatch.Open(null,4,true);
+                OpenPlan(StationPlan.Radio);
+                BeginWalk(true);
+                if (!Check(watch.Turn == 1 && !watch.Walking && watch.Encounter?.Ambushed == true &&
+                    watch.Investigation.Subject == "garry" && watch.Investigation.Observe < 0 &&
+                    Confrontation() >= 0, "named attack stops the walk")) yield break;
+                yield return frame;
+                Capture("ambush" + size, true);
+                if (!Check(!SmokeAction("ATTACK:garry") && watch.Deciding, "hold counterattack")) yield break;
+                Back();
+                Back();
+                if (!Check(!watch.Deciding && watch.Encounter == null && !watch.Walking &&
+                    watch.Map.Plan.Open && watch.Turn == 1, "return to route without attacking")) yield break;
+                watch = prior;
+                ResetWatchFocus();
+                Debug.Log("ROSE_ENCOUNTER_OK");
+
                 // Previewing a detour, reading the journal and changing plans
                 // are free. Only explicitly ordered walking spends turns.
                 Pause();
@@ -501,6 +625,13 @@ namespace Rose.Shell
                 Debug.Log("ROSE_ROUTE_OK");
 
                 Pause();
+                SwitchCrisis();
+                foreach (var step in PlayCutLoose(frame,size)) yield return step;
+                if (!Check(watch == prior && watch.Turn == 5 && !Controls.Paused &&
+                    LiveWatch.Open(slot,1).Turn == 5,"return from Cut Loose")) yield break;
+                Debug.Log("ROSE_TRUST_OK");
+
+                Pause();
                 SwitchDrill(true);
                 map = watch.Map;
                 if (!Check(watch.Blackout && watch.Guest && SmokeAction("MOVE:S") && map.PowerReport == "Power out" &&
@@ -527,6 +658,93 @@ namespace Rose.Shell
                     "return from blackout")) yield break;
                 Debug.Log("ROSE_BLACKOUT_OK");
 
+                // Palmer's notebook and slot never replace either MacReady watch.
+                watch = null;
+                string nightSlot = slot+"-night";
+                night = NightWatch.Open(nightSlot,57);
+                if (!Check(night.Here == 3*StationPlan.Size+7 && night.CanFind && night.Case.Count == 0 &&
+                    night.Begin() && HoldNightMap, "reduced motion search from Mess Hall")) yield break;
+                PaceNight(5);
+                OpenJournal();
+                Toggle();
+                PaceNight(5);
+                if (!Check(!night.Moving && night.Turn == 1, "stop search on notes")) yield break;
+                // Take the grate north of the table to Radio and meet Norris at the east door.
+                night = night.Restart(57);
+                if (!Check(night.Choose("MOVE:N") && night.Choose("VENT_MOVE:v_ne_in") &&
+                    night.Choose("MOVE:E") && night.Turn == 3, "night route to Radio")) yield break;
+                if (!Check(night.InReach && night.Chance == 28 && night.Choose("TALK:norris") &&
+                    night.Choose("INVITE:norris") && night.Chance == 42 && night.Witnesses.Count == 0 &&
+                    night.History.Count == 2, "night conversation")) yield break;
+                yield return frame;
+                Capture("night-contact" + size, true);
+                const int forecastTurn = 5;
+                if (!Check(night.Choose(NightWatch.Take) && night.Turn == forecastTurn, "forecast is free")) yield break;
+                Pause();
+                Toggle();
+                if (!Check(!night.Confirm() && night.Turn == forecastTurn, "cancel take")) yield break;
+                var previousNight = journal;
+                night = NightWatch.Open(nightSlot,1);
+                if (!Check(!night.Guest && SameJournal(previousNight) && night.History.Count == 2 &&
+                    night.Choose(NightWatch.Take) && night.Confirm() && !night.Confirm() &&
+                    night.Reports.Taken && !night.Ended && night.Case.Count == 0, "night resume")) yield break;
+                ToggleNightCrew();
+                night.Cycle(1,night.Positions.Count);
+                if (!Check(night.Positions.Count == 7 && night.Plotted.id == "macready" && night.Plotted.turn == 0 &&
+                    night.Plotted.tile >= 0 && !night.Choose("WAIT"), "crew after takeover")) yield break;
+                yield return frame;
+                Capture("night-crew" + size, true);
+                ToggleNightCrew();
+                if (!Check(ReachDawn("NORRIS_TAKEN") && night.Case.Count > 0, "night dawn")) yield break;
+
+                // The vent alarm and the local grate discovery arrive together.
+                night = night.Restart(1);
+                if (!Check(VentToSouthHall() &&
+                    night.Reports.News?.Caption.StartsWith("Fuchs reports over the intercom: ",StringComparison.Ordinal) == true &&
+                    night.Choose("VENT_MOVE:v_se"), "intercom alarm en route to Generator")) yield break;
+                if (!Check(NightQuestionAt(14) && night.Reports.Question == "MacReady asks about turn 4.",
+                    "intercom interruption")) yield break;
+                previousNight = journal;
+                night = NightWatch.Open(nightSlot,57);
+                if (!Check(!night.Guest && SameJournal(previousNight) && night.Page == NightPage.Question &&
+                    night.Reports.OnAir && night.Reports.Question == "MacReady asks about turn 4." &&
+                    night.Positions.Any(p => p.id == "macready" && p.tile == 8*StationPlan.Size+13 && p.turn == 3),
+                    "resume intercom and dated report")) yield break;
+                if (!Check(night.Choose("REFUSE") && night.Reports.RefusedOnAir &&
+                    night.Reports.News?.Caption == NightReports.Refusal, "station hears refusal")) yield break;
+                if (!Check(night.Choose("CUT_POWER") && night.Page == NightPage.Risk && night.Turn == 15,
+                    "power warning")) yield break;
+                yield return frame;
+                Capture("night-power" + size, true);
+                if (!Check(night.Confirm() && night.Turn == 16 && !night.Offered("CUT_POWER") &&
+                    night.Reports.News?.Caption.EndsWith("The station goes dark.",StringComparison.Ordinal) == true &&
+                    ReachDawn("DAWN"), "blackout to dawn")) yield break;
+
+                night = night.Restart(2);
+                if (!Check(VentToSouthHall() && night.Choose("VENT_MOVE:v_se") &&
+                    night.Choose("CUT_POWER") && night.Confirm() && night.Offered("CUT_POWER") &&
+                    night.Reports.News?.Caption == "Childs restores generator power.", "same-turn repair")) yield break;
+
+                night = night.Restart(2);
+                int post = night.Lead;
+                if (!Check(post >= 0 && night.LeadTurn == 0 && night.Choose("MOVE:N") &&
+                    night.Choose("VENT_MOVE:v_ne_in") && night.Choose("VENT_MOVE:v_ne") &&
+                    night.Here == post && night.Lead < 0 && !night.CanFind &&
+                    NightWatch.Open(nightSlot,1).Lead < 0, "empty post stays unknown")) yield break;
+
+                PlayerPrefs.SetString(nightSlot,"invalid-night");
+                night = NightWatch.Open(nightSlot,20);
+                if (!Check(night.Guest && NightQuestionAt(14) && night.Reports.Question == "MacReady asks about turn 11.",
+                    "guest intercom question")) yield break;
+                night.ChangeStory(1,false);
+                night.ChangeStory(1,true);
+                yield return frame;
+                Capture("night-question" + size, true);
+                if (!Check(night.Choose(night.Story) && night.Turn == 15 && night.Restart(1).Guest &&
+                    PlayerPrefs.GetString(nightSlot) == "invalid-night", "night guest protection")) yield break;
+                night = null;
+                Debug.Log("ROSE_NIGHT_OK");
+
                 PlayerPrefs.SetString(slot, "invalid-watch");
                 watch = LiveWatch.Open(slot, 1);
                 if (!Check(watch.Guest && journal.Count == 0 && SmokeAction("OBSERVE:garry") &&
@@ -538,6 +756,8 @@ namespace Rose.Shell
             finally
             {
                 watch = null;
+                night = null;
+                PlayerPrefs.DeleteKey(slot + "-night");
                 PlayerPrefs.DeleteKey(slot + "-living");
                 PlayerPrefs.DeleteKey(slot);
                 PlayerPrefs.Save();
@@ -550,6 +770,88 @@ namespace Rose.Shell
             Debug.Log("ROSE_FIELD_OK " + Screen.width + "x" + Screen.height + " smallest caption " + smallest);
             Debug.Log("ROSE_ROOM_FRAME_OK " + Application.unityVersion + " muted resume glove");
             Application.Quit(0);
+        }
+
+        IEnumerable PlayCutLoose(WaitForEndOfFrame frame,string size)
+        {
+            bool Release(string person)
+            {
+                string action = "RELEASE:"+person;
+                if (SmokeAction(action) || watch.PendingAction != action) return false;
+                long turn = watch.Turn;
+                CommitDecision();
+                return !watch.Deciding && watch.Turn == turn+1;
+            }
+
+            if (!Check(watch.CutLoose && watch.Guest && watch.Facing && watch.Turn == 10 &&
+                watch.Ropes.Subject == "palmer","join Cut Loose")) yield break;
+            yield return frame;
+            Capture("cut-loose"+size,true);
+            if (!Check(!SmokeAction("RELEASE:palmer") && watch.PendingAction == "RELEASE:palmer",
+                "release needs confirmation")) yield break;
+            Back();
+            if (!Check(watch.Facing && !watch.Deciding && watch.Turn == 10,"keep the ropes tied")) yield break;
+            if (!Check(SmokeAction("OBSERVE:palmer") && watch.CanStandBy,"first look")) yield break;
+            watch.StandBy();
+            if (!Check(watch.Turn == 14 && SmokeAction("OBSERVE:palmer") && watch.Ropes.BreathChanged &&
+                watch.Ropes.First.Observed == 15 && watch.Ropes.Second.Observed == 11,"two dated looks")) yield break;
+            yield return frame;
+            Capture("breath-check"+size,true);
+            RopesNote(watch.Ropes.Second);
+            if (!Check(reviewing && journal.Current.Caption == watch.Ropes.Second.Caption && watch.Turn == 15,
+                "original observation")) yield break;
+            Toggle();
+            Restart();
+            Restart();
+            if (!Check(Release("palmer") && watch.Map.PowerReport == "Power back" && CanPlanRadio &&
+                watch.Ropes.First.Caption == "Palmer restores generator power.","extra hands")) yield break;
+            yield return frame;
+            Capture("power-back"+size,true);
+            PlanRadio();
+            if (!Check(!watch.Facing && watch.Map.Plan.Open && watch.Map.Plan.Destination == StationPlan.Radio &&
+                watch.Turn == 11 && !watch.Walking,"plan without moving")) yield break;
+            Restart();
+            Restart();
+            if (!Check(SmokeAction("OBSERVE:palmer"),"revisit generator")) yield break;
+            watch.StandBy();
+            if (!Check(Release("palmer") && watch.Ropes.Threat == "palmer" && !watch.CanStandBy &&
+                RopesOffer(KeyCode.O) < 0 && RopesOffer(KeyCode.X) >= 0,"ambush after waiting")) yield break;
+            yield return frame;
+            Capture("loose-ambush"+size,true);
+
+            NextCrisis();
+            if (!Check(watch.Ropes.Threat == "fuchs" && !watch.CanStandBy && Release("garry") &&
+                watch.Map.Outcome != null && watch.Ropes.First.Caption == "Fuchs was killed by Garry.",
+                "crew intervention")) yield break;
+            yield return frame;
+            Capture("last-stand"+size,true);
+            Restart();
+            Restart();
+            if (!Check(SmokeAction("WAIT") && watch.Map.Outcome != null &&
+                watch.Frame.Events.Any(e => e.Caption.Contains("MacReady was killed by Fuchs")),"hold off")) yield break;
+            NextCrisis();
+            if (!Check(watch.Ropes.Cold && !watch.CanStandBy && SmokeAction("OBSERVE:norris") &&
+                Release("norris") && watch.Map.PowerReport == "Power back","restart in the cold")) yield break;
+            NextCrisis();
+            if (!Check(watch.Map.Signal != null && watch.Ropes.First.Source == "Norris" &&
+                watch.Ropes.Second.Observed == 16,"check the alibi")) yield break;
+            yield return frame;
+            Capture("last-flight"+size,true);
+            if (!Check(Release("norris") && watch.Map.Outcome?.Contains("assimilated") == true,
+                "risk before rescue")) yield break;
+            var finished = watch.Frame;
+            watch.Ropes.ToggleReview();
+            if (!Check(watch.Ropes.Reviewing && watch.Ropes.Top.Source == "Norris" &&
+                watch.Ropes.Bottom.Observed == 16 && watch.Frame == finished && journal.PinnedIndex == -1,
+                "review without rewinding")) yield break;
+            yield return frame;
+            Capture("before-choice"+size,true);
+            watch.Ropes.ToggleReview();
+            NextCrisis();
+            if (!Check(watch.Crisis == 1 && watch.Turn == 15 && watch.Ropes.Threat == "palmer",
+                "preserve each crisis")) yield break;
+            Pause();
+            SwitchCrisis();
         }
 
         // Cover delayed and missing receipts without injecting fixtures into either player's journal.

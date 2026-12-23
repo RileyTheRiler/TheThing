@@ -30,6 +30,19 @@ namespace Rose.Presentation
         public bool InSight(string id) => frame.Objects.Contains(id);
         public bool InReach(string id) => Offer("INTERROGATE", id) >= 0 || Offer("OBSERVE", id) >= 0;
 
+        // A bystander can talk about the subject during a quiet observation.
+        // Keep that report in the journal, separate from the result of looking.
+        public static bool IsLook(Perception item, string id, bool breathOnly = false)
+        {
+            if (item.Source != "MacReady" || item.Participants.Count != 1 || item.Participants[0] != id ||
+                string.IsNullOrEmpty(id)) return false;
+            string name = char.ToUpperInvariant(id[0])+id.Substring(1);
+            return item.Caption.StartsWith(name+"'s breath fogs in the ", StringComparison.Ordinal) ||
+                item.Caption.StartsWith("No vapor from "+name+"'s breath at ", StringComparison.Ordinal) ||
+                (!breathOnly && (item.Caption.StartsWith("MacReady observes "+name+" (", StringComparison.Ordinal) ||
+                    item.Caption.StartsWith("Observed: ", StringComparison.Ordinal)));
+        }
+
         int Offer(string verb, string id)
         {
             if (id == null) return -1;

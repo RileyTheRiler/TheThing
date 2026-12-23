@@ -81,7 +81,7 @@ namespace Rose.Shell
             { Blackout = true, Mapping = true };
 
         public LiveWatch Restart(uint seed) => RadioRun ? RadioCase() : Blackout ? BlackoutCase() :
-            Practice ? PracticeCase() : Hearing ? ChairCase(SecondCase) : Fresh(slot, seed, Living);
+            Practice ? PracticeCase() : Hearing ? ChairCase(SecondCase) : ThinIce ? ThinIceCase(SecondCase) : Fresh(slot, seed, Living);
 
         public const int CallBy = 10;
 
@@ -174,13 +174,19 @@ namespace Rose.Shell
             string person = command.Id == "OBSERVE" || command.Id == "INTERROGATE" ? command.Target :
                 Living ? DecisionSubject(command,before) : null;
             Response = person == null ? null : after.Events.Skip(before.Events.Count)
-                .FirstOrDefault(item => item.Participants.Contains(person));
+                .FirstOrDefault(item => command.Id == "OBSERVE" ? CrewEncounter.IsLook(item,person) :
+                    item.Participants.Contains(person));
             if (command.Id == "CALL_RESCUE") Response = Map.Signal;
+            if (command.Id == "OBSERVE" && Response != null && !Investigation.IsLook(Response,person))
+                Response = after.Events.Skip(before.Events.Count).FirstOrDefault(item => Investigation.IsLook(item,person));
             Investigation.ReplaceFrom(after, person, Response, Living);
+            Ropes?.Advance(after,before.Events.Count,before.Actions[index]);
+            if (Facing) Investigation.Select(Ropes.Subject);
             if (after.Actions.Count == 0) Investigating = false;
             QuietTarget = command.Id == "OBSERVE" && Response == null ? command.Target : null;
             Feedback = QuietTarget != null ? "Nothing stands out." : added == 0 ? "No new reports." :
                 added == 1 ? "One new report." : $"{added} new reports.";
+            UpdateEncounter(before.Events.Count,person);
             Store();
             return true;
         }

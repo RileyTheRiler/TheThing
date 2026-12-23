@@ -158,23 +158,8 @@ namespace Rose.Presentation
             if (roomAt[origin] == Destination) { path.Add(origin); return; }
             if (links[origin] == null) return;
 
-            // Stop at the first tile inside the chosen entrance. A path to the
-            // far door must not shortcut through the very room being approached.
-            for (int i=0; i<Area; i++) distance[i] = -1;
-            distance[origin] = 0;
-            queue[0] = origin;
-            int tail = 1;
-            for (int i=0; i<tail; i++)
-            {
-                int tile = queue[i];
-                foreach (int next in links[tile])
-                {
-                    if (distance[next] >= 0 || roomAt[next] == Destination) continue;
-                    distance[next] = distance[tile]+1;
-                    previous[next] = tile;
-                    queue[tail++] = next;
-                }
-            }
+            // A path to the far door must not shortcut through the room being approached.
+            Explore(origin,Destination);
             int best = -1;
             foreach (var sill in Sills)
             {
@@ -190,6 +175,37 @@ namespace Rose.Presentation
             Choose(best);
         }
 
+        public static int RoomAt(int tile) => tile >= 0 && tile < Area ? roomAt[tile] : -1;
+
+        // A report can point inside a room or out in the hall. The pencilled line
+        // is only a suggestion. The walker still needs a fresh MOVE at every tile.
+        public void TraceTo(int origin, int goal)
+        {
+            Close();
+            if (origin < 0 || origin >= Area || goal < 0 || goal >= Area || links[origin] == null) return;
+            Explore(origin);
+            if (distance[goal] >= 0) FinishPath(goal);
+        }
+
+        void Explore(int origin, int? avoid = null)
+        {
+            for (int i=0; i<Area; i++) distance[i] = -1;
+            distance[origin] = 0;
+            queue[0] = origin;
+            int tail = 1;
+            for (int i=0; i<tail; i++)
+            {
+                int tile = queue[i];
+                foreach (int next in links[tile])
+                {
+                    if (distance[next] >= 0 || roomAt[next] == avoid) continue;
+                    distance[next] = distance[tile]+1;
+                    previous[next] = tile;
+                    queue[tail++] = next;
+                }
+            }
+        }
+
         public void Choose(int index)
         {
             if (!Open || index < 0 || index >= Count) return;
@@ -197,12 +213,18 @@ namespace Rose.Presentation
             var door = doors[index];
             path.Clear();
             path.Add(door.Inside);
-            for (int p=door.Outside; ; p=previous[p])
+            FinishPath(door.Outside);
+        }
+
+        void FinishPath(int end)
+        {
+            for (int p=end; ; p=previous[p])
             {
                 path.Add(p);
                 if (distance[p] == 0) break;
             }
             path.Reverse();
+            if (path.Count < 2) return;
             int delta = path[1]-path[0];
             Next = delta == -Size ? "MOVE:N" : delta == Size ? "MOVE:S" : delta == 1 ? "MOVE:E" : "MOVE:W";
         }
