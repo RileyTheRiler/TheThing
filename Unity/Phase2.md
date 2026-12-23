@@ -148,7 +148,41 @@ He uses his own record, the door board and what the whole station knows. He neve
 
 In a living watch he also weighs what people tell him when choosing whom to test or look for. Being seen at a vent or named as an attacker counts 25, being caught in a lie by someone counts 12, once per person telling him. He ignores anyone he has caught lying and anyone exposed. A blood test wipes the slate. This is new, not from M17. It has not changed how often humans win: 264 of 1,000 living watches with it and 266 without. In Classic nobody reports to him, so his choices there are M17's.
 
-Fixture v9 adds 100 watches he plays alone, 49 where he advises while somebody else mostly plays at random, and every door with a Thing nearby. `Run.ps1` also has him play 60 living watches. No session or player screen uses him yet.
+Fixture v9 adds 100 watches he plays alone, 49 where he advises while somebody else mostly plays at random, and every door with a Thing nearby. `Run.ps1` also has him play 60 living watches. He is the opponent in the night below.
+
+## One night as Palmer
+
+`Rose.Simulation.AlienSession` implements `ISession` for a prototype of playing the alien. Palmer is the only Thing. He has 40 turns to take over Norris without being found out. MacReady plays himself and the crew are a living crew. This is a separate session with its own rules, so Classic and living watches are unchanged. No player screen starts one yet.
+
+```csharp
+var night = new AlienSession(seed);
+Frame frame = night.Read();
+bool ok = night.TrySubmit(night.Prepare("TALK:norris"), out string rejection);
+night.TryForecast(out int percent, out var watchers);
+night.TryLocate("norris", out int x, out int y, out int turn);
+night = AlienSession.Resume(night.Save());
+```
+
+A turn runs Palmer first, then MacReady, then the crew. Commands, refusals and `Frame` work as in `ClassicSession`, but everything is Palmer's: `Objects` is who he can see and `Events` is what he has learned.
+
+| Command | What it does |
+| --- | --- |
+| `MOVE`, `VENT_MOVE`, door commands, `WAIT` | As for MacReady, except that he never snags in a vent. A vent leaves its grate ajar where he climbs out. A closed door blocks sight |
+| `TALK:garry` | Builds that person's trust in him by 10, at most once every three turns. The reply shows roughly how they feel. Crew on speaking terms also say where they last saw Norris. MacReady's reply hints at how much he suspects |
+| `INVITE:norris` | Norris comes along for ten turns if he trusts Palmer at 60 or more |
+| `TAKE_OVER:norris` | Offered within reach. 2d6 needs 9 or more. Darkness helps by 2, trust of 60 by 1 or 70 by 2, a wound by 1. Trust of 35 or less hinders by 2 |
+| `CUT_POWER` | In the Generator while the power is on. It leaves torn wiring, and the cold it brings shows who has no breath |
+| `ANSWER:truth`, `ANSWER:corridor`, `ANSWER:lab`, `ANSWER:lab+copper`, `REFUSE` | Offered for one turn after somebody asks where he was. Doing anything else counts as refusing |
+
+- **Risk first.** `TryForecast` gives the chance of the takeover and everyone who would see it. One witness exposes Palmer, whether or not it works. If it fails unseen, he is hurt and Norris tells people.
+- **After it works.** Shredded clothing and blood stay behind. Norris goes on as before, tells the truth about everything but that moment, and does not attack anyone. If he is exposed he fights, and if he dies the night is lost.
+- **What MacReady goes on.** Evidence and reports count as before. He also counts refusals (12), walking out on a blood test (20), being placed where he knows of a fresh trace (12) and having nobody to vouch for that turn (6). He asks about the latest trace he knows of, his own or reported, and goes to look at it. He notices when two people claim the same room without each other. Looking at someone only finds things with a cause: missing breath or a wound.
+- **One blood test.** At 45 or more he starts it. It is certain and takes several turns. Moving out of his reach stops it without using it up. Once it is spent he accuses instead.
+- **Endings.** `NORRIS_TAKEN` wins, at dawn. The rest lose: `DAWN`, `PALMER_EXPOSED`, `PALMER_RESTRAINED`, `PALMER_DEAD`, `NORRIS_DEAD` and `FROZEN_OUTPOST`. The night goes on if MacReady dies or the crew tie him up. `CaseAgainstPalmer()` then lists what MacReady held against him. It is empty before the end.
+- **Finding people.** `TryLocate` gives where Palmer last saw or heard somebody was, starting from where they work. It is false once he has found them gone.
+- **Saves** start with `rose-night/1`. They hold the seed, both random streams and the accepted commands.
+
+`Run.ps1` stages these rules, plays 60 random nights with history, refusal, privacy and restore checks, and plays 200 nights each in two styles. Attacking Norris on sight won 29 (15%). Making friends, finding somewhere quiet and minding the odds won 105 (53%), with 3% of turns spent waiting. The plan's targets were at most 20% and 40 to 60%. These are simulated players, so they say nothing about whether it is fun. The careful one was asked about 1.2 questions a night, which may be too few to feel tense.
 
 ## Remaining scope
 

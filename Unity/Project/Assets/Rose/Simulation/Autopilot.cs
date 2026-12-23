@@ -12,6 +12,7 @@ namespace Rose.Simulation.M17
         public string ChooseForMacReady()
         {
             if(!watch) throw new InvalidOperationException("Nobody is on watch");
+            if(Night) return ChooseForNight();
             return Ended?null:BarDoor()??Fight()??Test()??Chase()??Radio()??Restart()??Confine()??Investigate()??Look();
         }
 
@@ -24,7 +25,7 @@ namespace Rose.Simulation.M17
         bool Cleared(int i,int age)=>results[i] is var r && r.HasValue && !r.Value.thing && Turn-r.Value.turn<=age;
         // His own evidence, and what others have told him since the last test. Nobody reports to him in a Classic watch.
         int Worry(int i)=>EvidenceScore(0,i)+minds[0].Reports.Where(r=>r.target==i && r.turn>(results[i]?.turn??-1) && Believed(r.who))
-            .Select(r=>(r.who,weight:Weight(r.kind))).Distinct().Sum(r=>r.weight);
+            .Select(r=>(r.who,weight:Weight(r.kind))).Distinct().Sum(r=>r.weight)+(Night?Presence(i)+Behaviour(i):0);
         static int Weight(string kind)=>Array.IndexOf(FindingKinds,kind)<=2?25:Array.IndexOf(FindingKinds,kind)<=6?12:0;
         // Not someone he knows is a Thing, or has caught in a lie himself.
         bool Believed(int who)=>!exposed[who] && !minds[0].Contradictions.Any(c=>c.Kind!="TESTIMONY" && c.Crew[0]==who);
@@ -148,13 +149,15 @@ namespace Rose.Simulation.M17
                 return room<0 || (room!=here && Visited(room)<turn);
             }
             var leads=Alive.Where(i=>Doubted(i) && Fresh(i)).OrderBy(i=>Steps(Position,Last(i))-Worry(i)*0.15).ToArray();
-            if(leads.Length>0) return Toward(Last(leads[0]));
+            if(leads.Length>0 && !Night) return Toward(Last(leads[0]));
 
-            var traces=marks.Where((m,n)=>NotedOn(0,n)>=0 && Active(m.kind,m.turn) &&
-                    (m.kind=="VENT_DISTURBED" || m.kind=="TAMPERING" || m.kind=="BLOOD") && Turn-m.turn<=6 && m.tile!=Position &&
+            var traces=marks.Where((m,n)=>(NotedOn(0,n)>=0 || Heard(n)) && Active(m.kind,m.turn) &&
+                    (m.kind=="VENT_DISTURBED" || m.kind=="TAMPERING" || m.kind=="BLOOD") && Turn-m.turn<=(Night?12:6) && m.tile!=Position &&
                     (Room(m.tile)<0?!Visible(Position,m.tile,power):Room(m.tile)!=here && Visited(Room(m.tile))<m.turn))
                 .OrderByDescending(m=>m.turn).ThenBy(m=>Steps(Position,m.tile)).ToArray();
             if(traces.Length>0) return Toward(traces[0].tile);
+            // On the night he follows a trace before a person.
+            if(leads.Length>0) return Toward(Last(leads[0]));
             return Toward(Center(Patrol.Where(r=>r!=here).OrderBy(Visited).First()));
         }
         static readonly int[] Patrol={5,9,6,2,3,1,0,4,7,8};

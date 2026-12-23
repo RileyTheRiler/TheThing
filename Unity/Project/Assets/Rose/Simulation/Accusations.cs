@@ -90,6 +90,7 @@ namespace Rose.Simulation.M17
             if(!ready) return false;
             heated=true;
             tested=i;
+            kits--;
             results[i]=(Turn,infected[i]);
             if(!infected[i])
             {
@@ -142,7 +143,7 @@ namespace Rose.Simulation.M17
         {
             if(i<=0 || !Target(i) || exposed[i] || restrained[i].HasValue) return false;
             var witnesses=Witnesses(i);
-            int evidence=EvidenceScore(0,i);
+            int evidence=Night?Worry(i):EvidenceScore(0,i);
             int mod=evidence>=80?2:evidence>=50?1:evidence<25?-2:0;
             if(results[i] is var known && known.HasValue && !known.Value.thing && Turn-known.Value.turn<=10) mod-=3;
             int roll=main.Range(1,6)+main.Range(1,6)+1+mod;
@@ -225,7 +226,8 @@ namespace Rose.Simulation.M17
             }
             CheckIns();
             double regard=Regard;
-            if(regard<20 && Enumerable.Range(1,7).Count(Voter)>=2)
+            if(Night && (hp[0]==0 || mutiny=="MUTINY")) {}
+            else if(regard<20 && Enumerable.Range(1,7).Count(Voter)>=2)
             {
                 mutiny="MUTINY";
                 Note("MUTINY","The crew has had enough. They wrestle MacReady to the floor and tie him up.");

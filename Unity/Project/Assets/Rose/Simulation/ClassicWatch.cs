@@ -59,6 +59,7 @@ namespace Rose.Simulation.M17
             CopyTestimony(source);
             CopySocial(source);
             CopyInquiries(source);
+            CopyNight(source);
             log=source.log.ToList();
             published=source.published;
             tracks=source.tracks.ToList();
@@ -94,7 +95,7 @@ namespace Rose.Simulation.M17
         {
             int p=pos[i];
             var dist=Costs(target);
-            if(infected[i] && vents)
+            if(infected[i] && vents && !Posing(i))
             {
                 int best=p;
                 foreach(int n in Neighbors(p)) if(dist[n]+2<dist[best]) best=n;
@@ -195,6 +196,7 @@ namespace Rose.Simulation.M17
         {
             ResolveCrew();
             foreach(int o in Everyone) Discover(o);
+            if(Night && hp[Alien]==0) Discover(Alien);
         }
         void ResolveCrew()
         {
@@ -207,14 +209,15 @@ namespace Rose.Simulation.M17
             {
                 for(int i=1;i<8;i++)
                 {
-                    if(hp[i]<=0 || (restrained[i].HasValue && !exposed[i])) continue;
-                    if(infected[i]) Hunt(i);
+                    if(hp[i]<=0 || (restrained[i].HasValue && !exposed[i]) || (Night && i==Alien)) continue;
+                    if(infected[i] && !Posing(i)) Hunt(i);
                     else if(Held(i)) {}
                     else if(Others(i).Any(j=>exposed[j])) Fight(i,Others(i).First(j=>exposed[j]));
                     else if(!power && (i==1 || i==5 || temperature<=-10)) Repair(i);
                     else if((i==1 || i==5) && TopUp(i)) {}
                     else if(Prowess[i]>=3 && Enumerable.Range(1,7).Any(j=>hp[j]>0 && exposed[j]))
                         Walk(i,pos[Enumerable.Range(1,7).First(j=>hp[j]>0 && exposed[j])]);
+                    else if(Accompany(i)) {}
                     else if(Pursue(i)) {}
                     else if(paranoia>=35 && main.Draw()/4294967296.0<0.65) Walk(i,147);
                     else if(main.Draw()<0x80000000u)
@@ -233,7 +236,7 @@ namespace Rose.Simulation.M17
             }
             foreach(int p in sabotage) Mark("TAMPERING",p,$"Fresh tool marks and torn wiring in {Place(p)}.");
             SettleReports();
-            if(hp[0]==0) return;
+            if(hp[0]==0 && !Night) return;
             foreach(int o in Everyone) RecordClues(o);
             if(!Ended)
             {

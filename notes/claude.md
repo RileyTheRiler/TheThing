@@ -89,6 +89,13 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 - Read only `minds[0]`, his sight and common knowledge. `CheckPrivacy` compares his choice as well as his view when hidden state changes.
 - `Worry` (living reports) must stay equal to `EvidenceScore` in Classic. Accusations use `EvidenceScore`, because that is what the dice use.
 
+## One night as Palmer (`Night.cs`, `AlienSession.cs`)
+- Every night rule sits behind `Night` or `Posing(i)`. M17 rows and the 600-watch comparison must not move when it changes.
+- Palmer is skipped wherever the crew act or speak for themselves. A new crew behaviour must skip him too.
+- `Topic` can roll a die, so call it once per question. Calling it inside a lambda broke a night.
+- `CheckPrivacy` covers MacReady. `NightPrivacy` covers Palmer, including the forecast and last known positions.
+- Playing styles live in `Unity/Reference/Nights.cs`. They read only the session, so they measure what a player could do.
+
 ## Endings (`Finish` in `WatchEvents.cs`)
 - `Finish` runs after MacReady acts, after each crew member and after the cold. The first match wins, in M17's order. An early end skips the rest of the crew, the cold, the whereabouts record and check-ins. Marks and clues still settle.
 - A tied-up Thing does not spoil the landing. Mutiny is checked between the landing and the freeze.

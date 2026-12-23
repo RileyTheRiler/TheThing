@@ -43,7 +43,7 @@ namespace Rose.Simulation.M17
         void RecordWhereabouts()
         {
             whereabouts.Add((Turn,Enumerable.Range(0,8).Select(i=>hp[i]>0?Room(pos[i]):Dead).ToArray()));
-            if(whereabouts.Count>12) whereabouts.RemoveAt(0);
+            if(whereabouts.Count>(Night?20:12)) whereabouts.RemoveAt(0);
         }
 
         static readonly string[] Openers={
@@ -55,10 +55,12 @@ namespace Rose.Simulation.M17
         {
             if(i<=0 || !Target(i)) return false;
             questioned[i]=Turn;
+            if(Night && i==Alien) return Demand(0,Topic(i));
             int roll=main.Range(1,6)+main.Range(1,6)+1;
             if(roll<7)
             {
                 paranoia=Math.Min(100,paranoia+2);
+                Hold(i,12);
                 Note("INTERROGATE",$"{Name(i)} won't talk (2d6+1={roll}).",i);
                 CrewHear(i,$"{Name(i)} won't answer MacReady.",i);
                 return true;
@@ -71,13 +73,14 @@ namespace Rose.Simulation.M17
                 return true;
             }
             known=known.Skip(known.Length-5).ToArray();
-            var (about,rooms)=known[main.Range(0,known.Length-1)];
+            var (about,rooms)=Night?known[0]:known[main.Range(0,known.Length-1)];
+            if(Night) rooms=RoomsOn(about=Topic(i));
             var said=Account(i,about,rooms);
             CrewSeeQuestion(0,i,about);
             Hear(0,said);
             CrewHearAccount(0,said);
             Overhear(said,0);
-            if(roll>=12 && infected[i]) Slip(i,"Under questioning: ");
+            if(roll>=12 && infected[i] && !Night) Slip(i,"Under questioning: ");
             return true;
         }
 
@@ -85,6 +88,7 @@ namespace Rose.Simulation.M17
         Statement Account(int i,int about,int[] rooms)
         {
             int room=rooms[i];
+            if(Posing(i)) return Cover(i,about,rooms);
             var companions=Enumerable.Range(0,8).Where(j=>j!=i && room!=Corridor && rooms[j]==room).ToArray();
             // Humans always tell the truth. A Thing lies when the truth would look bad.
             if(infected[i] && (room==9 || companions.Length==0 || acts.Contains((about,i))))
@@ -138,6 +142,7 @@ namespace Rose.Simulation.M17
                 (said.Companions.Contains(s.Speaker) || s.Companions.Contains(i))).Select(s=>s.Speaker).Distinct())
                 Add("TESTIMONY",$"{Name(i)} and {Name(other)} disagree about where they were together (turn {about}).",i,other);
 
+            if(Night) Omissions(o,said,found);
             var physical=Clash(o,said);
             if(physical!=null) found.Add(physical);
             return found;

@@ -14,7 +14,12 @@ namespace Rose.Simulation.M17
         bool Finish()
         {
             if(ending!=null) return true;
-            if(hp[0]==0) ending="MACREADY_DEAD";
+            if(Night)
+            {
+                ending=Dawn();
+                if(ending==null) return false;
+            }
+            else if(hp[0]==0) ending="MACREADY_DEAD";
             else if(infected[0]) ending="MACREADY_ASSIMILATED";
             else if(!Enumerable.Range(1,7).Any(i=>infected[i] && hp[i]>0)) ending="HUMANS_WIN";
             else if(Landing(Enumerable.Range(1,7).Any(i=>infected[i] && hp[i]>0 && !restrained[i].HasValue)) is string landing)
@@ -70,6 +75,7 @@ namespace Rose.Simulation.M17
         bool ObserveCrew(int i)
         {
             if(i<=0 || !Target(i)) return false;
+            if(Night) return Examine(i);
             bool passed=main.Range(1,6)+main.Range(1,6)+1>=8;
             // Others can tell that he is looking, but not what he makes of it.
             CrewSee(0,i,$"MacReady watches {Name(i)} closely.",i);

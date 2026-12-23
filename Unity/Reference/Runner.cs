@@ -6,7 +6,7 @@ using Rose.Public;
 using Rose.Simulation;
 using Rose.Simulation.M17;
 
-class Runner
+static partial class Runner
 {
     static int line;
     static StreamReader expected;
@@ -527,6 +527,9 @@ class Runner
         Inquiries();
         StagedRecords();
         StagedChoices();
+        StagedNights();
+        RandomNights();
+        Balance();
         Require(sameSpot>0,"nobody shared MacReady's view");
         Console.WriteLine($"PASS 40 living crew sessions, {turns} turns, and staged inquiries");
         Console.WriteLine($"PASS {learned} entries in crew records, {sameSpot} turns beside MacReady");

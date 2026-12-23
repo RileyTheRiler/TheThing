@@ -184,6 +184,12 @@ namespace Rose.Simulation.M17
         {
             if (Ended) return false;
             bool available=new List<string>(Offers()).Contains(input);
+            BeginTurn();
+            return Act(input,available);
+        }
+        // The clock and the weather, before anybody does anything.
+        void BeginTurn()
+        {
             heated=false;
             struck=tested=0;
             if (++Turn==Change)
@@ -195,6 +201,10 @@ namespace Rose.Simulation.M17
             }
             if (Storm && Eta<=Turn+1 && Eta<limit) Eta=Math.Min(limit,Math.Max(Eta.Value+1,Turn+1));
             if (watch) main=new Stream32(MainState);
+        }
+        // MacReady's part of the turn, then everyone else's.
+        bool Act(string input,bool available)
+        {
             if (watch && input=="CALL_RESCUE")
             {
                 available=CallRescue(radio);

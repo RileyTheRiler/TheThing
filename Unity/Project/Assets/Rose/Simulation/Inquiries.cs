@@ -76,6 +76,8 @@ namespace Rose.Simulation.M17
                     }
                     else if(glimpses[i,j] is var old && old.HasValue && Sees(i,old.Value.tile)) glimpses[i,j]=null;
                 }
+                // The player decides what Palmer makes of it.
+                if(Night && i==Alien) continue;
                 for(int m=0;m<marks.Count;m++)
                 {
                     var mark=marks[m];
@@ -199,6 +201,12 @@ namespace Rose.Simulation.M17
                 }
                 if(hp[j]>0 && !exposed[j] && Reach(pos[i],pos[j]))
                 {
+                    // Palmer is still answering somebody else.
+                    if(Night && j==Alien && demand.HasValue)
+                    {
+                        leads[i]=lead;
+                        return true;
+                    }
                     leads[i]=Ask(i,j,lead);
                     return true;
                 }
@@ -247,6 +255,12 @@ namespace Rose.Simulation.M17
             if(hears) Note("OBSERVE",$"{Name(i)} asks {Name(j)} to account for {When(lead.About)}.",j);
             else if(Sight(i) || Sight(j))
                 Note("OBSERVE",$"{Name(i)} is questioning {Name(j)}, too far off to hear.",Sight(j)?j:i);
+            if(Night && j==Alien)
+            {
+                Demand(i,lead.About,false);
+                CrewSeeQuestion(i,j,lead.About);
+                return lead;
+            }
             CrewSeeQuestion(i,j,lead.About);
             // Fear or plain bad temper. Innocent people do this too.
             int roll=main.Range(1,6)+main.Range(1,6)+1;
@@ -261,12 +275,17 @@ namespace Rose.Simulation.M17
             var said=Account(j,lead.About,rooms);
             if(hears) Hear(0,said);
             CrewHearAccount(i,said);
+            return FollowUp(i,lead,said);
+        }
+        // What the one who asked does next, once they have an answer.
+        Lead? FollowUp(int i,Lead lead,Statement said)
+        {
             if(Overhear(said,i)) return null;
             // Check the story with someone it names.
             int asked=lead.Asked;
             lead.Suspect=said.Companions.Where(c=>c>0 && c!=i && (asked>>c&1)==0 && !exposed[c] && glimpses[i,c].HasValue)
                 .DefaultIfEmpty(-1).First();
-            if(lead.Suspect<0) Sway(i,j,3);
+            if(lead.Suspect<0) Sway(i,said.Speaker,3);
             return lead;
         }
         // Each listener weighs an account against their own memory. True if the one who asked finds fault with it.
@@ -328,6 +347,7 @@ namespace Rose.Simulation.M17
             int best=-1;
             for(int i=1;i<8;i++)
             {
+                if(Night && (hp[0]==0 || i==Alien)) continue;
                 if(!Reach(Position,pos[i])) continue;
                 int f=Untold(i);
                 if(f>=0 && (best<0 || Array.IndexOf(FindingKinds,findings[f].Kind)<Array.IndexOf(FindingKinds,findings[best].Kind))) best=f;
@@ -341,7 +361,11 @@ namespace Rose.Simulation.M17
             string words=$"{Name(found.Who)}: \"{Words(found)}\"";
             Note("REPORT",words,found.Target<0?found.Who:found.Target,found.Who,found.Other);
             CrewHear(found.Who,words,found.Target<0?found.Who:found.Target,found.Who,found.Other);
-            if(found.Target<0) return;
+            if(found.Target<0)
+            {
+                if(Night) tips.Add((found.Mark,found.About));
+                return;
+            }
             string kind=found.Kind;
             foreach(int o in Everyone) if(o==0 || (o!=found.Who && Near(o,found.Who))) minds[o].Reports.Add((Turn,found.Who,found.Target,kind));
             if(kind=="MISSING") return;
