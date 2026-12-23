@@ -11,7 +11,7 @@ namespace Rose.Simulation
     // A rejected command changes nothing: no turn, no dice, no event.
     public sealed class ClassicSession : ISession
     {
-        const string Format = "rose-classic/1";
+        const string Format = "rose-classic/3";
         readonly uint seed;
         readonly int limit;
         readonly List<string> accepted = new List<string>();

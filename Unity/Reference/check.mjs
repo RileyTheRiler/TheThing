@@ -3,15 +3,15 @@ import assert from 'node:assert/strict'
 const dir='Artifacts/Reference/'
 const read=name=>readFileSync(dir+name,'utf8')
 const trace=JSON.parse(read('m17.json'))
-assert.equal(trace.version,3)
+assert.equal(trace.version,5)
 assert.equal(trace.revision,'c82f6cf1c7b0013d400a42362a61362108bc55d3')
 const key=a=>a.dir??(a.doorId?a.doorId+'/'+a.op:[a.type,a.targetId??a.destVentId].filter(Boolean).join(':'))
 if(process.argv.includes('--prepare')){
  // Pass only setup, seed, limit and commands into the C# replay.
- const cases=trace.cases.map(({name,seed,settings,frames})=>{
+ const cases=trace.cases.map(({name,seed,settings,start,frames})=>{
   assert.match(name,/^[a-z]+$/)
   assert.ok(Object.keys(settings).every(k=>k==='maxTurns'))
-  return [name,seed,settings.maxTurns??120,name==='rescue'?'radio':'classic',
+  return [name,seed,settings.maxTurns??120,start??'classic',
    ...frames.map(f=>key(f.input))].join('|')
  })
  writeFileSync(dir+'commands.txt',cases.join('\n')+'\n')

@@ -279,8 +279,33 @@ namespace Rose.Tests
             }
         }
 
+        // The last action can reveal evidence even when the turn limit ends the watch.
+        static void FinalTurnEvidence()
+        {
+            var session = new Rose.Simulation.ClassicSession(2, maxTurns: 2);
+            Require(session.TrySubmit(session.Prepare("MOVE:S"), out _));
+            var before = session.Read();
+            Require(session.TrySubmit(session.Prepare("VENT_MOVE:v_nc"), out _));
+            var restored = Rose.Simulation.ClassicSession.Resume(session.Save());
+            foreach (var frame in new[] { session.Read(), restored.Read() })
+            {
+                Require(frame.Actions.Count == 0 && frame.Events.Count == before.Events.Count + 3);
+                var journal = new ObservationLog();
+                journal.ReplaceFrom(before);
+                journal.ReplaceFrom(frame);
+                Require(journal.Current.Source == "Station" &&
+                    journal.Current.Caption == "Simulation ended on turn 2: TURN_LIMIT.");
+                journal.Older();
+                Require(journal.Current.Source == "MacReady" &&
+                    journal.Current.Caption == "The vent grate in Mess Hall has been pushed ajar.");
+                journal.Older();
+                Require(journal.Current.Caption == "MacReady crawls through vents to Mess Hall.");
+            }
+        }
+
         public static void ClassicSession()
         {
+            FinalTurnEvidence();
             var session = new Rose.Simulation.ClassicSession(1, 120);
             ISession api = session;
             var initial = api.Read();

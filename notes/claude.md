@@ -45,6 +45,17 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 - When a command gains a complete handler, add it to `Choices()`. Until then it stays in the reference offers only.
 - Change `Format` in `ClassicSession` when a rule change makes old command lists replay differently.
 
+## Questioning (`Questioning.cs`)
+- Order of draws: 2d6, which turn, then for a lie the room, whether to name someone, and whom, then the opener, then a slip on a 12. Humans never lie. A Thing lies only when it was alone, in a corridor or the Generator, or had attacked or sabotaged that turn (`acts`, private).
+- `whereabouts` holds the truth for 12 turns, and a question reaches back 5. Contradictions use only MacReady's own room that turn, earlier statements and clues he watched. An innocent person can still be named in someone else's dispute.
+- Clues are read at the end of the turn, before check-ins, and checked against statements already made.
+- To find the next parity gap, play random M17 games in C# and group them by first difference. In 1,450 games none began with a question, contradiction or clue.
+
+## Endings (`Finish` in `WatchEvents.cs`)
+- `Finish` runs after MacReady acts, after each crew member and after the cold. The first match wins, in M17's order. An early end skips the rest of the crew, the cold, the whereabouts record and check-ins. Marks and clues still settle.
+- When restraints arrive, `Landing(true)` must become "a living Thing is not tied up", and mutiny goes between the landing and the freeze.
+- Reports about other people use what MacReady can see at the end of the turn. Write them with `Witnessed`, which drops the ones he missed. `Note` is for what he always learns.
+
 ## Verification Before Handoff
 1. `npm run typecheck`
 2. `npm test`

@@ -65,9 +65,9 @@ const action=k=>{
 }
 const key=a=>a.dir??(a.doorId?a.doorId+'/'+a.op:[a.type,a.targetId??a.destVentId].filter(Boolean).join(':'))
 const cases=[]
-function replay(name,commands,settings={},setup=()=>{},seed=1){
+function replay(name,commands,settings={},start=null,seed=1){
  let s=createGame(seed,settings)
- setup(s)
+ if(start!==null){s.crew.macready.pos=tile(start);perceiveTurn(s,s.events.length)}
  const initial=serializeState(s),frames=[]
  for(const k of commands){
   const before=publicData(s),input=action(k)
@@ -115,12 +115,12 @@ function replay(name,commands,settings={},setup=()=>{},seed=1){
     [...moves,...after.doors,...wait].map(o=>key(o.action)).join(','),s.station.weatherRngState)
   }
  }
- cases.push({name,seed,settings,initial,frames})
+ cases.push({name,seed,settings,start,initial,frames})
  console.log(name,frames.map(f=>f.offered?'+':'-').join(''),s.turn,s.endReason,s.endDetail)
 }
 replay('grid',['S','S','S','rec_s/LOCK','S','rec_s/UNLOCK','rec_s/OPEN','S','WAIT','N'],{maxTurns:9})
 replay('testimony',['INTERROGATE:garry','WAIT'])
-replay('rescue',['CALL_RESCUE',...Array(30).fill('WAIT')],{},s=>{s.crew.macready.pos={x:12,y:2};perceiveTurn(s,s.events.length)})
+replay('rescue',['CALL_RESCUE',...Array(30).fill('WAIT')],{},52)
 replay('snag',['S','VENT_MOVE:v_cw','VENT_MOVE:v_se'])
 replay('crawl',['S','VENT_MOVE:v_cw','N'],{},undefined,2)
 replay('watch',Array(32).fill('WAIT'))
@@ -134,6 +134,29 @@ replay('scrutiny',['INTERROGATE:garry',...[G,'W',G,G,G,'blair',G,G,G,G,G,G,'W','
 // Several exposed targets, which M17 accepts without offering.
 replay('exposed',['INTERROGATE:garry',...[G,G,G,'E',G,G,'S','E',G,G,'macready',G,'E','norris','norris','norris',
  'fuchs','fuchs','norris','blair'].map(look)],{},undefined,205)
+// Full questioning. A bare name is a question.
+const talk=text=>text.split(' ').map(k=>/^[a-z]+$/.test(k)?'INTERROGATE:'+k:k)
+// Refusals, a witnessed lie, a blood trail that breaks an account, and slips.
+replay('lies',talk(
+ 'garry S copper VENT_MOVE:v_nc garry garry garry OBSERVE:garry norris VENT_MOVE:v_nc W N W WAIT '+
+ 'norris E E E fuchs fuchs fuchs fuchs WAIT S S E WAIT W E W E N mess_e/OPEN mess_e/LOCK childs'),{},null,7)
+// Changed stories, two people who disagree, and snowy tracks.
+replay('accounts',talk(
+ 'WAIT WAIT WAIT WAIT WAIT E childs childs childs WAIT WAIT fuchs WAIT WAIT WAIT childs childs E WAIT '+
+ 'S S WAIT copper copper copper copper palmer palmer palmer garry blair childs palmer garry garry '+
+ 'palmer OBSERVE:palmer childs garry OBSERVE:garry norris W garry OBSERVE:childs palmer'),{},352,1444)
+// Someone over fresh sabotage, who later claims to have been elsewhere, and snowy tracks.
+replay('traces',talk('generator_w/OPEN N WAIT WAIT childs childs childs'),{},354,197)
+// A vent exit that contradicts an account.
+replay('grate',talk('N WAIT WAIT childs childs childs'),{},352,1060)
+// Each ending, then one input that must change nothing.
+replay('taken',talk('garry garry garry garry garry garry garry garry garry S W garry garry garry E norris norris norris WAIT'),
+ {},null,178)
+replay('frozen',talk('garry garry garry garry garry garry garry garry garry garry garry N WAIT W W copper E copper WAIT'),
+ {},null,1097)
+replay('killed',talk('garry W garry garry garry garry E S WAIT VENT_MOVE:v_cw WAIT norris WAIT'),{},null,16)
+replay('landing',talk('CALL_RESCUE OBSERVE:norris fuchs WAIT WAIT WAIT N W WAIT WAIT WAIT norris norris norris '+
+ 'S WAIT WAIT radio_w/OPEN WAIT WAIT S copper WAIT'),{},52,17)
 for(const door of m.DOORS)for(const [a,b] of [[door.a,door.b],[door.b,door.a]]){
  const d={...doors}
  const dir=m.directionToward(a,b)
@@ -172,7 +195,7 @@ const {interrogate}=await import('./forensics')
 for(let seed=0;seed<128;seed++){
  const state=createGame(1)
  state.turn=5
- state.forensics.whereabouts.push({turn:3,rooms:{garry:'lab',blair:'lab',childs:'lab'}},
+ state.forensics.whereabouts.push({turn:3,rooms:{childs:'lab',blair:'lab',garry:'lab'}},
   {turn:4,rooms:{garry:null}})
  const rng=new SeededRng(seed)
  assert.ok(interrogate(state,rng,'garry'))
@@ -219,7 +242,33 @@ for(const [from,to] of [[147,148],[207,227],[206,226],[227,229],[342,343]])for(c
  emit(stream,'childs',1,condition,from,to,temp,...thing)
 }
 for(const id of ['macready','nobody'])emit(1,id,0,'well',147,147,12,...observe(1,id,false,'well',147,147,12))
-const payload=JSON.stringify({revision,version:3,cases,rows})
+// Repeated questions about the same few turns, with nobody moving. Copper is dead.
+const ledger=[[2,['rec_room','lab','rec_room','rec_room','lab',null,'generator','storage']],
+ [3,['rec_room','lab','lab','lab',null,'rec_room','rec_room','storage']],
+ [4,['mess_hall','kennel','mess_hall','mess_hall',null,'hangar','kennel','storage']],
+ [5,[null,'kennel',null,null,undefined,'hangar','kennel','lab']],
+ [6,['mess_hall','hangar','generator','generator',undefined,'hangar','storage','lab']],
+ [7,['rec_room','hangar','rec_room','infirmary',undefined,'lab','storage','lab']]]
+for(let stream=1;stream<=128;stream++)for(const infected of [false,true]){
+ const state=createGame(1),rng=new SeededRng(stream)
+ state.turn=8
+ state.crew.copper.alive=false
+ for(const id of ['garry','blair']){
+  state.crew[id].infected=infected
+  state.crew[id].pos={...state.crew.macready.pos}
+ }
+ state.forensics.whereabouts=ledger.map(([turn,rooms])=>({turn,
+  rooms:Object.fromEntries(state.crewOrder.map((id,i)=>[id,rooms[i]]).filter(x=>x[1]!==undefined))}))
+ for(const id of ['garry','garry','blair','garry','blair','blair']){
+  const from=state.events.length
+  assert.ok(interrogate(state,rng,id))
+  const crew=getPlayerView(state).crew
+  emit(stream,+infected,id,state.events.slice(from).map(x=>x.type+'='+x.message).join('/'),
+   ...['garry','blair'].map(n=>crew.find(c=>c.id===n)).flatMap(c=>[c.evidenceScore,c.statements.length,c.contradictionCount]),
+   state.paranoia,rng.state)
+ }
+}
+const payload=JSON.stringify({revision,version:5,cases,rows})
 const {createHash}=await import('node:crypto')
 const digest=createHash('sha256').update(payload).digest('hex')
 if(process.argv[2]?.toLowerCase()!==digest) throw Error('Capture drift. Retained previous fixture. New hash '+digest)

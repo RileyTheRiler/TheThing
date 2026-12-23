@@ -34,6 +34,11 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 - Clip equipment pools to rooms. Lay fog and weather below sills, traces and parkas. Advance perimeter drift with the existing turn animation. Freeze it for reduced motion and skip the decorative ice and wind on a clear screen.
 - Use one opt-in receiver, one cue per live turn and the shared volume. A power drop wins over other signals. Prime readings silently on load and fade queued sounds on mute, tab hide or watch change.
 
+## Unity · Classic watch
+- Launch `Rose.exe -roseClassic` for the development watch. Default and trial launches stay in the Rec Room. Choose a numbered action, click it or use Tab and Enter. Left and right change pages. `J` pauses for evidence, arrows browse reports and Space resumes.
+- Each public frame contains the entire journal. Replace it on load, restore and accepted turns. For a look, check only the newly added reports for the target in `Participants`. A simultaneous power cut belongs in evidence. “Nothing stands out.” is temporary feedback about the person.
+- Keep the watch slot separate from the rehearsal bookmark. Never print the save or use a real profile in smoke tests. An incompatible slot stays protected through guest actions and restarts.
+
 ## Repeatable spot checks (Normal / Classic)
 - ID 4, question Garry three times, then compare T01. ID 10, question him four times for two disputes from one interview. ID 9, question Garry twelve times, then Fuchs once and Garry once for conflicting accounts of T11.
 - ID 4, B H H A gives a positive result. ID 1982, B H H A gives a negative result. Review the date and compare the incident reports after an attack.

@@ -55,7 +55,7 @@ namespace Rose.Simulation.M17
         };
         readonly int limit;
         string[] doors = new string[Names.Length];
-        public bool Ended => hp[0]==0 || victory || Turn >= limit;
+        public bool Ended => ending!=null || (!watch && Turn >= limit);
         public ReferenceTurn(uint seed, int maxTurns)
         {
             limit = maxTurns;
@@ -89,25 +89,6 @@ namespace Rose.Simulation.M17
             else if (LastSeen is var memory && memory.HasValue && memory.Value.turn<Turn &&
                      Visible(Position,memory.Value.tile,power))
                 LastSeen=(memory.Value.turn,memory.Value.tile,true);
-        }
-        static readonly string[] Openers={
-            "Look, I already went over this.", "I don't see what this has to do with anything.",
-            "Fine. Ask me anything.", "You want to know where I was?", "Same as everybody else."
-        };
-        // Truthful testimony only. Ordered snapshots and companions are supplied by the caller.
-        public static string Question(Stream32 rng,int influence,string name,int turn,
-            (int date,string room,string[] companions)[] history)
-        {
-            int modifier=influence-2;
-            int roll=rng.Range(1,6)+rng.Range(1,6)+modifier;
-            if (roll<7) return $"{name} won't talk (2d6+{modifier}={roll}).";
-            if (history.Length==0) return $"{name} shrugs. Nothing has happened yet worth accounting for.";
-            var snap=history[rng.Range(0,history.Length-1)];
-            string opener=Openers[rng.Range(0,Openers.Length-1)];
-            string when=turn-snap.date<=1?"Last shift":$"{turn-snap.date} shifts back";
-            string where=snap.room==null?"I was walking the corridors":"I was in the "+snap.room;
-            string who=snap.companions.Length==0?"by myself":"with "+string.Join(" and ",snap.companions);
-            return $"{name}: \"{opener} {when} {where}, {who}.\"";
         }
         public ReferenceTurn Snapshot(string version)
         {
@@ -221,7 +202,7 @@ namespace Rose.Simulation.M17
             }
             if (watch && input.StartsWith("INTERROGATE:",StringComparison.Ordinal))
             {
-                available=OpeningQuestion(Array.IndexOf(Id,input.Substring(12)));
+                available=QuestionCrew(Array.IndexOf(Id,input.Substring(12)));
                 AdvanceCrew();
                 return available;
             }

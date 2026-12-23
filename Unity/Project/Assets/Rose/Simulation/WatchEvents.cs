@@ -7,19 +7,37 @@ namespace Rose.Simulation.M17
 {
     public sealed partial class ReferenceTurn
     {
-        bool victory;
+        string ending, endDetail;
+
+        // Checked after MacReady acts, after each crew member and after the cold. The first match decides.
+        // Nobody can be tied up yet, so any living Thing is loose when the helicopter lands.
+        bool Finish()
+        {
+            if(ending!=null) return true;
+            if(hp[0]==0) ending="MACREADY_DEAD";
+            else if(infected[0]) ending="MACREADY_ASSIMILATED";
+            else if(!Enumerable.Range(1,7).Any(i=>infected[i] && hp[i]>0)) ending="HUMANS_WIN";
+            else if(Landing(true) is string landing)
+            {
+                ending="THINGS_WIN";
+                endDetail=landing;
+            }
+            else if(temperature<=-45) ending="FROZEN_OUTPOST";
+            else if(Turn>=limit) ending="TURN_LIMIT";
+            else return false;
+            Note("GAME_END",$"Simulation ended on turn {Turn}: {ending}.",source:-1);
+            return true;
+        }
         bool[] exposed=new bool[8];
-        object[] clues=new object[8];
         List<object> reports=new List<object>();
         List<(string kind,int tile,int turn,string detail,int noted)> marks=
             new List<(string,int,int,string,int)>();
-        int speaker=-1;
-        object statement;
 
-        public static ReferenceTurn RadioSetup(uint seed,int limit)
+        // A classic watch with MacReady moved somewhere else before the first turn.
+        public static ReferenceTurn StartingAt(uint seed,int limit,int tile)
         {
             var game=Classic(seed,limit);
-            game.Position=game.pos[0]=52;
+            game.Position=game.pos[0]=tile;
             game.Remember();
             return game;
         }
@@ -28,19 +46,6 @@ namespace Rose.Simulation.M17
             if(!seen[i].HasValue) return null;
             var s=seen[i].Value;
             return new {s.turn,room=RoomId(s.tile),pos=Coord(s.tile),s.searched};
-        }
-        bool OpeningQuestion(int i)
-        {
-            if(Turn!=1 || i<=0 || !Target(i)) return false;
-            speaker=i;
-            int r=Room(pos[i]);
-            var group=Enumerable.Range(0,8).Where(j=>j!=i && r>=0 && Room(pos[j])==r).ToArray();
-            string message=Question(main,3,Name(i),Turn,new[]{(0,r<0?null:RoomTitles[r],group.Select(Name).ToArray())});
-            if(message.Contains(": \""))
-                statement=new {turn=Turn,speakerId=Id[i],aboutTurn=0,claimedRoom=RoomId(pos[i]),
-                    claimedCompanions=group.Select(j=>Id[j]).ToArray(),text=message.Substring(Name(i).Length+2)};
-            Note("INTERROGATE",message,i,statement==null?0:i);
-            return true;
         }
         static readonly string[] Slips={
             "{name} answers to their own name half a beat late.",
@@ -74,10 +79,11 @@ namespace Rose.Simulation.M17
                     Note("TELL",$"{Name(i)}'s breath fogs in the {degrees}°C air.",i);
                 }
             }
-            if(passed && infected[i])
-                Tell(i,"LINGUISTIC_SLIP",Slips[main.Range(0,Slips.Length-1)].Replace("{name}",Name(i)),"Observed: ");
+            if(passed && infected[i]) Slip(i,"Observed: ");
             return true;
         }
+        void Slip(int i,string context)=>
+            Tell(i,"LINGUISTIC_SLIP",Slips[main.Range(0,Slips.Length-1)].Replace("{name}",Name(i)),context);
         void Tell(int i,string kind,string detail,string context="")
         {
             tells.Add((Turn,i,kind,detail));
@@ -88,7 +94,9 @@ namespace Rose.Simulation.M17
         {
             if(i==0) return 0;
             if(exposed[i]) return 100;
-            int score=ventClue(i)?45:20;
+            int score=20;
+            foreach(var clue in clues) if(clue.Crew==i && (clue.Kind=="VENT_EXIT" || clue.Kind=="TAMPERING_SCENE")) score+=25;
+            foreach(var c in contradictions) if(c.Crew.Contains(i)) score+=c.Kind=="TESTIMONY"?12:25;
             foreach(var tell in tells) if(tell.target==i) score+=tell.kind=="BREATH_VAPOR"?30:15;
             foreach(var breath in breaths) if(breath.target==i) score-=10;
             return Math.Max(0,Math.Min(100,score));
@@ -96,7 +104,8 @@ namespace Rose.Simulation.M17
         string Place(int p)=>Room(p)<0?$"Corridor ({p%20},{p/20})":RoomTitles[Room(p)];
         int Mark(string kind,int tile,string detail)
         {
-            int index=kind=="BODY"?-1:marks.FindIndex(m=>m.tile==tile && m.kind==kind && Active(m.kind,m.turn));
+            // Old marks fade at the end of a turn, so one that is due to go can still be renewed.
+            int index=kind=="BODY" || kind=="TAMPERING"?-1:marks.FindIndex(m=>m.tile==tile && m.kind==kind && Active(m.kind,m.turn+1));
             if(index<0)
             {
                 index=marks.Count;
@@ -110,11 +119,13 @@ namespace Rose.Simulation.M17
         int published;
         void Discover()
         {
+            // M17 can log the outcome before resolving the last clues. Keep its log intact
+            // and number the closing report only after the journal has received those clues.
+            int closing=-1;
             for(;published<log.Count;published++)
             {
-                var l=log[published];
-                Publish(l.turn,l.source<0?"Station":Name(l.source),l.message,
-                    l.subject<0?Array.Empty<string>():new[]{Id[l.subject]});
+                if(log[published].type=="GAME_END") closing=published;
+                else PublishLine(published);
             }
             // Evidence counts as found once he can see it at the end of a turn.
             // A mark renewed out of his sight is not reported until he sees it again.
@@ -125,6 +136,13 @@ namespace Rose.Simulation.M17
                 marks[i]=(m.kind,m.tile,m.turn,m.detail,m.turn);
                 Publish(m.turn,Name(0),m.detail,Array.Empty<string>());
             }
+            if(closing>=0) PublishLine(closing);
+        }
+        void PublishLine(int index)
+        {
+            var l=log[index];
+            Publish(l.turn,l.source<0?"Station":Name(l.source),l.message,
+                new[]{l.subject,l.other}.Where(i=>i>=0).Select(i=>Id[i]).ToArray());
         }
         void Publish(int occurred,string source,string caption,string[] participants)=>
             history.Add(new Perception(history.Count+1,occurred,Turn,source,caption,"","",new[]{Id[0]},participants));
@@ -133,16 +151,27 @@ namespace Rose.Simulation.M17
                 m.detail,visibleNow=hp[0]>0 && Visible(Position,m.tile,power),m.noted})
             .Where(m=>Active(m.kind,m.turn) && m.noted>=0)
             .Select(m=>(object)new {m.id,m.kind,m.x,m.y,m.turn,m.detail,m.visibleNow}).ToArray();
+        // Reports about other people that MacReady gets only if he can see one of them when the turn is over.
+        List<(int index,int a,int b,string unseen)> doubtful;
+        void Witnessed(int a,int b,string type,string message,int subject,string unseen=null)
+        {
+            doubtful.Add((log.Count,a,b,unseen));
+            Note(type,message,subject);
+        }
+        // Blank the ones he missed, so the order of deaths still holds, then drop them.
+        // Someone who fought off one ambush and fell to the next that turn is not reported at all.
+        void SettleReports()
+        {
+            foreach(var d in doubtful)
+                if((!Sight(d.a) && !Sight(d.b)) || (log[d.index].type=="ASSIMILATION" && infected[d.b]))
+                    log[d.index]=(Turn,d.unseen==null?null:log[d.index].type,d.unseen,-1,-1,-1);
+            FinishDeaths();
+            log.RemoveAll(l=>l.type==null);
+        }
         void VentExit(int i)
         {
             int p=pos[i];
-            int evidenceId=Mark("VENT_DISTURBED",p,$"The vent grate in {Place(p)} has been pushed ajar.");
-            if(!Sight(i)) return;
-            string detail=$"{Name(i)} climbs out of the vent grate in the {Place(p)}.";
-            exitClues|=1<<i;
-            clues[i]=new {turn=Turn,crewId=Id[i],room=RoomId(p),kind="VENT_EXIT",placedTurn=Turn,
-                placedRoom=RoomId(p),evidenceId,detail};
-            Note("OBSERVE",detail,i);
+            Mark("VENT_DISTURBED",p,$"The vent grate in {Place(p)} has been pushed ajar.");
         }
         void Damage(int i,int amount,string source)
         {
@@ -173,7 +202,7 @@ namespace Rose.Simulation.M17
             reports.Add(new {victimId=Id[i],turn=Turn,witnessed,witnesses=witnessed?new[]{Id[0]}.Concat(Enumerable.Range(1,7).Where(j=>hp[j]>0 && Reach(pos[j],p) && Reach(Position,pos[j])).Select(j=>Id[j])).ToArray():Array.Empty<string>(),
                 location=new {room=RoomId(p),roomName,pos=Coord(p)},discovererId=Id[finder],
                 method=witnessed?"WITNESSED":"INTERCOM",cause,message});
-            log.Insert(index,(Turn,"DEATH",message,i,finder));
+            log.Insert(index,(Turn,"DEATH",message,i,finder,-1));
         }
         static readonly int[] Prowess={3,5,2,3,2,3,1,2};
         void Fight(int i,int j)
@@ -183,28 +212,17 @@ namespace Rose.Simulation.M17
             int damage=roll>=12?3:roll>=10?2:roll>=7?1:0;
             int counter=roll>=10?0:roll<7 && exposed[j]?2:1;
             string result=new[]{"MISS","PARTIAL","SUCCESS","CRITICAL"}[damage];
-            if((Sight(i)||Sight(j)) && (j==0 || counter<hp[i]))
-                Note("ATTACK",$"{Name(i)} attacks {Name(j)} (2d6+{mod}={roll}, {result}) for {damage} dmg.",j==0?j:i);
+            // The dead do not strike back.
+            if(hp[j]<=damage) counter=0;
+            Witnessed(i,j,"ATTACK",$"{Name(i)} attacks {Name(j)} (2d6+{mod}={roll}, {result}) for {damage} dmg.",j==0?j:i);
             Damage(j,damage,Name(i));
             Damage(i,counter,Name(j)+"'s counterattack");
-
         }
-        int exitClues;
-        bool ventClue(int i)=>(exitClues & (1<<i))!=0;
         bool[] venting=new bool[8];
         int[,] checkIns=new int[8,8];
         int[] warnings=new int[8];
-        void CheckIns(int[] previous)
+        void CheckIns()
         {
-            for(int i=1;i<8;i++)
-            {
-                int room=Room(pos[i]), old=Room(previous[i]);
-                if(!Sight(i) || room<0 || old<0 || room==old || venting[i] || hp[i]>=MaxHp[i]) continue;
-                string detail=$"{Name(i)} is bleeding, leaving a blood trail into the {RoomTitles[room]} from the {RoomTitles[old]}.";
-                clues[i]=new {turn=Turn,crewId=Id[i],room=RoomsById[room],kind="BLOOD_TRAIL",
-                    placedTurn=Turn-1,placedRoom=RoomsById[old],evidenceId=(int?)null,detail};
-                Note("OBSERVE",detail,i);
-            }
             bool Present(int i)=>hp[i]>0 && !exposed[i] && !venting[i] && Room(pos[i])>=0;
             for(int i=1;i<8;i++)
             for(int j=i+1;j<8;j++)
