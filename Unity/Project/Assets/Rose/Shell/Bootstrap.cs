@@ -45,7 +45,9 @@ namespace Rose.Shell
             terminal = Font.CreateDynamicFontFromOSFont("Consolas", 18);
             if (!trial && !smoke && Flag("-roseClassic"))
             {
-                watch = Flag("-rosePractice") ? LiveWatch.PracticeCase() :
+                watch = Flag("-roseRadioRun") ? LiveWatch.RadioCase() :
+                    Flag("-roseBlackout") ? LiveWatch.BlackoutCase() :
+                    Flag("-rosePractice") ? LiveWatch.PracticeCase() :
                     LiveWatch.Open(Application.isEditor ? null : "classic-watch", WatchSeed());
                 return;
             }
@@ -121,7 +123,7 @@ namespace Rose.Shell
         {
             Controls.Suspend();
             confirm = false;
-            if (watch != null) return;
+            if (watch != null) { watch.CancelCall(); return; }
             StopInput();
             RefreshAudio();
             Persist();
@@ -151,7 +153,7 @@ namespace Rose.Shell
             if (watch != null)
             {
                 watch = watch.Restart(WatchSeed());
-                focus = -1;
+                ResetWatchFocus();
                 Toggle();
                 return;
             }
@@ -190,7 +192,9 @@ namespace Rose.Shell
                 if (confirm) confirm = false;
                 else Toggle();
             }
+            else if (watch != null && watch.Calling) watch.CancelCall();
             else if (watch != null && watch.Investigating) ToggleInvestigation();
+            else if (watch != null && watch.Mapping) ToggleMap();
             else if (watch != null) Pause();
             else if (Busy || dragging)
             {

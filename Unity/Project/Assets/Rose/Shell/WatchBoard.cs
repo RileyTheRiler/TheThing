@@ -13,8 +13,10 @@ namespace Rose.Shell
 
         bool ChooseWatchAction(int index)
         {
+            var offers = watch.Frame.Actions;
             if (Controls.Paused || !watch.Submit(index)) return false;
-            focus = -1;
+            ResetWatchFocus();
+            mapFeedback = StepFeedback(offers[index]);
             return true;
         }
 
@@ -24,12 +26,22 @@ namespace Rose.Shell
             {
                 if (Input.GetKeyDown(KeyCode.R)) Restart();
                 else if (!confirm && Input.GetKeyDown(KeyCode.L)) large = !large;
+                else if (!confirm && Input.GetKeyDown(KeyCode.T)) SwitchDrill(false);
+                else if (!confirm && Input.GetKeyDown(KeyCode.B)) SwitchDrill(true);
                 return;
             }
+            if (watch.Calling)
+            {
+                if (Input.GetKeyDown(KeyCode.Y)) Transmit();
+                return;
+            }
+            if (Input.GetKeyDown(KeyCode.M)) { ToggleMap(); return; }
             if (Input.GetKeyDown(KeyCode.I)) { ToggleInvestigation(); return; }
             if (watch.Investigating) { InvestigationKeys(); return; }
+            if (watch.Mapping) { MapKeys(); return; }
             int count = watch.Frame.Actions.Count;
             if (count == 0) return;
+            if (WalkKey(false)) return;
             if (Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.DownArrow)) focus = (focus+1) % count;
             else if (Input.GetKeyDown(KeyCode.UpArrow)) focus = focus <= 0 ? count-1 : focus-1;
             else if (Input.GetKeyDown(KeyCode.LeftArrow) && FirstAction > 0) focus = FirstAction-Rows;
@@ -47,8 +59,9 @@ namespace Rose.Shell
         static string CrewName(string id) => id == "macready" ? "MacReady" : Title(id);
 
         // Labels are for display only. The original offer at this index goes to Prepare.
-        static string ActionLabel(string action)
+        static string ActionLabel(string action, bool compact = false)
         {
+            string gap = compact ? "\n" : " ";
             int colon = action.IndexOf(':');
             string verb = colon < 0 ? action : action.Substring(0,colon);
             string target = colon < 0 ? "" : action.Substring(colon+1);
@@ -56,7 +69,11 @@ namespace Rose.Shell
             {
                 case "OBSERVE": return "Observe " + CrewName(target);
                 case "INTERROGATE": return "Question " + CrewName(target);
-                case "VENT_MOVE": return "Crawl to vent " + target.ToUpperInvariant();
+                case "CALL_RESCUE": return "Call" + gap + "McMurdo";
+                case "REPAIR_GENERATOR": return "Restart" + gap + "generator";
+                case "FETCH_FUEL": return "Pick up" + gap + "fuel drum";
+                case "REFUEL": return "Refuel" + gap + "generator";
+                case "VENT_MOVE": return "Vent to" + gap + Rose.Presentation.StationMap.VentLabel(target);
                 case "MOVE": return "Move " + (target == "N" ? "north" : target == "S" ? "south" :
                     target == "E" ? "east" : target == "W" ? "west" : target);
                 default: return Title(verb.ToLowerInvariant().Replace('_',' ')) +
@@ -67,6 +84,8 @@ namespace Rose.Shell
         void WatchBoard(float w, float h, bool tall)
         {
             bool paused = Controls.Paused;
+            if (!paused && watch.Calling) { RadioDecision(w,h,tall); return; }
+            if (!paused && watch.Mapping && !watch.Investigating) { MapBoard(w,h,tall); return; }
             float m = paused && !tall ? 132 : 18;
             float span = w - 2*m - (tall || paused ? 0 : 390);
             bool investigating = !paused && watch.Investigating;
@@ -74,7 +93,8 @@ namespace Rose.Shell
             Box(0,0,w,h,Panel);
             Label(new Rect(m,0,span-122,52),investigating ? "31  /  INVESTIGATE" : "31  /  CLASSIC WATCH",18,Mint);
             bool ended = watch.Frame.Actions.Count == 0;
-            string state = paused ? "PAUSED" : ended ? "END" : watch.Practice ? "CASE" : watch.Guest ? "GUEST" : "LIVE";
+            string state = paused ? "PAUSED" : ended ? "END" : watch.Drill ? "RUN" :
+                watch.Practice ? "CASE" : watch.Guest ? "GUEST" : "LIVE";
             Box(m+span-118,12,118,28,Slate);
             Label(new Rect(m+span-118,12,118,28),$"T{watch.Turn:00}  {state}",15,Gold,true);
             Box(m,52,span,1,Edge);
@@ -91,7 +111,7 @@ namespace Rose.Shell
                 (investigating ? "Reading costs no turns." : "Each action takes one turn.");
             if (!ended && watch.QuietTarget != null) feedback = CrewName(watch.QuietTarget) + "   /   " + feedback;
             else if (!ended && !investigating && watch.Response != null && watch.Response != watch.Frame.Events.Last())
-                feedback += "   Details [I]";
+                feedback += watch.Response == watch.Map.Signal ? "   More [J]" : "   Details [I]";
             string hint = watch.PracticeHint();
             Label(new Rect(m,bottom-104,span,42),hint ?? feedback,17,hint == null ? Copy : Gold,true);
             float half = (span-10)/2;
@@ -127,6 +147,7 @@ namespace Rose.Shell
             var choices = watch.Frame.Actions;
             int first = FirstAction;
             Box(x-18,y,width+36,height,Ink);
+            if (Key(new Rect(x,y+4,width-186,44),"Map","M")) { ToggleMap(); return; }
             if (Key(new Rect(x+width-178,y+4,178,44),"Investigate","I"))
             {
                 ToggleInvestigation();
@@ -137,8 +158,6 @@ namespace Rose.Shell
                 Caption(new Rect(x,y+60,width,140),"Review the journal or pause to start a new watch.");
                 return;
             }
-            Label(new Rect(x,y+4,width-182,24),"ACTIONS",17,Mint);
-            Label(new Rect(x,y+27,width-182,21),"Tab / Enter",15,Muted);
             float step = (height-108)/Rows;
             for (int row=0; row<Rows && first+row<choices.Count; row++)
             {
@@ -159,19 +178,32 @@ namespace Rose.Shell
         void WatchPause(float h,float m,float span)
         {
             string instructions = watch.Guest ? "Guest watch. Your previous save is protected. Progress here is temporary." :
-                "The watch saves after each action. Use J to review reports and the arrow keys to browse. Reading costs no turns.";
+                "WASD moves one step. M opens the map. J reviews reports. Both drills are temporary. Your watch waits for you here.";
             if (watch.Practice) instructions = "Practice case. Check two accounts of the same shift. You can try another path at any time. Nothing is saved.";
+            if (watch.RadioRun) instructions = "Radio Run. Reach the Radio Room and decide by turn 10. A call takes one turn. Your goal is survival. This run is temporary.";
+            if (watch.Blackout) instructions = "Blackout. Take fuel from Storage to the Generator. Restart it if the power goes out. A failed attempt takes a turn. Nothing is saved.";
             if (confirm) instructions = "Replace this watch and its journal? Press Esc to keep it.";
-            Caption(new Rect(m,60,span,h-290),instructions);
+            Caption(new Rect(m,60,span,h-342),instructions);
             if (confirm)
             {
                 if (Key(new Rect(m,h-112,span,46),"Replace watch","R",warning:true)) Restart();
                 if (Key(new Rect(m,h-58,span,45),"Keep watch  [Esc]")) confirm = false;
                 return;
             }
+            if (!watch.Drill)
+            {
+                float half = (span-10)/2;
+                if (Key(new Rect(m,h-271,half,46),"Radio Run","T")) { SwitchDrill(false); return; }
+                if (Key(new Rect(m+half+10,h-271,half,46),"Blackout","B")) { SwitchDrill(true); return; }
+            }
+            else if (heldWatch != null && Key(new Rect(m,h-271,span,46),"Leave run and return to watch",watch.Blackout ? "B" : "T"))
+            {
+                SwitchDrill(watch.Blackout);
+                return;
+            }
             if (Key(new Rect(m,h-218,span,46),large ? "Text   Large" : "Text   Standard","L")) large = !large;
             if (Key(new Rect(m,h-165,span,46),"Journal","J")) OpenJournal();
-            if (Key(new Rect(m,h-112,span,46),watch.Practice ? "Restart case" : "New watch","R")) Restart();
+            if (Key(new Rect(m,h-112,span,46),watch.Drill ? "Restart run" : watch.Practice ? "Restart case" : "New watch","R")) Restart();
             if (Key(new Rect(m,h-58,span,45),"Resume [Space]")) Toggle();
         }
     }
