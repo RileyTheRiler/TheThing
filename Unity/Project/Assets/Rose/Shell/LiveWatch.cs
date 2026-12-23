@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Rose.Shell
 {
     // The classic watch owns its own storage slot and observer, even in the smoke player.
-    sealed class LiveWatch
+    sealed partial class LiveWatch
     {
         readonly string slot;
         readonly ClassicSession classic;
@@ -36,28 +36,33 @@ namespace Rose.Shell
             classic = session;
             this.slot = slot;
             var frame = Session.Read();
+            Investigating = Living && frame.Actions.Count > 0;
             Journal.ReplaceFrom(frame);
-            Investigation.ReplaceFrom(frame);
+            Investigation.ReplaceFrom(frame, includeSpeakers:Living);
             Map.ReplaceFrom(frame);
         }
 
-        public static LiveWatch Open(string slot, uint seed)
+        public static LiveWatch Open(string slot, uint seed, bool living = false)
         {
             if (slot != null && PlayerPrefs.HasKey(slot))
             {
-                try { return new LiveWatch(ClassicSession.Resume(PlayerPrefs.GetString(slot)), slot); }
+                try
+                {
+                    var restored = ClassicSession.Resume(PlayerPrefs.GetString(slot));
+                    if (restored.LivingCrew == living) return new LiveWatch(restored, slot);
+                }
                 catch (FormatException)
                 {
-                    // A guest cannot overwrite the incompatible watch, even after a restart.
-                    return new LiveWatch(new ClassicSession(seed), null);
+                    // A guest cannot overwrite an incompatible watch, even after a restart.
                 }
+                slot = null;
             }
-            return Fresh(slot, seed);
+            return Fresh(slot, seed, living);
         }
 
-        static LiveWatch Fresh(string slot, uint seed)
+        static LiveWatch Fresh(string slot, uint seed, bool living)
         {
-            var watch = new LiveWatch(new ClassicSession(seed), slot);
+            var watch = new LiveWatch(living ? ClassicSession.WithLivingCrew(seed) : new ClassicSession(seed), slot);
             watch.Store();
             return watch;
         }
@@ -76,7 +81,7 @@ namespace Rose.Shell
             { Blackout = true, Mapping = true };
 
         public LiveWatch Restart(uint seed) => RadioRun ? RadioCase() : Blackout ? BlackoutCase() :
-            Practice ? PracticeCase() : Fresh(slot, seed);
+            Practice ? PracticeCase() : Hearing ? ChairCase(SecondCase) : Fresh(slot, seed, Living);
 
         public string RadioStatus()
         {
@@ -117,7 +122,9 @@ namespace Rose.Shell
             PlayerPrefs.Save();
         }
 
-        public bool Submit(int index)
+        public bool Submit(int index) => !Deciding && TryAction(index);
+
+        bool TryAction(int index)
         {
             if (Calling || index < 0 || index >= Frame.Actions.Count) return false;
             if (Frame.Actions[index] == "CALL_RESCUE")
@@ -125,6 +132,7 @@ namespace Rose.Shell
                 Calling = true;
                 return false;
             }
+            if (Living && Propose(index)) return false;
             return Commit(index);
         }
 
@@ -157,11 +165,12 @@ namespace Rose.Shell
             Map.ReplaceFrom(after);
             // Unrelated reports (such as a power cut) can arrive on the same turn.
             int added = after.Events.Count - before.Events.Count;
-            string person = command.Id == "OBSERVE" || command.Id == "INTERROGATE" ? command.Target : null;
+            string person = command.Id == "OBSERVE" || command.Id == "INTERROGATE" ? command.Target :
+                Living ? DecisionSubject(command,before) : null;
             Response = person == null ? null : after.Events.Skip(before.Events.Count)
                 .FirstOrDefault(item => item.Participants.Contains(person));
             if (command.Id == "CALL_RESCUE") Response = Map.Signal;
-            Investigation.ReplaceFrom(after, person, Response);
+            Investigation.ReplaceFrom(after, person, Response, Living);
             if (after.Actions.Count == 0) Investigating = false;
             QuietTarget = command.Id == "OBSERVE" && Response == null ? command.Target : null;
             Feedback = QuietTarget != null ? "Nothing stands out." : added == 0 ? "No new reports." :

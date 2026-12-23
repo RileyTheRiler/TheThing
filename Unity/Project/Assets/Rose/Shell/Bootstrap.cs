@@ -48,6 +48,8 @@ namespace Rose.Shell
                 watch = Flag("-roseRadioRun") ? LiveWatch.RadioCase() :
                     Flag("-roseBlackout") ? LiveWatch.BlackoutCase() :
                     Flag("-rosePractice") ? LiveWatch.PracticeCase() :
+                    Flag("-roseHearing") ? LiveWatch.ChairCase() :
+                    Flag("-roseLiving") ? LiveWatch.Open(Application.isEditor ? null : "living-watch", WatchSeed(), true) :
                     LiveWatch.Open(Application.isEditor ? null : "classic-watch", WatchSeed());
                 return;
             }
@@ -114,6 +116,7 @@ namespace Rose.Shell
 
         void OnDestroy()
         {
+            if (crewFaces) Destroy(crewFaces);
             sound?.Dispose();
             art?.Dispose();
             if (terminal) Destroy(terminal);
@@ -121,6 +124,7 @@ namespace Rose.Shell
 
         void Pause()
         {
+            watch?.CancelDecision();
             Controls.Suspend();
             confirm = false;
             if (watch != null) { watch.CancelCall(); return; }
@@ -192,6 +196,7 @@ namespace Rose.Shell
                 if (confirm) confirm = false;
                 else Toggle();
             }
+            else if (watch != null && watch.Deciding) watch.CancelDecision();
             else if (watch != null && watch.Calling) watch.CancelCall();
             else if (watch != null && watch.Investigating) ToggleInvestigation();
             else if (watch != null && watch.Mapping) ToggleMap();

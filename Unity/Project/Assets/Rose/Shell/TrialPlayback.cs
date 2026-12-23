@@ -279,6 +279,57 @@ namespace Rose.Shell
                 Capture("follow-up" + size, true);
                 Debug.Log("ROSE_INVESTIGATION_OK");
 
+                prior = watch;
+                Pause();
+                SwitchHearing();
+                var chair = watch;
+                if (!Check(watch.Guest && watch.Hearing && watch.Living && watch.Turn == 13 &&
+                    watch.Investigation.Subject == "copper" && watch.Record.Current?.Source == "Fuchs" &&
+                    watch.Record.Alongside?.Source == "Copper", "conflicting accounts")) yield break;
+                yield return frame;
+                Capture("crew-accounts" + size, true);
+                FollowSpeaker();
+                if (!Check(watch.Investigation.Subject == "fuchs" && watch.Record.Current?.Source == "Copper" &&
+                    watch.Record.Alongside?.Source == "Fuchs", "follow the speaker")) yield break;
+                FollowSpeaker();
+                if (!Check(!SmokeAction("RELEASE:copper") && watch.PendingAction == "RELEASE:copper" &&
+                    !SmokeAction("WAIT") && watch.Turn == 13, "hold decision")) yield break;
+                yield return frame;
+                Capture("crew-choice" + size, true);
+                Back();
+                if (!Check(!watch.Deciding && watch.Turn == 13, "cancel decision")) yield break;
+                Pause();
+                OtherCase();
+                if (!Check(watch.Guest && watch.SecondCase && watch.Investigation.Subject == "norris" &&
+                    SmokeAction("INTERROGATE:norris") && watch.Turn == 11 && watch.Record.Current == watch.Response &&
+                    watch.Response != null && watch.Map.Offer("RELEASE:fuchs") >= 0 &&
+                    watch.Record.News?.Participants.Contains("fuchs") == true, "crew reaction")) yield break;
+                yield return frame;
+                Capture("crew-reaction" + size, true);
+                Pause();
+                OtherCase();
+                if (!Check(watch == chair && !SmokeAction("RELEASE:copper") && watch.Deciding,
+                    "suspended case")) yield break;
+                CommitDecision();
+                CommitDecision();
+                if (!Check(watch.Turn == 14 && !watch.Deciding && watch.Response != null,
+                    "one decision only")) yield break;
+                Pause();
+                SwitchHearing();
+                if (!Check(watch == prior && watch.Turn == 5 && file == watch.Investigation && !Controls.Paused,
+                    "leave hearing")) yield break;
+
+                watch = LiveWatch.Open(slot + "-living", 1, true);
+                if (!Check(watch.Living && !watch.Guest && SmokeAction("INTERROGATE:garry"),
+                    "living watch")) yield break;
+                var livingJournal = journal;
+                watch = LiveWatch.Open(slot + "-living", 2, true);
+                if (!Check(watch.Living && !watch.Guest && watch.Turn == 1 && SameJournal(livingJournal) &&
+                    LiveWatch.Open(slot, 1, true).Guest && LiveWatch.Open(slot, 1).Turn == 5,
+                    "separate living journal")) yield break;
+                watch = prior;
+                Debug.Log("ROSE_CREW_OK");
+
                 // Suspend a live investigation. The guest never loads or writes the slot.
                 prior = watch;
                 Pause();
@@ -358,6 +409,7 @@ namespace Rose.Shell
             finally
             {
                 watch = null;
+                PlayerPrefs.DeleteKey(slot + "-living");
                 PlayerPrefs.DeleteKey(slot);
                 PlayerPrefs.Save();
             }
