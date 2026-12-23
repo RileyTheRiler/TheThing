@@ -96,12 +96,12 @@ namespace Rose.Shell
             return label + "\n" + (spare < 0 ? "Too late" : spare == 0 ? "Just fits" : $"{spare} spare");
         }
 
-        public string WalkingEstimate(StationPlan preview = null)
+        public string WalkingEstimate()
         {
-            var plan = preview ?? Map.Plan;
+            var plan = Map.Plan;
             if (plan.Arrived) return "You are here";
             if (plan.Steps < 1 || Map.Offer(plan.Next) < 0) return "Way blocked";
-            if (preview == null && PlanningCall)
+            if (PlanningCall)
             {
                 long spare = SpareTurns(plan.Steps);
                 if (Turn >= CallBy) return "Call window closed";

@@ -11,22 +11,19 @@ namespace Rose.Shell
         public bool CrewCase => ThinIce || Hearing;
         public CrewEncounter Encounter { get; private set; }
         public bool Interruptions { get; set; } = true;
-        public StationPlan ReportPlan { get; private set; }
         public bool CanPlotReport => Encounter?.ReportedRoom >= 0 && Map.Located;
-        public bool CanWalkToReport => ReportPlan?.Steps > 0 && Map.Offer(ReportPlan.Next) >= 0 && !SampleInProgress;
+        public bool CanWalkToReport => Map.Preview?.Steps > 0 && Map.Offer(Map.Preview.Next) >= 0 && !SampleInProgress;
 
         // Looking at the scene of an incident must not replace an interrupted walk.
         public void ToggleReportPlan()
         {
-            if (ReportPlan != null) { ReportPlan = null; return; }
-            if (!CanPlotReport) return;
-            ReportPlan = new StationPlan();
-            ReportPlan.Select(Map,Encounter.ReportedRoom);
+            if (Map.Preview != null) Map.ClosePreview();
+            else if (CanPlotReport) Map.PreviewRoom(Encounter.ReportedRoom);
         }
 
         public void BackFromEncounter()
         {
-            if (ReportPlan != null) ReportPlan = null;
+            if (Map.Preview != null) Map.ClosePreview();
             else LeaveEncounter();
         }
 
@@ -54,13 +51,12 @@ namespace Rose.Shell
         // receipts can begin an exchange. Leaving it is free.
         public void LeaveEncounter()
         {
-            ReportPlan = null;
+            Map.ClosePreview();
             Encounter = null;
         }
 
         void UpdateEncounter(int start, string target = null)
         {
-            ReportPlan = null;
             if (!Living || Hearing || !Interruptions) return;
             var previous = Encounter;
             Encounter = CrewEncounter.Read(Frame,start,previous,Response);

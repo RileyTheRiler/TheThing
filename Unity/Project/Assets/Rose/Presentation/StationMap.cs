@@ -45,7 +45,21 @@ namespace Rose.Presentation
         readonly List<Stop> trail = new List<Stop>();
         readonly List<int> nearby = new List<int>();
         readonly Dictionary<string, int> offers = new Dictionary<string, int>();
-        public StationPlan Plan { get; } = new StationPlan();
+        // The chart shows one line at a time. Looking at a report can cover
+        // the route in progress, but never changes its destination or door.
+        readonly StationPlan route = new StationPlan();
+        public StationPlan Preview { get; private set; }
+        public StationPlan Plan => Preview ?? route;
+
+        public void PreviewRoom(int index)
+        {
+            if (!Located || index < 0 || index >= StationPlan.Rooms.Count) return;
+            Preview = new StationPlan();
+            Preview.Select(this,index);
+        }
+
+        public void ClosePreview() => Preview = null;
+
         public int Count => trail.Count;
         public Stop At(int index) => trail[index];
         public Stop Here => trail[Count-1];
@@ -77,6 +91,7 @@ namespace Rose.Presentation
 
         public void ReplaceFrom(Frame frame)
         {
+            ClosePreview();
             offers.Clear();
             nearby.Clear();
             for (int i = 0; i < frame.Actions.Count; i++)

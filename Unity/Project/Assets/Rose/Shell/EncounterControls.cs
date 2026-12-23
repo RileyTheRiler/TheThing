@@ -35,7 +35,7 @@ namespace Rose.Shell
 
         void EncounterMap()
         {
-            var preview = watch.ReportPlan;
+            var preview = watch.Map.Preview;
             watch.LeaveEncounter();
             watch.Mapping = true;
             watch.Investigating = false;

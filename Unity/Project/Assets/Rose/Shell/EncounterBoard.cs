@@ -16,17 +16,17 @@ namespace Rose.Shell
             Box(18,9,4,50,Gold);
             string title = watch.ThinIce ? (watch.SecondCase ? "THIN ICE 2" : "THIN ICE 1") : CrewTitle;
             Label(new Rect(33,6,span-160,22),$"{title}  /  T{watch.Turn:00}",15,Mint);
-            bool plotting = watch.ReportPlan != null;
+            bool plotting = watch.Map.Preview != null;
             Label(new Rect(33,26,span-160,36),plotting ? "Reported place" : scene.Heading,tall ? 18 : 23,Copy);
             if (Key(new Rect(18+span-134,11,64,44),"J Log")) { OpenJournal(); return; }
             if (Key(new Rect(18+span-64,11,64,44),"Pause")) { Pause(); return; }
 
             if (plotting)
             {
-                var plan = watch.ReportPlan;
-                StationChart(new Rect(18,68,span,bottom-174),plan);
+                var plan = watch.Map.Preview;
+                StationChart(new Rect(18,68,span,bottom-174));
                 string room = StationPlan.Rooms[plan.Destination].Name;
-                string estimate = watch.SampleInProgress ? "Test in progress" : watch.WalkingEstimate(plan);
+                string estimate = watch.SampleInProgress ? "Test in progress" : watch.WalkingEstimate();
                 Label(new Rect(18,bottom-104,span,42),room+" / "+estimate,14,Gold,true);
             }
             else
@@ -41,7 +41,7 @@ namespace Rose.Shell
 
         bool EncounterLinks(float span, float y)
         {
-            bool plotting = watch.ReportPlan != null;
+            bool plotting = watch.Map.Preview != null;
             float left = watch.CanPlotReport ? (span-200)/2 : (span-8)/2;
             if (Key(new Rect(18,y,left,44),"Map [M]")) { EncounterMap(); return true; }
             if (watch.CanPlotReport)

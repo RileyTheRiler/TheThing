@@ -428,14 +428,15 @@ namespace Rose.Shell
                     "witnesses at the grate")) yield break;
                 yield return frame;
                 Capture("thin-ice" + size, true);
+                var originalRoute = watch.Map.Plan;
                 EncounterPlan();
-                if (!Check(watch.ReportPlan?.Destination == StationPlan.Generator &&
-                    !watch.Map.Plan.Open && watch.CanWalkToReport && !watch.Walking && watch.Turn == 9,
+                if (!Check(watch.Map.Preview?.Destination == StationPlan.Generator &&
+                    !originalRoute.Open && watch.CanWalkToReport && !watch.Walking && watch.Turn == 9,
                     "preview the reported place")) yield break;
                 yield return frame;
                 Capture("reported-place" + size, true);
                 Back();
-                if (!Check(watch.ReportPlan == null && watch.Encounter == scene && watch.Turn == 9,
+                if (!Check(watch.Map.Plan == originalRoute && watch.Encounter == scene && watch.Turn == 9,
                     "return to witnesses")) yield break;
                 EncounterNote(scene.Lead);
                 if (!Check(reviewing && journal.Current.Caption == scene.Lead.Caption &&
@@ -456,14 +457,14 @@ namespace Rose.Shell
                 EncounterPlan();
                 WalkToReport();
                 if (!Check(watch.Turn == 10 && watch.Encounter?.Lead.Source == "Palmer" &&
-                    watch.ReportPlan == null && !watch.Walking && watch.Map.Plan.Destination == StationPlan.Generator,
+                    watch.Map.Preview == null && !watch.Walking && watch.Map.Plan.Destination == StationPlan.Generator,
                     "stop for a witness and keep the route")) yield break;
                 watch = watch.Restart(1);
                 if (!Check(!SmokeAction("BLOOD_TEST_START:childs") && watch.Deciding, "hold sample")) yield break;
                 CommitDecision();
                 EncounterPlan();
                 WalkToReport();
-                if (!Check(watch.SampleInProgress && watch.ReportPlan != null && !watch.CanWalkToReport &&
+                if (!Check(watch.SampleInProgress && watch.Map.Preview != null && !watch.CanWalkToReport &&
                     !watch.Walking && watch.Turn == 10, "keep the sample while planning")) yield break;
                 watch = watch.Restart(1);
                 if (!Check(SmokeAction("OBSERVE:childs") && watch.QuietTarget == "childs" &&
