@@ -16,6 +16,13 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 - Never edit `src/sim/`, `tests/sim/`, `NOW.md`, `AGENTS.md`, `.github/workflows/`, `tests/e2e/`, or other roles' notes.
 - Zero-spend rule: zero paid API keys, paid media/LLM endpoints, or external runtime API calls.
 
+## Unity · Field Notes
+- J opens the paused notebook. P pins the current entry. Browse with arrows, the five-entry index, Page Up or Page Down. Home goes to the newest entry and End to the oldest. Tab swaps the two cards. P clears the pin, Esc returns to pause and Space resumes.
+- Read only the active observation log. Keep pins in memory, retain them by observer-local event number across refreshes and clear them on reset or when the report disappears. Show both event and discovery turns. Keep rehearsal captions separate from evidence.
+- The original Antarctic stationery illustration was generated for this project with ImageGen. `Resources/field-notes.bytes` is the unchanged PNG. Preserve the aspect ratio of the lower 40 percent. Use plain paper behind both cards during comparison.
+- In the smoke player check `ROSE_NOTEBOOK_OK` for pin, swap, unpin and silent review, then `ROSE_JOURNAL_OK` for history replacement. Review the small landscape and portrait views with large text.
+- A correct viewport and both success markers can coexist with `ROSE_CAPTION_OVERFLOW`. Check the launch log for that error at every size. Use the actual font to measure shortcuts and index excerpts including the ellipsis. Keep full captions on the cards.
+
 ## Living Station UI (M12)
 - Pass only the current step's new public watch entries to the deck. Anchor tags to visible doorway ends, evidence with `visibleNow`, or the rendered crew hit boxes. Never pin an anonymous broadcast to a person.
 - Draw tags before the parkas and reserve space for names. Keep at most two tags on narrow maps or three on wider maps. Use one expiry repaint and keep reduced-motion tags still.
