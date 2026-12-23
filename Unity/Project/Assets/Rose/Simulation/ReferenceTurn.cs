@@ -172,7 +172,7 @@ namespace Rose.Simulation.M17
                 if (Doors[2*i]!=Position && Doors[2*i+1]!=Position) continue;
                 string prefix=Names[i]+"/";
                 if (doors[i]=="LOCKED") yield return prefix+"UNLOCK";
-                else
+                else if (doors[i]!="BROKEN")
                 {
                     yield return prefix+(doors[i]=="OPEN"?"CLOSE":"OPEN");
                     yield return prefix+"LOCK";
@@ -202,9 +202,9 @@ namespace Rose.Simulation.M17
                 AdvanceCrew();
                 return available;
             }
-            if (watch && (input=="FETCH_FUEL" || input=="REFUEL" || input=="REPAIR_GENERATOR"))
+            if (watch && (input=="FETCH_FUEL" || input=="REFUEL" || input=="REPAIR_GENERATOR" || input=="REPAIR_RADIO"))
             {
-                available=input=="FETCH_FUEL"?FetchFuel():input=="REFUEL"?Refuel():RestartGenerator();
+                available=input=="FETCH_FUEL"?FetchFuel():input=="REFUEL"?Refuel():input=="REPAIR_RADIO"?RepairRadio():RestartGenerator();
                 AdvanceCrew();
                 return available;
             }

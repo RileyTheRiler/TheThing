@@ -55,7 +55,8 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 - `Cold` burns fuel first, so a tank that runs dry chills the station the same turn. All cold warnings come before any harm. A storm takes a degree off warming after the cap at 8°C, not before.
 - The gauges (`fuelGauge`, `drumCount`, `radioCheck`) hold what MacReady last read. Never put `fuel`, `drums` or `radio` in a public frame. Offers may read them only in the room that has the gauge.
 - A restart by hand is the only command here that draws dice. Trying an empty tank is accepted and draws none.
-- Smashed doors (`BROKEN`) are the only remaining gap that random watches found.
+- Doors have four states. Only an exposed Thing makes one `BROKEN`, in `Force`. It never changes back, and its evidence never fades.
+- When a rule change affects few old saves, `Resume` can accept the earlier format and refuse only watches the change touches, as `Smashed` does.
 
 ## Blood Tests, Accusations and Restraints (`Accusations.cs`)
 - `CoolWire` runs after every command, even a refused one, and even when MacReady has just died. `SettleTrust` runs last, after clues, and only if the watch is still on. It judges who saw an attack by where people stand at the end of the turn.

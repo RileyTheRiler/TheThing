@@ -108,7 +108,7 @@ namespace Rose.Simulation.M17
             {
                 int b=p+d, cost=Cost(p,b);
                 if(cost>=10000 || cost+dist[b]!=dist[p]) continue;
-                if(cost==4) doors[edges[p,b]-1]="CLOSED";
+                if(cost==4) Force(i,edges[p,b]-1);
                 else RecordMove(i,b,"NESW"[Array.IndexOf(PathOrder,d)].ToString());
                 return;
             }
@@ -303,7 +303,7 @@ namespace Rose.Simulation.M17
             if(CanRestart) yield return new {action=new {type="REPAIR_GENERATOR"},label="Restart the generator"};
             if(CanRefuel) yield return new {action=new {type="REFUEL"},label="Pour fuel into the generator"};
             if(CanFetch) yield return new {action=new {type="FETCH_FUEL"},label="Pick up a fuel drum"};
-            if(Room(Position)==2 && !radio) yield return new {action=new {type="REPAIR_RADIO"},label="Repair the radio"};
+            if(CanFixRadio) yield return new {action=new {type="REPAIR_RADIO"},label="Repair the radio"};
             if(CanCall)
                 yield return new {action=new {type="CALL_RESCUE"},label="Call McMurdo for rescue"};
             yield return new {action=new {type="WAIT"},label="Wait"};
@@ -319,7 +319,6 @@ namespace Rose.Simulation.M17
             }
         }
         // Public choices that already have a complete handler, as (command, target, reference input).
-        // Radio repairs are left out until they do.
         internal IEnumerable<(string id,string target,string input)> Choices()
         {
             if(Ended) yield break;
@@ -351,6 +350,7 @@ namespace Rose.Simulation.M17
             if(CanRestart) yield return ("REPAIR_GENERATOR",null,"REPAIR_GENERATOR");
             if(CanRefuel) yield return ("REFUEL",null,"REFUEL");
             if(CanFetch) yield return ("FETCH_FUEL",null,"FETCH_FUEL");
+            if(CanFixRadio) yield return ("REPAIR_RADIO",null,"REPAIR_RADIO");
             if(CanCall) yield return ("CALL_RESCUE",null,"CALL_RESCUE");
             yield return ("WAIT",null,"WAIT");
             foreach(string door in Offers())
@@ -360,6 +360,7 @@ namespace Rose.Simulation.M17
             }
         }
         // Radio condition is only consulted inside the Radio Room, where MacReady can read it.
+        bool CanFixRadio=>Room(Position)==2 && !radio;
         bool CanCall=>Room(Position)==2 && radio && !Eta.HasValue && Turn+1<=limit-29;
         // The same goes for the tank and the drums. He can read a dry gauge, so a restart is not offered on one.
         bool CanRestart=>Room(Position)==9 && !power && fuel>0;

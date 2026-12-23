@@ -60,7 +60,7 @@ const action=k=>{
  if(k.includes('/'))return {type:'DOOR',doorId:k.split('/')[0],op:k.split('/')[1]}
  if(id&&type==='VENT_MOVE')return {type,destVentId:id}
  if(id&&['OBSERVE','INTERROGATE','BLOOD_TEST_START','ACCUSE','RELEASE','ATTACK'].includes(type))return {type,targetId:id}
- if(['WAIT','CALL_RESCUE','FETCH_FUEL','REFUEL','REPAIR_GENERATOR','BLOOD_TEST_HEAT','BLOOD_TEST_APPLY'].includes(k))return {type:k}
+ if(['WAIT','CALL_RESCUE','FETCH_FUEL','REFUEL','REPAIR_GENERATOR','REPAIR_RADIO','BLOOD_TEST_HEAT','BLOOD_TEST_APPLY'].includes(k))return {type:k}
  throw Error('Unknown command '+k)
 }
 const key=a=>a.dir??(a.doorId?a.doorId+'/'+a.op:[a.type,a.targetId??a.destVentId].filter(Boolean).join(':'))
@@ -110,7 +110,7 @@ function replay(name,commands,settings={},start=null,seed=1){
     ? before.view.doors[input.doorId]!==v.doors[input.doorId]
     : input.type==='CALL_RESCUE'
     ? before.view.station.rescueEta===null && v.station.rescueEta!==null
-    : ['FETCH_FUEL','REFUEL','REPAIR_GENERATOR'].includes(input.type)
+    : ['FETCH_FUEL','REFUEL','REPAIR_GENERATOR','REPAIR_RADIO'].includes(input.type)
     ? v.log.some(entry=>entry.turn===v.turn && entry.type==='REPAIR' && entry.subjectId==='macready')
     : ['BLOOD_TEST_START','BLOOD_TEST_HEAT','ACCUSE'].includes(input.type)
     ? v.log.some(entry=>entry.turn===v.turn && entry.type===input.type)
@@ -212,6 +212,11 @@ replay('alone',act('N N A:copper R:copper A:copper A:copper N N N E E E E W W A:
 replay('mutiny',act('X:garry X:garry N N X:copper WAIT N X:norris WAIT'),{},null,1808)
 // The helicopter lands with the last living Thing tied up.
 replay('rescued',act('N N N N N E E E E CALL_RESCUE W W S S W A:blair W S S E E '+'WAIT '.repeat(10).trim()),{},null,1564)
+// The radio is found wrecked. One failed repair, one good one, then a call for help.
+replay('radio',act('N A:garry T:copper REPAIR_RADIO N A:garry N N WAIT WAIT N E E E E REPAIR_RADIO REPAIR_RADIO REPAIR_RADIO '+
+ 'A:garry CALL_RESCUE WAIT N WAIT'),{},null,20005)
+// An exposed Thing comes through a locked door, which then cannot be shut, locked or opened again.
+replay('smashed',act('A:garry N N N mess_s/LOCK WAIT N S mess_s/CLOSE mess_s/LOCK mess_s/OPEN S WAIT'),{},null,20194)
 for(const door of m.DOORS)for(const [a,b] of [[door.a,door.b],[door.b,door.a]]){
  const d={...doors}
  const dir=m.directionToward(a,b)
@@ -339,7 +344,7 @@ for(let stream=1;stream<=48;stream++)for(const [slips,breaths,cleared] of proof)
   ...['blair','garry','copper','fuchs'].flatMap(id=>[state.social.trust[id].macready,state.social.trust[id].fuchs??'-']),
   +(state.social.restrained.fuchs!==undefined),state.paranoia,rng.state)
 }
-const payload=JSON.stringify({revision,version:7,cases,rows})
+const payload=JSON.stringify({revision,version:8,cases,rows})
 const {createHash}=await import('node:crypto')
 const digest=createHash('sha256').update(payload).digest('hex')
 if(process.argv[2]?.toLowerCase()!==digest) throw Error('Capture drift. Retained previous fixture. New hash '+digest)

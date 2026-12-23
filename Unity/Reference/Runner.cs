@@ -41,7 +41,7 @@ class Runner
         foreach(string cmd in lines.Skip(1))
         {
             if(!System.Text.RegularExpressions.Regex.IsMatch(cmd,
-                @"^([NSEW]|WAIT|CALL_RESCUE|FETCH_FUEL|REFUEL|REPAIR_GENERATOR|BLOOD_TEST_HEAT|BLOOD_TEST_APPLY|(INTERROGATE|OBSERVE|BLOOD_TEST_START|ACCUSE|RELEASE|ATTACK):[a-z]+|VENT_MOVE:v_[a-z_]+|[a-z_]+/(OPEN|CLOSE|LOCK|UNLOCK))$"))
+                @"^([NSEW]|WAIT|CALL_RESCUE|FETCH_FUEL|REFUEL|REPAIR_GENERATOR|REPAIR_RADIO|BLOOD_TEST_HEAT|BLOOD_TEST_APPLY|(INTERROGATE|OBSERVE|BLOOD_TEST_START|ACCUSE|RELEASE|ATTACK):[a-z]+|VENT_MOVE:v_[a-z_]+|[a-z_]+/(OPEN|CLOSE|LOCK|UNLOCK))$"))
                 throw new InvalidDataException("unknown input");
             state.Step(cmd);
         }
@@ -267,9 +267,9 @@ class Runner
             var before=session.Read();
             string history=string.Join("\n",before.Events.Select(Show));
             foreach(string id in new[]{"OBSERVE:nobody","OBSERVE:macready","OBSERVE","ATTACK:macready","ACCUSE:nobody",
-                "BLOOD_TEST_START","BLOOD_TEST_HEAT:garry","RELEASE","REPAIR_RADIO","MOVE:X","OPEN:nowhere","WAIT:garry","observe:garry"})
+                "BLOOD_TEST_START","BLOOD_TEST_HEAT:garry","RELEASE","REPAIR_RADIO:garry","MOVE:X","OPEN:nowhere","WAIT:garry","observe:garry"})
                 Refuse(session,session.Prepare(id),impossible);
-            foreach(string id in new[]{"FETCH_FUEL","REFUEL","REPAIR_GENERATOR","BLOOD_TEST_HEAT","BLOOD_TEST_APPLY",
+            foreach(string id in new[]{"FETCH_FUEL","REFUEL","REPAIR_GENERATOR","REPAIR_RADIO","BLOOD_TEST_HEAT","BLOOD_TEST_APPLY",
                 "BLOOD_TEST_START:garry","ACCUSE:garry","RELEASE:garry","ATTACK:garry"}.Except(before.Actions))
                 Refuse(session,session.Prepare(id),impossible);
             foreach(string name in Crew.Where(n=>!before.Objects.Contains(n)))
@@ -399,6 +399,23 @@ class Runner
             about.Count(c=>c=="MacReady cuts Copper loose.")==1 && about.Any(c=>c.StartsWith("POSITIVE! Copper")),"tied reports");
     }
 
+    // Watches from the previous format carry on, unless an exposed Thing has since met a locked door.
+    static void Doors()
+    {
+        var session=new ClassicSession(20134);
+        foreach(string action in "ACCUSE:garry MOVE:N MOVE:N MOVE:N WAIT ACCUSE:fuchs LOCK:mess_s MOVE:N MOVE:N MOVE:E".Split(' '))
+        {
+            // The door is smashed on turn 7.
+            string saved=session.Save();
+            session=ClassicSession.Resume(session.Tick<7?"rose-classic/4"+saved.Substring(14):saved);
+            Require(session.TrySubmit(session.Prepare(action),out _),"door "+action);
+        }
+        const string found="The Mess Hall / Rec Room door hangs off its hinges, the frame splintered.";
+        Require(session.Read().Events.Count(e=>e.Caption==found)==1,"smashed door unseen");
+        Require(Show(ClassicSession.Resume(session.Save()).Read())==Show(session.Read()),"smashed door resume");
+        RefuseSave("rose-classic/4"+session.Save().Substring(14));
+    }
+
     static void Sessions()
     {
         const string report="MacReady observes Garry";
@@ -437,10 +454,11 @@ class Runner
         Tied();
 
         Fuel();
+        Doors();
 
         string saved=first.Save();
         var fields=saved.Split('|');
-        foreach(string bad in new[]{null,"","rose-classic/3"+saved.Substring(14),saved+"|",saved+" OBSERVE:childs",
+        foreach(string bad in new[]{null,"","rose-classic/3"+saved.Substring(14),"rose-classic/6"+saved.Substring(14),saved+"|",saved+" OBSERVE:childs",
             saved+" ATTACK:garry",saved+" RELEASE:garry",saved+" BLOOD_TEST_APPLY",saved+" ",string.Join("|",fields.Take(5)),saved.Replace("|1|120|","|0x1|120|"),
             saved.Replace("|1|120|","|1|0|"),saved.Replace(fields[3],"5"),saved.Replace(fields[4],"5"),
             saved.Replace("OBSERVE:garry","WAIT")}) RefuseSave(bad);
@@ -716,9 +734,10 @@ class Runner
                 Show(whole.Read())==Show(pieces.Read()) && whole.Save()==pieces.Save(),"living resume");
         }
         string saved=whole.Save();
-        Require(saved.StartsWith("rose-living/3|"),"living format");
-        RefuseSave(saved.Replace("rose-living/3","rose-classic/4"));
-        RefuseSave(saved.Replace("rose-living/3","rose-living/4"));
+        Require(saved.StartsWith("rose-living/4|"),"living format");
+        RefuseSave(saved.Replace("rose-living/4","rose-classic/5"));
+        RefuseSave(saved.Replace("rose-living/4","rose-living/5"));
+        Require(ClassicSession.Resume(saved.Replace("rose-living/4","rose-living/3")).Save()==saved,"earlier living save");
     }
 
     static void Main(string[] args)

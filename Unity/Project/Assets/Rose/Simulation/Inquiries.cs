@@ -81,6 +81,8 @@ namespace Rose.Simulation.M17
                 for(int m=0;m<marks.Count;m++)
                 {
                     var mark=marks[m];
+                    // Only an exposed Thing smashes doors, so there is nobody to ask about it.
+                    if(mark.kind=="BROKEN_DOOR") continue;
                     if(Turn-mark.turn>8 || !Sees(i,mark.tile) || !noticed.Add((i,m,mark.turn))) continue;
                     int culprit=CaughtAt(mark.kind,mark.tile,mark.turn);
                     if(culprit==i) continue;
