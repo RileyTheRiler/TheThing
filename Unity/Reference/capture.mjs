@@ -59,8 +59,8 @@ const action=k=>{
  if(/^[NSEW]$/.test(k))return {type:'MOVE',dir:k}
  if(k.includes('/'))return {type:'DOOR',doorId:k.split('/')[0],op:k.split('/')[1]}
  if(id&&type==='VENT_MOVE')return {type,destVentId:id}
- if(id&&['OBSERVE','INTERROGATE'].includes(type))return {type,targetId:id}
- if(['WAIT','CALL_RESCUE','FETCH_FUEL','REFUEL','REPAIR_GENERATOR'].includes(k))return {type:k}
+ if(id&&['OBSERVE','INTERROGATE','BLOOD_TEST_START','ACCUSE','RELEASE','ATTACK'].includes(type))return {type,targetId:id}
+ if(['WAIT','CALL_RESCUE','FETCH_FUEL','REFUEL','REPAIR_GENERATOR','BLOOD_TEST_HEAT','BLOOD_TEST_APPLY'].includes(k))return {type:k}
  throw Error('Unknown command '+k)
 }
 const key=a=>a.dir??(a.doorId?a.doorId+'/'+a.op:[a.type,a.targetId??a.destVentId].filter(Boolean).join(':'))
@@ -84,6 +84,9 @@ function replay(name,commands,settings={},start=null,seed=1){
   for(const id of hidden.crewOrder){
    const person=hidden.crew[id]
    if(!person.isPlayer && !person.exposed) person.infected=!person.infected
+   // The crew's mood toward MacReady shows. What they think of each other does not.
+   for(const other of hidden.crewOrder)if(!person.isPlayer && other!=='macready' && other!==id)
+    hidden.social.trust[id][other]=100-hidden.social.trust[id][other]
   }
   assert.deepEqual(publicData(hidden),before,name+' private twin '+k)
   const resumed=deserializeState(serializeState(s))
@@ -109,6 +112,14 @@ function replay(name,commands,settings={},start=null,seed=1){
     ? before.view.station.rescueEta===null && v.station.rescueEta!==null
     : ['FETCH_FUEL','REFUEL','REPAIR_GENERATOR'].includes(input.type)
     ? v.log.some(entry=>entry.turn===v.turn && entry.type==='REPAIR' && entry.subjectId==='macready')
+    : ['BLOOD_TEST_START','BLOOD_TEST_HEAT','ACCUSE'].includes(input.type)
+    ? v.log.some(entry=>entry.turn===v.turn && entry.type===input.type)
+    : input.type==='BLOOD_TEST_APPLY'
+    ? v.log.some(entry=>entry.turn===v.turn && entry.type==='BLOOD_TEST_RESULT')
+    : input.type==='RELEASE'
+    ? v.log.some(entry=>entry.turn===v.turn && entry.type==='RESTRAIN' && entry.message.startsWith('MacReady cuts'))
+    : input.type==='ATTACK'
+    ? v.log.some(entry=>entry.turn===v.turn && entry.type==='ATTACK' && entry.message.startsWith('MacReady attacks'))
     : input.type==='OBSERVE'
     ? drew
     : input.type==='INTERROGATE'
@@ -183,6 +194,24 @@ replay('dry',talk('WAIT '.repeat(70)+'REPAIR_GENERATOR N E N N N N N N N N N N N
  'REPAIR_GENERATOR REPAIR_GENERATOR REPAIR_GENERATOR REPAIR_GENERATOR REPAIR_GENERATOR'),{},358,645)
 // The Infirmary holds a degree more warmth than the station.
 replay('infirmary',talk('N N N N N VENT_MOVE:v_nw E E E E E WAIT E E E E WAIT E E W WAIT N'),{},null,4040)
+// Confrontations. T: starts a blood test, H and P heat and press the wire, A: accuses, R: releases, X: attacks.
+const act=text=>talk(text).map(k=>k==='H'?'BLOOD_TEST_HEAT':k==='P'?'BLOOD_TEST_APPLY':
+ k.replace(/^T:/,'BLOOD_TEST_START:').replace(/^A:/,'ACCUSE:').replace(/^R:/,'RELEASE:').replace(/^X:/,'ATTACK:'))
+// Nothing to work with: no test, nobody tied up, nobody there.
+replay('refusals',act('H P R:garry T:macready A:macready X:macready R:nobody T:nobody T:childs A:childs X:childs T:garry P T:garry H WAIT H'),{},null,1)
+// Garry is cleared. Childs is not, and his lunge kills MacReady.
+replay('needle',act('T:garry H H P WAIT S S WAIT S WAIT H S E E E S E T:childs OBSERVE:blair H H E H P WAIT'),{},null,1902)
+// A wire left to cool, repeat tests, and accusing someone just cleared.
+replay('cooling',act('R:fuchs T:garry H H H P A:garry T:garry H H H P WAIT A:fuchs A:copper garry T:garry H H H N P '+
+ 'R:fuchs N N A:fuchs X:fuchs N P N WAIT H E E E W N S E'),{},null,2229)
+// Accused in front of witnesses, tied up, then exposed by the wire and out of the ropes.
+replay('ropes',act('WAIT WAIT X:garry A:copper S S T:copper H H H P T:fuchs'),{},null,2716)
+// Tied up on MacReady's word alone, cut loose and accused again.
+replay('alone',act('N N A:copper R:copper A:copper A:copper N N N E E E E W W A:copper T:copper H H P'),{},null,8781)
+// The crew turn on MacReady.
+replay('mutiny',act('X:garry X:garry N N X:copper WAIT N X:norris WAIT'),{},null,1808)
+// The helicopter lands with the last living Thing tied up.
+replay('rescued',act('N N N N N E E E E CALL_RESCUE W W S S W A:blair W S S E E '+'WAIT '.repeat(10).trim()),{},null,1564)
 for(const door of m.DOORS)for(const [a,b] of [[door.a,door.b],[door.b,door.a]]){
  const d={...doors}
  const dir=m.directionToward(a,b)
@@ -294,7 +323,23 @@ for(let stream=1;stream<=128;stream++)for(const infected of [false,true]){
    state.paranoia,rng.state)
  }
 }
-const payload=JSON.stringify({revision,version:6,cases,rows})
+// One accusation of Fuchs on turn 15, across every step of evidence, a recent or stale blood test and who is there
+// to hear it. Blair starts out on his side, so with Garry and Copper the witnesses land exactly on the limit.
+const {accuse}=await import('./social')
+const proof=[[0,0,null],[1,0,null],[0,1,null],[1,1,null],[0,2,null],[0,0,5],[0,0,4],[0,2,14]]
+const crowds=[[],['garry'],['blair'],['blair','garry'],['blair','garry','copper']]
+for(let stream=1;stream<=48;stream++)for(const [slips,breaths,cleared] of proof)for(const crowd of crowds){
+ const state=createGame(1),rng=new SeededRng(stream)
+ state.turn=15
+ for(const id of state.crewOrder)state.crew[id].pos=tile(crowd.includes(id)||['macready','fuchs'].includes(id)?147:357)
+ for(let i=0;i<slips+breaths;i++)state.forensics.tells.push({turn:15,targetId:'fuchs',kind:i<slips?'LINGUISTIC_SLIP':'BREATH_VAPOR',detail:''})
+ if(cleared!==null)state.perception.bloodResults.fuchs={turn:cleared,verdict:'HUMAN'}
+ assert.ok(accuse(state,rng,'fuchs'))
+ emit(stream,slips,breaths,cleared??'-',crowd.length,crowd.at(-1)??'-',state.events.map(x=>x.type+'='+x.message).join('/'),
+  ...['blair','garry','copper','fuchs'].flatMap(id=>[state.social.trust[id].macready,state.social.trust[id].fuchs??'-']),
+  +(state.social.restrained.fuchs!==undefined),state.paranoia,rng.state)
+}
+const payload=JSON.stringify({revision,version:7,cases,rows})
 const {createHash}=await import('node:crypto')
 const digest=createHash('sha256').update(payload).digest('hex')
 if(process.argv[2]?.toLowerCase()!==digest) throw Error('Capture drift. Retained previous fixture. New hash '+digest)

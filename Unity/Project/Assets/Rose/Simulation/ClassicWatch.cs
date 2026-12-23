@@ -62,6 +62,7 @@ namespace Rose.Simulation.M17
             marks=source.marks.ToList();
             snow=source.snow.ToArray();
             CopyTestimony(source);
+            CopySocial(source);
             visits=new Dictionary<string,int>(source.visits);
             log=source.log.ToList();
             history=source.history.ToList();
@@ -119,6 +120,7 @@ namespace Rose.Simulation.M17
         }
         void Hunt(int i)
         {
+            if(!exposed[i] && Held(i)) return;
             var others=Others(i).ToArray();
             if(exposed[i] && others.Any(j=>!infected[j]))
             {
@@ -191,12 +193,14 @@ namespace Rose.Simulation.M17
             sabotage=new List<int>();
             doubtful=new List<(int,int,int,string)>();
             pos[0]=Position;
+            CoolWire();
             if(!Finish())
             {
                 for(int i=1;i<8;i++)
                 {
-                    if(hp[i]<=0) continue;
+                    if(hp[i]<=0 || (restrained[i].HasValue && !exposed[i])) continue;
                     if(infected[i]) Hunt(i);
+                    else if(Held(i)) {}
                     else if(Others(i).Any(j=>exposed[j])) Fight(i,Others(i).First(j=>exposed[j]));
                     else if(!power && (i==1 || i==5 || temperature<=-10)) Repair(i);
                     else if((i==1 || i==5) && TopUp(i)) {}
@@ -221,7 +225,11 @@ namespace Rose.Simulation.M17
             SettleReports();
             if(hp[0]==0) return;
             RecordClues();
-            if(!Ended) CheckIns();
+            if(!Ended)
+            {
+                SettleTrust();
+                Finish();
+            }
             Remember();
         }
         double LocalTemperature(int p)=>temperature+(Room(p)<0?-4:Offset[Room(p)]);
@@ -278,9 +286,11 @@ namespace Rose.Simulation.M17
                     continue;
                 }
                 foreach(var pair in new[]{("OBSERVE","Observe"),("INTERROGATE","Question"),
-                    ("BLOOD_TEST_START","Blood test"),("ACCUSE","Accuse"),("ATTACK","Attack")})
-                    yield return new {action=new {type=pair.Item1,targetId=Id[i]},label=pair.Item2+" "+Name(i)};
+                    ("BLOOD_TEST_START","Blood test"),restrained[i].HasValue?("RELEASE","Untie"):("ACCUSE","Accuse"),("ATTACK","Attack")})
+                    if(pair.Item1!="BLOOD_TEST_START" || test.phase=="IDLE") yield return new {action=new {type=pair.Item1,targetId=Id[i]},label=pair.Item2+" "+Name(i)};
             }
+            if(test.phase=="HEATING") yield return new {action=new {type="BLOOD_TEST_HEAT"},label="Heat the wire"};
+            if(test.phase=="READY") yield return new {action=new {type="BLOOD_TEST_APPLY"},label="Apply the wire"};
             if(CanRestart) yield return new {action=new {type="REPAIR_GENERATOR"},label="Restart the generator"};
             if(CanRefuel) yield return new {action=new {type="REFUEL"},label="Pour fuel into the generator"};
             if(CanFetch) yield return new {action=new {type="FETCH_FUEL"},label="Pick up a fuel drum"};
@@ -300,7 +310,7 @@ namespace Rose.Simulation.M17
             }
         }
         // Public choices that already have a complete handler, as (command, target, reference input).
-        // Blood tests, accusations, attacks and radio repairs are left out until they do.
+        // Radio repairs are left out until they do.
         internal IEnumerable<(string id,string target,string input)> Choices()
         {
             if(Ended) yield break;
@@ -315,6 +325,19 @@ namespace Rose.Simulation.M17
                 if(!Target(i)) continue;
                 if(!exposed[i]) yield return ("OBSERVE",Id[i],"OBSERVE:"+Id[i]);
                 yield return ("INTERROGATE",Id[i],"INTERROGATE:"+Id[i]);
+                if(!exposed[i])
+                {
+                    if(test.phase=="IDLE") yield return ("BLOOD_TEST_START",Id[i],"BLOOD_TEST_START:"+Id[i]);
+                    string bind=restrained[i].HasValue?"RELEASE":"ACCUSE";
+                    yield return (bind,Id[i],bind+":"+Id[i]);
+                }
+                yield return ("ATTACK",Id[i],"ATTACK:"+Id[i]);
+            }
+            // M17 still offers the wire on the turn its subject dies. There is nobody left to test.
+            if(CanWork)
+            {
+                string wire=test.phase=="READY"?"BLOOD_TEST_APPLY":"BLOOD_TEST_HEAT";
+                yield return (wire,null,wire);
             }
             if(CanRestart) yield return ("REPAIR_GENERATOR",null,"REPAIR_GENERATOR");
             if(CanRefuel) yield return ("REFUEL",null,"REFUEL");
@@ -344,20 +367,21 @@ namespace Rose.Simulation.M17
                 id=Id[i],name=Name(i),role=Role[i],isPlayer=i==0,alive=hp[i]>0,
                 inSight=Sight(i),inReach=Target(i),pos=Sight(i)?Coord(pos[i]):null,
                 hp=Sight(i)?(int?)hp[i]:null,maxHp=MaxHp[i],lastSeen=Sighting(i),exposed=exposed[i],
-                bloodTest=none,tells=tells.Where(t=>t.target==i).Select(t=>new {t.turn,targetId=Id[i],t.kind,t.detail}).ToArray(),statements=StatementsBy(i),
+                bloodTest=results[i] is var r && r.HasValue?new {r.Value.turn,verdict=r.Value.thing?"THING":"HUMAN"}:none,tells=tells.Where(t=>t.target==i).Select(t=>new {t.turn,targetId=Id[i],t.kind,t.detail}).ToArray(),statements=StatementsBy(i),
                 contradictionCount=contradictions.Count(c=>c.Crew.Contains(i)),contradictions=ContradictionsOf(i),
-                vaporClears=breaths.Where(b=>b.target==i).Select(b=>b.turn).ToArray(),physicalClues=CluesOf(i),lastInterrogatedTurn=questioned[i],restrained=false,evidenceScore=EvidenceScore(i)
+                vaporClears=breaths.Where(b=>b.target==i).Select(b=>b.turn).ToArray(),physicalClues=CluesOf(i),lastInterrogatedTurn=questioned[i],restrained=restrained[i].HasValue,evidenceScore=EvidenceScore(i)
             }).ToArray();
             var view=new {
                 turn=Turn,maxTurns=limit,powerOn=power,stationTemp=temperature,
                 localTemp=LocalTemperature(p),paranoia,
                 player=new {pos=Coord(p),room=RoomId(p),hp=hp[0],maxHp=6,
                     stats=new {prowess=3,logic=3,influence=3},inVent=InVent},
-                crew,roomVisits=new Dictionary<string,int>(visits),crewMood="guarded",mutiny="NONE",
+                crew,roomVisits=new Dictionary<string,int>(visits),crewMood=Mood(),mutiny,
                 station=new {stormActive=Storm,carryingFuel=carrying,rescueEta=Eta,
                     readings=new {fuel=Reading(fuelGauge),fuelDrums=Reading(drumCount),
                         radio=radioCheck is var set && set.HasValue?new {value=set.Value.online?"ONLINE":"SABOTAGED",set.Value.turn}:none}},
-                bloodTest=new {phase="IDLE",targetId=none,wireTemp=20,startedTurn=none},
+                bloodTest=new {test.phase,targetId=test.target<0?null:Id[test.target],wireTemp=test.wire,
+                    startedTurn=test.started<0?(int?)null:test.started},
                 log=log.Select(l=>l.subject<0?(object)new {l.turn,l.type,l.message}:
                     new {l.turn,l.type,l.message,subjectId=Id[l.subject]}).ToArray(),deathReports=reports.ToArray(),
                 hypothermia=new {active=temperature<=-30,nextStrikeTurn=temperature<=-30?(int?)(Turn/4*4+4):null,lethalForPlayer=temperature<=-30 && hp[0]==1},

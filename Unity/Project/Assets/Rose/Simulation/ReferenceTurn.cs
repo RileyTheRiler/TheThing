@@ -184,6 +184,8 @@ namespace Rose.Simulation.M17
         {
             if (Ended) return false;
             bool available=new List<string>(Offers()).Contains(input);
+            heated=false;
+            struck=tested=0;
             if (++Turn==Change)
             {
                 Storm=!Storm;
@@ -205,6 +207,11 @@ namespace Rose.Simulation.M17
                 available=input=="FETCH_FUEL"?FetchFuel():input=="REFUEL"?Refuel():RestartGenerator();
                 AdvanceCrew();
                 return available;
+            }
+            if (watch && Confront(input) is bool confronted)
+            {
+                AdvanceCrew();
+                return confronted;
             }
             if (watch && input.StartsWith("INTERROGATE:",StringComparison.Ordinal))
             {
