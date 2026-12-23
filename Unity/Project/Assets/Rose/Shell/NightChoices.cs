@@ -126,7 +126,7 @@ namespace Rose.Shell
                     bool seen = night.Witnesses.Count > 0;
                     NightHead(area,take ? "norris" : "palmer",take ? "Take over Norris?" : "Cut the power?",
                         take ? $"Chance  {night.Chance}%  /  "+(seen ? "Witnessed" : "Unseen") : "Generator  /  Sabotage");
-                    string risk = !take ? "Cutting power silences the intercom. Darkness helps, but torn wiring and the cold can give you away." :
+                    string risk = !take ? "Cutting power silences the intercom until the generator restarts. Darkness helps, but torn wiring and the cold can give you away." :
                         seen ? "Witnesses   "+string.Join(", ",night.Witnesses.Select(CrewName))+"\nOne witness ends the night, even if you fail." :
                         "Nobody can see you now. Fail and you get hurt. Norris can tell the others. Succeed and you must still survive until dawn.";
                     if (night.Questioned) risk += " This also refuses the question.";

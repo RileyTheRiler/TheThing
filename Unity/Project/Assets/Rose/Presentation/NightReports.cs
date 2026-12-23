@@ -49,6 +49,11 @@ namespace Rose.Presentation
                     line.StartsWith("Palmer moves ",StringComparison.Ordinal)) continue;
                 bool question = ReadQuestion(item);
                 bool alarm = line.Contains(" reports over the intercom: ");
+                // A crew member can repair the generator on the very turn Palmer
+                // cuts power. Keep the latest report ahead of the torn-wire clue.
+                bool power = line == "Palmer tears out the generator's wiring. The station goes dark." ||
+                    line == "The generator coughs back to life. Power is restored." ||
+                    line.EndsWith(" restores generator power.",StringComparison.Ordinal);
                 bool refusal = item.Source == "Station" && line == Refusal;
                 RefusedOnAir |= refusal;
                 bool answer = direct && item.Participants[0] == "palmer" && line.StartsWith("Palmer: \"",StringComparison.Ordinal);
@@ -58,7 +63,7 @@ namespace Rose.Presentation
                     line == "MacReady draws a blood sample from Palmer." ||
                     line == "MacReady's copper wire glows cherry-red." || line == "MacReady heats a copper wire." ? 6 :
                     change || line == "Norris tears himself away from Palmer." ? 5 :
-                    line.Contains("blood test") || refusal || answer ? 4 :
+                    line.Contains("blood test") || refusal || answer || power ? 4 :
                     reply || line.Contains(" says Norris was in ") ? 3 :
                     line.StartsWith("Palmer crawls ",StringComparison.Ordinal) ? 1 : 2;
                 if (rank < priority) continue;

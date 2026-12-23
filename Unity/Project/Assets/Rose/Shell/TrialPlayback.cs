@@ -73,6 +73,9 @@ namespace Rose.Shell
 
         bool SmokeAction(string action) => ChooseWatchAction(watch.Frame.Actions.ToList().IndexOf(action));
 
+        bool VentToSouthHall() => night.Choose("MOVE:N") && night.Choose("VENT_MOVE:v_ne_in") &&
+            night.Choose("VENT_MOVE:v_ce_in") && night.Choose("VENT_MOVE:v_se_in");
+
         bool NightQuestionAt(int turn)
         {
             for (long i=night.Turn; i<turn; i++)
@@ -542,8 +545,7 @@ namespace Rose.Shell
 
                 // The vent alarm and the local grate discovery arrive together.
                 night = night.Restart(1);
-                if (!Check(night.Choose("MOVE:N") && night.Choose("VENT_MOVE:v_ne_in") &&
-                    night.Choose("VENT_MOVE:v_ce_in") && night.Choose("VENT_MOVE:v_se_in") &&
+                if (!Check(VentToSouthHall() &&
                     night.Reports.News?.Caption.StartsWith("Fuchs reports over the intercom: ",StringComparison.Ordinal) == true &&
                     night.Choose("VENT_MOVE:v_se"), "intercom alarm en route to Generator")) yield break;
                 if (!Check(NightQuestionAt(14) && night.Reports.Question == "MacReady asks about turn 4.",
@@ -561,7 +563,13 @@ namespace Rose.Shell
                 yield return frame;
                 Capture("night-power" + size, true);
                 if (!Check(night.Confirm() && night.Turn == 16 && !night.Offered("CUT_POWER") &&
+                    night.Reports.News?.Caption.EndsWith("The station goes dark.",StringComparison.Ordinal) == true &&
                     ReachDawn("DAWN"), "blackout to dawn")) yield break;
+
+                night = night.Restart(2);
+                if (!Check(VentToSouthHall() && night.Choose("VENT_MOVE:v_se") &&
+                    night.Choose("CUT_POWER") && night.Confirm() && night.Offered("CUT_POWER") &&
+                    night.Reports.News?.Caption == "Childs restores generator power.", "same-turn repair")) yield break;
 
                 night = night.Restart(2);
                 int post = night.Lead;
