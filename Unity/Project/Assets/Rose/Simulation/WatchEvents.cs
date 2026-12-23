@@ -193,15 +193,18 @@ namespace Rose.Simulation.M17
         void Report(int i,string source,int index)
         {
             int p=pos[i];
-            bool witnessed=Reach(Position,p);
-            int finder=witnessed?0:Enumerable.Range(1,7).Where(j=>hp[j]>0).OrderBy(j=>Distance(pos[j],p)).First();
+            bool witnessed=i==0 || (hp[0]>0 && Reach(Position,p));
+            // Whoever is nearest at the scene brings word. With nobody there, the head count comes up short.
+            int finder=witnessed?0:Enumerable.Range(1,7).Where(j=>hp[j]>0 && Reach(pos[j],p))
+                .OrderBy(j=>Distance(pos[j],p)).DefaultIfEmpty(-1).First();
             string roomName=Room(p)<0?"a corridor":Place(p);
             string cause=witnessed?$"{Name(i)} was killed by {source}.":null;
             string where=Room(p)<0?roomName:"the "+roomName;
-            string message=cause??$"{Name(finder)} reports over the intercom: {Name(i)} is found dead in {where}.";
+            string message=cause??(finder<0?$"{Name(i)} misses the head count and is found dead in {where}.":
+                $"{Name(finder)} reports {(power?"over the intercom":"out of breath, having run through the dark")}: {Name(i)} is found dead in {where}.");
             reports.Add(new {victimId=Id[i],turn=Turn,witnessed,witnesses=witnessed?new[]{Id[0]}.Concat(Enumerable.Range(1,7).Where(j=>hp[j]>0 && Reach(pos[j],p) && Reach(Position,pos[j])).Select(j=>Id[j])).ToArray():Array.Empty<string>(),
-                location=new {room=RoomId(p),roomName,pos=Coord(p)},discovererId=Id[finder],
-                method=witnessed?"WITNESSED":"INTERCOM",cause,message});
+                location=new {room=RoomId(p),roomName,pos=Coord(p)},discovererId=finder<0?null:Id[finder],
+                method=witnessed?"WITNESSED":finder<0?"ROLL_CALL":power?"INTERCOM":"RUNNER",cause,message});
             log.Insert(index,(Turn,"DEATH",message,i,finder,-1));
         }
         static readonly int[] Prowess={3,5,2,3,2,3,1,2};
@@ -230,42 +233,104 @@ namespace Rose.Simulation.M17
                 if(!Present(i)||!Present(j)||Room(pos[i])!=Room(pos[j])) continue;
                 if(checkIns[i,j]>0 && Turn-checkIns[i,j]<12) continue;
                 checkIns[i,j]=Turn;
-                if(Room(Position)==Room(pos[i]))
+                if(Sight(i))
                     Note("OBSERVE",$"{Name(i)} and {Name(j)} trade a few quiet words ({Place(pos[i])}).",i);
             }
         }
         void Repair(int i)
         {
             if(Room(pos[i])!=9){Walk(i,357);return;}
+            // A dry tank needs a drum first, and nobody can restart it on the same turn.
+            if(fuel==0){TopUp(i);return;}
             int[] logic={3,2,5,3,4,2,4,5};
             if(main.Range(1,6)+main.Range(1,6)+logic[i]-1>=9)
             {
                 power=true;
                 damaged=false;
+                Witnessed(i,i,"REPAIR",$"{Name(i)} restores generator power.",i,
+                    "The generator coughs back to life. Power is restored.");
             }
+        }
+        bool TopUp(int i)
+        {
+            if(Room(pos[i])!=9 || fuel>=30 || drums==0) return false;
+            drums--;
+            fuel+=40;
+            Witnessed(i,i,"REPAIR",$"{Name(i)} hauls a drum over and refuels the generator.",i);
+            return true;
+        }
+        bool FetchFuel()
+        {
+            if(!CanFetch) return false;
+            drums--;
+            carrying=true;
+            Note("REPAIR",$"MacReady shoulders a fuel drum ({drums} left in Storage).",0);
+            return true;
+        }
+        bool Refuel()
+        {
+            if(!CanRefuel) return false;
+            carrying=false;
+            fuel=Math.Min(100,fuel+40);
+            Note("REPAIR",$"MacReady pours a drum into the generator tank (fuel {fuel}).",0);
+            return true;
+        }
+        // Trying a dry tank is accepted without dice, though it is never offered.
+        bool RestartGenerator()
+        {
+            if(Room(Position)!=9 || power) return false;
+            if(fuel==0)
+            {
+                Note("REPAIR","MacReady checks the gauge: the tank is bone dry. It needs fuel first.",0);
+                return true;
+            }
+            int roll=main.Range(1,6)+main.Range(1,6)+2;
+            if(roll>=8)
+            {
+                power=true;
+                damaged=false;
+            }
+            Note("REPAIR",roll>=8?$"MacReady restores generator power (roll {roll}).":
+                $"MacReady fails to restart the generator (roll {roll}).",0);
+            return true;
+        }
+        void BurnFuel()
+        {
+            if(!power) return;
+            fuel=Math.Max(0,fuel-1);
+            if(fuel==0)
+            {
+                power=false;
+                Thermal("The generator coughs, sputters and dies. The tank is dry.");
+            }
+            else if(fuel==15) Thermal("The generator note drops. Fuel is running low.");
         }
         void Thermal(string message)=>Note("THERMAL",message,source:-1);
         void Cold()
         {
+            BurnFuel();
             double prior=temperature;
             temperature=power
-                ? (prior<8?Math.Min(8,prior+(Storm?1:2)):Math.Max(8,prior-0.5))
+                ? (prior<8?Math.Min(8,prior+2):Math.Max(8,prior-0.5))
                 : Math.Max(-50,prior-(damaged?3:2)-(Storm?1:0));
+            // A blizzard takes a degree off any warming, but never cools a heated station.
+            if(power && Storm && temperature>prior) temperature=Math.Max(prior,temperature-1);
             if(prior>-25 && temperature<=-25)
                 Thermal(FormattableString.Invariant($"CRITICAL COLD: Station temperature dropped to {temperature}°C."));
             if(temperature>-30) return;
             if(prior>-30)
                 Thermal(FormattableString.Invariant($"HYPOTHERMIA RISK: Station temperature is {temperature}°C. Exposure will cost 1 HP every 4 turns."));
+            // Warnings go by health alone, so they say nothing about who is human. All of them come before any harm.
             for(int i=0;i<8;i++)
             {
-                if(hp[i]==0) continue;
-                if(hp[i]==1 && (Turn%4==3 || (Turn%4==0 && Turn-warnings[i]>4)))
-                {
-                    warnings[i]=Turn;
-                    if(i==0) Note("THERMAL","HYPOTHERMIA WARNING: MacReady can no longer feel his hands. One more stretch in this cold will kill him.",i);
-                }
-                else if(Turn%4==0 && !infected[i]) Damage(i,1,"hypothermia");
+                if(hp[i]!=1 || !(Turn%4==3 || (Turn%4==0 && Turn-warnings[i]>4))) continue;
+                warnings[i]=Turn;
+                if(i==0) Note("THERMAL","HYPOTHERMIA WARNING: MacReady can no longer feel his hands. One more stretch in this cold will kill him.",i);
+                else Witnessed(i,i,"THERMAL",$"HYPOTHERMIA WARNING: {Name(i)} is shaking badly and slurring. One more stretch in this cold will kill them.",i);
             }
+            if(Turn%4!=0) return;
+            for(int i=0;i<8;i++)
+                if(hp[i]>0 && !infected[i] && warnings[i]!=Turn) Damage(i,1,"hypothermia");
         }
     }
 }

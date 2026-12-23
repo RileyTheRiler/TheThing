@@ -51,6 +51,12 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 - Clues are read at the end of the turn, before check-ins, and checked against statements already made.
 - To find the next parity gap, play random M17 games in C# and group them by first difference. In 1,450 games none began with a question, contradiction or clue.
 
+## Station Systems (`Cold`, `Repair` in `WatchEvents.cs`)
+- `Cold` burns fuel first, so a tank that runs dry chills the station the same turn. All cold warnings come before any harm. A storm takes a degree off warming after the cap at 8°C, not before.
+- The gauges (`fuelGauge`, `drumCount`, `radioCheck`) hold what MacReady last read. Never put `fuel`, `drums` or `radio` in a public frame. Offers may read them only in the room that has the gauge.
+- A restart by hand is the only command here that draws dice. Trying an empty tank is accepted and draws none.
+- Smashed doors (`BROKEN`) are the only remaining gap that random watches found.
+
 ## Endings (`Finish` in `WatchEvents.cs`)
 - `Finish` runs after MacReady acts, after each crew member and after the cold. The first match wins, in M17's order. An early end skips the rest of the crew, the cold, the whereabouts record and check-ins. Marks and clues still settle.
 - When restraints arrive, `Landing(true)` must become "a living Thing is not tied up", and mutiny goes between the landing and the freeze.

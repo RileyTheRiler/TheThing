@@ -60,7 +60,7 @@ const action=k=>{
  if(k.includes('/'))return {type:'DOOR',doorId:k.split('/')[0],op:k.split('/')[1]}
  if(id&&type==='VENT_MOVE')return {type,destVentId:id}
  if(id&&['OBSERVE','INTERROGATE'].includes(type))return {type,targetId:id}
- if(k==='WAIT'||k==='CALL_RESCUE')return {type:k}
+ if(['WAIT','CALL_RESCUE','FETCH_FUEL','REFUEL','REPAIR_GENERATOR'].includes(k))return {type:k}
  throw Error('Unknown command '+k)
 }
 const key=a=>a.dir??(a.doorId?a.doorId+'/'+a.op:[a.type,a.targetId??a.destVentId].filter(Boolean).join(':'))
@@ -76,6 +76,11 @@ function replay(name,commands,settings={},start=null,seed=1){
   const hidden=structuredClone(s)
   hidden.rngState^=123
   hidden.station.weatherRngState^=456
+  // Gauges read elsewhere on the station stay hidden until MacReady goes back to them.
+  const room=before.view.player.room
+  if(room!=='generator')hidden.station.fuel=hidden.station.fuel%90+1
+  if(room!=='storage')hidden.station.fuelDrums=(hidden.station.fuelDrums+1)%4
+  if(room!=='radio_room')hidden.station.radio=hidden.station.radio==='ONLINE'?'SABOTAGED':'ONLINE'
   for(const id of hidden.crewOrder){
    const person=hidden.crew[id]
    if(!person.isPlayer && !person.exposed) person.infected=!person.infected
@@ -102,6 +107,8 @@ function replay(name,commands,settings={},start=null,seed=1){
     ? before.view.doors[input.doorId]!==v.doors[input.doorId]
     : input.type==='CALL_RESCUE'
     ? before.view.station.rescueEta===null && v.station.rescueEta!==null
+    : ['FETCH_FUEL','REFUEL','REPAIR_GENERATOR'].includes(input.type)
+    ? v.log.some(entry=>entry.turn===v.turn && entry.type==='REPAIR' && entry.subjectId==='macready')
     : input.type==='OBSERVE'
     ? drew
     : input.type==='INTERROGATE'
@@ -157,6 +164,25 @@ replay('frozen',talk('garry garry garry garry garry garry garry garry garry garr
 replay('killed',talk('garry W garry garry garry garry E S WAIT VENT_MOVE:v_cw WAIT norris WAIT'),{},null,16)
 replay('landing',talk('CALL_RESCUE OBSERVE:norris fuchs WAIT WAIT WAIT N W WAIT WAIT WAIT norris norris norris '+
  'S WAIT WAIT radio_w/OPEN WAIT WAIT S copper WAIT'),{},52,17)
+// Station systems. A bare name is still a question.
+// MacReady restarts the generator on his third try, with crew shaking in the cold.
+replay('blackout',talk('S WAIT VENT_MOVE:v_ce_in E E E S E WAIT S WAIT E E S S S S S REPAIR_GENERATOR REPAIR_GENERATOR '+
+ 'REPAIR_GENERATOR WAIT WAIT S WAIT'),{},null,3621)
+// Drums carried, a second one refused, a check-in seen through a doorway, and a restart by the crew.
+replay('drum',talk('N N WAIT N N N E E E radio_w/OPEN E E S N WAIT WAIT OBSERVE:norris E E E FETCH_FUEL '+
+ 'radio_storage/OPEN WAIT E E S S S E E S S WAIT S S S S S S W E S FETCH_FUEL copper S '+
+ 'REPAIR_GENERATOR REFUEL S norris S W OBSERVE:fuchs W VENT_MOVE:v_se_in W E E E E E W E S'),{},null,3280)
+// Word of deaths by runner and by head count, then MacReady and Norris freeze on the same turn.
+replay('runner',talk('WAIT N N N WAIT WAIT N N E E WAIT FETCH_FUEL E E E E N E S E WAIT FETCH_FUEL REFUEL E WAIT'),{},null,4091)
+// A mechanic tops up the tank while MacReady watches.
+replay('topup',talk('S WAIT S S S WAIT E E E S WAIT E E WAIT S S lab_s/LOCK WAIT WAIT WAIT WAIT WAIT WAIT WAIT childs '+
+ 'WAIT WAIT WAIT WAIT WAIT E OBSERVE:palmer W OBSERVE:palmer WAIT palmer OBSERVE:blair WAIT WAIT '+
+ 'WAIT WAIT WAIT N WAIT S N S WAIT S OBSERVE:palmer E E S S E'),{},null,2061)
+// The tank runs dry. A restart needs a drum from Storage first.
+replay('dry',talk('WAIT '.repeat(70)+'REPAIR_GENERATOR N E N N N N N N N N N N N W W N FETCH_FUEL S E E S S S S S S S S S S REFUEL '+
+ 'REPAIR_GENERATOR REPAIR_GENERATOR REPAIR_GENERATOR REPAIR_GENERATOR REPAIR_GENERATOR'),{},358,645)
+// The Infirmary holds a degree more warmth than the station.
+replay('infirmary',talk('N N N N N VENT_MOVE:v_nw E E E E E WAIT E E E E WAIT E E W WAIT N'),{},null,4040)
 for(const door of m.DOORS)for(const [a,b] of [[door.a,door.b],[door.b,door.a]]){
  const d={...doors}
  const dir=m.directionToward(a,b)
@@ -268,7 +294,7 @@ for(let stream=1;stream<=128;stream++)for(const infected of [false,true]){
    state.paranoia,rng.state)
  }
 }
-const payload=JSON.stringify({revision,version:5,cases,rows})
+const payload=JSON.stringify({revision,version:6,cases,rows})
 const {createHash}=await import('node:crypto')
 const digest=createHash('sha256').update(payload).digest('hex')
 if(process.argv[2]?.toLowerCase()!==digest) throw Error('Capture drift. Retained previous fixture. New hash '+digest)

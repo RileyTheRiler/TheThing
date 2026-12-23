@@ -41,7 +41,7 @@ class Runner
         foreach(string cmd in lines.Skip(1))
         {
             if(!System.Text.RegularExpressions.Regex.IsMatch(cmd,
-                @"^([NSEW]|WAIT|CALL_RESCUE|(INTERROGATE|OBSERVE):[a-z]+|VENT_MOVE:v_[a-z_]+|[a-z_]+/(OPEN|CLOSE|LOCK|UNLOCK))$"))
+                @"^([NSEW]|WAIT|CALL_RESCUE|FETCH_FUEL|REFUEL|REPAIR_GENERATOR|(INTERROGATE|OBSERVE):[a-z]+|VENT_MOVE:v_[a-z_]+|[a-z_]+/(OPEN|CLOSE|LOCK|UNLOCK))$"))
                 throw new InvalidDataException("unknown input");
             state.Step(cmd);
         }
@@ -70,6 +70,18 @@ class Runner
         ((Stream32)Hidden("main")).State^=123;
         ((Stream32)Hidden("weather")).State^=456;
         Same("streams");
+        twin=state.Snapshot(ReferenceTurn.Version);
+        void Hide(string field,Func<object,object> change)
+        {
+            var member=typeof(ReferenceTurn).GetField(field,Private);
+            member.SetValue(twin,change(member.GetValue(twin)));
+        }
+        // A gauge says nothing until MacReady is back in its room.
+        string room=(string)Map(Map(Map(Json.DeserializeObject(baseline))["view"])["player"])["room"];
+        if(room!="generator") Hide("fuel",x=>(int)x%90+1);
+        if(room!="storage") Hide("drums",x=>((int)x+1)%4);
+        if(room!="radio_room") Hide("radio",x=>!(bool)x);
+        Same("unread gauges");
         twin=state.Snapshot(ReferenceTurn.Version);
         var health=(int[])Hidden("hp");
         var view=(System.Collections.Generic.Dictionary<string,object>)Json.DeserializeObject(baseline);
@@ -229,7 +241,9 @@ class Runner
             var before=session.Read();
             string history=string.Join("\n",before.Events.Select(Show));
             foreach(string id in new[]{"OBSERVE:nobody","OBSERVE:macready","OBSERVE","ATTACK:garry","ACCUSE:garry",
-                "BLOOD_TEST_START:garry","MOVE:X","OPEN:nowhere","WAIT:garry","observe:garry"})
+                "BLOOD_TEST_START:garry","REPAIR_RADIO","MOVE:X","OPEN:nowhere","WAIT:garry","observe:garry"})
+                Refuse(session,session.Prepare(id),impossible);
+            foreach(string id in new[]{"FETCH_FUEL","REFUEL","REPAIR_GENERATOR"}.Except(before.Actions))
                 Refuse(session,session.Prepare(id),impossible);
             foreach(string name in Crew.Where(n=>!before.Objects.Contains(n)))
                 Refuse(session,session.Prepare("OBSERVE:"+name),impossible);
@@ -317,6 +331,25 @@ class Runner
         Require(Show(ClassicSession.Resume(session.Save()).Read())==Show(session.Read()),reason+" resume");
     }
 
+    // Fetches a drum and restarts the generator, restoring before every turn.
+    static void Fuel()
+    {
+        var session=new ClassicSession(30);
+        foreach(string word in ("N N N N N E E E E E E E E FETCH_FUEL E E S S S E E "+
+            "S S S S S S S S S S REPAIR_GENERATOR REFUEL").Split(' '))
+        {
+            session=ClassicSession.Resume(session.Save());
+            string action=word.Length==1?"MOVE:"+word:word;
+            Require(session.Read().Actions.Contains(action) &&
+                session.TrySubmit(session.Prepare(action),out _),"fuel "+action);
+        }
+        var captions=session.Read().Events.Where(e=>e.Source=="MacReady").Select(e=>e.Caption).ToArray();
+        foreach(string part in new[]{"MacReady shoulders a fuel drum (","MacReady restores generator power (",
+            "MacReady pours a drum into the generator tank ("})
+            Require(captions.Count(c=>c.StartsWith(part))==1,"fuel report "+part);
+        Require(!session.Read().Actions.Contains("REFUEL"),"empty hands");
+    }
+
     static void Sessions()
     {
         const string report="MacReady observes Garry";
@@ -348,9 +381,11 @@ class Runner
         Ending(1097,"FROZEN_OUTPOST","garry garry garry garry garry garry garry garry garry garry garry N WAIT W W "+
             "copper E copper");
 
+        Fuel();
+
         string saved=first.Save();
         var fields=saved.Split('|');
-        foreach(string bad in new[]{null,"","rose-classic/2"+saved.Substring(14),saved+"|",saved+" OBSERVE:childs",
+        foreach(string bad in new[]{null,"","rose-classic/3"+saved.Substring(14),saved+"|",saved+" OBSERVE:childs",
             saved+" ATTACK:garry",saved+" ",string.Join("|",fields.Take(5)),saved.Replace("|1|120|","|0x1|120|"),
             saved.Replace("|1|120|","|1|0|"),saved.Replace(fields[3],"5"),saved.Replace(fields[4],"5"),
             saved.Replace("OBSERVE:garry","WAIT")}) RefuseSave(bad);
