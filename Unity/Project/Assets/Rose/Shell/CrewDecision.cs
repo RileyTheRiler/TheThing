@@ -18,7 +18,9 @@ namespace Rose.Shell
                     caution = "A charge can get them tied up. If nobody believes you, you risk losing the crew’s trust.";
                     break;
                 case "RELEASE":
-                    caution = "They’ll be free to act. Whoever accused them may hold it against you.";
+                    caution = watch.Facing ?
+                        $"You’ll be within reach when {CrewName(target)} gets his hands free. He can help or turn on you at once." :
+                        "They’ll be free to act. Whoever accused them may hold it against you.";
                     break;
                 case "ATTACK":
                     caution = "You could kill them. Attacking someone who hasn’t been exposed can turn the crew against you.";

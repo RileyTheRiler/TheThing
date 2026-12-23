@@ -24,6 +24,8 @@ namespace Rose.Shell
         {
             if (Controls.Paused)
             {
+                if (!confirm && Input.GetKeyDown(KeyCode.K)) { SwitchCrisis(); return; }
+                if (!confirm && watch.CutLoose) { CrisisPauseKeys(); return; }
                 if (Input.GetKeyDown(KeyCode.R)) Restart();
                 else if (!confirm && Input.GetKeyDown(KeyCode.L)) large = !large;
                 else if (!confirm && Input.GetKeyDown(KeyCode.H)) SwitchHearing();
@@ -37,6 +39,7 @@ namespace Rose.Shell
                 if (Input.GetKeyDown(KeyCode.Y)) CommitDecision();
                 return;
             }
+            if (watch.Facing) { RopesKeys(); return; }
             if (watch.Calling)
             {
                 if (Input.GetKeyDown(KeyCode.Y)) Transmit();
@@ -101,6 +104,7 @@ namespace Rose.Shell
         void WatchBoard(float w, float h, bool tall)
         {
             bool paused = Controls.Paused;
+            if (!paused && watch.Facing && !watch.Deciding) { RopesBoard(w,h,tall); return; }
             if (!paused && watch.Deciding) { DecisionBoard(w,h,tall); return; }
             if (!paused && watch.Living && watch.Investigating) { CrewBoard(w,h,tall); return; }
             if (!paused && watch.Calling) { RadioDecision(w,h,tall); return; }
@@ -110,7 +114,11 @@ namespace Rose.Shell
             bool investigating = !paused && watch.Investigating;
             float bottom = tall && !paused ? (investigating ? 438 : 390) : h;
             Box(0,0,w,h,Panel);
-            Label(new Rect(m,0,span-122,52),watch.Living ? CrewTitle :
+            if (paused && !confirm && !reviewing && CanTryCrisis)
+            {
+                if (Key(new Rect(m,4,span-124,44),"Cut Loose","K")) { SwitchCrisis(); return; }
+            }
+            else Label(new Rect(m,0,span-122,52),watch.CutLoose ? $"CUT LOOSE  /  {watch.Crisis}" : watch.Living ? CrewTitle :
                 investigating ? "31  /  INVESTIGATE" : "31  /  CLASSIC WATCH",18,Mint);
             bool ended = watch.Frame.Actions.Count == 0;
             string state = paused ? "PAUSED" : ended ? "END" : watch.Drill ? "RUN" :
@@ -121,6 +129,7 @@ namespace Rose.Shell
             if (paused)
             {
                 if (reviewing) JournalBoard(h,52,m,span);
+                else if (watch.CutLoose) CrisisPause(h,m,span);
                 else WatchPause(h,m,span);
                 return;
             }

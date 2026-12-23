@@ -106,13 +106,23 @@ namespace Rose.Shell
             Box(x-18,y,width+36,height,Ink);
             float half = (width-8)/2;
             int first = file.Selected/4*4;
+            bool tied = map.Offer("RELEASE:"+file.Subject) >= 0;
+            bool crowded = tied && file.CrewCount > 4;
+            float tab = crowded ? (width-16)/3 : half;
             if (file.CrewCount > 4)
             {
-                if (Key(new Rect(x,y+4,half,44),first == 0 ? "More crew >" : "< First crew"))
+                string page = first == 0 ? (crowded ? "Crew >" : "More crew >") : (crowded ? "< Crew" : "< First crew");
+                if (Key(new Rect(x,y+4,tab,44),page))
                 { file.Select(first == 0 ? 4 : 0); return; }
             }
-            else Label(new Rect(x,y+4,half,44),"CREW   /   Tab",16,Mint);
-            if (Key(new Rect(x+half+8,y+4,half,44),watch.Mapping ? "Return" : "Actions","I"))
+            else if (!tied) Label(new Rect(x,y+4,half,44),"CREW   /   Tab",16,Mint);
+            if (tied)
+            {
+                if (Key(new Rect(crowded ? x+tab+8 : x,y+4,tab,44),crowded ? "Ropes [K]" : "Cut Loose [K]"))
+                { FaceSelected(); return; }
+            }
+            string back = watch.Mapping ? "Return" : "Actions";
+            if (Key(new Rect(x+width-tab,y+4,tab,44),crowded ? back+" [I]" : back,crowded ? "" : "I"))
             { ToggleInvestigation(); return; }
 
             // Reserve five lines for a reaction even at the narrowest aspect.
