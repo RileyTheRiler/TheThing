@@ -26,6 +26,8 @@ namespace Rose.Shell
                 else if (!confirm && Input.GetKeyDown(KeyCode.L)) large = !large;
                 return;
             }
+            if (Input.GetKeyDown(KeyCode.I)) { ToggleInvestigation(); return; }
+            if (watch.Investigating) { InvestigationKeys(); return; }
             int count = watch.Frame.Actions.Count;
             if (count == 0) return;
             if (Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.DownArrow)) focus = (focus+1) % count;
@@ -67,11 +69,12 @@ namespace Rose.Shell
             bool paused = Controls.Paused;
             float m = paused && !tall ? 132 : 18;
             float span = w - 2*m - (tall || paused ? 0 : 390);
-            float bottom = tall && !paused ? 390 : h;
+            bool investigating = !paused && watch.Investigating;
+            float bottom = tall && !paused ? (investigating ? 438 : 390) : h;
             Box(0,0,w,h,Panel);
-            Label(new Rect(m,0,span-122,52),"31   /   CLASSIC WATCH",18,Mint);
+            Label(new Rect(m,0,span-122,52),investigating ? "31  /  INVESTIGATE" : "31  /  CLASSIC WATCH",18,Mint);
             bool ended = watch.Frame.Actions.Count == 0;
-            string state = paused ? "PAUSED" : ended ? "END" : watch.Guest ? "GUEST" : "LIVE";
+            string state = paused ? "PAUSED" : ended ? "END" : watch.Practice ? "CASE" : watch.Guest ? "GUEST" : "LIVE";
             Box(m+span-118,12,118,28,Slate);
             Label(new Rect(m+span-118,12,118,28),$"T{watch.Turn:00}  {state}",15,Gold,true);
             Box(m,52,span,1,Edge);
@@ -82,26 +85,41 @@ namespace Rose.Shell
                 return;
             }
 
-            var frame = watch.Frame;
-            Label(new Rect(m,58,span,27),"IN SIGHT",15,Muted);
-            Caption(new Rect(m,85,span,52),string.Join(", ",frame.Objects.Select(CrewName)));
-            Box(m,145,span,bottom-251,Ink);
-            if (frame.Events.Count == 0)
-                Label(new Rect(m+14,145,span-28,bottom-251),"No reports yet.",18,Muted);
-            else
-            {
-                var latest = frame.Events[frame.Events.Count-1];
-                Label(new Rect(m+14,147,span-28,32),$"Latest   /   {latest.Source}   T{latest.Observed:00}",16,Gold);
-                Caption(new Rect(m+14,180,span-28,bottom-294),latest.Caption);
-            }
-            string feedback = watch.Feedback ?? (ended ? "Watch ended." : "Each action takes one turn.");
-            if (watch.QuietTarget != null) feedback = CrewName(watch.QuietTarget) + "   /   " + feedback;
-            Label(new Rect(m,bottom-103,span,40),feedback,17,Copy,true);
+            if (investigating) InvestigationReport(m,span,bottom);
+            else WatchReport(m,span,bottom,ended);
+            string feedback = ended ? "Watch ended." : watch.Feedback ??
+                (investigating ? "Reading costs no turns." : "Each action takes one turn.");
+            if (!ended && watch.QuietTarget != null) feedback = CrewName(watch.QuietTarget) + "   /   " + feedback;
+            else if (!ended && !investigating && watch.Response != null && watch.Response != watch.Frame.Events.Last())
+                feedback += "   Details [I]";
+            string hint = watch.PracticeHint();
+            Label(new Rect(m,bottom-104,span,42),hint ?? feedback,17,hint == null ? Copy : Gold,true);
             float half = (span-10)/2;
             if (Key(new Rect(m,bottom-58,half,45),$"Journal [J]  {journal.Count}")) OpenJournal();
             if (Key(new Rect(m+half+10,bottom-58,half,45),"Pause [Space]")) Toggle();
             float y = tall ? bottom : 0;
-            WatchChoices(w-372,y,354,h-y);
+            if (investigating) InvestigationChoices(w-372,y,354,h-y);
+            else WatchChoices(w-372,y,354,h-y);
+        }
+
+        void WatchReport(float m,float span,float bottom,bool ended)
+        {
+            var frame = watch.Frame;
+            Label(new Rect(m,53,span,24),"IN SIGHT",15,Muted);
+            Caption(new Rect(m,77,span,52),string.Join(", ",frame.Objects.Select(CrewName)));
+            Box(m,132,span,bottom-238,Ink);
+            if (frame.Events.Count == 0)
+                Label(new Rect(m+10,132,span-20,bottom-238),"No reports yet.",18,Muted);
+            else
+            {
+                // Keep the result of a deliberate action in view through later station reports.
+                // The closing report always takes precedence.
+                var response = ended ? null : watch.Response;
+                var item = response ?? frame.Events[frame.Events.Count-1];
+                string kind = response == null ? "Latest" : "Result";
+                Label(new Rect(m+10,132,span-20,28),$"{kind}   /   {item.Source}   T{item.Observed:00}",16,Gold);
+                Caption(new Rect(m+10,160,span-20,bottom-270),item.Caption);
+            }
         }
 
         void WatchChoices(float x,float y,float width,float height)
@@ -109,18 +127,23 @@ namespace Rose.Shell
             var choices = watch.Frame.Actions;
             int first = FirstAction;
             Box(x-18,y,width+36,height,Ink);
-            if (choices.Count == 0)
+            if (Key(new Rect(x+width-178,y+4,178,44),"Investigate","I"))
             {
-                Caption(new Rect(x,y+30,width,140),"Review the journal or pause to start a new watch.");
+                ToggleInvestigation();
                 return;
             }
-            Label(new Rect(x,y,width,44),"ACTIONS",17,Mint);
-            Label(new Rect(x+width-210,y,210,44),"Tab to focus / Enter",15,Muted,true);
-            float step = (height-104)/Rows;
+            if (choices.Count == 0)
+            {
+                Caption(new Rect(x,y+60,width,140),"Review the journal or pause to start a new watch.");
+                return;
+            }
+            Label(new Rect(x,y+4,width-182,24),"ACTIONS",17,Mint);
+            Label(new Rect(x,y+27,width-182,21),"Tab / Enter",15,Muted);
+            float step = (height-108)/Rows;
             for (int row=0; row<Rows && first+row<choices.Count; row++)
             {
                 int index = first+row;
-                if (Key(new Rect(x,y+44+step*row,width,step-5),ActionLabel(choices[index]),(row+1).ToString(),focus == index))
+                if (Key(new Rect(x,y+52+step*row,width,step-5),ActionLabel(choices[index]),(row+1).ToString(),focus == index))
                 {
                     ChooseWatchAction(index);
                     return;
@@ -137,6 +160,7 @@ namespace Rose.Shell
         {
             string instructions = watch.Guest ? "Guest watch. Your previous save is protected. Progress here is temporary." :
                 "The watch saves after each action. Use J to review reports and the arrow keys to browse. Reading costs no turns.";
+            if (watch.Practice) instructions = "Practice case. Check two accounts of the same shift. You can try another path at any time. Nothing is saved.";
             if (confirm) instructions = "Replace this watch and its journal? Press Esc to keep it.";
             Caption(new Rect(m,60,span,h-290),instructions);
             if (confirm)
@@ -147,7 +171,7 @@ namespace Rose.Shell
             }
             if (Key(new Rect(m,h-218,span,46),large ? "Text   Large" : "Text   Standard","L")) large = !large;
             if (Key(new Rect(m,h-165,span,46),"Journal","J")) OpenJournal();
-            if (Key(new Rect(m,h-112,span,46),"New watch","R")) Restart();
+            if (Key(new Rect(m,h-112,span,46),watch.Practice ? "Restart case" : "New watch","R")) Restart();
             if (Key(new Rect(m,h-58,span,45),"Resume [Space]")) Toggle();
         }
     }

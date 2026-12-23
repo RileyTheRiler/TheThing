@@ -45,7 +45,8 @@ namespace Rose.Shell
             terminal = Font.CreateDynamicFontFromOSFont("Consolas", 18);
             if (!trial && !smoke && Flag("-roseClassic"))
             {
-                watch = LiveWatch.Open(Application.isEditor ? null : "classic-watch", WatchSeed());
+                watch = Flag("-rosePractice") ? LiveWatch.PracticeCase() :
+                    LiveWatch.Open(Application.isEditor ? null : "classic-watch", WatchSeed());
                 return;
             }
             art = new FieldArt();
@@ -189,6 +190,7 @@ namespace Rose.Shell
                 if (confirm) confirm = false;
                 else Toggle();
             }
+            else if (watch != null && watch.Investigating) ToggleInvestigation();
             else if (watch != null) Pause();
             else if (Busy || dragging)
             {

@@ -202,6 +202,15 @@ namespace Rose.Shell
                 Toggle();
                 if (!Check(SmokeAction("MOVE:N") && journal.Count > 1, "watch history")) yield break;
                 var prior = watch;
+                watch = LiveWatch.PracticeCase();
+                if (!Check(watch.Guest && watch.Investigating && watch.PracticeHint() != null &&
+                    ChooseWatchAction(watch.Investigation.Observe) && watch.PracticeHint() == null,
+                    "optional practice route")) yield break;
+                watch = watch.Restart(2);
+                if (!Check(watch.Guest && watch.Turn == 0 && watch.PracticeHint() != null,
+                    "practice restart")) yield break;
+                yield return frame;
+                Capture("practice" + size, true);
                 watch = LiveWatch.Open(slot, 2);
                 if (!Check(!watch.Guest && watch.Turn == prior.Turn && SameJournal(prior.Journal) &&
                     watch.Frame.Actions.SequenceEqual(prior.Frame.Actions), "resumed evidence")) yield break;
@@ -219,6 +228,55 @@ namespace Rose.Shell
                     !watch.Frame.Events[0].Participants.Contains("garry"), "quiet look with station report")) yield break;
                 yield return frame;
                 Capture("quiet-look" + size, true);
+
+                ToggleInvestigation();
+                if (!Check(watch.Investigating && watch.Investigation.Count == 0 &&
+                    watch.Response == null && journal.Count == 1, "quiet crew file")) yield break;
+                yield return frame;
+                Capture("quiet-file" + size, true);
+
+                // Two public accounts conflict. Follow the shared report without moving
+                // the journal cursor or committing to a question.
+                watch = watch.Restart(40);
+                ToggleInvestigation();
+                var file = watch.Investigation;
+                for (int i = 0; i < 3; i++)
+                    if (!Check(file.Subject == "garry" && ChooseWatchAction(file.Question),
+                        "initial interviews")) yield break;
+                file.Cycle(1);
+                if (!Check(file.Subject == "copper" && ChooseWatchAction(file.Question) &&
+                    file.Current?.Source == "Copper" && file.Other == "garry" &&
+                    file.Alongside == watch.Frame.Events.Last() && watch.Turn == 4, "linked reply")) yield break;
+                yield return frame;
+                Capture("investigation" + size, true);
+                int readingIndex = journal.Index;
+                var dispute = file.Alongside;
+                var answer = file.Current;
+                file.Follow();
+                if (!Check(file.Subject == "garry" && file.Current == dispute && file.Other == "copper",
+                    "follow shared report")) yield break;
+                for (int i = file.Index; i > 0; i--) file.Older();
+                if (!Check(file.Current.Observed == 1 && file.Comparison == answer &&
+                    journal.Index == readingIndex && watch.Turn == 4,
+                    "read earlier account")) yield break;
+                yield return frame;
+                Capture("compare" + size, true);
+                Pause();
+                if (!Check(!ChooseWatchAction(file.Question) && watch.Turn == 4, "paused interview")) yield break;
+                Toggle();
+                if (!Check(ChooseWatchAction(file.Question) && watch.Turn == 5 &&
+                    file.Current.Observed == 5 && file.Comparison == null, "follow-up question")) yield break;
+                watch = LiveWatch.Open(slot, 1);
+                ToggleInvestigation();
+                file = watch.Investigation;
+                file.Older();
+                file.Follow();
+                if (!Check(file.Subject == "copper" && file.Current.Caption == dispute.Caption &&
+                    file.Question < 0 && file.Observe < 0 && !ChooseWatchAction(file.Question) &&
+                    watch.Turn == 5, "resumed out-of-reach witness")) yield break;
+                yield return frame;
+                Capture("follow-up" + size, true);
+                Debug.Log("ROSE_INVESTIGATION_OK");
 
                 PlayerPrefs.SetString(slot, "invalid-watch");
                 watch = LiveWatch.Open(slot, 1);
