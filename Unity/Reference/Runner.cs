@@ -41,7 +41,7 @@ class Runner
         foreach(string cmd in lines.Skip(1))
         {
             if(!System.Text.RegularExpressions.Regex.IsMatch(cmd,
-                @"^([NSEW]|WAIT|CALL_RESCUE|FETCH_FUEL|REFUEL|REPAIR_GENERATOR|(INTERROGATE|OBSERVE):[a-z]+|VENT_MOVE:v_[a-z_]+|[a-z_]+/(OPEN|CLOSE|LOCK|UNLOCK))$"))
+                @"^([NSEW]|WAIT|CALL_RESCUE|FETCH_FUEL|REFUEL|REPAIR_GENERATOR|BLOOD_TEST_HEAT|BLOOD_TEST_APPLY|(INTERROGATE|OBSERVE|BLOOD_TEST_START|ACCUSE|RELEASE|ATTACK):[a-z]+|VENT_MOVE:v_[a-z_]+|[a-z_]+/(OPEN|CLOSE|LOCK|UNLOCK))$"))
                 throw new InvalidDataException("unknown input");
             state.Step(cmd);
         }
@@ -70,6 +70,11 @@ class Runner
         ((Stream32)Hidden("main")).State^=123;
         ((Stream32)Hidden("weather")).State^=456;
         Same("streams");
+        twin=state.Snapshot(ReferenceTurn.Version);
+        // The crew's mood toward MacReady shows. What they think of each other does not.
+        var trust=(int[,])Hidden("trust");
+        for(int i=1;i<8;i++) for(int j=1;j<8;j++) if(i!=j) trust[i,j]=100-trust[i,j];
+        Same("trust");
         twin=state.Snapshot(ReferenceTurn.Version);
         void Hide(string field,Func<object,object> change)
         {
@@ -126,6 +131,27 @@ class Runner
         if(!(bool)typeof(ReferenceTurn).GetMethod("QuestionCrew",Private).Invoke(state,new object[]{i}))
             throw new Exception("question refused");
         return string.Join("/",Log(state).Skip(before).Select(x=>x["type"]+"="+x["message"]));
+    }
+
+    static void Accusation(string row)
+    {
+        string[] f=row.Split('|');
+        var state=ReferenceTurn.Classic(1,120);
+        typeof(ReferenceTurn).GetProperty("Turn").SetValue(state,15);
+        Hidden<Stream32>(state,"main").State=uint.Parse(f[0]);
+        var crowd=new[]{2,3,4}.Take(f[4]=="1"?0:int.Parse(f[4])).ToList();
+        if(f[4]=="1") crowd.Add(Array.IndexOf(Crew,f[5]));
+        for(int i=1;i<8;i++) Hidden<int[]>(state,"pos")[i]=i==7 || crowd.Contains(i)?147:357;
+        int slips=int.Parse(f[1]), breaths=int.Parse(f[2]);
+        for(int i=0;i<slips+breaths;i++)
+            Hidden<List<(int,int,string,string)>>(state,"tells").Add((15,7,i<slips?"LINGUISTIC_SLIP":"BREATH_VAPOR",""));
+        if(f[3]!="-") Hidden<(int,bool)?[]>(state,"results")[7]=(int.Parse(f[3]),false);
+        if(!(bool)typeof(ReferenceTurn).GetMethod("Accuse",Private).Invoke(state,new object[]{7}))
+            throw new Exception("accusation refused");
+        var trust=Hidden<int[,]>(state,"trust");
+        Check(string.Join("|",f.Take(6)),string.Join("/",Log(state).Select(x=>x["type"]+"="+x["message"])),
+            string.Join("|",new[]{2,3,4,7}.Select(i=>trust[i,0]+"|"+(i==7?"-":trust[i,7].ToString()))),
+            Hidden<int?[]>(state,"restrained")[7].HasValue?1:0,Hidden<int>(state,"paranoia"),state.MainState);
     }
 
     static void Observation(string row)
@@ -240,19 +266,22 @@ class Runner
         {
             var before=session.Read();
             string history=string.Join("\n",before.Events.Select(Show));
-            foreach(string id in new[]{"OBSERVE:nobody","OBSERVE:macready","OBSERVE","ATTACK:garry","ACCUSE:garry",
-                "BLOOD_TEST_START:garry","REPAIR_RADIO","MOVE:X","OPEN:nowhere","WAIT:garry","observe:garry"})
+            foreach(string id in new[]{"OBSERVE:nobody","OBSERVE:macready","OBSERVE","ATTACK:macready","ACCUSE:nobody",
+                "BLOOD_TEST_START","BLOOD_TEST_HEAT:garry","RELEASE","REPAIR_RADIO","MOVE:X","OPEN:nowhere","WAIT:garry","observe:garry"})
                 Refuse(session,session.Prepare(id),impossible);
-            foreach(string id in new[]{"FETCH_FUEL","REFUEL","REPAIR_GENERATOR"}.Except(before.Actions))
+            foreach(string id in new[]{"FETCH_FUEL","REFUEL","REPAIR_GENERATOR","BLOOD_TEST_HEAT","BLOOD_TEST_APPLY",
+                "BLOOD_TEST_START:garry","ACCUSE:garry","RELEASE:garry","ATTACK:garry"}.Except(before.Actions))
                 Refuse(session,session.Prepare(id),impossible);
             foreach(string name in Crew.Where(n=>!before.Objects.Contains(n)))
-                Refuse(session,session.Prepare("OBSERVE:"+name),impossible);
+                foreach(string verb in new[]{"OBSERVE:","ATTACK:","ACCUSE:","BLOOD_TEST_START:"})
+                    Refuse(session,session.Prepare(verb+name),impossible);
             Refuse(session,new Command(session.Tick+1,session.NextSequence,"WAIT",null),"That moment has passed.");
             Refuse(session,new Command(session.Tick,session.NextSequence+1,"WAIT",null),"That moment has passed.");
 
-            // Favor people when anyone is near, otherwise wander.
+            // Usually work a hot wire. Otherwise favor people when anyone is near, or wander.
+            string wire=before.Actions.FirstOrDefault(a=>a=="BLOOD_TEST_HEAT" || a=="BLOOD_TEST_APPLY");
             var people=before.Actions.Where(a=>a.StartsWith("OBSERVE:") || a.StartsWith("INTERROGATE:")).ToArray();
-            string action=people.Length>0 && choice.Range(0,1)==0?people[choice.Range(0,people.Length-1)]
+            string action=wire!=null && choice.Range(0,3)>0?wire:people.Length>0 && choice.Range(0,1)==0?people[choice.Range(0,people.Length-1)]
                 :before.Actions[choice.Range(0,before.Actions.Count-1)];
             var parts=action.Split(':');
             string input=parts[0]=="MOVE"?parts[1]:new[]{"OPEN","CLOSE","LOCK","UNLOCK"}.Contains(parts[0])
@@ -320,7 +349,7 @@ class Runner
         var session=new ClassicSession(seed);
         foreach(string word in plan.Split(' '))
         {
-            string action=word=="WAIT"?word:word.Length==1?"MOVE:"+word:"INTERROGATE:"+word;
+            string action=word.Length==1?"MOVE:"+word:char.IsLower(word[0])?"INTERROGATE:"+word:word;
             Require(session.Read().Actions.Count>0,reason+" came early");
             session=ClassicSession.Resume(session.Save());
             Require(session.TrySubmit(session.Prepare(action),out _),reason+" "+action);
@@ -348,6 +377,23 @@ class Runner
             "MacReady pours a drum into the generator tank ("})
             Require(captions.Count(c=>c.StartsWith(part))==1,"fuel report "+part);
         Require(!session.Read().Actions.Contains("REFUEL"),"empty hands");
+    }
+
+    // Ties Copper up, cuts him loose, ties him up again and tests him, restoring before every turn.
+    static void Tied()
+    {
+        var session=new ClassicSession(8781);
+        foreach(string word in ("N N ACCUSE:copper RELEASE:copper ACCUSE:copper ACCUSE:copper N N N E E E E W W ACCUSE:copper "+
+            "BLOOD_TEST_START:copper BLOOD_TEST_HEAT BLOOD_TEST_HEAT BLOOD_TEST_APPLY").Split(' '))
+        {
+            session=ClassicSession.Resume(session.Save());
+            string action=word.Length==1?"MOVE:"+word:word;
+            Require(session.Read().Actions.Contains(action) &&
+                session.TrySubmit(session.Prepare(action),out _),"tied "+action);
+        }
+        var about=session.Read().Events.Where(e=>e.Participants.Contains("copper")).Select(e=>e.Caption).ToArray();
+        Require(about.Count(c=>c.StartsWith("Copper is tied to a chair ("))>=2 &&
+            about.Count(c=>c=="MacReady cuts Copper loose.")==1 && about.Any(c=>c.StartsWith("POSITIVE! Copper")),"tied reports");
     }
 
     static void Sessions()
@@ -381,12 +427,18 @@ class Runner
         Ending(1097,"FROZEN_OUTPOST","garry garry garry garry garry garry garry garry garry garry garry N WAIT W W "+
             "copper E copper");
 
+        Ending(1808,"MACREADY_RESTRAINED","ATTACK:garry ATTACK:garry N N ATTACK:copper WAIT N ATTACK:norris");
+        // The last living Thing is tied up when the helicopter lands.
+        Ending(1564,"HUMANS_WIN","N N N N N E E E E CALL_RESCUE W W S S W ACCUSE:blair W S S E E "+
+            "WAIT WAIT WAIT WAIT WAIT WAIT WAIT WAIT WAIT");
+        Tied();
+
         Fuel();
 
         string saved=first.Save();
         var fields=saved.Split('|');
         foreach(string bad in new[]{null,"","rose-classic/3"+saved.Substring(14),saved+"|",saved+" OBSERVE:childs",
-            saved+" ATTACK:garry",saved+" ",string.Join("|",fields.Take(5)),saved.Replace("|1|120|","|0x1|120|"),
+            saved+" ATTACK:garry",saved+" RELEASE:garry",saved+" BLOOD_TEST_APPLY",saved+" ",string.Join("|",fields.Take(5)),saved.Replace("|1|120|","|0x1|120|"),
             saved.Replace("|1|120|","|1|0|"),saved.Replace(fields[3],"5"),saved.Replace(fields[4],"5"),
             saved.Replace("OBSERVE:garry","WAIT")}) RefuseSave(bad);
 
@@ -509,6 +561,7 @@ class Runner
         }
         if(observations!=1206) throw new Exception("observation rows "+observations);
         foreach(var row in talks) Check(row);
+        foreach(string row in File.ReadLines(args[0]).Skip(line).Take(1920).ToArray()) Accusation(row);
         if(expected.ReadLine()!=null) throw new Exception("extra rows");
         Console.WriteLine($"PASS {line} M17 subset rows");
         Sessions();

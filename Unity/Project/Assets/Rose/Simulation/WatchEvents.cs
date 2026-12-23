@@ -10,18 +10,18 @@ namespace Rose.Simulation.M17
         string ending, endDetail;
 
         // Checked after MacReady acts, after each crew member and after the cold. The first match decides.
-        // Nobody can be tied up yet, so any living Thing is loose when the helicopter lands.
         bool Finish()
         {
             if(ending!=null) return true;
             if(hp[0]==0) ending="MACREADY_DEAD";
             else if(infected[0]) ending="MACREADY_ASSIMILATED";
             else if(!Enumerable.Range(1,7).Any(i=>infected[i] && hp[i]>0)) ending="HUMANS_WIN";
-            else if(Landing(true) is string landing)
+            else if(Landing(Enumerable.Range(1,7).Any(i=>infected[i] && hp[i]>0 && !restrained[i].HasValue)) is string landing)
             {
-                ending="THINGS_WIN";
+                ending=landing=="RESCUED"?"HUMANS_WIN":"THINGS_WIN";
                 endDetail=landing;
             }
+            else if(mutiny=="MUTINY") ending="MACREADY_RESTRAINED";
             else if(temperature<=-45) ending="FROZEN_OUTPOST";
             else if(Turn>=limit) ending="TURN_LIMIT";
             else return false;
@@ -89,16 +89,18 @@ namespace Rose.Simulation.M17
             tells.Add((Turn,i,kind,detail));
             Note("TELL",context+detail,i);
         }
-        // Built only from what MacReady saw, never from infection.
+        // Built only from what MacReady saw, never from infection. A blood test wipes out everything up to
+        // that turn, then doubt creeps back at 2 a turn to 40.
         int EvidenceScore(int i)
         {
             if(i==0) return 0;
             if(exposed[i]) return 100;
-            int score=20;
-            foreach(var clue in clues) if(clue.Crew==i && (clue.Kind=="VENT_EXIT" || clue.Kind=="TAMPERING_SCENE")) score+=25;
-            foreach(var c in contradictions) if(c.Crew.Contains(i)) score+=c.Kind=="TESTIMONY"?12:25;
-            foreach(var tell in tells) if(tell.target==i) score+=tell.kind=="BREATH_VAPOR"?30:15;
-            foreach(var breath in breaths) if(breath.target==i) score-=10;
+            int since=results[i]?.turn ?? -1;
+            int score=since<0?20:Math.Min(40,2*(Turn-since));
+            foreach(var clue in clues) if(clue.Turn>since && clue.Crew==i && (clue.Kind=="VENT_EXIT" || clue.Kind=="TAMPERING_SCENE")) score+=25;
+            foreach(var c in contradictions) if(c.Turn>since && c.Crew.Contains(i)) score+=c.Kind=="TESTIMONY"?12:25;
+            foreach(var tell in tells) if(tell.turn>since && tell.target==i) score+=tell.kind=="BREATH_VAPOR"?30:15;
+            foreach(var breath in breaths) if(breath.turn>since && breath.target==i) score-=10;
             return Math.Max(0,Math.Min(100,score));
         }
         string Place(int p)=>Room(p)<0?$"Corridor ({p%20},{p/20})":RoomTitles[Room(p)];
@@ -190,15 +192,17 @@ namespace Rose.Simulation.M17
             foreach(var death in deaths) Report(death.victim,death.source,death.index+added++);
             deaths.Clear();
         }
+        // An exposed Thing is out of its ropes by the end of the turn, unless the watch ends first.
+        bool Bound(int i)=>restrained[i].HasValue && (ending!=null || !exposed[i]);
         void Report(int i,string source,int index)
         {
             int p=pos[i];
             bool witnessed=i==0 || (hp[0]>0 && Reach(Position,p));
             // Whoever is nearest at the scene brings word. With nobody there, the head count comes up short.
-            int finder=witnessed?0:Enumerable.Range(1,7).Where(j=>hp[j]>0 && Reach(pos[j],p))
+            int finder=witnessed?0:Enumerable.Range(1,7).Where(j=>hp[j]>0 && Reach(pos[j],p) && !Bound(j))
                 .OrderBy(j=>Distance(pos[j],p)).DefaultIfEmpty(-1).First();
             string roomName=Room(p)<0?"a corridor":Place(p);
-            string cause=witnessed?$"{Name(i)} was killed by {source}.":null;
+            string cause=source==null?"MacReady is killed in the blood-test ambush.":witnessed?$"{Name(i)} was killed by {source}.":null;
             string where=Room(p)<0?roomName:"the "+roomName;
             string message=cause??(finder<0?$"{Name(i)} misses the head count and is found dead in {where}.":
                 $"{Name(finder)} reports {(power?"over the intercom":"out of breath, having run through the dark")}: {Name(i)} is found dead in {where}.");
@@ -210,14 +214,20 @@ namespace Rose.Simulation.M17
         static readonly int[] Prowess={3,5,2,3,2,3,1,2};
         void Fight(int i,int j)
         {
-            int mod=Prowess[i]-2;
+            int mod=Prowess[i]-2+(i==0 && exposed[j]?2:0);
             int roll=main.Range(1,6)+main.Range(1,6)+mod;
             int damage=roll>=12?3:roll>=10?2:roll>=7?1:0;
             int counter=roll>=10?0:roll<7 && exposed[j]?2:1;
             string result=new[]{"MISS","PARTIAL","SUCCESS","CRITICAL"}[damage];
             // The dead do not strike back.
             if(hp[j]<=damage) counter=0;
-            Witnessed(i,j,"ATTACK",$"{Name(i)} attacks {Name(j)} (2d6+{mod}={roll}, {result}) for {damage} dmg.",j==0?j:i);
+            string message=$"{Name(i)} attacks {Name(j)} (2d6+{mod}={roll}, {result}) for {damage} dmg.";
+            if(i==0)
+            {
+                Note("ATTACK",message,j);
+                if(!infected[j] && !exposed[j]) paranoia=Math.Min(100,paranoia+20);
+            }
+            else Witnessed(i,j,"ATTACK",message,j==0?j:i);
             Damage(j,damage,Name(i));
             Damage(i,counter,Name(j)+"'s counterattack");
         }
@@ -226,13 +236,14 @@ namespace Rose.Simulation.M17
         int[] warnings=new int[8];
         void CheckIns()
         {
-            bool Present(int i)=>hp[i]>0 && !exposed[i] && !venting[i] && Room(pos[i])>=0;
+            bool Present(int i)=>Voter(i) && !venting[i] && Room(pos[i])>=0;
             for(int i=1;i<8;i++)
             for(int j=i+1;j<8;j++)
             {
                 if(!Present(i)||!Present(j)||Room(pos[i])!=Room(pos[j])) continue;
                 if(checkIns[i,j]>0 && Turn-checkIns[i,j]<12) continue;
                 checkIns[i,j]=Turn;
+                Confide(i,j);
                 if(Sight(i))
                     Note("OBSERVE",$"{Name(i)} and {Name(j)} trade a few quiet words ({Place(pos[i])}).",i);
             }

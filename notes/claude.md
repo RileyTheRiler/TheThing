@@ -57,9 +57,17 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 - A restart by hand is the only command here that draws dice. Trying an empty tank is accepted and draws none.
 - Smashed doors (`BROKEN`) are the only remaining gap that random watches found.
 
+## Blood Tests, Accusations and Restraints (`Accusations.cs`)
+- `CoolWire` runs after every command, even a refused one, and even when MacReady has just died. `SettleTrust` runs last, after clues, and only if the watch is still on. It judges who saw an attack by where people stand at the end of the turn.
+- `trust` is private. Only the average toward MacReady shows, as `crewMood`. Check-ins now move it, but never by reading infection.
+- A blood test discards all evidence up to that turn. Doubt then grows by 2 a turn to 40.
+- An innocent attacked by MacReady raises paranoia by 20 and a hidden Thing does not. M17 shows paranoia, so its number gives the answer away. `Frame` does not carry it. Keep it that way.
+- A lunge during a test leaves no blood and no body, as in M17.
+- The save format stayed at `/4` because old command lists replay the same. 200 watches saved by the previous build resumed unchanged.
+
 ## Endings (`Finish` in `WatchEvents.cs`)
 - `Finish` runs after MacReady acts, after each crew member and after the cold. The first match wins, in M17's order. An early end skips the rest of the crew, the cold, the whereabouts record and check-ins. Marks and clues still settle.
-- When restraints arrive, `Landing(true)` must become "a living Thing is not tied up", and mutiny goes between the landing and the freeze.
+- A tied-up Thing does not spoil the landing. Mutiny is checked between the landing and the freeze.
 - Reports about other people use what MacReady can see at the end of the turn. Write them with `Witnessed`, which drops the ones he missed. `Note` is for what he always learns.
 
 ## Verification Before Handoff
