@@ -340,8 +340,9 @@ namespace Rose.Shell
                 var sample = new StationMap();
                 var empty = Array.Empty<string>();
                 sample.ReplaceFrom(new Rose.Public.Frame(empty,
-                    new[]{"MOVE:N","OTHER:garry","VENT_MOVE:v_ce_in","WAIT"}, empty, Array.Empty<Rose.Public.Perception>()));
-                if (!Check(sample.NearbyCount == 1 && sample.Nearby(0) == 2 && sample.Offer("OTHER:garry") == 1,
+                    new[]{"MOVE:N","OTHER:garry","VENT_MOVE:v_ce_in","WAIT","REPAIR_RADIO"}, empty, Array.Empty<Rose.Public.Perception>()));
+                if (!Check(sample.NearbyCount == 2 && sample.Nearby(0) == 2 && sample.Nearby(1) == 4 &&
+                    sample.Offer("OTHER:garry") == 1,
                     "station shortcuts")) yield break;
                 if (!Check(watch.Guest && watch.RadioRun && watch.Mapping && SmokeAction("MOVE:S") &&
                     map.NearbyCount == 3 && map.Here.Y == 8, "guest vent choices")) yield break;
@@ -370,6 +371,44 @@ namespace Rose.Shell
                     watch.Turn == 5 && !Controls.Paused && LiveWatch.Open(slot,1).Frame.Actions.SequenceEqual(watch.Frame.Actions),
                     "return from guest run")) yield break;
                 Debug.Log("ROSE_RADIO_OK");
+
+                // Previewing a detour, reading the journal and changing plans
+                // are free. Only explicitly ordered walking spends turns.
+                Pause();
+                SwitchDrill(false);
+                TogglePlan();
+                map = watch.Map;
+                var plan = map.Plan;
+                if (!Check(plan.Open && plan.Steps == 8 && plan.Count == 3 &&
+                    watch.WalkingEstimate() == "Time for one more action", "walk estimate")) yield break;
+                yield return frame;
+                Capture("walk-plan" + size, true);
+                comparing = true;
+                ChooseDoor(0);
+                if (!Check(watch.Turn == 0 && plan.Steps == 9 && watch.WalkingEstimate() == "Call on arrival",
+                    "alternate entrance")) yield break;
+                OpenPlan(StationPlan.Radio);
+                BeginWalk(true);
+                if (!Check(watch.Walking && watch.Turn == 1 && !SmokeAction("WAIT"), "walk order")) yield break;
+                OpenJournal();
+                Toggle();
+                PaceWalk(5);
+                if (!Check(!watch.Walking && watch.Turn == 1 && plan.Steps == 7, "journal stops walk")) yield break;
+                BeginWalk(false);
+                if (!Check(!watch.Walking && watch.Turn == 2, "single step")) yield break;
+                BeginWalk(true);
+                PaceWalk(5);
+                if (!Check(watch.Turn == 4, "one step per frame")) yield break;
+                for (int i=0; i<4; i++) PaceWalk(WalkInterval);
+                if (!Check(!plan.Open && !watch.Walking && watch.Turn == 8 && map.Here.Place == "Radio Room" &&
+                    map.Nearby(0) == map.Offer("CALL_RESCUE") && map.Nearby(0) >= 0 &&
+                    !watch.Calling && map.Signal == null, "arrive without calling")) yield break;
+                yield return frame;
+                Capture("walk-arrival" + size, true);
+                Pause();
+                SwitchDrill(false);
+                if (!Check(watch == prior && watch.Turn == 5 && !watch.Map.Plan.Open, "guest plan isolation")) yield break;
+                Debug.Log("ROSE_ROUTE_OK");
 
                 Pause();
                 SwitchDrill(true);

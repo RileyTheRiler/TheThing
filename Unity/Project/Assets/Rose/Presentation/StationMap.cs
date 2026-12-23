@@ -45,6 +45,7 @@ namespace Rose.Presentation
         readonly List<Stop> trail = new List<Stop>();
         readonly List<int> nearby = new List<int>();
         readonly Dictionary<string, int> offers = new Dictionary<string, int>();
+        public StationPlan Plan { get; } = new StationPlan();
         public int Count => trail.Count;
         public Stop At(int index) => trail[index];
         public Stop Here => trail[Count-1];
@@ -85,7 +86,7 @@ namespace Rose.Presentation
                 if (action == "CALL_RESCUE") nearby.Insert(0, i);
                 // Only physical station controls belong on the map. A new crew
                 // command must never silently take over a numbered vent shortcut.
-                else if (action == "REPAIR_GENERATOR" || action == "FETCH_FUEL" || action == "REFUEL" ||
+                else if (action == "REPAIR_RADIO" || action == "REPAIR_GENERATOR" || action == "FETCH_FUEL" || action == "REFUEL" ||
                     action.StartsWith("VENT_MOVE:", StringComparison.Ordinal) ||
                     action.StartsWith("OPEN:", StringComparison.Ordinal) ||
                     action.StartsWith("CLOSE:", StringComparison.Ordinal) ||
@@ -114,7 +115,13 @@ namespace Rose.Presentation
                 priority = rank;
                 Notice = item;
             }
-            if (frame.Actions.Count != 0 || frame.Events.Count == 0) return;
+            if (frame.Actions.Count != 0)
+            {
+                Plan.Trace(this);
+                return;
+            }
+            Plan.Close();
+            if (frame.Events.Count == 0) return;
             Notice = frame.Events[frame.Events.Count-1];
             if (Notice.Source != "Station") return;
             string prefix = $"Simulation ended on turn {Notice.Observed}: ";
@@ -155,7 +162,9 @@ namespace Rose.Presentation
                 HasDrum = false;
             }
             else if (line.StartsWith("MacReady restores generator power (", StringComparison.Ordinal)) PowerReport = "Power back";
-            else return line.StartsWith("MacReady fails to restart the generator (", StringComparison.Ordinal);
+            else return line.StartsWith("MacReady fails to restart the generator (", StringComparison.Ordinal) ||
+                line.StartsWith("MacReady gets the radio working again (", StringComparison.Ordinal) ||
+                line.StartsWith("MacReady can't make sense of the torn wiring (", StringComparison.Ordinal);
             return true;
         }
 

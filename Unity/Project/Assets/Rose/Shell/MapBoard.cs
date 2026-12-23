@@ -15,6 +15,7 @@ namespace Rose.Shell
             focus = -1;
             localFirst = 0;
             mapFeedback = null;
+            comparing = false;
         }
 
         // A drill never takes ownership of the player's slot. Its own shortcut
@@ -39,6 +40,7 @@ namespace Rose.Shell
 
         void ToggleMap()
         {
+            if (!watch.Investigating) ClosePlan();
             watch.Mapping = watch.Investigating || !watch.Mapping;
             watch.Investigating = false;
             ResetWatchFocus();
@@ -90,6 +92,7 @@ namespace Rose.Shell
                 if (Input.GetKeyDown(KeyCode.R)) Restart();
                 return;
             }
+            if (watch.Map.Plan.Open) { PlanKeys(); return; }
             if (WalkKey(true)) return;
             if (Input.GetKeyDown(KeyCode.Period)) ChooseWatchAction(watch.Map.Offer("WAIT"));
             else if (Input.GetKeyDown(KeyCode.Tab)) NextLocalPage();
@@ -130,11 +133,14 @@ namespace Rose.Shell
             Label(new Rect(44,44,span-128,34),map.Located ? map.Here.Place : "Position unknown",20,Copy);
             string status = watch.Frame.Actions.Count == 0 ? null : mapFeedback ?? (map.HasDrum ? "Fuel drum" : null);
             Label(new Rect(18+span-100,44,100,34),status,16,Gold,true);
-            StationChart(new Rect(18,82,span,end-150));
+            var chart = new Rect(18,82,span,end-150);
+            StationChart(chart);
+            if (PickRoom(chart)) return;
             float half = (span-8)/2;
             if (Key(new Rect(18,end-58,half,46),$"Journal [J]  {journal.Count}")) { OpenJournal(); return; }
             if (Key(new Rect(26+half,end-58,half,46),"Pause [Space]")) { Toggle(); return; }
             float y = tall ? end : 0;
+            if (map.Plan.Open) { PlanBoard(w-372,y,354,h-y); return; }
             MapControls(w-372,y,354,h-y);
         }
 
@@ -143,8 +149,11 @@ namespace Rose.Shell
             var map = watch.Map;
             float half = (width-8)/2;
             Box(x-18,y,width+36,height,Ink);
-            if (Key(new Rect(x,y+4,half,44),"Actions","M")) { ToggleMap(); return; }
-            if (Key(new Rect(x+half+8,y+4,half,44),"Crew","I")) { ToggleInvestigation(); return; }
+            float tab = (width-12)/3;
+            if (Key(new Rect(x,y+4,tab,44),"Actions [M]")) { ToggleMap(); return; }
+            if (Key(new Rect(x+tab+6,y+4,tab,44),"Plan [P]",disabled:!map.Located || watch.Frame.Actions.Count == 0))
+                { TogglePlan(); return; }
+            if (Key(new Rect(x+2*tab+12,y+4,tab,44),"Crew [I]")) { ToggleInvestigation(); return; }
 
             float local = y+height-227;
             MapReport(x,y+54,width,local-y-59);
@@ -163,7 +172,7 @@ namespace Rose.Shell
                 return;
             }
             if (map.NearbyCount == 0)
-                Label(new Rect(x,local,width,96),"Move with WASD or the arrows.\n[I] to question crew in reach.",16,Muted,true);
+                Label(new Rect(x,local,width,96),"Pick a room to plan a walk.\nWASD or arrows for one step.",16,Muted,true);
             for (int i=0; i<LocalRows && localFirst+i<map.NearbyCount; i++)
             {
                 int index = map.Nearby(localFirst+i);
@@ -203,16 +212,16 @@ namespace Rose.Shell
             Label(new Rect(x,y,width,24),"Sight   /   " + names,15,Mint);
             var item = watch.Map.Notice;
             string heading = "WAYFINDING";
-            string report = "You are the orange marker. Follow the dotted trail back. Numbered grates show vent destinations.";
+            string report = "You are the orange marker. Pick a room, then Walk. The dotted trail shows where you’ve been.";
             if (watch.RadioRun)
             {
                 heading = "BRIEFING   /   CALL BY T10";
-                report = "Walk east then north to reach the radio. A vent lies one step south of the start. A snag costs a turn.";
+                report = "Pick RADIO, then Walk. Or take the vent south of the start. A snag costs a turn.";
             }
             if (watch.Blackout)
             {
                 heading = "BRIEFING   /   KEEP THE HEAT ON";
-                report = "Bring a drum from Storage to the Generator. Restart it if power fails. The first vent is one step south.";
+                report = "Pick STORE, then Walk. Take a fuel drum to GEN. Restart it if power fails. A vent lies south of the start.";
             }
             if (item != null)
             {

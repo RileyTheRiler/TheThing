@@ -83,14 +83,18 @@ namespace Rose.Shell
         public LiveWatch Restart(uint seed) => RadioRun ? RadioCase() : Blackout ? BlackoutCase() :
             Practice ? PracticeCase() : Hearing ? ChairCase(SecondCase) : Fresh(slot, seed, Living);
 
+        public const int CallBy = 10;
+
         public string RadioStatus()
         {
             if (Map.Signal != null) return $"Called T{Map.Signal.Observed:00}";
             bool ready = Map.Offer("CALL_RESCUE") >= 0;
+            if (Map.Offer("REPAIR_RADIO") >= 0) return "Radio broken";
             if (!RadioRun || Frame.Actions.Count == 0) return ready ? "Radio ready" : "";
-            if (Turn >= 10) return "Window closed";
-            if (Turn == 9) return ready ? "Last call" : "1 turn left";
-            return $"{10-Turn} turns left";
+            if (Turn >= CallBy) return "Window closed";
+            if (Turn == CallBy-1) return ready ? "Last call" : "1 turn left";
+            if (ready) return Turn == CallBy-2 ? "1 spare turn" : $"{CallBy-Turn-1} spare turns";
+            return $"{CallBy-Turn} turns left";
         }
 
         string InterviewTarget => Turn < 3 ? "garry" : "copper";
@@ -126,7 +130,7 @@ namespace Rose.Shell
 
         bool TryAction(int index)
         {
-            if (Calling || index < 0 || index >= Frame.Actions.Count) return false;
+            if (Walking || Calling || index < 0 || index >= Frame.Actions.Count) return false;
             if (Frame.Actions[index] == "CALL_RESCUE")
             {
                 Calling = true;
@@ -160,6 +164,7 @@ namespace Rose.Shell
             }
 
             var after = Session.Read();
+            WalkNote = WalkContact = WalkAction = null;
             guiding = onRoute;
             Journal.ReplaceFrom(after);
             Map.ReplaceFrom(after);

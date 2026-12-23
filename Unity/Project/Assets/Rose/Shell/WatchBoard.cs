@@ -42,6 +42,8 @@ namespace Rose.Shell
                 if (Input.GetKeyDown(KeyCode.Y)) Transmit();
                 return;
             }
+            if (watch.Walking) { WalkingKeys(); return; }
+            if (Input.GetKeyDown(KeyCode.P)) { TogglePlan(); return; }
             if (Input.GetKeyDown(KeyCode.M)) { ToggleMap(); return; }
             if (Input.GetKeyDown(KeyCode.I)) { ToggleInvestigation(); return; }
             if (watch.Living && watch.Investigating) { CrewKeys(); return; }
@@ -84,6 +86,7 @@ namespace Rose.Shell
                 case "BLOOD_TEST_HEAT": return "Heat wire";
                 case "BLOOD_TEST_APPLY": return "Apply wire";
                 case "CALL_RESCUE": return "Call" + gap + "McMurdo";
+                case "REPAIR_RADIO": return "Repair" + gap + "radio";
                 case "REPAIR_GENERATOR": return "Restart" + gap + "generator";
                 case "FETCH_FUEL": return "Pick up" + gap + "fuel drum";
                 case "REFUEL": return "Refuel" + gap + "generator";
@@ -195,7 +198,7 @@ namespace Rose.Shell
         void WatchPause(float h,float m,float span)
         {
             string instructions = watch.Guest ? "Guest watch. Your previous save is protected. Progress here is temporary." :
-                "WASD moves one step. M opens the map. J reviews reports. Both drills are temporary. Your watch waits for you here.";
+                "Press P to pick a room. G walks until news or arrival. WASD moves one step. Both drills are temporary. Your watch waits here.";
             if (watch.Practice) instructions = "Practice case. Check two accounts of the same shift. You can try another path at any time. Nothing is saved.";
             if (watch.RadioRun) instructions = "Radio Run. Reach the Radio Room and decide by turn 10. A call takes one turn. Your goal is survival. This run is temporary.";
             if (watch.Blackout) instructions = "Blackout. Take fuel from Storage to the Generator. Restart it if the power goes out. A failed attempt takes a turn. Nothing is saved.";

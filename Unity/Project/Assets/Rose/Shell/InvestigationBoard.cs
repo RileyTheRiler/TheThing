@@ -8,6 +8,12 @@ namespace Rose.Shell
         {
             if (Controls.Paused) return;
             watch.Investigating = !watch.Investigating;
+            if (watch.Investigating && watch.WalkContact != null)
+            {
+                var file = watch.Investigation;
+                for (int i=0; i<file.CrewCount; i++)
+                    if (file.NameAt(i) == watch.WalkContact) file.Select(i);
+            }
             focus = -1;
         }
 
