@@ -83,9 +83,14 @@ namespace Rose.Presentation
                 string action = frame.Actions[i];
                 offers[action] = i;
                 if (action == "CALL_RESCUE") nearby.Insert(0, i);
-                else if (action != "WAIT" && !action.StartsWith("MOVE:", StringComparison.Ordinal) &&
-                    !action.StartsWith("OBSERVE:", StringComparison.Ordinal) &&
-                    !action.StartsWith("INTERROGATE:", StringComparison.Ordinal)) nearby.Add(i);
+                // Only physical station controls belong on the map. A new crew
+                // command must never silently take over a numbered vent shortcut.
+                else if (action == "REPAIR_GENERATOR" || action == "FETCH_FUEL" || action == "REFUEL" ||
+                    action.StartsWith("VENT_MOVE:", StringComparison.Ordinal) ||
+                    action.StartsWith("OPEN:", StringComparison.Ordinal) ||
+                    action.StartsWith("CLOSE:", StringComparison.Ordinal) ||
+                    action.StartsWith("LOCK:", StringComparison.Ordinal) ||
+                    action.StartsWith("UNLOCK:", StringComparison.Ordinal)) nearby.Add(i);
             }
 
             // Full history on load and after every action. Never inspect the save.
@@ -117,7 +122,7 @@ namespace Rose.Presentation
             // Translate only the result already printed by the station. Never decide a winner here.
             switch (Notice.Caption.Substring(prefix.Length))
             {
-                case "HUMANS_WIN.": Outcome = "The crew contained the infection. No living threat remains."; break;
+                case "HUMANS_WIN.": Outcome = "The crew held the station. The infection is contained."; break;
                 case "THINGS_WIN.": Outcome = "The helicopter landed with the infection still loose. Containment failed."; break;
                 case "FROZEN_OUTPOST.": Outcome = "The cold took the station before the crew could contain the infection."; break;
                 case "MACREADY_DEAD.": Outcome = "You died before the watch was over."; break;

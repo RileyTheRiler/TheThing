@@ -284,6 +284,14 @@ namespace Rose.Shell
                 Pause();
                 SwitchDrill(false);
                 var map = watch.Map;
+                // An unfamiliar crew offer stays on the full action list. It
+                // must not change which local shortcut selects a vent.
+                var sample = new StationMap();
+                var empty = Array.Empty<string>();
+                sample.ReplaceFrom(new Rose.Public.Frame(empty,
+                    new[]{"MOVE:N","OTHER:garry","VENT_MOVE:v_ce_in","WAIT"}, empty, Array.Empty<Rose.Public.Perception>()));
+                if (!Check(sample.NearbyCount == 1 && sample.Nearby(0) == 2 && sample.Offer("OTHER:garry") == 1,
+                    "station shortcuts")) yield break;
                 if (!Check(watch.Guest && watch.RadioRun && watch.Mapping && SmokeAction("MOVE:S") &&
                     map.NearbyCount == 3 && map.Here.Y == 8, "guest vent choices")) yield break;
                 yield return frame;
