@@ -11,7 +11,9 @@ namespace Rose.Simulation
     // A rejected command changes nothing: no turn, no dice, no event.
     public sealed class ClassicSession : ISession
     {
-        const string Format = "rose-classic/4";
+        const string Format = "rose-classic/4", LivingFormat = "rose-living/1";
+        // True when the crew notice evidence, question one another and report to MacReady.
+        public bool LivingCrew { get; }
         readonly uint seed;
         readonly int limit;
         readonly List<string> accepted = new List<string>();
@@ -22,12 +24,18 @@ namespace Rose.Simulation
         public long Tick => game.Turn;
         public long NextSequence => accepted.Count;
 
-        public ClassicSession(uint seed, int maxTurns = 120)
+        public ClassicSession(uint seed, int maxTurns = 120) : this(seed, maxTurns, false) { }
+
+        // The same watch with a crew that investigates. Same commands and frames, its own save format.
+        public static ClassicSession WithLivingCrew(uint seed, int maxTurns = 120) => new ClassicSession(seed, maxTurns, true);
+
+        ClassicSession(uint seed, int maxTurns, bool livingCrew)
         {
             if (maxTurns <= 0) throw new ArgumentOutOfRangeException(nameof(maxTurns));
             this.seed = seed;
             limit = maxTurns;
-            game = ReferenceTurn.Classic(seed, maxTurns);
+            LivingCrew = livingCrew;
+            game = livingCrew ? ReferenceTurn.Living(seed, maxTurns) : ReferenceTurn.Classic(seed, maxTurns);
             frame = game.Observe();
         }
 
@@ -70,17 +78,17 @@ namespace Rose.Simulation
         }
 
         // For storage only. The seed reveals who is infected, so never display or log this text.
-        public string Save() => string.Join("|", Format, Text(seed), Text(limit), Text(game.MainState),
+        public string Save() => string.Join("|", LivingCrew ? LivingFormat : Format, Text(seed), Text(limit), Text(game.MainState),
             Text(game.Weather), string.Join(" ", accepted));
 
         // Replays the accepted commands. A damaged save, or one from different rules, throws FormatException.
         public static ClassicSession Resume(string saved)
         {
             var fields = (saved ?? "").Split('|');
-            if (fields.Length != 6 || fields[0] != Format) throw new FormatException("Incompatible watch");
+            if (fields.Length != 6 || (fields[0] != Format && fields[0] != LivingFormat)) throw new FormatException("Incompatible watch");
             uint limit = Number(fields[2]);
             if (limit == 0 || limit > int.MaxValue) throw new FormatException("Invalid watch");
-            var session = new ClassicSession(Number(fields[1]), (int)limit);
+            var session = new ClassicSession(Number(fields[1]), (int)limit, fields[0] == LivingFormat);
             if (fields[5].Length > 0)
                 foreach (string input in fields[5].Split(' '))
                 {

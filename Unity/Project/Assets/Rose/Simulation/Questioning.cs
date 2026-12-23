@@ -76,6 +76,16 @@ namespace Rose.Simulation.M17
             }
             known=known.Skip(known.Length-5).ToArray();
             var (about,rooms)=known[main.Range(0,known.Length-1)];
+            var said=Account(i,about,rooms);
+            Hear(said);
+            Overhear(said,0);
+            if(roll>=12 && infected[i]) Slip(i,"Under questioning: ");
+            return true;
+        }
+
+        // What someone says when asked about one turn. Humans tell the truth.
+        Statement Account(int i,int about,int[] rooms)
+        {
             int room=rooms[i];
             var companions=Enumerable.Range(0,8).Where(j=>j!=i && room!=Corridor && rooms[j]==room).ToArray();
             // Humans always tell the truth. A Thing lies when the truth would look bad.
@@ -91,14 +101,16 @@ namespace Rose.Simulation.M17
             string when=Turn-about<=1?"Last shift":$"{Turn-about} shifts back";
             string where=room==Corridor?"I was walking the corridors":"I was in the "+RoomTitles[room];
             string who=companions.Length==0?"by myself":"with "+string.Join(" and ",companions.Select(Name));
-            var said=new Statement{Turn=Turn,Speaker=i,About=about,Room=room,Companions=companions,
+            return new Statement{Turn=Turn,Speaker=i,About=about,Room=room,Companions=companions,
                 Text=$"\"{opener} {when} {where}, {who}.\""};
+        }
+        // MacReady hears an account and holds it against what he already knows.
+        void Hear(Statement said)
+        {
             var found=Compare(said);
             statements.Add(said);
-            Note("INTERROGATE",$"{Name(i)}: {said.Text}",i,i);
+            Note("INTERROGATE",$"{Name(said.Speaker)}: {said.Text}",said.Speaker,said.Speaker);
             foreach(var c in found) Contradict(c);
-            if(roll>=12 && infected[i]) Slip(i,"Under questioning: ");
-            return true;
         }
 
         static string Label(int room)=>room==Corridor?"the corridors":RoomTitles[room];

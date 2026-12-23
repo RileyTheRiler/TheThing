@@ -255,11 +255,11 @@ class Runner
     }
 
     // Plays public actions only and checks every turn against the reference simulation.
-    static (int turns,int late) Watch(uint seed,int limit)
+    static (int turns,int late) Watch(uint seed,int limit,bool living=false)
     {
         const string impossible="That is not possible now.";
-        var session=new ClassicSession(seed,limit);
-        var twin=ReferenceTurn.Classic(seed,limit);
+        var session=living?ClassicSession.WithLivingCrew(seed,limit):new ClassicSession(seed,limit);
+        var twin=living?ReferenceTurn.Living(seed,limit):ReferenceTurn.Classic(seed,limit);
         var choice=new Stream32(seed^0x51ed270b);
         int late=0;
         while(session.Read().Actions.Count>0)
@@ -321,6 +321,8 @@ class Runner
                 else Require(e.Observed<session.Tick || evidence.Contains(line),"unexplained event "+line);
             }
             Require(log.Count==0,"missing log line");
+            if(living) Sound(twin);
+            else Require(Findings(twin).Length==0 && !lines.Any(x=>(string)x["type"]=="REPORT"),"classic crew investigated");
 
             string saved=session.Save(), shown=Show(after);
             Require(saved.Split('|')[3]==twin.MainState.ToString() && saved.Split('|')[4]==twin.Weather.ToString(),"streams");
@@ -336,6 +338,7 @@ class Runner
             {
                 // Carry on with the restored watch, so the rest of the run also tests it.
                 session=ClassicSession.Resume(saved);
+                Require(session.LivingCrew==living,"resumed as the other kind of watch");
                 Require(Show(session.Read())==shown && session.Save()==saved,"resume");
             }
         }
@@ -451,6 +454,137 @@ class Runner
         }
         Require(late>0,"no late discovery sampled");
         Console.WriteLine($"PASS 24 live sessions, {turns} turns, {late} late discoveries");
+        turns=0;
+        for(uint seed=100;seed<140;seed++) turns+=Watch(seed,seed%4==0?6:40,true).turns;
+        Inquiries();
+        Console.WriteLine($"PASS 40 living crew sessions, {turns} turns, and staged inquiries");
+    }
+
+    static object[] Findings(ReferenceTurn state)=>
+        ((System.Collections.IEnumerable)typeof(ReferenceTurn).GetField("findings",Private).GetValue(state)).Cast<object>().ToArray();
+    static T Get<T>(object record,string field)=>(T)record.GetType().GetField(field).GetValue(record);
+    // What an honest witness holds against someone is true. Only a refusal or a dispute can land on an innocent person.
+    static void Sound(ReferenceTurn state)
+    {
+        var infected=Hidden<bool[]>(state,"infected");
+        foreach(object f in Findings(state))
+        {
+            string kind=Get<string>(f,"Kind");
+            if(kind=="SCENE" || kind=="SILENT" || kind=="DISPUTE" || infected[Get<int>(f,"Who")]) continue;
+            Require(infected[Get<int>(f,"Target")],"false finding "+kind);
+        }
+    }
+    // Garry with MacReady in the Rec Room, Fuchs and Blair in the Lab, and everyone else dead. The Things are Fuchs and Childs.
+    static ReferenceTurn Stage(bool living=true)
+    {
+        var state=living?ReferenceTurn.Living(1,120):ReferenceTurn.Classic(1,120);
+        for(int i=1;i<8;i++) Hidden<bool[]>(state,"infected")[i]=i==7 || i==1;
+        foreach(int i in new[]{4,5,6}) Hidden<int[]>(state,"hp")[i]=0;
+        Place(state,1,357);
+        Place(state,2,251);
+        Place(state,3,148);
+        Place(state,7,253);
+        return state;
+    }
+    static void Place(ReferenceTurn state,int i,int tile)=>Hidden<int[]>(state,"pos")[i]=tile;
+    static object Run(ReferenceTurn state,string method,params object[] args)=>
+        typeof(ReferenceTurn).GetMethod(method,Private).Invoke(state,args);
+    static void Trace(ReferenceTurn state,string kind,int tile)=>Run(state,"Mark",kind,tile,"trace");
+    static string[] Reports(ReferenceTurn state)=>Log(state).Select(x=>(string)x["message"]).ToArray();
+
+    static void Inquiries()
+    {
+        const int grate=167;
+        // Garry sees Fuchs over a fresh grate and says so. Blair, behind walls, learns nothing.
+        var state=Stage();
+        Place(state,7,grate);
+        Trace(state,"VENT_DISTURBED",grate);
+        Run(state,"Notice");
+        var saw=Findings(state).Single();
+        Require(Get<int>(saw,"Who")==3 && Get<int>(saw,"Target")==7 && Get<string>(saw,"Kind")=="SAW_VENT","witness");
+        Require(Hidden<int[,]>(state,"trust")[3,7]==15 && Hidden<int[,]>(state,"trust")[2,7]==65,"suspicion without a source");
+        Run(state,"Confer");
+        Require(Reports(state).Single()=="Garry: \"I saw Fuchs climb out of the vent in the Rec Room just now.\"","report");
+        Run(state,"Confer");
+        Require(Reports(state).Length==1,"repeated report");
+
+        // Someone who no longer trusts MacReady keeps it to himself.
+        state=Stage();
+        Place(state,7,grate);
+        Trace(state,"VENT_DISTURBED",grate);
+        Run(state,"Notice");
+        Hidden<int[,]>(state,"trust")[3,0]=29;
+        Run(state,"Confer");
+        Require(Reports(state).Length==0,"confided in someone he distrusts");
+
+        // Both sides of an ambush blame the other, in the same words.
+        state=Stage();
+        Run(state,"Survived",2,7);
+        var both=Findings(state);
+        Require(both.Length==2 && both.All(f=>Get<string>(f,"Kind")=="AMBUSH") && Get<int>(both[1],"Target")==2,"two sides");
+
+        // Two attacks by the same person make one report, about the latest.
+        state=Stage();
+        Place(state,2,148);
+        Run(state,"Survived",2,7);
+        typeof(ReferenceTurn).GetProperty("Turn").SetValue(state,1);
+        Run(state,"Survived",2,7);
+        Run(state,"Confer");
+        Run(state,"Confer");
+        Require(Reports(state).Single()=="Blair: \"Fuchs came at me in the Rec Room just now. I barely got clear.\"","one report");
+
+        // A Thing blames someone who was with MacReady. He knows better.
+        state=Stage();
+        Run(state,"Learn",7,"SAW_VENT",3,0,6,-1,-1);
+        Place(state,7,149);
+        Run(state,"Confer");
+        var caught=Reports(state);
+        Require(caught.Length==2 && caught[0]=="Fuchs: \"I saw Garry climb out of the vent in the Lab just now.\"" &&
+            caught[1]=="Fuchs puts Garry in the Lab on turn 0, but Garry was with MacReady in the Rec Room.","false report");
+
+        // Garry goes where he last saw Fuchs, not where Fuchs really is.
+        state=Stage();
+        Trace(state,"VENT_DISTURBED",grate);
+        Run(state,"Notice");
+        Require(Findings(state).Length==0,"a grate alone names nobody");
+        Place(state,3,grate);
+        Hidden<(int,int)?[,]>(state,"glimpses")[3,7]=(149,0);
+        for(int i=1;i<7;i++) Hidden<(int,int)?[,]>(state,"glimpses")[3,i]=null;
+        Require((bool)Run(state,"Inquire",3) && Reports(state).Single().StartsWith("Garry stops to examine the vent grate"),"look");
+        Place(state,3,352);
+        var elsewhere=state.Snapshot(ReferenceTurn.Version);
+        Place(elsewhere,7,57);
+        foreach(var each in new[]{state,elsewhere}) Require((bool)Run(each,"Inquire",3),"search");
+        Require(Hidden<int[]>(state,"pos")[3]==Hidden<int[]>(elsewhere,"pos")[3],"knew a hidden position");
+
+        // MacReady is watched too. A frightened man leaves the room.
+        state=Stage();
+        typeof(ReferenceTurn).GetProperty("Position").SetValue(state,grate);
+        Place(state,0,grate);
+        Trace(state,"VENT_DISTURBED",grate);
+        Run(state,"Notice");
+        Require(Hidden<int[,]>(state,"trust")[3,0]==28 &&
+            Reports(state).Single()=="Garry watches MacReady climb out of the vent, and says nothing.","watched");
+        Hidden<int[,]>(state,"trust")[3,0]=25;
+        Require((bool)Run(state,"Shun",3) && Reports(state).Last()=="Garry will not stay alone with MacReady.","shun");
+
+        // The classic crew do none of this.
+        state=Stage(false);
+        Require(!(bool)Run(state,"Pursue",3) && !(bool)Run(state,"Pretend",7),"classic crew");
+
+        // Restoring before every turn matches an uninterrupted watch, and the two kinds of save stay apart.
+        var whole=ClassicSession.WithLivingCrew(1003);
+        var pieces=ClassicSession.WithLivingCrew(1003);
+        while(whole.Read().Actions.Count>0)
+        {
+            pieces=ClassicSession.Resume(pieces.Save());
+            Require(whole.TrySubmit(whole.Prepare("WAIT"),out _) && pieces.TrySubmit(pieces.Prepare("WAIT"),out _) &&
+                Show(whole.Read())==Show(pieces.Read()) && whole.Save()==pieces.Save(),"living resume");
+        }
+        string saved=whole.Save();
+        Require(saved.StartsWith("rose-living/1|"),"living format");
+        RefuseSave(saved.Replace("rose-living/1","rose-classic/4"));
+        RefuseSave(saved.Replace("rose-living/1","rose-living/2"));
     }
 
     static void Main(string[] args)

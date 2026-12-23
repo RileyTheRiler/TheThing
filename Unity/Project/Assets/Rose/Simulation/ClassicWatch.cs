@@ -63,6 +63,7 @@ namespace Rose.Simulation.M17
             snow=source.snow.ToArray();
             CopyTestimony(source);
             CopySocial(source);
+            CopyInquiries(source);
             visits=new Dictionary<string,int>(source.visits);
             log=source.log.ToList();
             history=source.history.ToList();
@@ -78,7 +79,7 @@ namespace Rose.Simulation.M17
             if (b<0 || b>=400 || Distance(a,b)!=1 || edges[a,b]<0 || Array.IndexOf(Furniture,b)>=0) return 10000;
             return Clear(a,b,false)?1:4;
         }
-        void Walk(int i,int target)
+        void Walk(int i,int target,bool vents=true)
         {
             int p=pos[i];
             var dist=Enumerable.Repeat(10000,400).ToArray();
@@ -96,7 +97,7 @@ namespace Rose.Simulation.M17
                     queue.Enqueue(b);
                 }
             }
-            if(infected[i])
+            if(infected[i] && vents)
             {
                 int best=p;
                 foreach(int n in Neighbors(p)) if(dist[n]+2<dist[best]) best=n;
@@ -146,6 +147,7 @@ namespace Rose.Simulation.M17
                     Damage(i,1,Name(j)+"'s defense");
                     if(hp[i]>0 && j!=0) Walk(i,Vents.OrderBy(v=>Distance(pos[i],v)).First());
                 }
+                if(roll<10) Survived(j,i);
                 if(j==0 && roll<10)
                 {
                     exposed[i]=true;
@@ -174,6 +176,7 @@ namespace Rose.Simulation.M17
                 Witnessed(i,i,"SABOTAGE","The radio set has been smashed and its wiring torn out.",i);
                 return;
             }
+            if(Pretend(i)) return;
             var prey=Enumerable.Range(0,8).Where(j=>hp[j]>0 && !infected[j] && !Others(j).Any())
                 .OrderBy(j=>Distance(pos[i],pos[j])).ToArray();
             if(prey.Length==0 && !power)
@@ -206,6 +209,7 @@ namespace Rose.Simulation.M17
                     else if((i==1 || i==5) && TopUp(i)) {}
                     else if(Prowess[i]>=3 && Enumerable.Range(1,7).Any(j=>hp[j]>0 && exposed[j]))
                         Walk(i,pos[Enumerable.Range(1,7).First(j=>hp[j]>0 && exposed[j])]);
+                    else if(Pursue(i)) {}
                     else if(paranoia>=35 && main.Draw()/4294967296.0<0.65) Walk(i,147);
                     else if(main.Draw()<0x80000000u)
                     {
@@ -227,6 +231,11 @@ namespace Rose.Simulation.M17
             RecordClues();
             if(!Ended)
             {
+                if(living)
+                {
+                    Notice();
+                    Confer();
+                }
                 SettleTrust();
                 Finish();
             }
