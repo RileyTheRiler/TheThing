@@ -10,56 +10,48 @@ namespace Rose.Shell
         static readonly Color Pencil = new Color32(84,127,133,255);
         static readonly Color Parka = new Color32(255,124,56,255);
 
-        // Static station signage. Sills and grates are landmarks, never hit targets.
-        // Only the current Frame.Actions decide which controls are live.
+        // A tap on a room previews a walk. Sills and grates remain landmarks.
         void StationChart(Rect area)
         {
             if (Event.current.type != EventType.Repaint) return;
             var map = watch.Map;
+            var plan = map.Plan;
             var here = map.Here;
-            float dx = area.width/20, dy = area.height/20;
+            float dx = area.width/StationPlan.Size, dy = area.height/StationPlan.Size;
             float X(int col) => area.x+(col+.5f)*dx;
             float Y(int row) => area.y+(row+.5f)*dy;
             Box(area.x,area.y,area.width,area.height,Paper);
 
-            void Room(int col,int row,int w,int h,string name,bool highlight = false)
+            bool ongoing = watch.Frame.Actions.Count != 0;
+            for (int i=0; i<StationPlan.Rooms.Count; i++)
             {
+                var room = StationPlan.Rooms[i];
+                int col = room.X, row = room.Y, w = room.Width, h = room.Height;
+                bool highlight = plan.Open ? plan.Destination == i : ongoing && (
+                    (i == StationPlan.Radio && watch.RadioRun && map.Signal == null && watch.Turn < LiveWatch.CallBy) ||
+                    (i == StationPlan.Storage && watch.Blackout && !map.HasDrum && map.Refuel == null) ||
+                    (i == StationPlan.Generator && (map.HasDrum || map.PowerReport == "Power out")));
                 float x = area.x+col*dx+1, y = area.y+row*dy+1;
                 float width = w*dx-2, height = h*dy-2;
                 bool current = map.Located && here.X >= col && here.X < col+w && here.Y >= row && here.Y < row+h;
                 Color edge = current ? Mint : highlight ? Gold : Pencil;
                 Box(x,y,width,height,edge);
                 Box(x+1.5f,y+1.5f,width-3,height-3,current ? RoomInk : Slate);
-                float top = current && here.Y <= row+1 ? y+height-22 : y+2;
-                Label(new Rect(x,top,width,20),name,area.width < 400 ? 14 : 16,
+                float top = (current && here.Y <= row+1) ||
+                    (highlight && plan.Open && plan.Steps > 0 && plan.Door(plan.Selected).Side == "North")
+                    ? y+height-22 : y+2;
+                Label(new Rect(x,top,width,20),room.Sign,area.width < 400 ? 14 : 16,
                     highlight ? Gold : current ? Mint : Muted,true);
             }
-            bool ongoing = watch.Frame.Actions.Count != 0;
-            Room(0,0,5,5,"MED");
-            Room(5,0,5,5,"MESS");
-            Room(11,0,4,5,"RADIO",ongoing && watch.RadioRun && map.Signal == null && watch.Turn < 10);
-            Room(15,0,5,5,"STORE",ongoing && watch.Blackout && !map.HasDrum && map.Refuel == null);
-            Room(0,6,5,5,"BUNKS");
-            Room(5,5,6,6,"REC");
-            Room(11,11,4,4,"LAB");
-            Room(0,15,5,5,"KENNEL");
-            Room(5,15,6,5,"HANGAR");
-            Room(15,15,5,5,"GEN",ongoing && (map.HasDrum || map.PowerReport == "Power out"));
-
-            void Sill(int col,int row,bool across)
+            foreach (var sill in StationPlan.Sills)
             {
-                float x = area.x+col*dx, y = area.y+row*dy;
-                if (across) Box(x+dx*.15f,y-3,dx*.7f,6,Paper);
+                float x = area.x+sill.X*dx, y = area.y+sill.Y*dy;
+                if (sill.Across) Box(x+dx*.15f,y-3,dx*.7f,6,Paper);
                 else Box(x-3,y+dy*.15f,6,dy*.7f,Paper);
             }
-            Sill(2,5,true); Sill(5,2,false); Sill(7,5,true); Sill(10,2,false);
-            Sill(11,2,false); Sill(12,5,true); Sill(15,2,false); Sill(17,5,true);
-            Sill(2,6,true); Sill(5,8,false); Sill(2,11,true); Sill(7,11,true);
-            Sill(11,7,false); Sill(11,12,false); Sill(15,12,false); Sill(12,15,true);
-            Sill(5,17,false); Sill(11,17,false); Sill(15,17,false); Sill(19,15,true);
 
-            for (int j=0; j<20; j++)
-                for (int i=0; i<20; i++) Box(X(i)-1,Y(j)-1,2,2,Edge);
+            for (int j=0; j<StationPlan.Size; j++)
+                for (int i=0; i<StationPlan.Size; i++) Box(X(i)-1,Y(j)-1,2,2,Edge);
             foreach (var grate in StationMap.Grates)
             {
                 float x = X(grate.X), y = Y(grate.Y);
@@ -78,7 +70,22 @@ namespace Rose.Shell
                 }
                 Box(x-2,y-2,4,4,Mint);
             }
-            for (int i=0; i<LocalRows && localFirst+i<map.NearbyCount; i++)
+            if (plan.Open && plan.Steps > 0)
+            {
+                float px = X(here.X), py = Y(here.Y);
+                for (int i=1; i<=plan.Steps; i++)
+                {
+                    int tile = plan.Tile(i);
+                    float x = X(tile%StationPlan.Size), y = Y(tile/StationPlan.Size);
+                    if (x == px) Box(x-1.5f,y < py ? y : py,3,dy,Gold);
+                    else Box(x < px ? x : px,y-1.5f,dx,3,Gold);
+                    px = x;
+                    py = y;
+                }
+                Box(px-6,py-6,12,12,Gold);
+                Box(px-3,py-3,6,6,Ink);
+            }
+            for (int i=0; !plan.Open && i<LocalRows && localFirst+i<map.NearbyCount; i++)
             {
                 string action = watch.Frame.Actions[map.Nearby(localFirst+i)];
                 if (!StationMap.Destination(action,out var stop)) continue;

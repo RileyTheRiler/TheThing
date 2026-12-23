@@ -123,7 +123,7 @@ namespace Rose.Shell
         {
             Controls.Suspend();
             confirm = false;
-            if (watch != null) { watch.CancelCall(); return; }
+            if (watch != null) { watch.CancelCall(); watch.StopWalk(); return; }
             StopInput();
             RefreshAudio();
             Persist();
@@ -194,6 +194,7 @@ namespace Rose.Shell
             }
             else if (watch != null && watch.Calling) watch.CancelCall();
             else if (watch != null && watch.Investigating) ToggleInvestigation();
+            else if (watch != null && watch.Map.Plan.Open) BackFromPlan();
             else if (watch != null && watch.Mapping) ToggleMap();
             else if (watch != null) Pause();
             else if (Busy || dragging)
