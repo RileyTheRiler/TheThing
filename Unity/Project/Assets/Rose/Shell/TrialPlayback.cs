@@ -73,6 +73,28 @@ namespace Rose.Shell
 
         bool SmokeAction(string action) => ChooseWatchAction(watch.Frame.Actions.ToList().IndexOf(action));
 
+        bool VentToSouthHall() => night.Choose("MOVE:N") && night.Choose("VENT_MOVE:v_ne_in") &&
+            night.Choose("VENT_MOVE:v_ce_in") && night.Choose("VENT_MOVE:v_se_in");
+
+        bool NightQuestionAt(int turn)
+        {
+            for (long i=night.Turn; i<turn; i++)
+            {
+                if (!night.Moving && !night.Begin(true)) return false;
+                night.Advance();
+            }
+            return night.Turn == turn && !night.Moving && night.Page == NightPage.Question &&
+                night.Reports.OnAir && !night.Choose("WAIT") && !night.Begin();
+        }
+
+        bool ReachDawn(string result)
+        {
+            for (long i=night.Turn; i<NightWatch.Dawn; i++)
+                if (!night.Choose(night.Questioned ? "ANSWER:truth" : "WAIT")) return false;
+            return night.Ended && night.Turn == NightWatch.Dawn && night.Reports.Outcome != null &&
+                night.Frame.Events.Last().Caption.EndsWith(": "+result+".",StringComparison.Ordinal);
+        }
+
         bool SameJournal(ObservationLog previous)
         {
             if (!journal.IsEvidence || journal.Count != previous.Count || journal.Index != journal.Count-1)
@@ -506,6 +528,93 @@ namespace Rose.Shell
                     "return from blackout")) yield break;
                 Debug.Log("ROSE_BLACKOUT_OK");
 
+                // Palmer's notebook and slot never replace either MacReady watch.
+                watch = null;
+                string nightSlot = slot+"-night";
+                night = NightWatch.Open(nightSlot,57);
+                if (!Check(night.Here == 3*StationPlan.Size+7 && night.CanFind && night.Case.Count == 0 &&
+                    night.Begin() && HoldNightMap, "reduced motion search from Mess Hall")) yield break;
+                PaceNight(5);
+                OpenJournal();
+                Toggle();
+                PaceNight(5);
+                if (!Check(!night.Moving && night.Turn == 1, "stop search on notes")) yield break;
+                // Take the grate north of the table to Radio and meet Norris at the east door.
+                night = night.Restart(57);
+                if (!Check(night.Choose("MOVE:N") && night.Choose("VENT_MOVE:v_ne_in") &&
+                    night.Choose("MOVE:E") && night.Turn == 3, "night route to Radio")) yield break;
+                if (!Check(night.InReach && night.Chance == 28 && night.Choose("TALK:norris") &&
+                    night.Choose("INVITE:norris") && night.Chance == 42 && night.Witnesses.Count == 0 &&
+                    night.History.Count == 2, "night conversation")) yield break;
+                yield return frame;
+                Capture("night-contact" + size, true);
+                const int forecastTurn = 5;
+                if (!Check(night.Choose(NightWatch.Take) && night.Turn == forecastTurn, "forecast is free")) yield break;
+                Pause();
+                Toggle();
+                if (!Check(!night.Confirm() && night.Turn == forecastTurn, "cancel take")) yield break;
+                var previousNight = journal;
+                night = NightWatch.Open(nightSlot,1);
+                if (!Check(!night.Guest && SameJournal(previousNight) && night.History.Count == 2 &&
+                    night.Choose(NightWatch.Take) && night.Confirm() && !night.Confirm() &&
+                    night.Reports.Taken && !night.Ended && night.Case.Count == 0, "night resume")) yield break;
+                ToggleNightCrew();
+                night.Cycle(1,night.Positions.Count);
+                if (!Check(night.Positions.Count == 7 && night.Plotted.id == "macready" && night.Plotted.turn == 0 &&
+                    night.Plotted.tile >= 0 && !night.Choose("WAIT"), "crew after takeover")) yield break;
+                yield return frame;
+                Capture("night-crew" + size, true);
+                ToggleNightCrew();
+                if (!Check(ReachDawn("NORRIS_TAKEN") && night.Case.Count > 0, "night dawn")) yield break;
+
+                // The vent alarm and the local grate discovery arrive together.
+                night = night.Restart(1);
+                if (!Check(VentToSouthHall() &&
+                    night.Reports.News?.Caption.StartsWith("Fuchs reports over the intercom: ",StringComparison.Ordinal) == true &&
+                    night.Choose("VENT_MOVE:v_se"), "intercom alarm en route to Generator")) yield break;
+                if (!Check(NightQuestionAt(14) && night.Reports.Question == "MacReady asks about turn 4.",
+                    "intercom interruption")) yield break;
+                previousNight = journal;
+                night = NightWatch.Open(nightSlot,57);
+                if (!Check(!night.Guest && SameJournal(previousNight) && night.Page == NightPage.Question &&
+                    night.Reports.OnAir && night.Reports.Question == "MacReady asks about turn 4." &&
+                    night.Positions.Any(p => p.id == "macready" && p.tile == 8*StationPlan.Size+13 && p.turn == 3),
+                    "resume intercom and dated report")) yield break;
+                if (!Check(night.Choose("REFUSE") && night.Reports.RefusedOnAir &&
+                    night.Reports.News?.Caption == NightReports.Refusal, "station hears refusal")) yield break;
+                if (!Check(night.Choose("CUT_POWER") && night.Page == NightPage.Risk && night.Turn == 15,
+                    "power warning")) yield break;
+                yield return frame;
+                Capture("night-power" + size, true);
+                if (!Check(night.Confirm() && night.Turn == 16 && !night.Offered("CUT_POWER") &&
+                    night.Reports.News?.Caption.EndsWith("The station goes dark.",StringComparison.Ordinal) == true &&
+                    ReachDawn("DAWN"), "blackout to dawn")) yield break;
+
+                night = night.Restart(2);
+                if (!Check(VentToSouthHall() && night.Choose("VENT_MOVE:v_se") &&
+                    night.Choose("CUT_POWER") && night.Confirm() && night.Offered("CUT_POWER") &&
+                    night.Reports.News?.Caption == "Childs restores generator power.", "same-turn repair")) yield break;
+
+                night = night.Restart(2);
+                int post = night.Lead;
+                if (!Check(post >= 0 && night.LeadTurn == 0 && night.Choose("MOVE:N") &&
+                    night.Choose("VENT_MOVE:v_ne_in") && night.Choose("VENT_MOVE:v_ne") &&
+                    night.Here == post && night.Lead < 0 && !night.CanFind &&
+                    NightWatch.Open(nightSlot,1).Lead < 0, "empty post stays unknown")) yield break;
+
+                PlayerPrefs.SetString(nightSlot,"invalid-night");
+                night = NightWatch.Open(nightSlot,20);
+                if (!Check(night.Guest && NightQuestionAt(14) && night.Reports.Question == "MacReady asks about turn 11.",
+                    "guest intercom question")) yield break;
+                night.ChangeStory(1,false);
+                night.ChangeStory(1,true);
+                yield return frame;
+                Capture("night-question" + size, true);
+                if (!Check(night.Choose(night.Story) && night.Turn == 15 && night.Restart(1).Guest &&
+                    PlayerPrefs.GetString(nightSlot) == "invalid-night", "night guest protection")) yield break;
+                night = null;
+                Debug.Log("ROSE_NIGHT_OK");
+
                 PlayerPrefs.SetString(slot, "invalid-watch");
                 watch = LiveWatch.Open(slot, 1);
                 if (!Check(watch.Guest && journal.Count == 0 && SmokeAction("OBSERVE:garry") &&
@@ -517,6 +626,8 @@ namespace Rose.Shell
             finally
             {
                 watch = null;
+                night = null;
+                PlayerPrefs.DeleteKey(slot + "-night");
                 PlayerPrefs.DeleteKey(slot + "-living");
                 PlayerPrefs.DeleteKey(slot);
                 PlayerPrefs.Save();

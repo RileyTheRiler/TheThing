@@ -64,7 +64,7 @@ namespace Rose.Shell
                 measured = true;
                 smallest = Mathf.Min(smallest, size);
                 if (Style(size, false).CalcHeight(line, bounds.width) > bounds.height)
-                    Debug.LogError("ROSE_CAPTION_OVERFLOW " + (watch != null ? "watch" : room.Beat.ToString()));
+                    Debug.LogError("ROSE_CAPTION_OVERFLOW " + (night != null ? "night" : watch != null ? "watch" : room.Beat.ToString()));
             }
             Label(bounds, value, size, Copy);
         }
@@ -88,7 +88,7 @@ namespace Rose.Shell
 
         void OnGUI()
         {
-            if (watch == null && (art == null || walk == null)) return;
+            if (night == null && watch == null && (art == null || walk == null)) return;
             if (!dragging && heldPointer != 0)
             {
                 if (GUIUtility.hotControl == heldPointer) GUIUtility.hotControl = 0;
@@ -101,10 +101,11 @@ namespace Rose.Shell
             float w = tall ? 390 : 900, h = tall ? 844 : 512;
             float zoom = Mathf.Min(Screen.width / w, Screen.height / h);
             var origin = new Vector3((Screen.width - w * zoom) / 2, (Screen.height - h * zoom) / 2, 0);
-            if (watch != null)
+            if (night != null || watch != null)
             {
                 GUI.matrix = Matrix4x4.TRS(origin, Quaternion.identity, Vector3.one * zoom);
-                WatchBoard(w,h,tall);
+                if (night != null) NightBoard(w,h,tall);
+                else WatchBoard(w,h,tall);
                 GUI.matrix = saved;
                 return;
             }
