@@ -343,6 +343,7 @@ namespace Rose.Simulation.M17
             CrewHear(found.Who,words,found.Target<0?found.Who:found.Target,found.Who,found.Other);
             if(found.Target<0) return;
             string kind=found.Kind;
+            foreach(int o in Everyone) if(o==0 || (o!=found.Who && Near(o,found.Who))) minds[o].Reports.Add((Turn,found.Who,found.Target,kind));
             if(kind=="MISSING") return;
             int weight=kind=="AMBUSH" || kind=="SAW_VENT" || kind=="SAW_WIRES"?-10:kind=="SILENT" || kind=="DISPUTE"?-2:-5;
             foreach(int w in Witnesses(found.Target)) if(w!=found.Who) Sway(w,found.Target,weight);

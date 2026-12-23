@@ -53,9 +53,9 @@ The driver receives the seed, setup, turn limit and ordered commands. The first 
 
 M17 reloads a v10 save at each boundary. C# compares uninterrupted play with an in-memory copy and a versioned disk command journal reconstructed after every step. Invalid journal versions are rejected and earlier checkpoints retained. Isolated C# tests vary unexposed infection flags, stream states, what the crew think of each other, unread gauges and unseen living crew health separately. M17 also checks hidden-state twins. These checks cover the sampled states.
 
-Fixture v8 adds the last two scenarios and leaves everything in v7 identical. Fixture v7 added the seven before them and 1,920 accusation rows, and leaves every v6 row and scenario identical. Fixture v6 added the six before them. Fixture v5 added another four. Fixture v4 added another four and 1,536 questioning rows. The first nine scenarios are identical to v3. In 32 of the older testimony rows, companions are now named in crew order, as they are in play.
+Fixture v9 adds rows for MacReady playing himself and leaves everything in v8 identical. Fixture v8 added the last two scenarios and left everything in v7 identical. Fixture v7 added the seven before them and 1,920 accusation rows, and leaves every v6 row and scenario identical. Fixture v6 added the six before them. Fixture v5 added another four. Fixture v4 added another four and 1,536 questioning rows. The first nine scenarios are identical to v3. In 32 of the older testimony rows, companions are now named in crew order, as they are in play.
 
-The 6,557 comparison rows include 1,920 accusations (48 streams, eight levels of evidence or earlier blood test, five sets of witnesses), 1,536 questions (128 streams, human or Thing, six questions each to Garry and Blair about the same few turns), 1,206 isolated observations (128 streams with either infection state at four temperatures, then reach, walls, exposed and dead targets), 492 random and weather probes, 400 grid origins with reach and sight masks, 10 grid steps, 160 door operations, 4 sightings, 129 testimony cases, 124 radio and landing probes, and 576 vent pairs across four seeds. Landing probes supply the loose-infection predicate. The 789 strict frames overlap these component checks.
+The 9,416 comparison rows include 2,859 for MacReady playing himself, 1,920 accusations (48 streams, eight levels of evidence or earlier blood test, five sets of witnesses), 1,536 questions (128 streams, human or Thing, six questions each to Garry and Blair about the same few turns), 1,206 isolated observations (128 streams with either infection state at four temperatures, then reach, walls, exposed and dead targets), 492 random and weather probes, 400 grid origins with reach and sight masks, 10 grid steps, 160 door operations, 4 sightings, 129 testimony cases, 124 radio and landing probes, and 576 vent pairs across four seeds. Landing probes supply the loose-infection predicate. The 789 strict frames overlap these component checks.
 
 ## Live session
 
@@ -133,6 +133,22 @@ MacReady's senses and memory now work for all eight people, as groundwork for pl
 - **Private.** A person's frame never says who is infected, not even themselves. It does hold their own secrets, such as an ambush they failed or a vent they used.
 
 `ClassicSession` does not keep or offer these records, and no player screen can reach them. Commands, frames and saves are unchanged. Not done: a close look or a blood test by anyone but MacReady, what one Thing knows about another, and actions for anyone else.
+
+## MacReady playing himself
+
+`ReferenceTurn.ChooseForMacReady()` returns what he would do now, as input for `Step`. It is the opponent for a player who is the alien. It draws no dice, changes nothing and offers only what a player in his place could do. It follows M17's fair bot with the social and rescue options, in this order:
+
+1. Locks a door against an exposed Thing when badly hurt, fights one within reach, finishes a blood test, then chases a known Thing.
+2. Calls for rescue once almost everyone is tied up or freshly cleared, repairing the radio first. Restores power when the station gets cold.
+3. Unties people the wire has cleared and accuses strong suspects.
+4. Tests a strong suspect, or else questions people, watches their breath in the cold and tests them.
+5. Goes to where he last saw someone doubtful, then to fresh traces, then to the room he has left longest.
+
+He uses his own record, the door board and what the whole station knows. He never uses infection, private trust, unseen positions or gauges he has not read.
+
+In a living watch he also weighs what people tell him when choosing whom to test or look for. Being seen at a vent or named as an attacker counts 25, being caught in a lie by someone counts 12, once per person telling him. He ignores anyone he has caught lying and anyone exposed. A blood test wipes the slate. This is new, not from M17. It has not changed how often humans win: 264 of 1,000 living watches with it and 266 without. In Classic nobody reports to him, so his choices there are M17's.
+
+Fixture v9 adds 100 watches he plays alone, 49 where he advises while somebody else mostly plays at random, and every door with a Thing nearby. `Run.ps1` also has him play 60 living watches. No session or player screen uses him yet.
 
 ## Remaining scope
 

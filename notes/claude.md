@@ -83,6 +83,12 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 - Never copy MacReady's caption to the crew without reading it. His hold dice, gauge readings, drum counts and what he concluded from a look.
 - Records must not draw dice or be read by any rule in Classic or living watches.
 
+## Automatic MacReady (`Autopilot.cs`)
+- It matches M17's `chooseFairBotStep` with `fair`, `social` and `rescue`. Ties keep crew order, so sort with `OrderBy`, never `Array.Sort`.
+- He never locked a door in about 90,000 mostly random M17 watches, so staged rows cover that rule.
+- Read only `minds[0]`, his sight and common knowledge. `CheckPrivacy` compares his choice as well as his view when hidden state changes.
+- `Worry` (living reports) must stay equal to `EvidenceScore` in Classic. Accusations use `EvidenceScore`, because that is what the dice use.
+
 ## Endings (`Finish` in `WatchEvents.cs`)
 - `Finish` runs after MacReady acts, after each crew member and after the cold. The first match wins, in M17's order. An early end skips the rest of the crew, the cold, the whereabouts record and check-ins. Marks and clues still settle.
 - A tied-up Thing does not spoil the landing. Mutiny is checked between the landing and the freeze.

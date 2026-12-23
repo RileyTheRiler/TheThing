@@ -344,7 +344,45 @@ for(let stream=1;stream<=48;stream++)for(const [slips,breaths,cleared] of proof)
   ...['blair','garry','copper','fuchs'].flatMap(id=>[state.social.trust[id].macready,state.social.trust[id].fuchs??'-']),
   +(state.social.restrained.fuchs!==undefined),state.paranoia,rng.state)
 }
-const payload=JSON.stringify({revision,version:8,cases,rows})
+// MacReady playing himself: whole watches of his own choices, then his advice while somebody else mostly plays at random.
+const {chooseFairBotStep}=await import('./bot')
+const choose=state=>chooseFairBotStep(getPlayerView(state),{fair:true,social:true,rescue:true})
+for(let seed=1;seed<=100;seed++){
+ const state=createGame(seed),chosen=[]
+ while(!state.ended){
+  const input=choose(state)
+  chosen.push(key(input))
+  step(state,input)
+ }
+ emit(seed,state.endReason,state.rngState,chosen.join(' '))
+}
+// The named seeds reach commands that seldom come up: untying someone cleared, fetching fuel and refuelling.
+for(const seed of [...Array.from({length:40},(_,i)=>20000+i),20060,20821,20758,23333,34529,66617,49562,35545,51986]){
+ const state=createGame(seed),rng=new SeededRng(seed^99),played=[],advice=[]
+ while(!state.ended){
+  let input=choose(state)
+  advice.push(key(input))
+  if(rng.nextFloat()>=seed%3/3)input=rng.pick(getAvailableActions(getPlayerView(state)).map(o=>o.action)
+   .filter(a=>a.type!=='ATTACK'||rng.nextFloat()<.2))
+  played.push(key(input))
+  step(state,input)
+ }
+ emit(seed,played.join(' '),advice.join(' '))
+}
+// Beside every door, with Fuchs exposed and in sight. He locks it only when badly hurt and only if that helps.
+for(const door of m.DOORS)for(const at of [door.a,door.b])for(const health of [1,2])cells.forEach((there,i)=>{
+ if(!m.isWalkable(there)||Math.abs(there.x-at.x)+Math.abs(there.y-at.y)>4)return
+ const state=createGame(1)
+ for(const id in state.environment.doors)state.environment.doors[id]='OPEN'
+ for(const id of state.crewOrder)if(!['macready','fuchs'].includes(id))Object.assign(state.crew[id],{alive:false,hp:0})
+ state.crew.macready.pos={...at}
+ state.crew.macready.hp=health
+ state.crew.fuchs.pos={...there}
+ state.crew.fuchs.exposed=true
+ perceiveTurn(state,state.events.length)
+ emit(m.tileIndex(at),i,health,key(choose(state)))
+})
+const payload=JSON.stringify({revision,version:9,cases,rows})
 const {createHash}=await import('node:crypto')
 const digest=createHash('sha256').update(payload).digest('hex')
 if(process.argv[2]?.toLowerCase()!==digest) throw Error('Capture drift. Retained previous fixture. New hash '+digest)

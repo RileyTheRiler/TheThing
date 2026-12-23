@@ -24,6 +24,8 @@ namespace Rose.Simulation.M17
             public List<Clue> Clues=new List<Clue>();
             // When they last saw each person refuse to be left alone with somebody.
             public int[] Shunned=new int[8];
+            // What people came and said about somebody. It may be a lie.
+            public List<(int turn,int who,int target,string kind)> Reports=new List<(int,int,int,string)>();
             // The date of each mark when it was last found, by position in marks.
             public Dictionary<int,int> Noted=new Dictionary<int,int>();
             // Everything learned, in order. Entries never change once added.
@@ -34,7 +36,7 @@ namespace Rose.Simulation.M17
 
             public Mind Copy()=>new Mind{Seen=Seen.ToArray(),Visits=new Dictionary<string,int>(Visits),Fuel=Fuel,
                 Drums=Drums,Radio=Radio,Tells=Tells.ToList(),Breaths=Breaths.ToList(),Statements=Statements.ToList(),
-                Contradictions=Contradictions.ToList(),Clues=Clues.ToList(),Shunned=Shunned.ToArray(),Noted=new Dictionary<int,int>(Noted),
+                Contradictions=Contradictions.ToList(),Clues=Clues.ToList(),Reports=Reports.ToList(),Shunned=Shunned.ToArray(),Noted=new Dictionary<int,int>(Noted),
                 History=History.ToList(),Lines=Lines.ToList(),Doubtful=Doubtful.ToList()};
         }
         struct Line

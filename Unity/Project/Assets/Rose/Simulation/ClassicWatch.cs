@@ -70,9 +70,9 @@ namespace Rose.Simulation.M17
             if (b<0 || b>=400 || Distance(a,b)!=1 || edges[a,b]<0 || Array.IndexOf(Furniture,b)>=0) return 10000;
             return Clear(a,b,false)?1:4;
         }
-        void Walk(int i,int target,bool vents=true)
+        // Walking cost to the target from every tile. 10000 means there is no way.
+        int[] Costs(int target)
         {
-            int p=pos[i];
             var dist=Enumerable.Repeat(10000,400).ToArray();
             var queue=new Queue<int>();
             dist[target]=0;
@@ -88,6 +88,12 @@ namespace Rose.Simulation.M17
                     queue.Enqueue(b);
                 }
             }
+            return dist;
+        }
+        void Walk(int i,int target,bool vents=true)
+        {
+            int p=pos[i];
+            var dist=Costs(target);
             if(infected[i] && vents)
             {
                 int best=p;

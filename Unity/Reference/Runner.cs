@@ -57,10 +57,12 @@ class Runner
         var twin=state.Snapshot(ReferenceTurn.Version);
         object Hidden(string field)=>typeof(ReferenceTurn).GetField(field,Private).GetValue(twin);
         var baseline=Json.Serialize(state.PublicFrame());
+        string choice=state.ChooseForMacReady();
         void Same(string variant)
         {
             if(baseline!=Json.Serialize(twin.PublicFrame()))
                 throw new Exception($"privacy {variant} at {state.Turn}");
+            if(choice!=twin.ChooseForMacReady()) throw new Exception($"MacReady acted on hidden {variant} at {state.Turn}");
         }
         var infected=(bool[])Hidden("infected");
         var exposed=(bool[])Hidden("exposed");
@@ -95,6 +97,11 @@ class Runner
             if(health[i]>0 && !(bool)((System.Collections.Generic.Dictionary<string,object>)crew[i])["inSight"])
                 health[i]=health[i]==1?2:health[i]-1;
         Same("unseen health");
+        // People he cannot see could be anywhere else out of sight.
+        for(int i=1;i<health.Length;i++)
+            if(health[i]>0 && !(bool)Map(crew[i])["inSight"])
+                Hidden<int[]>(twin,"pos")[i]=new[]{42,47,357,342,52}.First(t=>!ReferenceTurn.Reach(state.Position,t) && !state.Visible(state.Position,t,true));
+        Same("whereabouts");
     }
 
     static readonly string[] Crew={"macready","childs","blair","garry","copper","palmer","norris","fuchs"};
@@ -152,6 +159,46 @@ class Runner
         Check(string.Join("|",f.Take(6)),string.Join("/",Log(state).Select(x=>x["type"]+"="+x["message"])),
             string.Join("|",new[]{2,3,4,7}.Select(i=>trust[i,0]+"|"+(i==7?"-":trust[i,7].ToString()))),
             Hidden<int?[]>(state,"restrained")[7].HasValue?1:0,Hidden<int>(state,"paranoia"),state.MainState);
+    }
+
+    // MacReady playing himself. Two numbers and a reason, a watch that somebody else plays, or a Thing near a door.
+    static void Choice(string row)
+    {
+        string[] f=row.Split('|');
+        if(f.Length==4 && char.IsDigit(f[1][0]))
+        {
+            var state=ReferenceTurn.Classic(1,120);
+            for(int i=1;i<7;i++) Hidden<int[]>(state,"hp")[i]=0;
+            var doors=Hidden<string[]>(state,"doors");
+            for(int d=0;d<doors.Length;d++) doors[d]="OPEN";
+            typeof(ReferenceTurn).GetProperty("Position").SetValue(state,int.Parse(f[0]));
+            Place(state,0,int.Parse(f[0]));
+            Place(state,7,int.Parse(f[1]));
+            Hidden<int[]>(state,"hp")[0]=int.Parse(f[2]);
+            Hidden<bool[]>(state,"exposed")[7]=true;
+            Run(state,"Remember",0);
+            Check(f[0],f[1],f[2],state.ChooseForMacReady());
+            return;
+        }
+        var game=ReferenceTurn.Classic(uint.Parse(f[0]),120);
+        var chosen=new List<string>();
+        foreach(string played in f.Length==4?new string[120]:f[1].Split(' '))
+        {
+            if(game.Ended) break;
+            chosen.Add(Choose(game));
+            game.Step(played??chosen.Last());
+        }
+        if(f.Length==4) Check(f[0],Hidden<string>(game,"ending"),game.MainState,string.Join(" ",chosen));
+        else Check(f[0],f[1],string.Join(" ",chosen));
+    }
+    // Choosing changes nothing, and he only does what a player in his place could do.
+    static string Choose(ReferenceTurn state)
+    {
+        string input=state.ChooseForMacReady();
+        uint before=state.MainState;
+        var offered=((IEnumerable<(string id,string target,string input)>)Run(state,"Choices")).Select(c=>c.input);
+        Require(input==state.ChooseForMacReady() && before==state.MainState && offered.Contains(input),"choice "+input);
+        return input;
     }
 
     static void Observation(string row)
@@ -479,6 +526,7 @@ class Runner
         for(uint seed=100;seed<140;seed++) turns+=Watch(seed,seed%4==0?6:40,true).turns;
         Inquiries();
         StagedRecords();
+        StagedChoices();
         Require(sameSpot>0,"nobody shared MacReady's view");
         Console.WriteLine($"PASS 40 living crew sessions, {turns} turns, and staged inquiries");
         Console.WriteLine($"PASS {learned} entries in crew records, {sameSpot} turns beside MacReady");
@@ -677,6 +725,67 @@ class Runner
                 Told(state,3).Length==0 && !Reports(state).Contains(fought),"private ambush");
             break;
         }
+    }
+
+    static void StagedChoices()
+    {
+        // Garry and Copper are both with him, both just questioned. What he is told decides whom he tests first.
+        ReferenceTurn Both()
+        {
+            var staged=Stage();
+            Hidden<int[]>(staged,"hp")[4]=4;
+            Place(staged,4,149);
+            Hidden<int?[]>(staged,"questioned")[3]=Hidden<int?[]>(staged,"questioned")[4]=0;
+            return staged;
+        }
+        void Say(ReferenceTurn staged,int who,int about)
+        {
+            Place(staged,who,146);
+            Run(staged,"Learn",who,"SAW_VENT",about,0,6,-1,-1);
+            Run(staged,"Confer");
+            Place(staged,who,251);
+        }
+        var state=Both();
+        Require(state.ChooseForMacReady()=="BLOOD_TEST_START:garry","no word against anyone");
+        Say(state,2,4);
+        Require(state.ChooseForMacReady()=="BLOOD_TEST_START:copper","ignored a report");
+        // He was with Copper in the Rec Room himself, so the next one is a lie and the liar carries no weight.
+        state=Both();
+        Hidden<List<(int,int[])>>(state,"whereabouts")[0].Item2[4]=5;
+        Say(state,2,4);
+        Require(Reports(state).Last().Contains("but Copper was with MacReady") && state.ChooseForMacReady()=="BLOOD_TEST_START:garry","believed a liar");
+        // Nor does somebody who turns out to be a Thing.
+        state=Both();
+        Say(state,2,4);
+        Hidden<bool[]>(state,"exposed")[2]=true;
+        Get<(int,int,bool)?[]>(Hidden<Array>(state,"minds").GetValue(0),"Seen")[2]=null;
+        Require(state.ChooseForMacReady()=="BLOOD_TEST_START:garry","believed a Thing");
+        // A clean test wipes the slate.
+        state=Both();
+        Say(state,2,4);
+        Hidden<(int,bool)?[]>(state,"results")[4]=(0,false);
+        Require(state.ChooseForMacReady()=="BLOOD_TEST_START:garry","held an old report against him");
+
+        try { new ReferenceTurn(1,9).ChooseForMacReady(); throw new Exception("session chose without a watch"); }
+        catch(InvalidOperationException) {}
+
+        int turns=0, wins=0;
+        for(uint seed=1;seed<=60;seed++)
+        {
+            var game=ReferenceTurn.Living(seed,120);
+            while(!game.Ended)
+            {
+                if(game.Turn%5==0) CheckPrivacy(game);
+                string input=Choose(game);
+                var copy=game.Snapshot(ReferenceTurn.Version);
+                game.Step(input);
+                copy.Step(input);
+                Require(copy.Ended==game.Ended && copy.MainState==game.MainState && copy.ChooseForMacReady()==game.ChooseForMacReady(),"resumed choice");
+            }
+            turns+=game.Turn;
+            if(Hidden<string>(game,"ending")=="HUMANS_WIN") wins++;
+        }
+        Console.WriteLine($"PASS 60 living watches played by MacReady himself, {turns} turns, {wins} human wins");
     }
 
     static object[] Findings(ReferenceTurn state)=>
@@ -1050,6 +1159,7 @@ class Runner
         if(observations!=1206) throw new Exception("observation rows "+observations);
         foreach(var row in talks) Check(row);
         foreach(string row in File.ReadLines(args[0]).Skip(line).Take(1920).ToArray()) Accusation(row);
+        foreach(string row in File.ReadLines(args[0]).Skip(line).ToArray()) Choice(row);
         if(expected.ReadLine()!=null) throw new Exception("extra rows");
         Console.WriteLine($"PASS {line} M17 subset rows");
         Sessions();
