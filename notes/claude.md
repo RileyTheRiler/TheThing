@@ -71,6 +71,8 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 - A Thing must copy each new crew habit while watched (`Pretend`), or the habit proves someone is human.
 - Reports from one person must never be conclusive. About six ambushes a watch fail against crew who live to name the attacker, so the Thing accuses them back.
 - Two participants on an event mean conflicting accounts to Codex's investigation screen. Name one person otherwise.
+- Count survivors and loose Things as well as wins. Crew who tie people up (`Charges.cs`) first cut wins by a third, because a station holding every Thing until the turn limit scored as a draw.
+- About a quarter of the people the crew tie up are innocent.
 - Bump `rose-living` when a rule changes. Classic saves stay on their own format.
 
 ## Endings (`Finish` in `WatchEvents.cs`)

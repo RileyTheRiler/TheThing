@@ -11,7 +11,7 @@ namespace Rose.Simulation
     // A rejected command changes nothing: no turn, no dice, no event.
     public sealed class ClassicSession : ISession
     {
-        const string Format = "rose-classic/4", LivingFormat = "rose-living/1";
+        const string Format = "rose-classic/4", LivingFormat = "rose-living/2";
         // True when the crew notice evidence, question one another and report to MacReady.
         public bool LivingCrew { get; }
         readonly uint seed;

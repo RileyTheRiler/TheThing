@@ -492,6 +492,77 @@ class Runner
     static void Trace(ReferenceTurn state,string kind,int tile)=>Run(state,"Mark",kind,tile,"trace");
     static string[] Reports(ReferenceTurn state)=>Log(state).Select(x=>(string)x["message"]).ToArray();
 
+    // Blair holds something against Fuchs with Garry there to hear it. The stream decides the roll.
+    static ReferenceTurn Dispute(uint stream,int fear)
+    {
+        var state=Stage();
+        Place(state,2,148);
+        Place(state,7,149);
+        Run(state,"Learn",2,"AMBUSH",7,0,6,-1,-1);
+        Hidden<int[,]>(state,"trust")[2,7]=fear;
+        Hidden<Stream32>(state,"main").State=stream;
+        return state;
+    }
+    static void Charges()
+    {
+        bool tied=false, doubted=false, watched=false;
+        for(uint stream=1;stream<200;stream++)
+        {
+            var state=Dispute(stream,0);
+            Require((bool)Run(state,"Charge",2) && Reports(state)[0].StartsWith("Blair accuses Fuchs. "),"charge");
+            bool held=Hidden<int?[]>(state,"restrained")[7].HasValue;
+            int regard=Hidden<int[,]>(state,"trust")[3,7];
+            if(held)
+            {
+                tied=true;
+                Require(regard==25 && Reports(state)[1]=="Blair ties Fuchs to a chair (Rec Room).","tied by the crew");
+                // Not cleared, so nobody unties him. A clean test changes that. An older one does not.
+                Require(!(bool)Run(state,"Untie",3),"untied without cause");
+                Hidden<(int,bool)?[]>(state,"results")[7]=(-1,false);
+                Require(!(bool)Run(state,"Untie",3),"untied on an old test");
+                Hidden<(int,bool)?[]>(state,"results")[7]=(0,false);
+                Require((bool)Run(state,"Untie",3) && Reports(state).Last()=="Garry cuts Fuchs loose.","cleared");
+            }
+            else if(Reports(state)[0].EndsWith("Nobody buys it."))
+            {
+                doubted=true;
+                Require(regard==50 && Hidden<int[,]>(state,"trust")[3,2]==42,"a failed charge costs the accuser");
+            }
+            else watched=true;
+            Require(!(bool)Run(state,"Charge",2),"charged twice");
+        }
+        Require(tied && doubted && !watched,"outcomes "+tied+doubted+watched);
+
+        // No fear, no reason or nobody to help: no charge.
+        Require(!(bool)Run(Dispute(1,26),"Charge",2) && !(bool)Run(Dispute(1,0),"Charge",3),"charge without cause");
+        var alone=Dispute(1,0);
+        Place(alone,3,357);
+        Require(!(bool)Run(alone,"Charge",2),"charge without help");
+
+        // Out of MacReady's sight, the news comes over the intercom.
+        for(uint stream=1;;stream++)
+        {
+            var state=Dispute(stream,0);
+            Place(state,2,251);
+            Place(state,3,252);
+            Place(state,7,253);
+            Run(state,"Charge",2);
+            if(!Hidden<int?[]>(state,"restrained")[7].HasValue) continue;
+            Require(Reports(state).Single()=="Blair reports over the intercom: Fuchs is tied up in the Lab.","announced");
+            break;
+        }
+
+        // Lasting to the end with every Thing tied up is a win here and a draw in Classic.
+        foreach(bool living in new[]{true,false})
+        {
+            var state=Stage(living);
+            foreach(int i in new[]{1,7}) Hidden<int?[]>(state,"restrained")[i]=0;
+            typeof(ReferenceTurn).GetProperty("Turn").SetValue(state,120);
+            Run(state,"Finish");
+            Require(Hidden<string>(state,"ending")==(living?"HUMANS_WIN":"TURN_LIMIT"),"contained");
+        }
+    }
+
     static void Inquiries()
     {
         const int grate=167;
@@ -568,6 +639,8 @@ class Runner
         Hidden<int[,]>(state,"trust")[3,0]=25;
         Require((bool)Run(state,"Shun",3) && Reports(state).Last()=="Garry will not stay alone with MacReady.","shun");
 
+        Charges();
+
         // The classic crew do none of this.
         state=Stage(false);
         Require(!(bool)Run(state,"Pursue",3) && !(bool)Run(state,"Pretend",7),"classic crew");
@@ -582,9 +655,9 @@ class Runner
                 Show(whole.Read())==Show(pieces.Read()) && whole.Save()==pieces.Save(),"living resume");
         }
         string saved=whole.Save();
-        Require(saved.StartsWith("rose-living/1|"),"living format");
-        RefuseSave(saved.Replace("rose-living/1","rose-classic/4"));
-        RefuseSave(saved.Replace("rose-living/1","rose-living/2"));
+        Require(saved.StartsWith("rose-living/2|"),"living format");
+        RefuseSave(saved.Replace("rose-living/2","rose-classic/4"));
+        RefuseSave(saved.Replace("rose-living/2","rose-living/3"));
     }
 
     static void Main(string[] args)

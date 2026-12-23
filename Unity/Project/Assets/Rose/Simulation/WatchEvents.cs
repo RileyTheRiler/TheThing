@@ -23,6 +23,12 @@ namespace Rose.Simulation.M17
             }
             else if(mutiny=="MUTINY") ending="MACREADY_RESTRAINED";
             else if(temperature<=-45) ending="FROZEN_OUTPOST";
+            else if(living && Turn>=limit && !Enumerable.Range(1,7).Any(i=>infected[i] && hp[i]>0 && !restrained[i].HasValue))
+            {
+                // Holding out with every Thing tied up counts, as it does when a helicopter lands.
+                ending="HUMANS_WIN";
+                endDetail="CONTAINED";
+            }
             else if(Turn>=limit) ending="TURN_LIMIT";
             else return false;
             Note("GAME_END",$"Simulation ended on turn {Turn}: {ending}.",source:-1);

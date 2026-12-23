@@ -53,6 +53,7 @@ namespace Rose.Simulation.M17
             told=new HashSet<int>(source.told);
             heard=source.heard.ToList();
             shunned=source.shunned.ToArray();
+            charged=(int[,])source.charged.Clone();
         }
 
         bool Sees(int i,int tile)=>Reach(pos[i],tile) || Visible(pos[i],tile,power);
@@ -121,10 +122,10 @@ namespace Rose.Simulation.M17
         }
 
         // What someone does instead of a patrol. False leaves the ordinary rules to decide.
-        bool Pursue(int i)=>living && (Shun(i) || Seek(i) || Inquire(i));
+        bool Pursue(int i)=>living && (Untie(i) || Charge(i) || Shun(i) || Seek(i) || Inquire(i));
         // A Thing goes through the same motions, but only while a human can see it.
         bool Pretend(int i)=>living && Enumerable.Range(0,8).Any(j=>j!=i && hp[j]>0 && !infected[j] && Sees(j,pos[i]))
-            && !Others(i).Any(j=>exposed[j]) && (Seek(i) || Inquire(i));
+            && !Others(i).Any(j=>exposed[j]) && (Untie(i) || Charge(i) || Seek(i) || Inquire(i));
 
         // Nobody stays alone with someone they have good reason to fear.
         bool Shun(int i)
