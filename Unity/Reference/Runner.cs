@@ -257,9 +257,19 @@ class Runner
                 Require(e.Observed==session.Tick && !string.IsNullOrEmpty(e.Source),"time or source");
                 if(e.Occurred<e.Observed) late++;
             }
-            // Every public log line appears once and in order. Anything else is evidence now in the public view.
+            // The journal closes with the outcome, even if M17 logged a clue after it.
+            // Every other log line must retain its order. Extra events must be visible evidence.
             var view=Map(Map(Json.DeserializeObject(Json.Serialize(twin.PublicFrame())))["view"]);
-            var log=new Queue<string>(((object[])view["log"]).Select(x=>Map(x)["turn"]+" "+Map(x)["message"]));
+            var lines=((object[])view["log"]).Select(Map).ToArray();
+            var log=new Queue<string>(lines.OrderBy(x=>(string)x["type"]=="GAME_END")
+                .Select(x=>x["turn"]+" "+x["message"]));
+            if(after.Actions.Count==0)
+            {
+                var closing=lines.Single(x=>(string)x["type"]=="GAME_END");
+                var last=after.Events.Last();
+                Require(last.Source=="Station" && last.Caption==(string)closing["message"] &&
+                    last.Occurred==session.Tick && last.Observed==session.Tick,"closing report");
+            }
             var evidence=((object[])view["evidence"]).Select(x=>Map(x)["turn"]+" "+Map(x)["detail"]).ToArray();
             foreach(var e in after.Events)
             {

@@ -119,11 +119,13 @@ namespace Rose.Simulation.M17
         int published;
         void Discover()
         {
+            // M17 can log the outcome before resolving the last clues. Keep its log intact
+            // and number the closing report only after the journal has received those clues.
+            int closing=-1;
             for(;published<log.Count;published++)
             {
-                var l=log[published];
-                Publish(l.turn,l.source<0?"Station":Name(l.source),l.message,
-                    new[]{l.subject,l.other}.Where(i=>i>=0).Select(i=>Id[i]).ToArray());
+                if(log[published].type=="GAME_END") closing=published;
+                else PublishLine(published);
             }
             // Evidence counts as found once he can see it at the end of a turn.
             // A mark renewed out of his sight is not reported until he sees it again.
@@ -134,6 +136,13 @@ namespace Rose.Simulation.M17
                 marks[i]=(m.kind,m.tile,m.turn,m.detail,m.turn);
                 Publish(m.turn,Name(0),m.detail,Array.Empty<string>());
             }
+            if(closing>=0) PublishLine(closing);
+        }
+        void PublishLine(int index)
+        {
+            var l=log[index];
+            Publish(l.turn,l.source<0?"Station":Name(l.source),l.message,
+                new[]{l.subject,l.other}.Where(i=>i>=0).Select(i=>Id[i]).ToArray());
         }
         void Publish(int occurred,string source,string caption,string[] participants)=>
             history.Add(new Perception(history.Count+1,occurred,Turn,source,caption,"","",new[]{Id[0]},participants));
