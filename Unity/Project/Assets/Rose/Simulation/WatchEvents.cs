@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Rose.Public;
+using static Rose.Simulation.M17.Layout;
 
 namespace Rose.Simulation.M17
 {
@@ -113,7 +114,7 @@ namespace Rose.Simulation.M17
         int Mark(string kind,int tile,string detail)
         {
             // Old marks fade at the end of a turn, so one that is due to go can still be renewed.
-            int index=kind=="BODY" || kind=="TAMPERING"?-1:marks.FindIndex(m=>m.tile==tile && m.kind==kind && Active(m.kind,m.turn+1));
+            int index=Lasting(kind)?-1:marks.FindIndex(m=>m.tile==tile && m.kind==kind && Active(m.kind,m.turn+1));
             if(index<0)
             {
                 index=marks.Count;
@@ -154,7 +155,8 @@ namespace Rose.Simulation.M17
         }
         void Publish(int occurred,string source,string caption,string[] participants)=>
             history.Add(new Perception(history.Count+1,occurred,Turn,source,caption,"","",new[]{Id[0]},participants));
-        bool Active(string kind,int date)=>kind=="BODY" || kind=="TAMPERING" || Turn-date<=(kind=="BLOOD"?40:8);
+        static bool Lasting(string kind)=>kind=="BODY" || kind=="TAMPERING" || kind=="BROKEN_DOOR";
+        bool Active(string kind,int date)=>Lasting(kind) || Turn-date<=(kind=="BLOOD"?40:8);
         object[] Evidence()=>marks.Select((m,i)=>new {id=i+1,m.kind,x=m.tile%20,y=m.tile/20,m.turn,
                 m.detail,visibleNow=hp[0]>0 && Visible(Position,m.tile,power),m.noted})
             .Where(m=>Active(m.kind,m.turn) && m.noted>=0)
@@ -313,6 +315,22 @@ namespace Rose.Simulation.M17
                 $"MacReady fails to restart the generator (roll {roll}).",0);
             return true;
         }
+        bool RepairRadio()
+        {
+            if(!CanFixRadio) return false;
+            int roll=main.Range(1,6)+main.Range(1,6)+2;
+            radio=roll>=8;
+            Note("REPAIR",radio?$"MacReady gets the radio working again (roll {roll}).":
+                $"MacReady can't make sense of the torn wiring (roll {roll}).",0);
+            return true;
+        }
+        // A locked door costs the whole move. Everyone has a key, but an exposed Thing does not bother with one.
+        void Force(int i,int door)
+        {
+            doors[door]=exposed[i]?"BROKEN":"CLOSED";
+            if(exposed[i]) Mark("BROKEN_DOOR",Doors[2*door+1],$"The {DoorTitles[door]} hangs off its hinges, the frame splintered.");
+        }
+        internal bool Smashed=>doors.Contains("BROKEN");
         void BurnFuel()
         {
             if(!power) return;

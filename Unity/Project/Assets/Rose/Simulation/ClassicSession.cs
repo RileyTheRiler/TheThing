@@ -11,7 +11,9 @@ namespace Rose.Simulation
     // A rejected command changes nothing: no turn, no dice, no event.
     public sealed class ClassicSession : ISession
     {
-        const string Format = "rose-classic/4", LivingFormat = "rose-living/3";
+        const string Format = "rose-classic/5", LivingFormat = "rose-living/4";
+        // These replay the same unless an exposed Thing met a locked door, which it now smashes for good.
+        const string EarlierFormat = "rose-classic/4", EarlierLivingFormat = "rose-living/3";
         // True when the crew notice evidence, question one another and report to MacReady.
         public bool LivingCrew { get; }
         readonly uint seed;
@@ -85,10 +87,12 @@ namespace Rose.Simulation
         public static ClassicSession Resume(string saved)
         {
             var fields = (saved ?? "").Split('|');
-            if (fields.Length != 6 || (fields[0] != Format && fields[0] != LivingFormat)) throw new FormatException("Incompatible watch");
+            bool earlier = fields[0] == EarlierFormat || fields[0] == EarlierLivingFormat;
+            bool livingCrew = fields[0] == LivingFormat || fields[0] == EarlierLivingFormat;
+            if (fields.Length != 6 || !(earlier || livingCrew || fields[0] == Format)) throw new FormatException("Incompatible watch");
             uint limit = Number(fields[2]);
             if (limit == 0 || limit > int.MaxValue) throw new FormatException("Invalid watch");
-            var session = new ClassicSession(Number(fields[1]), (int)limit, fields[0] == LivingFormat);
+            var session = new ClassicSession(Number(fields[1]), (int)limit, livingCrew);
             if (fields[5].Length > 0)
                 foreach (string input in fields[5].Split(' '))
                 {
@@ -96,6 +100,7 @@ namespace Rose.Simulation
                     if (choice.input == null || !session.TrySubmit(new Command(session.Tick, session.NextSequence,
                         choice.id, choice.target), out _)) throw new FormatException("Invalid watch");
                 }
+            if (earlier && session.game.Smashed) throw new FormatException("Incompatible watch");
             if (session.game.MainState != Number(fields[3]) || session.game.Weather != Number(fields[4]))
                 throw new FormatException("Incompatible watch");
             return session;
