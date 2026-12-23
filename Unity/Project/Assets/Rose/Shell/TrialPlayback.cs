@@ -213,6 +213,7 @@ namespace Rose.Shell
                 Capture("practice" + size, true);
                 watch = LiveWatch.Open(slot, 2);
                 if (!Check(!watch.Guest && watch.Turn == prior.Turn && SameJournal(prior.Journal) &&
+                    watch.Map.Located && watch.Map.Count == 2 && watch.Map.Here.X == 7 && watch.Map.Here.Y == 6 &&
                     watch.Frame.Actions.SequenceEqual(prior.Frame.Actions), "resumed evidence")) yield break;
                 OpenJournal();
                 journal.Older();
@@ -277,6 +278,74 @@ namespace Rose.Shell
                 yield return frame;
                 Capture("follow-up" + size, true);
                 Debug.Log("ROSE_INVESTIGATION_OK");
+
+                // Suspend a live investigation. The guest never loads or writes the slot.
+                prior = watch;
+                Pause();
+                SwitchDrill(false);
+                var map = watch.Map;
+                // An unfamiliar crew offer stays on the full action list. It
+                // must not change which local shortcut selects a vent.
+                var sample = new StationMap();
+                var empty = Array.Empty<string>();
+                sample.ReplaceFrom(new Rose.Public.Frame(empty,
+                    new[]{"MOVE:N","OTHER:garry","VENT_MOVE:v_ce_in","WAIT"}, empty, Array.Empty<Rose.Public.Perception>()));
+                if (!Check(sample.NearbyCount == 1 && sample.Nearby(0) == 2 && sample.Offer("OTHER:garry") == 1,
+                    "station shortcuts")) yield break;
+                if (!Check(watch.Guest && watch.RadioRun && watch.Mapping && SmokeAction("MOVE:S") &&
+                    map.NearbyCount == 3 && map.Here.Y == 8, "guest vent choices")) yield break;
+                yield return frame;
+                Capture("radio-map" + size, true);
+                if (!Check(SmokeAction("VENT_MOVE:v_ce_in") && watch.Turn == 2 && map.Count == 2 &&
+                    SmokeAction("VENT_MOVE:v_ce_in") && map.Here.X == 13 && map.Here.Y == 8 &&
+                    SmokeAction("VENT_MOVE:v_ne_in") && map.Here.Place == "Radio Room" &&
+                    map.Crawls == 2 && map.Offer("CALL_RESCUE") == map.Nearby(0), "vent snag and retry")) yield break;
+                if (!Check(!ChooseWatchAction(map.Nearby(0)) && watch.Calling && watch.Turn == 4 &&
+                    !SmokeAction("WAIT"), "radio decision")) yield break;
+                yield return frame;
+                Capture("radio-choice" + size, true);
+                Back();
+                if (!Check(!watch.Calling && watch.Turn == 4 && !SmokeAction("CALL_RESCUE") &&
+                    watch.Calling, "stay silent")) yield break;
+                Transmit();
+                Transmit();
+                if (!Check(!watch.Calling && watch.Turn == 5 && map.Signal?.Observed == 5 &&
+                    map.Offer("CALL_RESCUE") < 0, "single transmission")) yield break;
+                yield return frame;
+                Capture("radio-reply" + size, true);
+                Pause();
+                SwitchDrill(false);
+                if (!Check(watch == prior && watch.Investigating && watch.Investigation == file &&
+                    watch.Turn == 5 && !Controls.Paused && LiveWatch.Open(slot,1).Frame.Actions.SequenceEqual(watch.Frame.Actions),
+                    "return from guest run")) yield break;
+                Debug.Log("ROSE_RADIO_OK");
+
+                Pause();
+                SwitchDrill(true);
+                map = watch.Map;
+                if (!Check(watch.Blackout && watch.Guest && SmokeAction("MOVE:S") && map.PowerReport == "Power out" &&
+                    SmokeAction("VENT_MOVE:v_ce_in") && SmokeAction("VENT_MOVE:v_ce") &&
+                    SmokeAction("VENT_MOVE:v_ne") && SmokeAction("FETCH_FUEL") &&
+                    map.HasDrum && map.Offer("FETCH_FUEL") < 0, "one drum from Storage")) yield break;
+                // Retries after snags are ordinary offers, each spending a turn.
+                for (int i=0; i<5; i++)
+                    if (!Check(SmokeAction(i < 2 ? "VENT_MOVE:v_ce" : "VENT_MOVE:v_se"),
+                        "fuel route")) yield break;
+                if (!Check(map.Here.Place == "Generator" && map.HasDrum && watch.Turn == 10 &&
+                    SmokeAction("REPAIR_GENERATOR") && map.PowerReport == "Power out" &&
+                    map.Offer("REPAIR_GENERATOR") >= 0, "restart retry")) yield break;
+                yield return frame;
+                Capture("blackout" + size, true);
+                if (!Check(SmokeAction("REPAIR_GENERATOR") && map.PowerReport == "Power back" &&
+                    map.Offer("REPAIR_GENERATOR") < 0 && SmokeAction("REFUEL") && !map.HasDrum &&
+                    map.Refuel?.Observed == 13 && map.Offer("REFUEL") < 0, "generator restored")) yield break;
+                yield return frame;
+                Capture("refuel" + size, true);
+                Pause();
+                SwitchDrill(true);
+                if (!Check(watch == prior && !Controls.Paused && !watch.Map.HasDrum && watch.Map.Refuel == null,
+                    "return from blackout")) yield break;
+                Debug.Log("ROSE_BLACKOUT_OK");
 
                 PlayerPrefs.SetString(slot, "invalid-watch");
                 watch = LiveWatch.Open(slot, 1);

@@ -17,6 +17,12 @@ namespace Rose.Shell
         public long Turn => classic.Tick;
         public ObservationLog Journal { get; } = new ObservationLog();
         public Investigation Investigation { get; } = new Investigation();
+        public StationMap Map { get; } = new StationMap();
+        public bool Mapping { get; set; }
+        public bool RadioRun { get; private set; }
+        public bool Blackout { get; private set; }
+        public bool Drill => RadioRun || Blackout;
+        public bool Calling { get; private set; }
         public bool Investigating { get; set; }
         public Perception Response { get; private set; }
         public string Feedback { get; private set; }
@@ -32,6 +38,7 @@ namespace Rose.Shell
             var frame = Session.Read();
             Journal.ReplaceFrom(frame);
             Investigation.ReplaceFrom(frame);
+            Map.ReplaceFrom(frame);
         }
 
         public static LiveWatch Open(string slot, uint seed)
@@ -60,7 +67,26 @@ namespace Rose.Shell
         public static LiveWatch PracticeCase() => new LiveWatch(new ClassicSession(40), null)
             { Practice = true, Investigating = true, guiding = true };
 
-        public LiveWatch Restart(uint seed) => Practice ? PracticeCase() : Fresh(slot, seed);
+        // The short guest watch uses the existing simulation's turn limit. Its
+        // briefing never enables a call. Only a live CALL_RESCUE offer can do that.
+        public static LiveWatch RadioCase() => new LiveWatch(new ClassicSession(28, 39), null)
+            { RadioRun = true, Mapping = true };
+
+        public static LiveWatch BlackoutCase() => new LiveWatch(new ClassicSession(771), null)
+            { Blackout = true, Mapping = true };
+
+        public LiveWatch Restart(uint seed) => RadioRun ? RadioCase() : Blackout ? BlackoutCase() :
+            Practice ? PracticeCase() : Fresh(slot, seed);
+
+        public string RadioStatus()
+        {
+            if (Map.Signal != null) return $"Called T{Map.Signal.Observed:00}";
+            bool ready = Map.Offer("CALL_RESCUE") >= 0;
+            if (!RadioRun || Frame.Actions.Count == 0) return ready ? "Radio ready" : "";
+            if (Turn >= 10) return "Window closed";
+            if (Turn == 9) return ready ? "Last call" : "1 turn left";
+            return $"{10-Turn} turns left";
+        }
 
         string InterviewTarget => Turn < 3 ? "garry" : "copper";
 
@@ -93,6 +119,26 @@ namespace Rose.Shell
 
         public bool Submit(int index)
         {
+            if (Calling || index < 0 || index >= Frame.Actions.Count) return false;
+            if (Frame.Actions[index] == "CALL_RESCUE")
+            {
+                Calling = true;
+                return false;
+            }
+            return Commit(index);
+        }
+
+        public void CancelCall() => Calling = false;
+
+        public bool ConfirmCall()
+        {
+            if (!Calling) return false;
+            Calling = false;
+            return Commit(Map.Offer("CALL_RESCUE"));
+        }
+
+        bool Commit(int index)
+        {
             var before = Frame;
             if (index < 0 || index >= before.Actions.Count) return false;
             var command = classic.Prepare(before.Actions[index]);
@@ -108,11 +154,13 @@ namespace Rose.Shell
             var after = Session.Read();
             guiding = onRoute;
             Journal.ReplaceFrom(after);
+            Map.ReplaceFrom(after);
             // Unrelated reports (such as a power cut) can arrive on the same turn.
             int added = after.Events.Count - before.Events.Count;
             string person = command.Id == "OBSERVE" || command.Id == "INTERROGATE" ? command.Target : null;
             Response = person == null ? null : after.Events.Skip(before.Events.Count)
                 .FirstOrDefault(item => item.Participants.Contains(person));
+            if (command.Id == "CALL_RESCUE") Response = Map.Signal;
             Investigation.ReplaceFrom(after, person, Response);
             if (after.Actions.Count == 0) Investigating = false;
             QuietTarget = command.Id == "OBSERVE" && Response == null ? command.Target : null;
