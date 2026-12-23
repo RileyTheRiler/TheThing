@@ -320,8 +320,11 @@ namespace Rose.Simulation.M17
                 if(f>=0 && (best<0 || Array.IndexOf(FindingKinds,findings[f].Kind)<Array.IndexOf(FindingKinds,findings[best].Kind))) best=f;
             }
             if(best<0) return;
-            told.Add(best);
             var found=findings[best];
+            // The latest incident speaks for any earlier ones of the same sort.
+            for(int f=0;f<findings.Count;f++)
+                if(f==best || (found.Target>=0 && findings[f].Who==found.Who && findings[f].Kind==found.Kind &&
+                    findings[f].Target==found.Target)) told.Add(f);
             Note("REPORT",$"{Name(found.Who)}: \"{Words(found)}\"",found.Target<0?found.Who:found.Target,found.Who,found.Other);
             if(found.Target<0) return;
             string kind=found.Kind;

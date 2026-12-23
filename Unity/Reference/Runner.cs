@@ -523,6 +523,16 @@ class Runner
         var both=Findings(state);
         Require(both.Length==2 && both.All(f=>Get<string>(f,"Kind")=="AMBUSH") && Get<int>(both[1],"Target")==2,"two sides");
 
+        // Two attacks by the same person make one report, about the latest.
+        state=Stage();
+        Place(state,2,148);
+        Run(state,"Survived",2,7);
+        typeof(ReferenceTurn).GetProperty("Turn").SetValue(state,1);
+        Run(state,"Survived",2,7);
+        Run(state,"Confer");
+        Run(state,"Confer");
+        Require(Reports(state).Single()=="Blair: \"Fuchs came at me in the Rec Room just now. I barely got clear.\"","one report");
+
         // A Thing blames someone who was with MacReady. He knows better.
         state=Stage();
         Run(state,"Learn",7,"SAW_VENT",3,0,6,-1,-1);
