@@ -501,6 +501,22 @@ namespace Rose.Shell
                 SwitchThinIce();
                 if (!Check(watch == prior && watch.Turn == 5 && watch.Investigation == file &&
                     !Controls.Paused && heldWatch == null, "return from thin ice")) yield break;
+
+                watch = LiveWatch.Open(null,4,true);
+                OpenPlan(StationPlan.Radio);
+                BeginWalk(true);
+                if (!Check(watch.Turn == 1 && !watch.Walking && watch.Encounter?.Ambushed == true &&
+                    watch.Investigation.Subject == "garry" && watch.Investigation.Observe < 0 &&
+                    Confrontation() >= 0, "named attack stops the walk")) yield break;
+                yield return frame;
+                Capture("ambush" + size, true);
+                if (!Check(!SmokeAction("ATTACK:garry") && watch.Deciding, "hold counterattack")) yield break;
+                Back();
+                Back();
+                if (!Check(!watch.Deciding && watch.Encounter == null && !watch.Walking &&
+                    watch.Map.Plan.Open && watch.Turn == 1, "return to route without attacking")) yield break;
+                watch = prior;
+                ResetWatchFocus();
                 Debug.Log("ROSE_ENCOUNTER_OK");
 
                 // Previewing a detour, reading the journal and changing plans

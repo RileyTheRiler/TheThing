@@ -22,6 +22,7 @@ namespace Rose.Presentation
         public Perception Alongside { get; private set; }
         public Perception Reaction { get; private set; }
         public bool BothWatched { get; private set; }
+        public bool Ambushed { get; private set; }
         public bool NoNews { get; private set; }
         public int ReportedRoom { get; private set; } = -1;
 
@@ -69,6 +70,11 @@ namespace Rose.Presentation
             return this;
         }
 
+        // A first-person attack takes priority over someone else's account.
+        // Only an immediate receipt naming this specific attacker qualifies.
+        static bool Ambush(Perception item) => item.Source == "MacReady" && item.Occurred == item.Observed &&
+            Subject(item) is string id && item.Caption == "MacReady fights off an ambush by "+Name(id)+" (-1 HP).";
+
         // Only a few direct, observable changes warrant breaking into play.
         // Ordinary alibis, the station feed and routine gossip stay in the file.
         static string Signal(Perception item)
@@ -110,7 +116,8 @@ namespace Rose.Presentation
         {
             if (frame.Actions.Count == 0) return null;
             var fresh = frame.Events.Skip(start).ToArray();
-            var cue = fresh.FirstOrDefault(e => Quote(e) && Signal(e) != null) ??
+            var ambush = fresh.LastOrDefault(Ambush);
+            var cue = ambush ?? fresh.FirstOrDefault(e => Quote(e) && Signal(e) != null) ??
                 fresh.FirstOrDefault(e => Signal(e) != null);
             if (cue == null && previous == null) return null;
 
@@ -143,6 +150,17 @@ namespace Rose.Presentation
                 return scene;
             }
             scene.Lead = cue ?? reply ?? fresh.LastOrDefault(Involved) ?? previous.Lead;
+            if (ambush != null)
+            {
+                scene.Ambushed = true;
+                scene.Heading = "Ambush";
+                scene.Alongside = reply != null && reply != ambush ? reply :
+                    fresh.LastOrDefault(e => e.Source == "MacReady" && e.Occurred == ambush.Occurred &&
+                        e.Observed == ambush.Observed &&
+                        e.Caption.StartsWith("Fresh blood spattered across the floor in ",StringComparison.Ordinal));
+                scene.Reaction = fresh.LastOrDefault(e => e != ambush && e != scene.Alongside && Involved(e));
+                return scene;
+            }
             bool SawExit(string id) => fresh.Any(e => Subject(e) == id && Signal(e) == Seen);
             if (scene.Second != null && Quote(scene.Lead) && SawExit(scene.First) && SawExit(scene.Second))
             {

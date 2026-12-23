@@ -89,9 +89,9 @@ namespace Rose.Shell
                 Caption(new Rect(x+14,y+31,width-28,area.height-38),hint);
                 return false;
             }
-            string when = item.Occurred == item.Observed ? $"T{item.Observed:00}" :
-                $"T{item.Occurred:00}  Noted T{item.Observed:00}";
-            Label(new Rect(x+14,y+3,width-112,28),item.Source+"   /   "+when,15,first ? Gold : Mint);
+            string byline = item.Occurred == item.Observed ? $"{item.Source}   /   T{item.Observed:00}" :
+                $"{item.Source} / T{item.Occurred:00} Noted T{item.Observed:00}";
+            Label(new Rect(x+14,y+3,width-112,28),byline,15,first ? Gold : Mint);
             Label(new Rect(x+width-96,y+3,90,28),first ? "Note [E]" : "Note [R]",14,Muted,true);
             string text = Spoken(item);
             if (text.StartsWith(item.Source+": \"",StringComparison.Ordinal)) text = text.Substring(item.Source.Length+2);
@@ -144,7 +144,10 @@ namespace Rose.Shell
             string line = watch.QuietTarget != null ? CrewName(watch.QuietTarget)+"   /   Nothing stands out." :
                 scene.BothWatched ? (watch.ThinIce ? "You're MacReady. " : "")+
                     CrewName(scene.First)+" and "+CrewName(scene.Second)+" both saw you climb out of the vent." :
-                reaction != null ? Spoken(reaction) : scene.NoNews ? "No new reports." :
+                reaction != null ? Spoken(reaction) :
+                scene.Ambushed && watch.Map.Plan.Open && !watch.Investigating ?
+                    "Your route is paused. Esc takes you back to the map." :
+                scene.NoNews ? "No new reports." :
                 "They can move or speak up while you act.";
             Caption(new Rect(x,y+face+35,span,foot-y-face-64),line);
             Label(new Rect(x,foot-28,span,25),"Acting costs a turn. Reading is free.",14,Muted,true);
