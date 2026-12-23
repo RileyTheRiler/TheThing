@@ -106,6 +106,7 @@ namespace Rose.Shell
         {
             sound?.Dispose();
             art?.Dispose();
+            if (notePaper) Destroy(notePaper);
             if (terminal) Destroy(terminal);
         }
 
@@ -229,10 +230,7 @@ namespace Rose.Shell
                 if (Input.GetKeyDown(KeyCode.M)) Mute();
                 if (reviewing)
                 {
-                    if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.J)) reviewing = false;
-                    else if (Input.GetKeyDown(KeyCode.LeftArrow)) journal.Older();
-                    else if (Input.GetKeyDown(KeyCode.RightArrow)) journal.Newer();
-                    else if (Input.GetKeyDown(KeyCode.Space)) Toggle();
+                    NotebookKeys();
                     return;
                 }
                 if (!confirm && Input.GetKeyDown(KeyCode.J)) { OpenJournal(); return; }

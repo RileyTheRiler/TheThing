@@ -94,6 +94,7 @@ namespace Rose.Shell
                 if (GUIUtility.hotControl == heldPointer) GUIUtility.hotControl = 0;
                 heldPointer = 0;
             }
+            if (reviewing) { NotebookView(); return; }
             var saved = GUI.matrix;
             Box(0,0,Screen.width,Screen.height,Ink);
             bool tall = Portrait;
@@ -239,32 +240,57 @@ namespace Rose.Shell
             if (Key(new Rect(m+width+10,h-58,width,45),"Pause  [Space]")) Toggle();
         }
 
-        void JournalBoard(float h, float top, float m, float span)
+        void JournalBoard(float h,float top,float m,float span)
         {
-            float half = (span-10)/2;
-            string title = journal.IsEvidence ? "EVIDENCE" : "CAPTION LOG";
-            Label(new Rect(m,top+6,span,36),title,19,Mint);
-            if (journal.Count == 0)
-                Label(new Rect(m,top+52,span,80),"No entries to review.",18,Muted);
-            else
+            bool tall = Portrait;
+            float end = h-72, pageY = end-46;
+            float indexWidth = tall ? span : 294;
+            float x = tall ? m : m+indexWidth+16;
+            float width = m+span-x;
+            float controls = tall ? 394 : pageY;
+            var card = new Rect(x,top,width,controls-top-12);
+            Box(0,0,span+2*m,h,Binding);
+            Box(m,top-9,span,1,Edge);
+            Box(m,4,36,36,Gold);
+            NoteText(new Rect(m,4,36,36),"31",21,Ink,true,true);
+            NoteText(new Rect(m+48,0,span-140,46),"FIELD NOTES",22,Copy,true);
+            NoteText(new Rect(m+span-84,0,84,46),"PAUSED",16,Mint,true,true);
+
+            if (journal.Count == 0) NoteCard(card,null,false,false);
+            else if (journal.Comparing)
             {
-                var item = journal.Current;
-                Label(new Rect(m+span-94,top+6,94,36),$"{journal.Index+1} / {journal.Count}",16,Muted,true);
-                Box(m,top+46,span,2,Edge);
-                Box(m,top+46,span*(journal.Index+1)/journal.Count,2,Mint);
-                Label(new Rect(m,top+54,span,32),item.Source,large ? 22 : 19,Gold);
-                Label(new Rect(m,top+86,span,30),item.Stamp,15,Muted);
-                Caption(new Rect(m,top+120,span,h-top-243),item.Caption);
+                card.height = (card.height-10)/2;
+                NoteCard(card,journal[journal.PinnedIndex],true,true);
+                card.y += card.height+10;
+                NoteCard(card,journal.Current,false,true);
             }
-            if (Key(new Rect(m,h-112,half,46),"< Older",disabled: journal.Index == 0)) journal.Older();
-            if (Key(new Rect(m+half+10,h-112,half,46),"Newer >",disabled: journal.Index+1 >= journal.Count)) journal.Newer();
-            if (Key(new Rect(m,h-58,half,45),"Back  [Esc]")) reviewing = false;
-            if (Key(new Rect(m+half+10,h-58,half,45),"Resume [Space]")) Toggle();
+            else NoteCard(card,journal.Current,journal.PinnedIndex >= 0,false);
+
+            float nav = (width-18)/4 - (tall ? 6 : 0);
+            float action = (width-18)/2-nav;
+            if (NoteKey(new Rect(x,controls,nav,46),"< Older",journal.Index > 0)) journal.Older();
+            if (NoteKey(new Rect(x+nav+6,controls,nav,46),"Newer >",journal.Index+1 < journal.Count)) journal.Newer();
+            string pin = journal.PinnedIndex < 0 ? "Pin [P]" : "Unpin [P]";
+            if (NoteKey(new Rect(x+2*(nav+6),controls,action,46),pin,journal.Count > 0,journal.PinnedIndex >= 0))
+                journal.TogglePin();
+            if (NoteKey(new Rect(x+width-action,controls,action,46),"Swap [Tab]",journal.Comparing)) journal.SwapPin();
+
+            NoteIndex(m,tall ? controls+54 : top,indexWidth,pageY);
+            Box(m,end+9,span,1,Edge);
+            float foot = tall ? (span-10)/2 : 166;
+            if (NoteKey(new Rect(m,end+15,foot,46),"Back [Esc]",true)) reviewing = false;
+            if (!tall)
+            {
+                string hint = journal.Comparing ? "Tab swaps the entries   /   P removes the pin" :
+                    journal.PinnedIndex >= 0 ? "Select another entry to compare." :
+                    "Arrows browse   /   PgUp & PgDn turn pages";
+                NoteText(new Rect(m+foot,end+15,span-2*foot,46),hint,15,Muted,false,true);
+            }
+            if (NoteKey(new Rect(m+span-foot,end+15,foot,46),"Resume [Space]",true)) Toggle();
         }
 
         void PauseBoard(float w,float h,float top,float m,float span)
         {
-            if (reviewing) { JournalBoard(h,top,m,span); return; }
             string body = protectedSave
                 ? "This save is incompatible. You’re playing as a guest. Replacing the take will overwrite the old save."
                 : "WASD, arrows or click to walk. Drag from the orange coat to steer. Release to stop. Tab and Enter choose. Esc backs out.";

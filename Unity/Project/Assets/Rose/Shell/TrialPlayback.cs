@@ -26,6 +26,34 @@ namespace Rose.Shell
             return false;
         }
 
+        static bool NotebookChecks()
+        {
+            var log = new Rose.Presentation.ObservationLog();
+            log.TogglePin();
+            if (log.PinnedIndex != -1) return false;
+            log.Displayed("Recorder","Two clicks.");
+            log.TogglePin();
+            log.Displayed("Doorway","A gust.");
+            if (!log.Comparing || log.PinnedIndex != 0) return false;
+
+            var empty = Array.Empty<string>();
+            var a = new Rose.Public.Perception(17,1,1,"Station","Power cut.","","",empty,empty);
+            var b = new Rose.Public.Perception(38,1,3,"MacReady","A mark.","","",empty,empty);
+            var c = new Rose.Public.Perception(53,4,4,"Station","Power restored.","","",empty,empty);
+            log.ReplaceFrom(EvidenceFrame(a,b));
+            if (log.PinnedIndex != -1) return false;
+            log.TogglePin();
+            log.ReplaceFrom(EvidenceFrame(b,c));
+            if (!log.Comparing || log.PinnedIndex != 0 || log.Current.Caption != c.Caption) return false;
+            log.SwapPin();
+            if (log.Current.Caption != b.Caption || log.PinnedIndex != 1) return false;
+            log.ReplaceFrom(EvidenceFrame(b));
+            if (log.PinnedIndex != -1 || log.Comparing) return false;
+            log.TogglePin();
+            log.Reset();
+            return log.PinnedIndex == -1 && log.Count == 0;
+        }
+
         static Rose.Public.Frame EvidenceFrame(params Rose.Public.Perception[] history)
         {
             var empty = Array.Empty<string>();
@@ -42,6 +70,7 @@ namespace Rose.Shell
             yield return frame;
             if (!Check(lens.orthographic && UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline &&
                 SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null && measured, "startup")) yield break;
+            if (!Check(NotebookChecks(),"notebook pins")) yield break;
             Capture("room");
             SelectAction(0);
             float limit = Time.realtimeSinceStartup+5;
@@ -148,10 +177,19 @@ namespace Rose.Shell
             if (!Check(journal.Count > 1 && journal.Current.Caption == room.Caption, "journal latest")) yield break;
             Capture("journal-" + Screen.width + "x" + Screen.height);
             journal.Older();
-            yield return frame;
+            journal.TogglePin();
             journal.Newer();
-            if (!Check(journal.Index == journal.Count-1 && Controls.Paused && walk.Bookmark == bookmark &&
+            yield return frame;
+            if (!Check(journal.Comparing && Controls.Paused && !sound.Playing && walk.Bookmark == bookmark,
+                "silent comparison")) yield break;
+            journal.SwapPin();
+            if (!Check(journal.PinnedIndex == journal.Count-1 && journal.Index == journal.Count-2,
+                "swap notebook entries")) yield break;
+            journal.TogglePin();
+            journal.Newer();
+            if (!Check(journal.PinnedIndex < 0 && journal.Index == journal.Count-1 && Controls.Paused && walk.Bookmark == bookmark &&
                 !sound.Playing, "silent review")) yield break;
+            Debug.Log("ROSE_NOTEBOOK_OK");
 
             // Exercise the public evidence layout only in the isolated smoke player.
             var empty = Array.Empty<string>();
