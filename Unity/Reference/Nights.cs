@@ -68,6 +68,19 @@ static partial class Runner
         Refresh(session);
         Require(session.TryLocate("norris",out x,out y,out turn) && turn==0,"post before looking");
         Require(!Act(session,"WAIT").TryLocate("norris",out x,out y,out turn),"empty post");
+        // The same when he saw him there and then lost him. A fresh word of him counts until Palmer has looked there too.
+        session=Alone();
+        Require(session.TryLocate("norris",out x,out y,out turn) && x+20*y==341,"sighting");
+        Place(Inside(session),6,53);
+        Require(!Act(session,"WAIT").TryLocate("norris",out x,out y,out turn),"gone after a sighting");
+        Place(Inside(session),3,341);
+        Hidden<(int,int)[,]>(Inside(session),"met")[3,6]=(251,1);
+        Refresh(session);
+        Set(Inside(session),"demand",null);
+        Act(session,"TALK:garry");
+        Require(session.TryLocate("norris",out x,out y,out turn) && x+20*y==251 && turn==1,"fresh word");
+        Place(Inside(session),5,252);
+        Require(!Act(session,"WAIT").TryLocate("norris",out x,out y,out turn),"word that led nowhere");
 
         // The odds he is shown are the odds he gets, and trust and the dark both help.
         int Odds(AlienSession night,out int watchers)
@@ -310,7 +323,9 @@ static partial class Runner
                 Act(session,action);
                 if(dark && !Hidden<bool>(Inside(session),"power"))
                     Require(!News(session).Any(n=>n.IndexOf("over the intercom",StringComparison.OrdinalIgnoreCase)>=0),"dead intercom");
-                if(resumed!=null) Require(Show(Act(resumed,action).Read())==Show(session.Read()) && resumed.Save()==session.Save(),"resumed night");
+                if(resumed!=null) Require(Show(Act(resumed,action).Read())==Show(session.Read()) &&
+                    Whereabouts(resumed)==Whereabouts(session) && resumed.Save()==session.Save(),"resumed night");
+                CheckLocations(session);
                 var events=session.Read().Events;
                 Require(before.Events.Count<=events.Count && before.Events.Select(Show).SequenceEqual(events.Take(before.Events.Count).Select(Show)),"night history");
                 // What Palmer did unseen stays with him.
@@ -323,12 +338,27 @@ static partial class Runner
             Require(session.Read().Actions.Count==0 && !session.TrySubmit(session.Prepare("WAIT"),out _),"after the night");
             Require(Show(AlienSession.Resume(session.Save()).Read())==Show(session.Read()),"saved ending");
         }
-        string good=Act(new AlienSession(3),"WAIT","WAIT").Save();
-        foreach(string bad in new[]{null,"",good.Replace("rose-night/2","rose-night/1"),good+" WAIT",good+" ",good+"\t",good+" :norris",good.Replace("|3|","|4|"),
+        string good=Act(new AlienSession(3),"WAIT","WAIT").Save(), fresh=new AlienSession(3).Save();
+        Require(AlienSession.Resume(good).Save()==good && AlienSession.Resume(fresh).Save()==fresh,"round trip");
+        foreach(string bad in new[]{null,"",good.Replace("rose-night/2","rose-night/1"),good+" WAIT",good+" ",good+"\t",fresh+"\t",good+" :norris",good.Replace("|3|","|4|"),
             new ClassicSession(3).Save()})
-            try { AlienSession.Resume(bad); throw new Exception("opened "+bad); }
+            try { AlienSession.Resume(bad); throw new Exception("opened a bad save"); }
             catch(FormatException) {}
         Console.WriteLine($"PASS 60 random nights, {turns} turns");
+    }
+    static string Whereabouts(AlienSession session)=>string.Join(" ",
+        Crew.Select(c=>session.TryLocate(c,out int x,out int y,out int turn)?$"{x},{y},{turn}":"-"));
+    // Whoever he sees is where they are. Nobody is still said to be in a place he can see they have left.
+    static void CheckLocations(AlienSession session)
+    {
+        var state=Inside(session);
+        var pos=Hidden<int[]>(state,"pos");
+        for(int i=0;i<8;i++)
+        {
+            bool known=session.TryLocate(Crew[i],out int x,out int y,out int turn);
+            if(session.Read().Objects.Contains(Crew[i])) Require(known && x+20*y==pos[i] && turn==session.Tick,"seen "+Crew[i]);
+            else Require(!known || turn==session.Tick || !state.Visible(pos[5],x+20*y,Hidden<bool>(state,"power")),"still placed "+Crew[i]);
+        }
     }
     // Nothing Palmer is shown may depend on what he cannot know.
     static void NightPrivacy(AlienSession session)
@@ -338,8 +368,7 @@ static partial class Runner
             var twin=(AlienSession)typeof(AlienSession).GetMethod("MemberwiseClone",Private).Invoke(session,null);
             typeof(AlienSession).GetField("game",Private).SetValue(twin,state);
             bool on=twin.TryForecast(out int percent,out var watchers);
-            return Show((Frame)Run(state,"ObserveNight"))+on+percent+string.Join(" ",watchers)+string.Join(" ",
-                Crew.Select(c=>twin.TryLocate(c,out int x,out int y,out int turn)?$"{x},{y},{turn}":"-"));
+            return Show((Frame)Run(state,"ObserveNight"))+on+percent+string.Join(" ",watchers)+Whereabouts(twin);
         }
         var game=Inside(session);
         string shown=View(game);
