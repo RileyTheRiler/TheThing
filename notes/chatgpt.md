@@ -58,6 +58,11 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 - In Radio Run, weigh a call by turn 10 against the danger of a contaminated landing. `Y` sends the offered call. Escape, pause or focus loss cancels it. In Blackout, find the drum in Storage, reach the Generator and try a restart. A snag or a failed restart is a spent turn. The station publishes the ending.
 - The map is a printed directory. Rebuild its trail from first-person travel receipts in the full public history while `Frame.Route` is empty. Keep a missing or unrecognised vent destination off the trail. Take controls from `Frame.Actions`, never from the diagram. Show the last public power report and the player’s drum, never a projected gauge. Check `ROSE_RADIO_OK` and `ROSE_BLACKOUT_OK` alongside the journal and investigation smoke markers.
 
+## Unity · Palmer's Night
+- Launch `Rose.exe -roseNight`. `F` follows Norris's last lead or offers a crew lead when his trail goes cold. Pick a room or press `M`, change destinations with the arrows and walk with `G`. Use `V` for vents, doors and power. `B` waits for a change. Walking and waiting use current offers one at a time. Stop for contact, a report, a change in risk or the last turn. Esc, pause, notes and losing focus cancel the order. After an interruption `M` previews the same room again.
+- Tab changes the speaker. `T` talks, `H` recalls a dated reply and `I` invites Norris. `X` checks takeover odds and witnesses before `Y` commits. Show the actual question before acting. Choose truth, a story made from an offered room and companion, or refusal. Reveal MacReady's case with `C` only after the station ends the night.
+- Keep the `palmer-night` slot and Palmer's journal separate from the other watches. Rebuild the screen from his frame on restore. Check `ROSE_NIGHT_OK`, the conversation and alibi captures, protected guest saves and a return to the rehearsal.
+
 ## Repeatable spot checks (Normal / Classic)
 - ID 4, question Garry three times, then compare T01. ID 10, question him four times for two disputes from one interview. ID 9, question Garry twelve times, then Fuchs once and Garry once for conflicting accounts of T11.
 - ID 4, B H H A gives a positive result. ID 1982, B H H A gives a negative result. Review the date and compare the incident reports after an attack.

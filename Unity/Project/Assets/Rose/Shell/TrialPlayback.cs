@@ -482,6 +482,56 @@ namespace Rose.Shell
                     "return from blackout")) yield break;
                 Debug.Log("ROSE_BLACKOUT_OK");
 
+                // Palmer's notebook and slot never replace either MacReady watch.
+                watch = null;
+                string nightSlot = slot+"-night";
+                night = NightWatch.Open(nightSlot,32);
+                if (!Check(night.CanFind && night.Case.Count == 0 && night.Begin(), "night search")) yield break;
+                PaceNight(5);
+                OpenJournal();
+                Toggle();
+                PaceNight(5);
+                if (!Check(!night.Moving && night.Turn == 1, "stop search on notes")) yield break;
+                night = night.Restart(32);
+                if (!Check(night.Choose("VENT_MOVE:v_se_in") && night.Choose("VENT_MOVE:v_se") &&
+                    night.Choose("VENT_MOVE:v_ce") && night.Choose("VENT_MOVE:v_ne") &&
+                    night.InReach && night.Chance == 28 && night.Choose("TALK:norris") &&
+                    night.Choose("INVITE:norris") && night.Chance == 42 && night.Witnesses.Count == 0 &&
+                    night.History.Count == 2, "night conversation")) yield break;
+                yield return frame;
+                Capture("night-contact" + size, true);
+                if (!Check(night.Choose(NightWatch.Take) && night.Turn == 6, "forecast is free")) yield break;
+                Pause();
+                Toggle();
+                if (!Check(!night.Confirm() && night.Turn == 6, "cancel take")) yield break;
+                var previousNight = journal;
+                night = NightWatch.Open(nightSlot,1);
+                if (!Check(!night.Guest && SameJournal(previousNight) && night.History.Count == 2 &&
+                    night.Choose(NightWatch.Take) && night.Confirm() && !night.Confirm() &&
+                    night.Reports.Taken && !night.Ended && night.Case.Count == 0, "night resume")) yield break;
+                for (int i=0; i<NightWatch.Dawn && !night.Ended; i++)
+                    if (!Check(night.Choose("WAIT"), "night wait")) yield break;
+                if (!Check(night.Ended && night.Reports.Outcome != null && night.Case.Count > 0 &&
+                    night.Frame.Events.Last().Caption.EndsWith("NORRIS_TAKEN.",StringComparison.Ordinal), "night dawn")) yield break;
+
+                PlayerPrefs.SetString(nightSlot,"invalid-night");
+                night = NightWatch.Open(nightSlot,1);
+                for (int i=0; i<12 && !night.Questioned; i++)
+                {
+                    if (!night.Moving && !night.Begin()) break;
+                    night.Advance();
+                }
+                if (!Check(night.Guest && !night.Moving && night.Page == NightPage.Question &&
+                    !night.Choose("WAIT") && !night.Begin(), "night interruption")) yield break;
+                night.ChangeStory(1,false);
+                night.ChangeStory(1,true);
+                yield return frame;
+                Capture("night-question" + size, true);
+                if (!Check(night.Choose(night.Story) && night.Turn == 13 && night.Restart(1).Guest &&
+                    PlayerPrefs.GetString(nightSlot) == "invalid-night", "night guest protection")) yield break;
+                night = null;
+                Debug.Log("ROSE_NIGHT_OK");
+
                 PlayerPrefs.SetString(slot, "invalid-watch");
                 watch = LiveWatch.Open(slot, 1);
                 if (!Check(watch.Guest && journal.Count == 0 && SmokeAction("OBSERVE:garry") &&
@@ -493,6 +543,8 @@ namespace Rose.Shell
             finally
             {
                 watch = null;
+                night = null;
+                PlayerPrefs.DeleteKey(slot + "-night");
                 PlayerPrefs.DeleteKey(slot + "-living");
                 PlayerPrefs.DeleteKey(slot);
                 PlayerPrefs.Save();
