@@ -135,7 +135,7 @@ static partial class Runner
     static string Ask(ReferenceTurn state,int i)
     {
         int before=Log(state).Length;
-        if(!(bool)typeof(ReferenceTurn).GetMethod("QuestionCrew",Private).Invoke(state,new object[]{i}))
+        if(!(bool)typeof(ReferenceTurn).GetMethod("QuestionCrew",Private).Invoke(state,new object[]{i,false}))
             throw new Exception("question refused");
         return string.Join("/",Log(state).Skip(before).Select(x=>x["type"]+"="+x["message"]));
     }
@@ -672,7 +672,7 @@ static partial class Runner
         object said=Activator.CreateInstance(type);
         foreach(var field in new Dictionary<string,object>{{"Speaker",7},{"About",0},{"Room",6},{"Companions",new int[0]},{"Text","\"Lab.\""}})
             type.GetField(field.Key).SetValue(said,field.Value);
-        Run(state,"CrewHearAccount",0,said);
+        Run(state,"CrewHearAccount",0,said,false);
         Require(Told(state,3).Last()=="Garry> Fuchs claims the Lab on turn 0, but Garry watched them climb out of the vent in the Rec Room.",
             "caught in a lie");
         Require(Told(state,7).SequenceEqual(new[]{"Fuchs> Fuchs: \"Lab.\"","Fuchs> trace"}) && Told(state,2).Length==0,
