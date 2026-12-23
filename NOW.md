@@ -5,20 +5,21 @@
 **Source** · [Assets/Rose](Unity/Project/Assets/Rose/) · [Build guide](Unity/README.md) · [Agent ownership](AGENTS.md)
 
 ## Playable today
-- The Field Rec Room rehearsal follows a recording, a privacy decision and a return conversation, with a paused caption journal (`J` / Pause → Journal) and `ObservationLog.ReplaceFrom` public evidence reader (PR #321 `56d6f32`, PR #322 `0a9385b`: preserves older selection on refresh, hides raw event IDs; smoke-only example frame until live wiring). The Windows player uses its own local bookmark and preferences.
-- The player still runs the one-room rehearsal. [Phase 2](Unity/Phase2.md) adds a separate headless C# simulation with sampled Classic replay coverage, Classic observations matched to pinned M17 (PR #319 `5a198fc`), and `Rose.Simulation.ClassicSession` implementing `Rose.Public.ISession` (PR #323 `3fc2557`).
+- The Field Rec Room remains the default. It follows a recording, a privacy decision and a return conversation. Its paused caption log, bookmark and preferences stay separate from the Classic watch.
+- Start the [Classic watch](Unity/README.md#classic-watch) with `Rose.exe -roseClassic`. Question a crew member or observe them, then press `J` to review evidence. Arrow keys move between entries and Space resumes play. Reading costs no turns.
+- [Phase 2](Unity/Phase2.md) uses `Rose.Simulation.ClassicSession` through `Rose.Public.ISession`. The journal now shows public observations, conflicting accounts, physical clues and the outcome after all final-turn discoveries (PRs #324–#327). The current save format is `rose-classic/3`. Loading an incompatible save starts a temporary guest watch and preserves the old slot.
 - Start new branches from `origin/main` after `git fetch origin --prune`. The old drafts include divergent browser history.
 
 ## Next work
-1. **Live journal wiring (Codex)**: Wire `Rose.Simulation.ClassicSession` (`Rose.Public.ISession`) frames into `ObservationLog.ReplaceFrom` without breaking the Field rehearsal isolation, then verify both clean Windows cycles.
-2. Extend remaining Classic command and replay coverage in `Unity/Project/Assets/Rose/Simulation` and `Unity/Reference`. Preserve the sampled cases, both random streams, hidden-state isolation and save continuity. See the [remaining gaps](Unity/Phase2.md#remaining-scope).
+1. Extend Classic replay coverage for the remaining station reports, including generator restoration, fuel, runner reports and crew cold warnings.
+2. Complete the [remaining commands and outcomes](Unity/Phase2.md#remaining-scope). Preserve both random streams, hidden-state isolation and save continuity.
 3. Keep the [five-player trial](Unity/Trial.md) separate from automated checks. The trial is pending. Phase 2 can proceed independently. Real-time expansion and Phase 3 are out of scope.
 
 ## Verification
 - From the repository root use PowerShell 7. Run `./Unity/Tools/Audit.ps1` and `./Unity/Tools/Test.ps1 -Portable -ExploreRoom` for the cross-platform checks.
-- The baseline passes 10 shared checks (including `ClassicSession`), 303,601 route pairs, 79 dialogue paths and 11,388 reloads. The M17 comparison (fixture v3, PR #319 + PR #323) covers 3,101 rows, 136 strict frames across nine scenarios, and 24 live sessions (688 turns).
+- The baseline passes 10 shared checks including `ClassicSession`, 303,601 route pairs, 79 dialogue paths and 11,388 reloads. M17 fixture v5 covers 4,637 rows, 303 strict frames across 17 scenarios, and 24 live sessions over 557 turns.
 - On Windows, run `./Unity/Reference/Run.ps1 -Capture` for M17 comparisons and `./Unity/Tools/Verify.ps1` for two clean player cycles. Verify generation, 11 Edit Mode tests, 1 Play Mode test, build and smoke launch in each.
-- [Windows verification](Unity/Verification.md#windows-verification-on-main) passed on `3efd4de` (PR #318, run `85af08e7`), `44ec604` (PR #321 `56d6f32`, run `032a0f78`), `81033fd` (PR #322 `0a9385b`, run `b2f4a644`) and `f5b96b5` (PR #323 `3fc2557`, run `3b93699f`). Both clean cycles passed generation and regeneration, Edit Mode tests, 1/1 Play Mode test, Windows x64 build and graphical smoke launches (`ROSE_JOURNAL_OK`). Keep artifacts and private traces local.
+- [Windows verification](Unity/Verification.md#windows-verification-on-main) passed on `fc3d375` in PR #327, run `c40eb050`. Both clean cycles passed generation and regeneration, 11/11 Edit Mode tests, 1/1 Play Mode test, Windows x64 Mono build and graphical smoke launch with `ROSE_JOURNAL_OK`. Keep artifacts and private traces local.
 
 ## Other versions
 - The [HTML reference](Reference/HTML/) is an isolated Vite project for comparison. Its 355 Vitest checks and 55 Playwright tests describe the browser only. The pre-move snapshot is tagged `html-reference-pre-unity`.

@@ -1,5 +1,34 @@
 # Windows verification on main
 
+## Phase 2 · Classic watch and live journal
+
+**23 December 2026** · [Integration PR #327](https://github.com/RileyTheRiler/TheThing/pull/327) · [Tested commit `fc3d375`](https://github.com/RileyTheRiler/TheThing/commit/fc3d375c71103759a29b9421b152c6b046e4a379) · Run `c40eb050`
+
+Unity 6000.7.0f1 built the Windows x64 Mono player twice from the same 101 project inputs. The checked-in `Verify.ps1` required `ClassicSession` and `ROSE_JOURNAL_OK` in both clean cycles.
+
+| Check | Cycle 1 | Cycle 2 |
+| --- | --- | --- |
+| Scene generation and repeat generation | Passed | Passed |
+| Edit Mode and Play Mode | 11/11 and 1/1 | 11/11 and 1/1 |
+| Windows build | 0 errors, 113,284,194 bytes | 0 errors, 113,284,186 bytes |
+| Graphical smoke launch at 960×540 | Passed, exit 0 | Passed, exit 0 |
+
+All 18 captures matched across the clean builds. The second player passed at 390×844, 800×480 and 1280×720. The extracted ZIP matched all 192 runtime files and reproduced all 18 captures at 1280×720. All six launches emitted the five required markers without a caption overflow. The first launch logged a Mono thread warning during shutdown after all markers. The warning did not recur. All six launches exited 0.
+
+- The source audit verified 54 asset GUIDs, assembly boundaries and package pins. All ten shared checks passed. Room exploration covered 303,601 route pairs, 79 dialogue paths and 11,388 reloads.
+- [M17 fixture v5](Phase2.md#strict-replay) passed 4,637 comparison rows, 303 strict frames across 17 scenarios and 24 live sessions over 557 turns.
+- The journal checks cover a quiet look during a power cut, a retained selection, a restored watch, incompatible saves and a final-turn vent clue. In a separate comparison across 1,024 seeded watches, all outcomes appeared after the final clues. Action choices, saves and the contents of all 27,141 entries were unchanged.
+
+Use the [Windows build guide](README.md#reproduce-on-windows-x64) to reproduce this run. Keep artifacts and private traces local. Physical touch and the [five-player trial](Trial.md) remain unmeasured.
+
+Windows ZIP SHA-256 `689DF44D7D962C352A7812F3D20BC2A687154D0B03003766DCB05BA89361E6C3`
+
+## Prior journal and session runs
+
+Earlier Windows runs covered the paused caption journal (PR #321, `44ec604`, run `032a0f78`), retained selection (PR #322, `81033fd`, run `b2f4a644`) and the session adapter (PR #323, `f5b96b5`, run `3b93699f`).
+
+## Earlier Field verification
+
 **Passed on 22 December 2026** · Run `85af08e7` · [PR #318](https://github.com/RileyTheRiler/TheThing/pull/318) · [Tested commit `3efd4de`](https://github.com/RileyTheRiler/TheThing/commit/3efd4de1b02b19a7ae79775052a27635bc37c469)
 
 Unity 6000.7.0f1 (`ea2b73bb28cf`) built the Field Rec Room rehearsal for Windows x64 Mono. Both graphical launches used the NVIDIA GeForce RTX 5050 Laptop GPU.

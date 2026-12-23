@@ -44,7 +44,7 @@ The 4,637 comparison rows include 1,536 questions (128 streams, human or Thing, 
 
 ## Live session
 
-`Rose.Simulation.ClassicSession` implements `Rose.Public.ISession` over the classic watch. The Rec Room does not use it yet.
+`Rose.Simulation.ClassicSession` implements `Rose.Public.ISession` over the classic watch. The [Classic watch](README.md#classic-watch) reads these public frames into its paused journal. The Field Rec Room keeps its own rehearsal captions.
 
 ```csharp
 var session = new ClassicSession(seed, maxTurns: 120);
@@ -58,7 +58,7 @@ session = ClassicSession.Resume(saved);
 - An accepted command spends one turn. A refused one changes nothing, unlike M17, where an unavailable command costs the turn. Every unavailable command gets the same reason, so a refusal gives nothing away.
 - `Frame.Events` is MacReady's whole history on every read. It only grows and is numbered from 1 in discovery order. Times are turns. Physical evidence appears when he first sees it, so `Occurred` can be earlier than `Observed`. Evidence renewed out of his sight is not reported until he sees it again.
 - `INTERROGATE` is offered every turn for anyone in reach, exposed or not. One question can add several events: the answer, then any contradictions and slip. A refusal is an event too.
-- A watch ends when MacReady dies or is taken over, no living Thing remains, the helicopter lands, the station reaches -45°C or the turn limit passes. The last event is `Simulation ended on turn N: REASON.` with `MACREADY_DEAD`, `MACREADY_ASSIMILATED`, `HUMANS_WIN`, `THINGS_WIN`, `FROZEN_OUTPOST` or `TURN_LIMIT`, and `Actions` is empty.
+- A watch ends when MacReady dies or is taken over, no living Thing remains, the helicopter lands, the station reaches -45°C or the turn limit passes. The session publishes all final-turn clues before its closing report while preserving the original M17 log. The last event is `Simulation ended on turn N: REASON.` with `MACREADY_DEAD`, `MACREADY_ASSIMILATED`, `HUMANS_WIN`, `THINGS_WIN`, `FROZEN_OUTPOST` or `TURN_LIMIT`, and `Actions` is empty.
 - `Source` is MacReady, the crew member speaking or reporting, or Station. `Participants` holds crew IDs he can name. There are two when two accounts disagree. `Objects` lists crew in sight. `Route`, `Direction` and `Cue` are empty.
 - A failed look is accepted and adds no event. Blood tests, accusations and attacks are not offered until their handlers are complete.
 - The save holds the seed, both random streams and accepted commands. It reveals who is infected, so store it and never display it. The format is `rose-classic/3`. Damaged saves and saves from different rules throw `FormatException`.
