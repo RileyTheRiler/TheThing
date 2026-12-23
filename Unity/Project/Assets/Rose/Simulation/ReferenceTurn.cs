@@ -199,6 +199,7 @@ namespace Rose.Simulation.M17
             {
                 available=CallRescue(radio);
                 if(available) Note("REPAIR",$"MacReady raises McMurdo. A helicopter is coming: ETA turn {Eta}, weather permitting.",0);
+                if(available) CrewSee(0,0,$"MacReady raises McMurdo. A helicopter is coming: ETA turn {Eta}, weather permitting.",0);
                 AdvanceCrew();
                 return available;
             }

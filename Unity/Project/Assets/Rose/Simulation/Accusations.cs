@@ -61,6 +61,7 @@ namespace Rose.Simulation.M17
             int wire=WireFloor(25);
             test=("HEATING",i,wire,Turn);
             Note("BLOOD_TEST_START",$"MacReady draws a blood sample from {Name(i)} (wire {wire}°C).",i);
+            CrewSee(0,i,$"MacReady draws a blood sample from {Name(i)}.",i);
             return heated=true;
         }
         int WireFloor(int most)=>(int)Math.Max(0,Math.Min(most,Math.Floor(LocalTemperature(Position)+0.5)));
@@ -77,6 +78,7 @@ namespace Rose.Simulation.M17
             if(test.wire>=90) test.phase="READY";
             Note("BLOOD_TEST_HEAT",test.phase=="READY"?$"Copper wire glows cherry-red ({test.wire}°C) — READY.":
                 $"Heating copper wire ({test.wire}°C)...",test.target);
+            CrewSee(0,0,test.phase=="READY"?"MacReady's copper wire glows cherry-red.":"MacReady heats a copper wire.",test.target);
             return heated=true;
         }
         bool ApplyWire()
@@ -92,17 +94,28 @@ namespace Rose.Simulation.M17
             if(!infected[i])
             {
                 paranoia=Math.Max(0,paranoia-5);
-                Note("BLOOD_TEST_RESULT",$"NEGATIVE. {Name(i)}'s blood hisses normally. Confirmed human.",i);
+                string clean=$"NEGATIVE. {Name(i)}'s blood hisses normally. Confirmed human.";
+                Note("BLOOD_TEST_RESULT",clean,i);
+                CrewSee(0,i,clean,i);
+                CrewTold(0,i,$"{Name(i)}'s blood test is clean.");
                 return true;
             }
             exposed[i]=true;
             paranoia=Math.Min(100,paranoia+15);
-            Note("BLOOD_TEST_RESULT",$"POSITIVE! {Name(i)}'s blood shrieks and leaps from the petri dish!",i);
+            string positive=$"POSITIVE! {Name(i)}'s blood shrieks and leaps from the petri dish!";
+            Note("BLOOD_TEST_RESULT",positive,i);
+            CrewSee(0,i,positive,i);
+            CrewTold(0,i,$"{Name(i)} is one of them. The blood test proves it.");
             if(main.Range(1,6)+main.Range(1,6)+Prowess[i]-Prowess[0]<10) return true;
             // A lash, not a wound: M17 leaves no blood and no body behind.
             hp[0]--;
             Note("ATTACK",$"Exposed {Name(i)} lashes out during the test for 1 damage!",0);
-            if(hp[0]==0) deaths.Add((0,null,log.Count));
+            CrewSee(0,i,$"Exposed {Name(i)} lashes out during the test for 1 damage!",0);
+            if(hp[0]==0)
+            {
+                deaths.Add((0,null,log.Count));
+                CrewLose(0);
+            }
             return true;
         }
         // Follows every command. Walking out of reach abandons the test.
@@ -129,7 +142,7 @@ namespace Rose.Simulation.M17
         {
             if(i<=0 || !Target(i) || exposed[i] || restrained[i].HasValue) return false;
             var witnesses=Witnesses(i);
-            int evidence=EvidenceScore(i);
+            int evidence=EvidenceScore(0,i);
             int mod=evidence>=80?2:evidence>=50?1:evidence<25?-2:0;
             if(results[i] is var known && known.HasValue && !known.Value.thing && Turn-known.Value.turn<=10) mod-=3;
             int roll=main.Range(1,6)+main.Range(1,6)+1+mod;
@@ -144,17 +157,23 @@ namespace Rose.Simulation.M17
                 }
                 Sway(i,0,-cost);
                 Note("ACCUSE",$"MacReady accuses {Name(i)}. Nobody buys it (2d6={roll}).",i);
+                CrewSee(0,i,$"MacReady accuses {Name(i)}. Nobody buys it.",i);
                 return true;
             }
             foreach(int w in witnesses) Sway(w,i,-25);
             bool tied=witnesses.Length==0?evidence>=50:roll>=12 || witnesses.Average(w=>trust[w,i])<30;
-            Note("ACCUSE",witnesses.Length>0
-                ?$"MacReady accuses {Name(i)}. {string.Join(", ",witnesses.Select(Name))} {(witnesses.Length==1?"is":"are")} convinced (2d6={roll})."
-                :tied?$"MacReady levels the flamethrower at {Name(i)}. Nobody else is here, but the evidence is enough (2d6={roll})."
-                :$"MacReady accuses {Name(i)}, but there is no one here to back him up (2d6={roll}).",i);
+            string verdict=witnesses.Length>0
+                ?$"MacReady accuses {Name(i)}. {string.Join(", ",witnesses.Select(Name))} {(witnesses.Length==1?"is":"are")} convinced"
+                :tied?$"MacReady levels the flamethrower at {Name(i)}. Nobody else is here, but the evidence is enough"
+                :$"MacReady accuses {Name(i)}, but there is no one here to back him up";
+            Note("ACCUSE",$"{verdict} (2d6={roll}).",i);
+            CrewSee(0,i,verdict+".",i);
             if(!tied) return true;
             restrained[i]=Turn;
-            Note("RESTRAIN",$"{Name(i)} is tied to a chair ({Place(pos[i])}).",i);
+            string bound=$"{Name(i)} is tied to a chair ({Place(pos[i])}).";
+            Note("RESTRAIN",bound,i);
+            CrewSee(0,i,bound,i);
+            CrewTold(0,i,$"{Name(i)} is tied up in {The(Room(pos[i]))}.");
             return true;
         }
         bool Release(int i)
@@ -164,6 +183,8 @@ namespace Rose.Simulation.M17
             Sway(i,0,10);
             if(living) Resent(i);
             Note("RESTRAIN",$"MacReady cuts {Name(i)} loose.",i);
+            CrewSee(0,i,$"MacReady cuts {Name(i)} loose.",i);
+            CrewTold(0,i,$"{Name(i)} has been cut loose.");
             return true;
         }
         bool Strike(int i)
@@ -182,6 +203,9 @@ namespace Rose.Simulation.M17
             {
                 var saw=Witnesses(struck);
                 for(int i=1;i<8;i++) if(i!=struck && Voter(i)) Sway(i,0,saw.Contains(i)?-25:-10);
+                // Word reaches those who were not there.
+                foreach(int o in Crew) if(!Sight(o,0) && !Sight(o,struck))
+                    Put(o,null,$"Word goes round that MacReady attacked {Name(struck)}.",0,-1);
                 Sway(struck,0,-25);
             }
             if(tested>0)
@@ -195,7 +219,9 @@ namespace Rose.Simulation.M17
             {
                 if(!restrained[i].HasValue || (hp[i]>0 && !exposed[i])) continue;
                 restrained[i]=null;
-                if(hp[i]>0) Note("RESTRAIN",$"{Name(i)} tears free of the ropes!",i);
+                if(hp[i]<=0) continue;
+                Note("RESTRAIN",$"{Name(i)} tears free of the ropes!",i);
+                foreach(int o in Crew) Put(o,null,$"{Name(i)} tears free of the ropes!",i,Sight(o,i)?Self:-1);
             }
             CheckIns();
             double regard=Regard;
@@ -203,6 +229,7 @@ namespace Rose.Simulation.M17
             {
                 mutiny="MUTINY";
                 Note("MUTINY","The crew has had enough. They wrestle MacReady to the floor and tie him up.");
+                CrewAll("The crew has had enough. They wrestle MacReady to the floor and tie him up.");
             }
             else if(regard<35 && mutiny=="NONE")
             {

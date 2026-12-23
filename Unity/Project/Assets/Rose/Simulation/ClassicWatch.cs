@@ -19,8 +19,6 @@ namespace Rose.Simulation.M17
         int[] pos={147,357,252,148,42,347,57,52};
         int[] hp=(int[])MaxHp.Clone();
         bool[] infected=new bool[8];
-        (int tile,int turn,bool searched)?[] seen=new (int,int,bool)?[8];
-        Dictionary<string,int> visits=new Dictionary<string,int>();
         // subject and source are crew numbers, or -1 for nobody named and for the station itself.
         // other is a second person the entry is about. The M17 log names only the first.
         List<(int turn,string type,string message,int subject,int source,int other)> log=
@@ -34,16 +32,13 @@ namespace Rose.Simulation.M17
         int[] snow=new int[8];
         int fuel=70, drums=3;
         bool carrying;
-        // Gauges as MacReady last read them. Each can only be read in its own room.
-        (int value,int turn)? fuelGauge, drumCount;
-        (bool online,int turn)? radioCheck;
 
         public static ReferenceTurn Classic(uint seed,int limit)
         {
             var game=new ReferenceTurn(seed,limit){watch=true};
             foreach(int i in game.infectionOrder.Take(2)) game.infected[i]=true;
             game.RecordWhereabouts();
-            game.Remember();
+            game.Remember(0);
             return game;
         }
         void CopyWatch(ReferenceTurn source)
@@ -52,7 +47,7 @@ namespace Rose.Simulation.M17
             pos=(int[])source.pos.Clone();
             hp=(int[])source.hp.Clone();
             infected=(bool[])source.infected.Clone();
-            seen=source.seen.ToArray();
+            minds=source.minds.Select(m=>m.Copy()).ToArray();
             exposed=source.exposed.ToArray();
             venting=source.venting.ToArray();
             checkIns=(int[,])source.checkIns.Clone();
@@ -64,13 +59,9 @@ namespace Rose.Simulation.M17
             CopyTestimony(source);
             CopySocial(source);
             CopyInquiries(source);
-            visits=new Dictionary<string,int>(source.visits);
             log=source.log.ToList();
-            history=source.history.ToList();
             published=source.published;
             tracks=source.tracks.ToList();
-            tells=source.tells.ToList();
-            breaths=source.breaths.ToList();
         }
         static int Distance(int a,int b)=>Math.Abs(a%20-b%20)+Math.Abs(a/20-b/20);
         static readonly int[] PathOrder={-20,1,20,-1};
@@ -101,7 +92,14 @@ namespace Rose.Simulation.M17
             {
                 int best=p;
                 foreach(int n in Neighbors(p)) if(dist[n]+2<dist[best]) best=n;
-                if(best!=p){venting[i]=true;pos[i]=best;VentExit(i);return;}
+                if(best!=p)
+                {
+                    venting[i]=true;
+                    pos[i]=best;
+                    VentExit(i);
+                    CrewDo(i,$"{Name(i)} crawls through vents to {Place(best)}.");
+                    return;
+                }
             }
             if(p==target) return;
             foreach(int d in PathOrder)
@@ -148,6 +146,8 @@ namespace Rose.Simulation.M17
                     if(hp[i]>0 && j!=0) Walk(i,Vents.OrderBy(v=>Distance(pos[i],v)).First());
                 }
                 if(roll<10) Survived(j,i);
+                // The two of them know what happened, even if nobody else could tell.
+                if(roll<7) foreach(int o in new[]{i,j}) CrewDo(o,$"{Name(j)} fights off an ambush by {Name(i)}.",i);
                 if(j==0 && roll<10)
                 {
                     exposed[i]=true;
@@ -188,7 +188,7 @@ namespace Rose.Simulation.M17
         void AdvanceCrew()
         {
             ResolveCrew();
-            Discover();
+            foreach(int o in Everyone) Discover(o);
         }
         void ResolveCrew()
         {
@@ -228,7 +228,7 @@ namespace Rose.Simulation.M17
             foreach(int p in sabotage) Mark("TAMPERING",p,$"Fresh tool marks and torn wiring in {Place(p)}.");
             SettleReports();
             if(hp[0]==0) return;
-            RecordClues();
+            foreach(int o in Everyone) RecordClues(o);
             if(!Ended)
             {
                 if(living)
@@ -239,22 +239,26 @@ namespace Rose.Simulation.M17
                 SettleTrust();
                 Finish();
             }
-            Remember();
+            foreach(int o in Everyone) Remember(o);
         }
         double LocalTemperature(int p)=>temperature+(Room(p)<0?-4:Offset[Room(p)]);
         static object Coord(int p)=>new {x=p%20,y=p/20};
         static object Reading((int value,int turn)? gauge)=>gauge.HasValue?new {gauge.Value.value,gauge.Value.turn}:null;
         static string RoomId(int p)=>Room(p)<0?null:RoomsById[Room(p)];
-        bool Sight(int i)=>i==0 || (hp[0]>0 && hp[i]>0 && (Reach(Position,pos[i])||Visible(Position,pos[i],power)));
-        void Remember()
+        bool Sight(int i)=>Sight(0,i);
+        void Remember(int o)
         {
-            if(RoomId(Position) is string id) visits[id]=Turn;
-            if(Room(Position)==9) fuelGauge=(fuel,Turn);
-            if(Room(Position)==3) drumCount=(drums,Turn);
-            if(Room(Position)==2) radioCheck=(radio,Turn);
-            for(int i=1;i<8;i++)
-                if(Sight(i)) seen[i]=(pos[i],Turn,false);
-                else if(seen[i] is var old && old.HasValue && old.Value.turn<Turn && Visible(Position,old.Value.tile,power))
+            var mind=minds[o];
+            var seen=mind.Seen;
+            int here=At(o);
+            if(RoomId(here) is string id) mind.Visits[id]=Turn;
+            if(Room(here)==9) mind.Fuel=(fuel,Turn);
+            if(Room(here)==3) mind.Drums=(drums,Turn);
+            if(Room(here)==2) mind.Radio=(radio,Turn);
+            for(int i=0;i<8;i++)
+                if(i==o) continue;
+                else if(Sight(o,i)) seen[i]=(At(i),Turn,false);
+                else if(seen[i] is var old && old.HasValue && old.Value.turn<Turn && Visible(here,old.Value.tile,power))
                     seen[i]=(old.Value.tile,old.Value.turn,true);
         }
         // Boots carry snow out of the Kennel and Hangar for a few steps.
@@ -266,9 +270,9 @@ namespace Rose.Simulation.M17
             bool inSnow=Snowy(Room(p));
             tracks.Add((p,Turn,dir,i==0,hp[i]<MaxHp[i]?"BLOOD":inSnow || snow[i]>0?"SNOW":"BOOT"));
             snow[i]=inSnow?3:Math.Max(0,snow[i]-1);
-            if(i!=0) return;
-            string place=Room(p)<0?$"Corridor ({p%20},{p/20})":RoomTitles[Room(p)];
-            Note("MOVE",$"MacReady moves {dir} to {place}.");
+            string moved=$"{Name(i)} moves {dir} to {Place(p)}.";
+            if(i==0) Note("MOVE",moved);
+            else CrewDo(i,moved);
         }
         static readonly string[] RoomTitles={"Infirmary","Mess Hall","Radio Room","Storage","Sleeping Quarters","Rec Room","Lab","Kennel","Hangar","Generator"};
         static readonly string[] DoorTitles={"Infirmary south door","Infirmary / Mess Hall door","Mess Hall / Rec Room door","Mess Hall east door","Radio Room west door","Radio Room south door","Radio Room / Storage door","Storage south door","Sleeping Quarters north door","Sleeping Quarters / Rec Room door","Sleeping Quarters south door","Rec Room south door","Rec Room east door","Lab west door","Lab east door","Lab south door","Kennel / Hangar door","Hangar east door","Generator west door","Generator north door"};
@@ -366,37 +370,37 @@ namespace Rose.Simulation.M17
         bool CanRestart=>Room(Position)==9 && !power && fuel>0;
         bool CanRefuel=>Room(Position)==9 && carrying;
         bool CanFetch=>Room(Position)==3 && !carrying && drums>0;
-        internal Frame Observe()=>new Frame(Enumerable.Range(0,8).Where(Sight).Select(i=>Id[i]).ToArray(),
-            Choices().Select(c=>c.target==null?c.id:c.id+":"+c.target).ToArray(),Array.Empty<string>(),history.ToArray());
+        internal Frame Observe()=>new Frame(Enumerable.Range(0,8).Where(i=>Sight(i)).Select(i=>Id[i]).ToArray(),
+            Choices().Select(c=>c.target==null?c.id:c.id+":"+c.target).ToArray(),Array.Empty<string>(),minds[0].History.ToArray());
         // Opening watch only. No private actor references in the exported snapshot.
         public object PublicFrame()
         {
             object none=null;
             int p=Position;
+            var mind=minds[0];
             var crew=Enumerable.Range(0,8).Select(i=>new {
                 id=Id[i],name=Name(i),role=Role[i],isPlayer=i==0,alive=hp[i]>0,
                 inSight=Sight(i),inReach=Target(i),pos=Sight(i)?Coord(pos[i]):null,
-                hp=Sight(i)?(int?)hp[i]:null,maxHp=MaxHp[i],lastSeen=Sighting(i),exposed=exposed[i],
-                bloodTest=results[i] is var r && r.HasValue?new {r.Value.turn,verdict=r.Value.thing?"THING":"HUMAN"}:none,tells=tells.Where(t=>t.target==i).Select(t=>new {t.turn,targetId=Id[i],t.kind,t.detail}).ToArray(),statements=StatementsBy(i),
-                contradictionCount=contradictions.Count(c=>c.Crew.Contains(i)),contradictions=ContradictionsOf(i),
-                vaporClears=breaths.Where(b=>b.target==i).Select(b=>b.turn).ToArray(),physicalClues=CluesOf(i),lastInterrogatedTurn=questioned[i],restrained=restrained[i].HasValue,evidenceScore=EvidenceScore(i)
+                hp=Sight(i)?(int?)hp[i]:null,maxHp=MaxHp[i],lastSeen=Sighting(0,i),exposed=exposed[i],
+                bloodTest=results[i] is var r && r.HasValue?new {r.Value.turn,verdict=r.Value.thing?"THING":"HUMAN"}:none,tells=mind.Tells.Where(t=>t.target==i).Select(t=>new {t.turn,targetId=Id[i],t.kind,t.detail}).ToArray(),statements=StatementsBy(0,i),
+                contradictionCount=mind.Contradictions.Count(c=>c.Crew.Contains(i)),contradictions=ContradictionsOf(0,i),
+                vaporClears=mind.Breaths.Where(b=>b.target==i).Select(b=>b.turn).ToArray(),physicalClues=CluesOf(0,i),lastInterrogatedTurn=questioned[i],restrained=restrained[i].HasValue,evidenceScore=EvidenceScore(0,i)
             }).ToArray();
             var view=new {
                 turn=Turn,maxTurns=limit,powerOn=power,stationTemp=temperature,
                 localTemp=LocalTemperature(p),paranoia,
                 player=new {pos=Coord(p),room=RoomId(p),hp=hp[0],maxHp=6,
                     stats=new {prowess=3,logic=3,influence=3},inVent=InVent},
-                crew,roomVisits=new Dictionary<string,int>(visits),crewMood=Mood(),mutiny,
+                crew,roomVisits=new Dictionary<string,int>(mind.Visits),crewMood=Mood(),mutiny,
                 station=new {stormActive=Storm,carryingFuel=carrying,rescueEta=Eta,
-                    readings=new {fuel=Reading(fuelGauge),fuelDrums=Reading(drumCount),
-                        radio=radioCheck is var set && set.HasValue?new {value=set.Value.online?"ONLINE":"SABOTAGED",set.Value.turn}:none}},
+                    readings=Readings(0)},
                 bloodTest=new {test.phase,targetId=test.target<0?null:Id[test.target],wireTemp=test.wire,
                     startedTurn=test.started<0?(int?)null:test.started},
                 log=log.Select(l=>l.subject<0?(object)new {l.turn,l.type,l.message}:
                     new {l.turn,l.type,l.message,subjectId=Id[l.subject]}).ToArray(),deathReports=reports.ToArray(),
                 hypothermia=new {active=temperature<=-30,nextStrikeTurn=temperature<=-30?(int?)(Turn/4*4+4):null,lethalForPlayer=temperature<=-30 && hp[0]==1},
                 doors=Enumerable.Range(0,Names.Length).ToDictionary(i=>Names[i],i=>doors[i]),
-                evidence=Evidence(),tracks=tracks.Where(t=>hp[0]>0 && Turn-t.date<8 && Visible(p,t.p,power))
+                evidence=Evidence(0),tracks=tracks.Where(t=>hp[0]>0 && Turn-t.date<8 && Visible(p,t.p,power))
                     .Select(t=>new {x=t.p%20,y=t.p/20,t.dir,t.tread,age=Turn-t.date,t.mine}).ToArray(),
                 ended=Ended,endReason=ending,endDetail
             };

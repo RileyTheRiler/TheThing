@@ -34,7 +34,6 @@ namespace Rose.Simulation.M17
         HashSet<int> told=new HashSet<int>();
         // Every account given aloud, and who was close enough to hear it, one bit each.
         List<(Statement said,int ears)> heard=new List<(Statement,int)>();
-        int[] shunned=new int[8];
 
         // A classic watch whose crew also investigate.
         public static ReferenceTurn Living(uint seed,int limit)
@@ -53,7 +52,6 @@ namespace Rose.Simulation.M17
             findings=source.findings.ToList();
             told=new HashSet<int>(source.told);
             heard=source.heard.ToList();
-            shunned=source.shunned.ToArray();
             charged=(int[,])source.charged.Clone();
             CopySearches(source);
         }
@@ -147,10 +145,12 @@ namespace Rose.Simulation.M17
                     (here<0 || Room(glimpses[i,k].Value.tile)!=here))
                 .OrderBy(k=>Distance(pos[i],glimpses[i,k].Value.tile)).Select(k=>glimpses[i,k].Value.tile)
                 .DefaultIfEmpty(here==5?67:147).First();
-            if(Sight(i) && (shunned[i]==0 || Turn-shunned[i]>6))
+            foreach(int o in Everyone)
             {
-                Note("OBSERVE",$"{Name(i)} will not stay alone with {Name(j)}.",i);
-                shunned[i]=Turn;
+                var last=minds[o].Shunned;
+                if(!Sight(o,i) || (last[i]>0 && Turn-last[i]<=6)) continue;
+                Put(o,"OBSERVE",$"{Name(i)} will not stay alone with {Name(j)}.",i);
+                last[i]=Turn;
             }
             Walk(i,refuge,false);
             return true;
@@ -182,7 +182,7 @@ namespace Rose.Simulation.M17
                 }
                 lead.Looked=true;
                 string kind=marks[lead.Mark].kind;
-                if(Sight(i)) Note("OBSERVE",$"{Name(i)} stops to examine {Trace(kind)} in {Place(lead.Tile)}.",i);
+                Show("OBSERVE",$"{Name(i)} stops to examine {Trace(kind)} in {Place(lead.Tile)}.",i,i,i);
                 if(kind!="BODY") Learn(i,"SCENE",-1,lead.About,Room(lead.Tile),lead.Mark);
                 if(infected[i]) Frame(i,lead,kind);
                 leads[i]=lead;
@@ -247,6 +247,7 @@ namespace Rose.Simulation.M17
             if(hears) Note("OBSERVE",$"{Name(i)} asks {Name(j)} to account for {When(lead.About)}.",j);
             else if(Sight(i) || Sight(j))
                 Note("OBSERVE",$"{Name(i)} is questioning {Name(j)}, too far off to hear.",Sight(j)?j:i);
+            CrewSeeQuestion(i,j,lead.About);
             // Fear or plain bad temper. Innocent people do this too.
             int roll=main.Range(1,6)+main.Range(1,6)+1;
             if(roll<7 || trust[j,i]<35)
@@ -254,10 +255,12 @@ namespace Rose.Simulation.M17
                 Sway(i,j,-5);
                 Learn(i,"SILENT",j,lead.About,Corridor);
                 if(hears) Note("INTERROGATE",$"{Name(j)} won't answer {Name(i)}.",j);
+                CrewHear(j,$"{Name(j)} won't answer {Name(i)}.",j);
                 return lead;
             }
             var said=Account(j,lead.About,rooms);
-            if(hears) Hear(said);
+            if(hears) Hear(0,said);
+            CrewHearAccount(i,said);
             if(Overhear(said,i)) return null;
             // Check the story with someone it names.
             int asked=lead.Asked;
@@ -313,11 +316,11 @@ namespace Rose.Simulation.M17
         bool Worth(Finding f)
         {
             if(Turn-f.Turn>30) return false;
-            if(f.Target<0) return marks[f.Mark].noted<f.About;
+            if(f.Target<0) return NotedOn(0,f.Mark)<f.About;
             // Openly a Thing, dead or caught by MacReady himself: old news. One Thing keeps quiet about another.
             return hp[f.Target]>0 && !exposed[f.Target] && !(infected[f.Who] && infected[f.Target]) &&
                 !(f.Kind=="MISSING" && Sight(f.Target)) &&
-                !(f.Kind.StartsWith("SAW_",StringComparison.Ordinal) && clues.Any(c=>c.Crew==f.Target && c.Turn==f.About && c.Evidence.HasValue));
+                !(f.Kind.StartsWith("SAW_",StringComparison.Ordinal) && minds[0].Clues.Any(c=>c.Crew==f.Target && c.Turn==f.About && c.Evidence.HasValue));
         }
         // End of turn. One person at a time speaks up, if MacReady is close enough to talk to.
         void Confer()
@@ -335,19 +338,24 @@ namespace Rose.Simulation.M17
             for(int f=0;f<findings.Count;f++)
                 if(f==best || (found.Target>=0 && findings[f].Who==found.Who && findings[f].Kind==found.Kind &&
                     findings[f].Target==found.Target)) told.Add(f);
-            Note("REPORT",$"{Name(found.Who)}: \"{Words(found)}\"",found.Target<0?found.Who:found.Target,found.Who,found.Other);
+            string words=$"{Name(found.Who)}: \"{Words(found)}\"";
+            Note("REPORT",words,found.Target<0?found.Who:found.Target,found.Who,found.Other);
+            CrewHear(found.Who,words,found.Target<0?found.Who:found.Target,found.Who,found.Other);
             if(found.Target<0) return;
             string kind=found.Kind;
             if(kind=="MISSING") return;
             int weight=kind=="AMBUSH" || kind=="SAW_VENT" || kind=="SAW_WIRES"?-10:kind=="SILENT" || kind=="DISPUTE"?-2:-5;
             foreach(int w in Witnesses(found.Target)) if(w!=found.Who) Sway(w,found.Target,weight);
             if(weight!=-10 || kind=="AMBUSH") return;
-            // MacReady may know better, because he was with the accused.
+            // A listener may know better, because they were with the accused.
             var rooms=RoomsOn(found.About);
-            if(rooms!=null && rooms[0]>=0 && rooms[0]!=found.Room && rooms[found.Target]==rooms[0])
-                Contradict(new Contradiction{Turn=Turn,Kind="WITNESS",About=found.About,Crew=new[]{found.Who},
-                    Message=$"{Name(found.Who)} puts {Name(found.Target)} in {The(found.Room)} on turn {found.About}, "+
-                        $"but {Name(found.Target)} was with MacReady in {The(rooms[0])}."});
+            if(rooms==null) return;
+            foreach(int o in Everyone)
+                if(o!=found.Who && o!=found.Target && (o==0 || Near(o,found.Who)) &&
+                    rooms[o]>=0 && rooms[o]!=found.Room && rooms[found.Target]==rooms[o])
+                    Contradict(o,new Contradiction{Turn=Turn,Kind="WITNESS",About=found.About,Crew=new[]{found.Who},
+                        Message=$"{Name(found.Who)} puts {Name(found.Target)} in {The(found.Room)} on turn {found.About}, "+
+                            $"but {Name(found.Target)} was with {Name(o)} in {The(rooms[o])}."});
         }
         string Words(Finding f)
         {

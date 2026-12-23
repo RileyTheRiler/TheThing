@@ -123,6 +123,17 @@ New event captions, all with one participant unless noted:
 
 `Run.ps1` plays 40 of these watches with the same history, refusal, privacy and restore checks as Classic. It also checks that no honest witness holds something false against anyone, and stages each rule above on its own. Crew do not yet run blood tests themselves or question MacReady.
 
+## Everyone's records
+
+MacReady's senses and memory now work for all eight people, as groundwork for playing somebody else. `ReferenceTurn.Classic(...)` or `Living(...)` followed by `RecordEveryone()` before the first turn keeps a record for each person. `Through("palmer")` returns that person's `Frame`: who is in sight and everything learned so far. `Actions` is empty for everyone but MacReady. `MemoryOf("palmer")` returns last sightings, rooms visited, gauges, accounts, contradictions, clues, found evidence and an evidence score.
+
+- **Same rules.** Sight, memory, clues, contradictions and evidence run the same code for MacReady and the crew, so the M17 comparison checks that code too. Records draw no dice and change no decision. Every live session replays its turns with records on and gets the same log and streams.
+- **Presence.** People learn what they see from where they stand, hear accounts, reports and accusations within reach, and know their own steps, words and vent crawls. Deaths, blood tests, restraints, power and weather reach the whole station.
+- **Watching MacReady.** The crew see him look at someone, ask questions, attack, accuse, test, repair and climb out of a vent. They never see his dice, his gauges or what he concluded from a look.
+- **Private.** A person's frame never says who is infected, not even themselves. It does hold their own secrets, such as an ambush they failed or a vent they used.
+
+`ClassicSession` does not keep or offer these records, and no player screen can reach them. Commands, frames and saves are unchanged. Not done: a close look or a blood test by anyone but MacReady, what one Thing knows about another, and actions for anyone else.
+
 ## Remaining scope
 
 No mismatch remains in these thirty-two traces. The earlier first divergence at grid step 1 was missing VENT_MOVE. Later differences included an extra patrol draw, premature evidence expiry, blackout mechanics and witness selection before all deaths had resolved.

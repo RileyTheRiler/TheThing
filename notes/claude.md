@@ -77,6 +77,12 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 - `glimpses` are erased by an empty room. `met` (`Searches.cs`) is not, and can be passed on by word of mouth.
 - Bump `rose-living` when a rule changes. Classic saves stay on their own format.
 
+## Everyone's Records (`Minds.cs`)
+- `minds[0]` is MacReady and is always there. The rest exist only after `RecordEveryone`. Sight, memory, clues and contradictions take the observer as a parameter, so never write a MacReady-only copy.
+- `Note` writes MacReady's log, which must match M17. Any new event needs a crew side too: `Show` or `CrewSee` for what is seen, `CrewHear` for what is said, `CrewTold` or `CrewAll` for station news, `CrewDo` for something only the person knows. `Runner.Records` cannot notice a missing one.
+- Never copy MacReady's caption to the crew without reading it. His hold dice, gauge readings, drum counts and what he concluded from a look.
+- Records must not draw dice or be read by any rule in Classic or living watches.
+
 ## Endings (`Finish` in `WatchEvents.cs`)
 - `Finish` runs after MacReady acts, after each crew member and after the cold. The first match wins, in M17's order. An early end skips the rest of the crew, the cold, the whereabouts record and check-ins. Marks and clues still settle.
 - A tied-up Thing does not spoil the landing. Mutiny is checked between the landing and the freeze.
