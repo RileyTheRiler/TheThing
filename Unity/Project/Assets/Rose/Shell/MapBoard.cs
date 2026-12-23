@@ -21,7 +21,7 @@ namespace Rose.Shell
         // returns to the watch suspended in memory, including the open crew file.
         void SwitchDrill(bool blackout)
         {
-            if (!Controls.Paused || reviewing || confirm) return;
+            if (!Controls.Paused || reviewing || confirm || watch.Hearing) return;
             if (watch.Drill)
             {
                 if (heldWatch == null || blackout != watch.Blackout) return;

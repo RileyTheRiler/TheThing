@@ -44,7 +44,7 @@ namespace Rose.Presentation
             if (!string.IsNullOrEmpty(id) && id != "macready" && !crew.Contains(id)) crew.Add(id);
         }
 
-        public void ReplaceFrom(Frame next, string target = null, Perception response = null)
+        public void ReplaceFrom(Frame next, string target = null, Perception response = null, bool includeSpeakers = false)
         {
             string preferred = target ?? Subject;
             frame = next;
@@ -56,7 +56,10 @@ namespace Rose.Presentation
                     Include(action.Substring(action.IndexOf(':') + 1));
             foreach (string id in frame.Objects) Include(id);
             foreach (var item in frame.Events)
+            {
                 foreach (string id in item.Participants) Include(id);
+                if (includeSpeakers) Include(CrewRecord.Byline(item));
+            }
             // Even a quiet look may end with the person walking out of sight.
             Include(target);
             Select(Math.Max(0, crew.IndexOf(preferred)), response);
@@ -94,6 +97,8 @@ namespace Rose.Presentation
         {
             if (index >= 0 && index < CrewCount && index != Selected) Select(index, null);
         }
+
+        public void Select(string id) => Select(crew.IndexOf(id));
 
         public void Cycle(int step)
         {

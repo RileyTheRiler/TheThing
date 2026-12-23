@@ -127,6 +127,7 @@ namespace Rose.Presentation
                 case "FROZEN_OUTPOST.": Outcome = "The cold took the station before the crew could contain the infection."; break;
                 case "MACREADY_DEAD.": Outcome = "You died before the watch was over."; break;
                 case "MACREADY_ASSIMILATED.": Outcome = "You were assimilated. Someone else wears your face."; break;
+                case "MACREADY_RESTRAINED.": Outcome = "The crew restrained you. Your watch is over."; break;
                 case "TURN_LIMIT.": Outcome = "Your watch ran out of time. The infection is still at large."; break;
             }
         }

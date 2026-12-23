@@ -14,6 +14,13 @@ namespace Rose.Shell
 
         Texture2D Sheet(string key, int width, int height, bool matte = false)
         {
+            var t = LoadSheet(key,width,height,matte);
+            textures.Add(t);
+            return t;
+        }
+
+        internal static Texture2D LoadSheet(string key, int width, int height, bool matte = false)
+        {
             var t = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             var asset = Resources.Load<TextAsset>(key);
             if (!asset || !t.LoadImage(asset.bytes, !matte) || t.width != width || t.height != height)
@@ -23,7 +30,6 @@ namespace Rose.Shell
             t.wrapMode = TextureWrapMode.Clamp;
             t.filterMode = FilterMode.Bilinear;
             if (matte) ClearMatte(t);
-            textures.Add(t);
             return t;
         }
 
