@@ -44,6 +44,9 @@ namespace Rose.Shell
                 var before = night.History.LastOrDefault(item => item.Caption != news.Caption);
                 if (before != null) line = $"T{before.Observed:00}  {before.Caption}\nT{news.Observed:00}  {news.Caption}";
             }
+            if (night.Reports.RefusedOnAir && !night.Questioned)
+                line = news?.Caption == NightReports.Refusal ? line+"\nThe whole station heard your refusal." :
+                    line+"\n"+NightReports.Refusal;
             NightText(area,line,4);
 
             bool find = !night.Questioned && (night.CanFind || (night.Lead < 0 && !night.Reports.Taken));
@@ -115,13 +118,16 @@ namespace Rose.Shell
         {
             switch (night.Page)
             {
+                case NightPage.Crew:
+                    NightCrew(area);
+                    break;
                 case NightPage.Risk:
                     bool take = night.Pending == NightWatch.Take;
                     bool seen = night.Witnesses.Count > 0;
                     NightHead(area,take ? "norris" : "palmer",take ? "Take over Norris?" : "Cut the power?",
                         take ? $"Chance  {night.Chance}%  /  "+(seen ? "Witnessed" : "Unseen") : "Generator  /  Sabotage");
-                    string risk = !take ? "Darkness helps. The wiring will be torn and the cold can give you away." :
-                        seen ? "Witnesses   "+string.Join(", ",night.Witnesses.Select(CrewName))+"\nEven if you succeed, you will be exposed." :
+                    string risk = !take ? "Cutting power silences the intercom. Darkness helps, but torn wiring and the cold can give you away." :
+                        seen ? "Witnesses   "+string.Join(", ",night.Witnesses.Select(CrewName))+"\nOne witness ends the night, even if you fail." :
                         "Nobody can see you now. Fail and you get hurt. Norris can tell the others. Succeed and you must still survive until dawn.";
                     if (night.Questioned) risk += " This also refuses the question.";
                     NightText(area,risk,2);
@@ -166,12 +172,29 @@ namespace Rose.Shell
             }
         }
 
+        void NightCrew(Rect area)
+        {
+            Label(new Rect(area.x,area.y,area.width,area.height-400),
+                "LAST KNOWN   /   T00 = starting post",16,Gold,true);
+            for (int i=0; i<night.Positions.Count; i++)
+            {
+                var (id,tile,turn) = night.Positions[i];
+                string place = tile < 0 ? "Unknown" : $"T{turn:00}   {NightPlace(tile)}";
+                if (Key(NightRow(area,8-i),$"{CrewName(id),-8}  {place}",(i+1).ToString(),i == night.Index))
+                {
+                    night.Cycle(i-night.Index,night.Positions.Count);
+                    return;
+                }
+            }
+            if (Key(NightRow(area,1),"Back  [Esc]")) night.Cancel();
+        }
+
         void NightQuestion(Rect area)
         {
-            if (night.Reports.OnAir)
-                NightHead(area,"macready","On the intercom","Everyone can hear you.");
-            else NightHead(area,"palmer","Your alibi","Answer now  /  one turn");
-            NightText(area,night.Reports.Question ?? "Someone wants to know where you were.",5);
+            bool onAir = night.Reports.OnAir;
+            NightHead(area,onAir ? "macready" : "palmer",onAir ? "On the intercom" : "Your alibi","Answer now  /  one turn");
+            string question = night.Reports.Question ?? "Someone wants to know where you were.";
+            NightText(area,question+(onAir ? "\nThe whole station hears your answer." : ""),5);
             if (Key(NightRow(area,5,0,2),"Truth","1")) { night.Choose("ANSWER:truth"); return; }
             if (Key(NightRow(area,5,1,2),"Refuse","3",warning:true)) { night.Choose("REFUSE"); return; }
             if (night.Story != null)

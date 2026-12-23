@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace Rose.Shell
 {
-    enum NightPage { Field, Room, Search, Nearby, Question, Risk, History, Case }
+    enum NightPage { Field, Room, Search, Nearby, Question, Risk, History, Case, Crew }
 
     sealed partial class NightWatch
     {
@@ -16,7 +16,7 @@ namespace Rose.Shell
         public const string Take = "TAKE_OVER:norris";
         const string Truth = "ANSWER:truth";
         readonly AlienSession night;
-        readonly string slot;
+        string slot;
         readonly List<string> speakers = new List<string>();
         readonly List<string> nearby = new List<string>();
         readonly List<List<string>> stories = new List<List<string>>();
@@ -56,18 +56,18 @@ namespace Rose.Shell
 
         public static NightWatch Open(string slot, uint seed)
         {
-            if (slot != null && PlayerPrefs.HasKey(slot))
+            if (slot == null) return Fresh(null,seed);
+            AlienSession restored = null;
+            try
             {
-                AlienSession restored;
-                // Older replays can also reject a whitespace-only command in Prepare.
-                try { restored = AlienSession.Resume(PlayerPrefs.GetString(slot)); }
-                catch (Exception e) when (e is FormatException || e is ArgumentException)
-                {
-                    return Fresh(null,seed);
-                }
-                return new NightWatch(restored,slot);
+                if (PlayerPrefs.HasKey(slot)) restored = AlienSession.Resume(PlayerPrefs.GetString(slot));
             }
-            return Fresh(slot,seed);
+            catch (Exception e) when (e is FormatException || e is PlayerPrefsException)
+            {
+                // Incompatible nights stay untouched, even after a guest restart.
+                return Fresh(null,seed);
+            }
+            return restored == null ? Fresh(slot,seed) : new NightWatch(restored,slot);
         }
 
         static NightWatch Fresh(string slot, uint seed)
@@ -79,11 +79,27 @@ namespace Rose.Shell
 
         public NightWatch Restart(uint seed) => Fresh(slot,seed);
 
-        void Store()
+        void Store() => Write(() => PlayerPrefs.SetString(slot,night.Save()));
+
+        public void StorePreferences(bool large, bool reduced) => Write(() =>
+        {
+            PlayerPrefs.SetInt(slot+"-large",large ? 1 : 0);
+            PlayerPrefs.SetInt(slot+"-reduced",reduced ? 1 : 0);
+        });
+
+        void Write(Action write)
         {
             if (Guest) return;
-            PlayerPrefs.SetString(slot,night.Save());
-            PlayerPrefs.Save();
+            try
+            {
+                write();
+                PlayerPrefs.Save();
+            }
+            catch (PlayerPrefsException)
+            {
+                // Keep the accepted turn in memory. Never retry into that slot.
+                slot = null;
+            }
         }
 
         void Read()
@@ -163,7 +179,7 @@ namespace Rose.Shell
 
         public bool Choose(string action)
         {
-            if (Moving || Pending != null || !Offered(action)) return false;
+            if (Moving || Page == NightPage.Crew || Pending != null || !Offered(action)) return false;
             bool answer = action.StartsWith("ANSWER:",StringComparison.Ordinal) || action == "REFUSE";
             if (answer != (Page == NightPage.Question)) return false;
             if (action != Take && action != "CUT_POWER") return Submit(action);

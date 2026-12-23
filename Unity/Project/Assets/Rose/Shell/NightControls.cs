@@ -9,6 +9,22 @@ namespace Rose.Shell
         const int NearRows = 4;
         float nightDelay;
 
+        void NightPreference(bool text)
+        {
+            if (text) large = !large;
+            else reduced = !reduced;
+            night.StorePreferences(large,reduced);
+        }
+
+        bool CanCheckCrew => !night.Moving && (night.Page == NightPage.Field ||
+            night.Page == NightPage.Question || night.Page == NightPage.Crew);
+
+        void ToggleNightCrew()
+        {
+            if (night.Page == NightPage.Crew) night.Cancel();
+            else night.Show(NightPage.Crew);
+        }
+
         void NightBack()
         {
             if (night.Moving || (night.Page != NightPage.Field && night.Page != NightPage.Question) ||
@@ -63,7 +79,8 @@ namespace Rose.Shell
             if (Controls.Paused)
             {
                 if (Hit(KeyCode.R)) Restart();
-                else if (!confirm && Hit(KeyCode.L)) large = !large;
+                else if (!confirm && Hit(KeyCode.L)) NightPreference(true);
+                else if (!confirm && Hit(KeyCode.V)) NightPreference(false);
                 return;
             }
             if (night.Moving)
@@ -74,9 +91,17 @@ namespace Rose.Shell
                 return;
             }
 
+            if (CanCheckCrew && Hit(KeyCode.P)) { ToggleNightCrew(); return; }
             int horizontal = Hit(KeyCode.LeftArrow) ? -1 : Hit(KeyCode.RightArrow) ? 1 : 0;
             switch (night.Page)
             {
+                case NightPage.Crew:
+                    int count = night.Positions.Count;
+                    if (Hit(KeyCode.Tab) || Hit(KeyCode.DownArrow) || horizontal > 0) night.Cycle(1,count);
+                    else if (Hit(KeyCode.UpArrow) || horizontal < 0) night.Cycle(-1,count);
+                    else for (int i=0; i<count; i++)
+                        if (Number(i+1)) { night.Cycle(i-night.Index,count); return; }
+                    return;
                 case NightPage.Risk:
                     if (Hit(KeyCode.Y)) night.Confirm();
                     return;

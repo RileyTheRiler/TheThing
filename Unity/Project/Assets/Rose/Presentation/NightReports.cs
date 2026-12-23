@@ -11,8 +11,9 @@ namespace Rose.Presentation
         readonly Dictionary<string, List<Perception>> replies = new Dictionary<string, List<Perception>>();
         public Perception News { get; private set; }
         public string Question { get; private set; }
-        public bool OnAir => Question != null &&
-            Question.StartsWith("Over the intercom, MacReady asks Palmer to account for ",StringComparison.Ordinal);
+        public bool OnAir { get; private set; }
+        public bool RefusedOnAir { get; private set; }
+        public const string Refusal = "Palmer won't answer MacReady.";
         public string LastSpeaker { get; private set; }
         public bool Taken { get; private set; }
         public string Outcome { get; private set; }
@@ -23,7 +24,7 @@ namespace Rose.Presentation
         public void ReplaceFrom(Frame frame, long turn)
         {
             replies.Clear();
-            Taken = false;
+            Taken = OnAir = RefusedOnAir = false;
             Question = Outcome = LastSpeaker = null;
             News = null;
             int priority = 0;
@@ -46,14 +47,18 @@ namespace Rose.Presentation
                 if (item.Observed != turn || turn == 0) continue;
                 if (item.Source == "Palmer" && item.Participants.Count == 0 &&
                     line.StartsWith("Palmer moves ",StringComparison.Ordinal)) continue;
-                bool question = item.Participants.Count == 1 && item.Participants[0] == "palmer" &&
-                    (item.Source == "Palmer" || item.Source == "MacReady") && line.Contains(" asks Palmer to account for ");
-                if (question) Question = line;
+                bool question = ReadQuestion(item);
+                bool alarm = line.Contains(" reports over the intercom: ");
+                bool refusal = item.Source == "Station" && line == Refusal;
+                RefusedOnAir |= refusal;
                 bool answer = direct && item.Participants[0] == "palmer" && line.StartsWith("Palmer: \"",StringComparison.Ordinal);
-                int rank = line == "MacReady draws a blood sample from Palmer." ||
+                // A question needs an answer this turn. Otherwise keep a crew
+                // alarm in front of same-turn chatter and local discoveries.
+                int rank = question ? 8 : alarm ? 7 :
+                    line == "MacReady draws a blood sample from Palmer." ||
                     line == "MacReady's copper wire glows cherry-red." || line == "MacReady heats a copper wire." ? 6 :
                     change || line == "Norris tears himself away from Palmer." ? 5 :
-                    line.Contains("blood test") || question || answer ? 4 :
+                    line.Contains("blood test") || refusal || answer ? 4 :
                     reply || line.Contains(" says Norris was in ") ? 3 :
                     line.StartsWith("Palmer crawls ",StringComparison.Ordinal) ? 1 : 2;
                 if (rank < priority) continue;
@@ -61,6 +66,32 @@ namespace Rose.Presentation
                 priority = rank;
             }
             if (frame.Actions.Count == 0 && frame.Events.Count > 0) Outcome = Ending(frame.Events[frame.Events.Count-1]);
+        }
+
+        // The byline can be Palmer himself. Read the asker and relative time
+        // from the public wording, leaving the notebook entry verbatim.
+        bool ReadQuestion(Perception item)
+        {
+            const string broadcast = "Over the intercom, ";
+            const string phrase = " asks Palmer to account for ";
+            if (item.Participants.Count != 1 || item.Participants[0] != "palmer") return false;
+            string line = item.Caption;
+            int at = line.IndexOf(phrase,StringComparison.Ordinal);
+            if (at <= 0) return false;
+            OnAir = line.StartsWith(broadcast,StringComparison.Ordinal);
+            int start = OnAir ? broadcast.Length : 0;
+            string when = line.Substring(at+phrase.Length);
+            int ago;
+            if (when == "just now.") ago = 0;
+            else if (when == "last shift.") ago = 1;
+            else if (!when.EndsWith(" shifts back.",StringComparison.Ordinal) ||
+                !int.TryParse(when.Split(' ')[0],out ago) || ago < 0 || ago > item.Observed)
+            {
+                Question = line;
+                return true;
+            }
+            Question = $"{line.Substring(start,at-start)} asks about turn {item.Observed-ago}.";
+            return true;
         }
 
         // A tip about Norris names him as a participant too. Only put a direct

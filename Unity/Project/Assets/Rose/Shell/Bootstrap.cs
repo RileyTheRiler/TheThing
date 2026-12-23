@@ -46,7 +46,13 @@ namespace Rose.Shell
             terminal = Font.CreateDynamicFontFromOSFont("Consolas", 18);
             if (!trial && !smoke && Flag("-roseNight"))
             {
-                night = NightWatch.Open(Application.isEditor ? null : "palmer-night",WatchSeed());
+                const string nightSlot = "palmer-night";
+                night = NightWatch.Open(Application.isEditor ? null : nightSlot,WatchSeed());
+                if (!Application.isEditor)
+                {
+                    large = PlayerPrefs.GetInt(nightSlot+"-large",PlayerPrefs.GetInt("large")) == 1;
+                    reduced = PlayerPrefs.GetInt(nightSlot+"-reduced",PlayerPrefs.GetInt("reduced")) == 1;
+                }
                 return;
             }
             if (!trial && !smoke && Flag("-roseClassic"))

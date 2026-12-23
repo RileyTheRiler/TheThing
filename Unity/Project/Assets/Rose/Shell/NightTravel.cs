@@ -9,7 +9,12 @@ namespace Rose.Shell
     sealed partial class NightWatch
     {
         const int Size = StationPlan.Size;
-        static readonly string[] crew = { "blair","childs","copper","fuchs","garry","macready" };
+        // The first entry drives Find Norris. Inspecting another report never
+        // changes that destination or starts a walk.
+        static readonly string[] crew = { "norris","macready","blair","childs","copper","fuchs","garry" };
+        readonly List<(string id,int tile,int turn)> positions = new List<(string,int,int)>();
+        public IReadOnlyList<(string id,int tile,int turn)> Positions => positions;
+        public (string id,int tile,int turn) Plotted => positions[Page == NightPage.Crew ? Index : 0];
         readonly List<(string id,int tile,int turn,int distance)> leads = new List<(string,int,int,int)>();
         readonly List<(string id,int tile)> visible = new List<(string,int)>();
         public IReadOnlyList<(string id,int tile)> Visible => visible;
@@ -21,8 +26,8 @@ namespace Rose.Shell
         int step, search = -1;
         public StationPlan Plan { get; } = new StationPlan();
         public int Here { get; private set; }
-        public int Lead { get; private set; }
-        public int LeadTurn { get; private set; }
+        public int Lead => positions[0].tile;
+        public int LeadTurn => positions[0].turn;
         public int Room { get; private set; } = -1;
         public int ResumeRoom { get; private set; } = -1;
         public string Halt { get; private set; }
@@ -37,15 +42,16 @@ namespace Rose.Shell
         {
             Here = night.TryLocate("palmer",out int x,out int y,out _) ? y*Size+x : -1;
             if (ResumeRoom >= 0 && Here == RoomTile(ResumeRoom)) ResumeRoom = -1;
-            Lead = night.TryLocate("norris",out x,out y,out int turn) ? y*Size+x : -1;
-            LeadTurn = turn;
-            // An empty starting post is no longer a destination. Offer Ask
-            // around even when the last known position is still the T0 post.
-            if (Lead == Here && !InSight && !InReach) Lead = -1;
+            positions.Clear();
             visible.Clear();
-            foreach (string id in Frame.Objects)
-                if (id != "norris" && id != "palmer" && night.TryLocate(id,out x,out y,out turn) && turn == Turn)
-                    visible.Add((id,y*Size+x));
+            foreach (string id in crew)
+            {
+                // A searched post is unknown, even if an old report is still in the log.
+                int tile = night.TryLocate(id,out x,out y,out int turn) ? y*Size+x : -1;
+                positions.Add((id,tile,turn));
+                if (id != "norris" && tile >= 0 && turn == Turn && Frame.Objects.Contains(id))
+                    visible.Add((id,tile));
+            }
             Halt = null;
             if (!Moving) Stop();
         }
@@ -68,10 +74,9 @@ namespace Rose.Shell
             if (Ended || Moving || Questioned || (Page != NightPage.Field && Page != NightPage.Search)) return;
             if (!Asking)
             {
-                foreach (string id in crew)
+                foreach (var (id,tile,turn) in positions)
                 {
-                    if (Offered("TALK:"+id) || !night.TryLocate(id,out int x,out int y,out int turn)) continue;
-                    int tile = y*Size+x;
+                    if (id == "norris" || tile < 0 || Offered("TALK:"+id)) continue;
                     Plan.TraceTo(Here,tile);
                     if (Plan.Steps > 0) leads.Add((id,tile,turn,Plan.Steps));
                 }

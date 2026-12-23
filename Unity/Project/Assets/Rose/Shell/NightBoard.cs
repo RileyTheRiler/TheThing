@@ -14,12 +14,18 @@ namespace Rose.Shell
             float left = tall ? w : 464;
             float foot = tall ? 332 : 428;
             Box(0,0,left,foot+76,Panel);
-            Label(new Rect(18,0,left-186,44),"PALMER'S NIGHT",20,Ember);
-            string clockText = night.Ended ? $"END   /   T{night.Turn:00}" :
-                night.Turn == NightWatch.Dawn-1 ? "LAST TURN" : $"T{night.Turn:00}  /  DAWN {NightWatch.Dawn}";
-            Label(new Rect(left-171,0,156,44),clockText,15,Gold,true);
-            Box(18,43,left-36,4,Edge);
-            if (night.Turn > 0) Box(18,43,(left-36)*night.Turn/NightWatch.Dawn,4,Ember);
+            Label(new Rect(18,0,left-234,44),night.Guest ? "PALMER / GUEST" : "PALMER'S NIGHT",tall ? 18 : 20,Ember);
+            if (!Controls.Paused && CanCheckCrew &&
+                Key(new Rect(left-213,0,80,44),"Crew [P]",selected:night.Page == NightPage.Crew))
+            {
+                ToggleNightCrew();
+                return;
+            }
+            string clockText = night.Ended ? $"END  /  T{night.Turn:00}" :
+                night.Turn == NightWatch.Dawn-1 ? $"T{night.Turn:00} / LAST TURN" : $"T{night.Turn:00} / DAWN {NightWatch.Dawn}";
+            Label(new Rect(left-132,0,128,44),clockText,15,Gold,true);
+            Box(18,45,left-36,3,Edge);
+            if (night.Turn > 0 && !HoldNightMap) Box(18,45,(left-36)*night.Turn/NightWatch.Dawn,3,Ember);
             string task = night.Ended ? "The night is over." : night.Reports.Taken ?
                 "Keep both of you alive and hidden." : "Take Norris unseen. Last till dawn.";
             Label(new Rect(18,48,left-36,29),task,tall ? 15 : 17,Copy);
@@ -27,9 +33,11 @@ namespace Rose.Shell
 
             Marker(28,foot+20);
             Label(new Rect(46,foot+4,left-202,31),"You   "+NightPlace(night.Here),16,Copy);
-            LeadMarker(28,foot+51);
-            string lead = night.Lead < 0 ? "Norris   Lost" :
-                $"Norris {NightPlace(night.Lead)} " + (night.InSight && night.LeadTurn == night.Turn ? "now" : $"T{night.LeadTurn:00}");
+            var (id,tile,turn) = night.Plotted;
+            if (tile >= 0) LeadMarker(28,foot+51);
+            string lead = tile < 0 ? CrewName(id)+"   Unknown" : night.Page == NightPage.Crew ?
+                $"{tile%StationPlan.Size},{tile/StationPlan.Size}   /   {ReportAge(turn)}" :
+                $"Norris {NightPlace(tile)} T{turn:00}";
             Label(new Rect(46,foot+35,left-194,32),lead,14,Gold);
             if (!Controls.Paused)
             {
@@ -49,6 +57,14 @@ namespace Rose.Shell
             else if (night.Ended) NightEnd(panel);
             else NightField(panel);
         }
+
+        string ReportAge(int turn)
+        {
+            long age = night.Turn-turn;
+            return age == 0 ? "this turn" : age == 1 ? "1 turn ago" : $"{age} turns ago";
+        }
+
+        bool HoldNightMap => reduced && night.Moving && !night.Hiding;
 
         static string NightPlace(int tile)
         {
@@ -73,16 +89,27 @@ namespace Rose.Shell
             float Y(int tile) => area.y+(tile/StationPlan.Size+.5f)*dy;
             if (Event.current.type == EventType.Repaint)
             {
-                int lead = StationPlan.RoomAt(night.Lead);
+                // During automatic walks, reduced motion leaves the printed
+                // chart still. The turn and room stay readable in the margin.
+                if (HoldNightMap)
+                {
+                    StationFloor(area,-1,-1,i => false,-1);
+                    return;
+                }
+                int pin = night.Plotted.tile;
+                int lead = StationPlan.RoomAt(pin);
                 int highlight = night.Asking ? StationPlan.RoomAt(night.Plan.Tile(night.Plan.Steps)) :
                     night.Room >= 0 ? night.Room : lead;
-                int low = lead >= 0 && night.Lead/StationPlan.Size <= StationPlan.Rooms[lead].Y+1 ? lead : -1;
+                int low = lead >= 0 && pin/StationPlan.Size <= StationPlan.Rooms[lead].Y+1 ? lead : -1;
                 StationFloor(area,night.Here%StationPlan.Size,night.Here/StationPlan.Size,i => i == highlight,low);
-                if (!night.Hiding && night.Plan.Steps > night.Step) TraceLine(area,night.Plan,night.Step);
-                foreach (var other in night.Visible)
+                if (night.Page != NightPage.Crew)
                 {
-                    Box(X(other.tile)-4,Y(other.tile)-4,8,8,Ink);
-                    Box(X(other.tile)-3,Y(other.tile)-3,6,6,Mint);
+                    if (!night.Hiding && night.Plan.Steps > night.Step) TraceLine(area,night.Plan,night.Step);
+                    foreach (var other in night.Visible)
+                    {
+                        Box(X(other.tile)-4,Y(other.tile)-4,8,8,Ink);
+                        Box(X(other.tile)-3,Y(other.tile)-3,6,6,Mint);
+                    }
                 }
                 if (night.Page == NightPage.Nearby)
                 {
@@ -94,7 +121,7 @@ namespace Rose.Shell
                         Label(new Rect(X(tile)-10,Y(tile)-10,20,20),(i+1).ToString(),15,Ink,true);
                     }
                 }
-                if (night.Lead >= 0 && night.Lead != night.Here) LeadMarker(X(night.Lead),Y(night.Lead));
+                if (pin >= 0 && pin != night.Here) LeadMarker(X(pin),Y(pin));
                 if (night.Here >= 0) Marker(X(night.Here),Y(night.Here));
             }
             if (Controls.Paused || night.Moving || night.Questioned || night.Ended ||
@@ -140,10 +167,11 @@ namespace Rose.Shell
                 if (Key(NightRow(area,1),"Start a new night","R",warning:true)) Restart();
                 return;
             }
-            NightText(area,"Pick a room to plan a walk. WASD takes one step. V shows grates and doors. Talking earns trust over time.",4);
-            if (Key(NightRow(area,4),"Resume  [Space]")) Toggle();
-            if (Key(NightRow(area,3),"Field notes","J")) OpenJournal();
-            if (Key(NightRow(area,2),large ? "Large text on" : "Large text off","L")) large = !large;
+            NightText(area,"P checks past positions. Pick a room to plan a walk. WASD takes one step. V shows grates and doors.",5);
+            if (Key(NightRow(area,5),"Resume  [Space]")) Toggle();
+            if (Key(NightRow(area,4),"Field notes","J")) OpenJournal();
+            if (Key(NightRow(area,3),large ? "Large text on" : "Large text off","L")) NightPreference(true);
+            if (Key(NightRow(area,2),reduced ? "Reduced motion on" : "Reduced motion off","V")) NightPreference(false);
             if (Key(NightRow(area,1),"New night","R")) Restart();
         }
 
@@ -152,7 +180,8 @@ namespace Rose.Shell
             NightHead(area,"palmer",night.Hiding ? "Lying low" : night.Asking ? "Looking for "+CrewName(night.Contact) :
                 night.Room < 0 ? "Finding Norris" : "On foot",
                 night.Hiding ? "Waiting for a change" : "Walking  /  "+NightPlace(night.Plan.Tile(night.Plan.Steps)));
-            NightText(area,"Time is passing. Stop with any key. You will stop for a new report or someone coming into view.",1);
+            NightText(area,(HoldNightMap ? "The map updates when you stop." : "Time is passing.")+
+                " Stop with any key. You will stop for a new report or someone coming into view.",1);
             if (Key(NightRow(area,1),"Stop now  [Esc]",selected:true)) night.Cancel();
         }
 
