@@ -25,7 +25,7 @@ namespace Rose.Simulation.M17
         }
         // Worst first. People lead with what matters most.
         static readonly string[] FindingKinds={"AMBUSH","SAW_VENT","SAW_WIRES","NOT_THERE","ELSEWHERE","NOT_WITH_ME",
-            "TWO_STORIES","DISPUTE","SILENT","SCENE"};
+            "TWO_STORIES","DISPUTE","SILENT","MISSING","SCENE"};
         // Where each person last saw each other person. Nobody looks up a true position they could not see.
         (int tile,int turn)?[,] glimpses=new (int,int)?[8,8];
         Lead?[] leads=new Lead?[8];
@@ -41,6 +41,7 @@ namespace Rose.Simulation.M17
         {
             var game=Classic(seed,limit);
             game.living=true;
+            game.MeetEveryone();
             game.Notice();
             return game;
         }
@@ -54,6 +55,7 @@ namespace Rose.Simulation.M17
             heard=source.heard.ToList();
             shunned=source.shunned.ToArray();
             charged=(int[,])source.charged.Clone();
+            CopySearches(source);
         }
 
         bool Sees(int i,int tile)=>Reach(pos[i],tile) || Visible(pos[i],tile,power);
@@ -69,7 +71,11 @@ namespace Rose.Simulation.M17
                 for(int j=0;j<8;j++)
                 {
                     if(j==i) continue;
-                    if(hp[j]>0 && Sees(i,pos[j])) glimpses[i,j]=(pos[j],Turn);
+                    if(hp[j]>0 && Sees(i,pos[j]))
+                    {
+                        glimpses[i,j]=(pos[j],Turn);
+                        Met(i,j);
+                    }
                     else if(glimpses[i,j] is var old && old.HasValue && Sees(i,old.Value.tile)) glimpses[i,j]=null;
                 }
                 for(int m=0;m<marks.Count;m++)
@@ -122,10 +128,10 @@ namespace Rose.Simulation.M17
         }
 
         // What someone does instead of a patrol. False leaves the ordinary rules to decide.
-        bool Pursue(int i)=>living && (Untie(i) || Charge(i) || Shun(i) || Seek(i) || Inquire(i));
+        bool Pursue(int i)=>living && (Untie(i) || Charge(i) || Shun(i) || Seek(i) || Inquire(i) || Search(i));
         // A Thing goes through the same motions, but only while a human can see it.
         bool Pretend(int i)=>living && Enumerable.Range(0,8).Any(j=>j!=i && hp[j]>0 && !infected[j] && Sees(j,pos[i]))
-            && !Others(i).Any(j=>exposed[j]) && (Untie(i) || Charge(i) || Seek(i) || Inquire(i));
+            && !Others(i).Any(j=>exposed[j]) && (Untie(i) || Charge(i) || Seek(i) || Inquire(i) || Search(i));
 
         // Nobody stays alone with someone they have good reason to fear.
         bool Shun(int i)
@@ -308,6 +314,7 @@ namespace Rose.Simulation.M17
             if(f.Target<0) return marks[f.Mark].noted<f.About;
             // Openly a Thing, dead or caught by MacReady himself: old news. One Thing keeps quiet about another.
             return hp[f.Target]>0 && !exposed[f.Target] && !(infected[f.Who] && infected[f.Target]) &&
+                !(f.Kind=="MISSING" && Sight(f.Target)) &&
                 !(f.Kind.StartsWith("SAW_",StringComparison.Ordinal) && clues.Any(c=>c.Crew==f.Target && c.Turn==f.About && c.Evidence.HasValue));
         }
         // End of turn. One person at a time speaks up, if MacReady is close enough to talk to.
@@ -329,6 +336,7 @@ namespace Rose.Simulation.M17
             Note("REPORT",$"{Name(found.Who)}: \"{Words(found)}\"",found.Target<0?found.Who:found.Target,found.Who,found.Other);
             if(found.Target<0) return;
             string kind=found.Kind;
+            if(kind=="MISSING") return;
             int weight=kind=="AMBUSH" || kind=="SAW_VENT" || kind=="SAW_WIRES"?-10:kind=="SILENT" || kind=="DISPUTE"?-2:-5;
             foreach(int w in Witnesses(found.Target)) if(w!=found.Who) Sway(w,found.Target,weight);
             if(weight!=-10 || kind=="AMBUSH") return;
@@ -352,6 +360,7 @@ namespace Rose.Simulation.M17
                 case "NOT_WITH_ME": return $"{who} says we were together in {room} {when}. We weren't.";
                 case "TWO_STORIES": return $"{who} has given two different stories about {when}.";
                 case "DISPUTE": return $"{who} and {Name(f.Other)} can't both be right about {when}.";
+                case "MISSING": return $"I can't find {who}. Last seen in {room} {when}.";
                 case "SILENT": return $"{who} won't say where they were {when}.";
                 default: return marks[f.Mark].kind=="TAMPERING"?$"Somebody has torn out wiring in {room}.":
                     marks[f.Mark].kind=="BLOOD"?$"There's blood on the floor in {room}.":$"Somebody has been in the vent in {room}.";

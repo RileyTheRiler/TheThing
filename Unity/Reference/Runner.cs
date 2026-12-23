@@ -470,7 +470,7 @@ class Runner
         foreach(object f in Findings(state))
         {
             string kind=Get<string>(f,"Kind");
-            if(kind=="SCENE" || kind=="SILENT" || kind=="DISPUTE" || infected[Get<int>(f,"Who")]) continue;
+            if(kind=="SCENE" || kind=="SILENT" || kind=="DISPUTE" || kind=="MISSING" || infected[Get<int>(f,"Who")]) continue;
             Require(infected[Get<int>(f,"Target")],"false finding "+kind);
         }
     }
@@ -563,6 +563,66 @@ class Runner
         }
     }
 
+    // Blair, who trusts Fuchs, has not seen Fuchs for 15 turns. Everyone believes Fuchs is at work in the Radio Room.
+    static ReferenceTurn Lost(int turn=15)
+    {
+        var state=Stage();
+        typeof(ReferenceTurn).GetProperty("Turn").SetValue(state,turn);
+        Place(state,2,148);
+        Place(state,7,57);
+        foreach(int i in new[]{0,1,3}) Hidden<(int,int)[,]>(state,"met")[2,i]=(148,turn);
+        return state;
+    }
+    static bool Looks(ReferenceTurn state)=>(bool)Run(state,"Search",2);
+    static void Searches()
+    {
+        Require(!Looks(Lost(14)),"searched too early");
+        foreach(string reason in new[]{"dead","tied","distrusted","dark","freezing","seen with"})
+        {
+            var not=Lost();
+            if(reason=="dead") Hidden<int[]>(not,"hp")[7]=0;
+            if(reason=="tied") Hidden<int?[]>(not,"restrained")[7]=1;
+            if(reason=="distrusted") Hidden<int[,]>(not,"trust")[2,7]=49;
+            if(reason=="dark") typeof(ReferenceTurn).GetField("power",Private).SetValue(not,false);
+            if(reason=="freezing") typeof(ReferenceTurn).GetField("temperature",Private).SetValue(not,-1.0);
+            if(reason=="seen with") Hidden<(int,int)[,]>(not,"met")[2,7]=(57,1);
+            Require(!Looks(not),"searched for someone "+reason);
+        }
+
+        // Blair heads for the last known place. Where Fuchs really is makes no difference.
+        var state=Lost();
+        var elsewhere=Lost();
+        Place(elsewhere,7,357);
+        for(int step=0;step<6;step++)
+        {
+            Require(Looks(state) && Looks(elsewhere) && Hidden<int[]>(state,"pos")[2]==Hidden<int[]>(elsewhere,"pos")[2],"knew a hidden position");
+            if(step==0) Require(Reports(state).Single()=="Blair goes to look for Fuchs." && Hidden<int[]>(state,"pos")[2]!=148,"search start");
+        }
+
+        // Found, and the search is over.
+        Place(state,2,58);
+        Run(state,"Notice");
+        Require(!Hidden<Array>(state,"searches").Cast<object>().Any(x=>x!=null) && Hidden<int[,]>(state,"trust")[2,7]==68,"found");
+
+        // Not there and not at work. MacReady is told, unless he can see them himself.
+        Place(elsewhere,2,52);
+        Require(!Looks(elsewhere) && Hidden<int[,]>(elsewhere,"trust")[2,7]==60,"gave up");
+        var missing=Findings(elsewhere).Single();
+        Require(Get<string>(missing,"Kind")=="MISSING" && Get<int>(missing,"Target")==7,"missing");
+        Place(elsewhere,2,148);
+        var together=elsewhere.Snapshot(ReferenceTurn.Version);
+        Place(together,7,149);
+        Run(together,"Confer");
+        Run(elsewhere,"Confer");
+        Require(Reports(together).Length==1 && Reports(elsewhere).Last()==
+            "Blair: \"I can't find Fuchs. Last seen in the Radio Room 15 shifts back.\"","missing report");
+
+        // Garry has seen Fuchs since, and says where.
+        state=Lost();
+        Hidden<(int,int)[,]>(state,"met")[3,7]=(357,10);
+        Require(Looks(state) && Hidden<(int,int)[,]>(state,"met")[2,7]==(357,10),"asked around");
+    }
+
     static void Inquiries()
     {
         const int grate=167;
@@ -640,6 +700,7 @@ class Runner
         Require((bool)Run(state,"Shun",3) && Reports(state).Last()=="Garry will not stay alone with MacReady.","shun");
 
         Charges();
+        Searches();
 
         // The classic crew do none of this.
         state=Stage(false);
@@ -655,9 +716,9 @@ class Runner
                 Show(whole.Read())==Show(pieces.Read()) && whole.Save()==pieces.Save(),"living resume");
         }
         string saved=whole.Save();
-        Require(saved.StartsWith("rose-living/2|"),"living format");
-        RefuseSave(saved.Replace("rose-living/2","rose-classic/4"));
-        RefuseSave(saved.Replace("rose-living/2","rose-living/3"));
+        Require(saved.StartsWith("rose-living/3|"),"living format");
+        RefuseSave(saved.Replace("rose-living/3","rose-classic/4"));
+        RefuseSave(saved.Replace("rose-living/3","rose-living/4"));
     }
 
     static void Main(string[] args)

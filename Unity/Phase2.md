@@ -86,12 +86,13 @@ session = ClassicSession.Resume(saved);
 
 ## Living crew
 
-`ClassicSession.WithLivingCrew(seed, maxTurns)` starts a watch whose crew investigate for themselves. This goes beyond M17, so it is a separate kind of watch. `new ClassicSession(...)` and every M17 comparison are unchanged. Commands and frames have the same shape. Saves start with `rose-living/2`, `Resume` reads both kinds, and `LivingCrew` tells them apart. No player screen starts one yet.
+`ClassicSession.WithLivingCrew(seed, maxTurns)` starts a watch whose crew investigate for themselves. This goes beyond M17, so it is a separate kind of watch. `new ClassicSession(...)` and every M17 comparison are unchanged. Commands and frames have the same shape. Saves start with `rose-living/3`, `Resume` reads both kinds, and `LivingCrew` tells them apart. No player screen starts one yet.
 
 - **Noticing.** At the end of each turn everyone remembers who and what they can see. Someone who sees a person alone over a fresh vent grate or torn wiring knows who it was. This is the rule MacReady's own clues use, and it applies to him too: anyone who sees him leave a vent trusts him less, and he is told if he can see them.
 - **Checking.** One free person at a time takes up a fresh trace, walks to it and examines it. Then they look for whoever they last saw nearest to it, at the place they last saw them, and ask about that turn. They may check the answer with someone it names. Emergencies come first: fights, repairs, refuelling and hunting an exposed Thing.
 - **Judging.** Everyone in earshot weighs an answer against where they were and what they have already heard, including answers given to MacReady. Humans tell the truth, but anyone may refuse. A dispute counts against both people, so an innocent person can lose trust.
 - **Telling.** Someone who trusts MacReady at 30 or more tells him one thing at a time when he is within reach. The latest incident stands for earlier ones of the same sort. Those with serious news go to where they last saw him. MacReady also hears any questioning within reach, and it counts as if he had asked.
+- **Searching.** Someone who trusts a person at 50 or more and has not seen them for 15 turns goes to look, MacReady included. They try the last place they know of, then where that person works, and ask anyone they pass. Finding them builds a little trust. Giving up costs a little, and MacReady hears who is missing. This comes last among the crew's concerns, and they do not search in a blackout or once the station is below freezing.
 - **Fear.** Nobody stays alone with someone they trust at 25 or less, and they stop trading quiet words.
 - **Accusing.** Someone with a solid reason and trust of 25 or less accuses the person to their face, but only with another free crew member there to help. The crowd leans toward whichever of the two it trusts more, then it comes down to 2d6. A failed charge costs the accuser. A convinced crowd may tie the person up, by the same limits MacReady faces. The same accusation waits 12 turns before a repeat. Innocent people can be tied up.
 - **Untying.** MacReady can release anyone as before, though accusers resent it unless a blood test cleared them. After a clean test taken since they were tied up, any free crew member nearby will also cut them loose. The whole station hears who is tied up or freed, by intercom or runner if MacReady cannot see it.
@@ -106,6 +107,8 @@ New event captions, all with one participant unless noted:
 | MacReady | `Garry stops to examine the vent grate in Lab.` |
 | MacReady | `Garry asks Fuchs to account for 3 shifts back.` The answer follows as an ordinary account, or `Fuchs won't answer Garry.` |
 | MacReady | `Garry is questioning Fuchs, too far off to hear.` |
+| MacReady | `Garry goes to look for Fuchs.`, `Garry finds Fuchs in Lab.` or `Garry has been looking for MacReady.` |
+| The person reporting | `Blair: "I can't find Fuchs. Last seen in the Lab 18 shifts back."` |
 | MacReady | `Garry will not stay alone with Fuchs.` |
 | MacReady | `Blair accuses Fuchs. Garry is convinced.` or `Blair accuses Fuchs. Nobody buys it.` |
 | MacReady | `Blair and Fuchs are shouting at each other in Lab.` |
@@ -114,7 +117,7 @@ New event captions, all with one participant unless noted:
 | MacReady | `Garry watches MacReady climb out of the vent, and says nothing.` |
 | MacReady | `Fuchs puts Garry in the Lab on turn 12, but Garry was with MacReady in the Rec Room.` |
 
-`Run.ps1` plays 40 of these watches with the same history, refusal, privacy and restore checks as Classic. It also checks that no honest witness holds something false against anyone, and stages each rule above on its own. Crew do not yet run blood tests themselves, look for missing people, or question MacReady.
+`Run.ps1` plays 40 of these watches with the same history, refusal, privacy and restore checks as Classic. It also checks that no honest witness holds something false against anyone, and stages each rule above on its own. Crew do not yet run blood tests themselves or question MacReady.
 
 ## Remaining scope
 

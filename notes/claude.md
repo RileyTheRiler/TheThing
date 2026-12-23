@@ -73,6 +73,7 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 - Two participants on an event mean conflicting accounts to Codex's investigation screen. Name one person otherwise.
 - Count survivors and loose Things as well as wins. Crew who tie people up (`Charges.cs`) first cut wins by a third, because a station holding every Thing until the turn limit scored as a draw.
 - About a quarter of the people the crew tie up are innocent.
+- `glimpses` are erased by an empty room. `met` (`Searches.cs`) is not, and can be passed on by word of mouth.
 - Bump `rose-living` when a rule changes. Classic saves stay on their own format.
 
 ## Endings (`Finish` in `WatchEvents.cs`)
