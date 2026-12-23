@@ -13,6 +13,7 @@ namespace Rose.Tests
         [Test] public void Walk() => Checks.Walk();
         [Test] public void Replies() => Checks.Replies();
         [Test] public void Foley() => Checks.Foley();
+        [Test] public void ClassicSession() => Checks.ClassicSession();
         [Test] public void RoomScene() => Rose.Editor.Preparation.Verify();
     }
 }

@@ -54,6 +54,9 @@ namespace Rose.Presentation
         readonly List<Entry> entries = new List<Entry>();
         public int Count => entries.Count;
         public int Index { get; private set; }
+        public int PinnedIndex { get; private set; } = -1;
+        public bool Comparing => PinnedIndex >= 0 && PinnedIndex != Index;
+        public Entry this[int index] => entries[index];
         public Entry Current => entries[Index];
         public bool IsEvidence { get; private set; }
 
@@ -61,6 +64,7 @@ namespace Rose.Presentation
         {
             entries.Clear();
             Index = 0;
+            PinnedIndex = -1;
             IsEvidence = false;
         }
 
@@ -69,12 +73,14 @@ namespace Rose.Presentation
             // Follow incoming reports only when already at the end. Numbers are
             // observer-local, so callers must Reset when switching observers.
             long? reading = IsEvidence && Index < Count - 1 ? Current.Number : (long?)null;
+            long? pinned = IsEvidence && PinnedIndex >= 0 ? entries[PinnedIndex].Number : (long?)null;
             int? retained = null;
             Reset();
             IsEvidence = true;
             foreach (var item in frame.Events)
             {
                 if (item.Number == reading) retained = entries.Count;
+                if (item.Number == pinned) PinnedIndex = entries.Count;
                 entries.Add(new Entry(item));
             }
             Index = retained ?? Math.Max(0, Count - 1);
@@ -88,9 +94,18 @@ namespace Rose.Presentation
             Latest();
         }
 
-        public void Latest() => Index = Math.Max(0, Count - 1);
-        public void Older() => Index = Math.Max(0, Index - 1);
-        public void Newer() => Index = Math.Min(Index + 1, Math.Max(0, Count - 1));
+        public void Select(int index) => Index = Math.Max(0, Math.Min(index, Count - 1));
+        public void Latest() => Select(Count - 1);
+        public void Older() => Select(Index - 1);
+        public void Newer() => Select(Index + 1);
+
+        // Review state belongs only to this observer's in-memory notebook.
+        public void TogglePin() => PinnedIndex = Count == 0 || PinnedIndex >= 0 ? -1 : Index;
+
+        public void SwapPin()
+        {
+            if (Comparing) (Index, PinnedIndex) = (PinnedIndex, Index);
+        }
     }
 
     public interface IOutput

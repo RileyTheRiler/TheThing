@@ -8,7 +8,9 @@ namespace Rose.Shell
     public sealed partial class Bootstrap : MonoBehaviour
     {
         public Controls Controls { get; } = new Controls();
-        readonly ObservationLog journal = new ObservationLog();
+        readonly ObservationLog captions = new ObservationLog();
+        LiveWatch watch;
+        ObservationLog journal => watch?.Journal ?? captions;
         bool reviewing;
         RoomWalk walk;
         Rehearsal room => walk.Room;
@@ -42,6 +44,16 @@ namespace Rose.Shell
             lens = GetComponent<Camera>();
             lens.cullingMask = 0;
             terminal = Font.CreateDynamicFontFromOSFont("Consolas", 18);
+            if (!trial && !smoke && Flag("-roseClassic"))
+            {
+                watch = Flag("-roseRadioRun") ? LiveWatch.RadioCase() :
+                    Flag("-roseBlackout") ? LiveWatch.BlackoutCase() :
+                    Flag("-rosePractice") ? LiveWatch.PracticeCase() :
+                    Flag("-roseHearing") ? LiveWatch.ChairCase() :
+                    Flag("-roseLiving") ? LiveWatch.Open(Application.isEditor ? null : "living-watch", WatchSeed(), true) :
+                    LiveWatch.Open(Application.isEditor ? null : "classic-watch", WatchSeed());
+                return;
+            }
             art = new FieldArt();
             sound = new RoomSound(gameObject);
             string bookmark = "R1";
@@ -63,7 +75,7 @@ namespace Rose.Shell
 
         void Load(RoomWalk next)
         {
-            journal.Reset();
+            captions.Reset();
             reviewing = false;
             walk = next;
             last = walk.Position;
@@ -100,22 +112,26 @@ namespace Rose.Shell
         }
 
         void OnApplicationQuit() => Persist();
-        void OnApplicationFocus(bool value) { if (!value && !smoke && walk != null) Pause(); }
-        void OnApplicationPause(bool value) { if (value && !smoke && walk != null) Pause(); }
+        void OnApplicationFocus(bool value) { if (!value && !smoke && (walk != null || watch != null)) Pause(); }
+        void OnApplicationPause(bool value) { if (value && !smoke && (walk != null || watch != null)) Pause(); }
 
         void OnDestroy()
         {
+            if (crewFaces) Destroy(crewFaces);
             sound?.Dispose();
             art?.Dispose();
+            if (notePaper) Destroy(notePaper);
             if (terminal) Destroy(terminal);
         }
 
         void Pause()
         {
-            StopInput();
-            focus = -1;
+            watch?.CancelDecision();
             Controls.Suspend();
             confirm = false;
+            if (watch != null) { watch.CancelCall(); watch.StopWalk(); return; }
+            StopInput();
+            focus = -1;
             RefreshAudio();
             Persist();
         }
@@ -123,7 +139,7 @@ namespace Rose.Shell
         void OpenJournal()
         {
             if (!Controls.Paused) Pause();
-            journal.Latest();
+            if (watch == null) captions.Latest();
             reviewing = true;
         }
 
@@ -134,13 +150,20 @@ namespace Rose.Shell
             Controls.ResumeExplicitly();
             confirm = false;
             noticeTime = 0;
-            RefreshAudio();
+            if (watch == null) RefreshAudio();
         }
 
         void Restart()
         {
             if (!Controls.Paused) Pause();
             if (!confirm) { confirm = true; return; }
+            if (watch != null)
+            {
+                watch = watch.Restart(WatchSeed());
+                ResetWatchFocus();
+                Toggle();
+                return;
+            }
             protectedSave = false;
             Load(new RoomWalk());
             Toggle();
@@ -176,6 +199,13 @@ namespace Rose.Shell
                 if (confirm) confirm = false;
                 else Toggle();
             }
+            else if (watch != null && watch.Deciding) watch.CancelDecision();
+            else if (watch != null && watch.Calling) watch.CancelCall();
+            else if (watch != null && watch.Investigating && watch.ReadingHistory) watch.ReadingHistory = false;
+            else if (watch != null && watch.Investigating) ToggleInvestigation();
+            else if (watch != null && watch.Map.Plan.Open) BackFromPlan();
+            else if (watch != null && watch.Mapping) ToggleMap();
+            else if (watch != null) Pause();
             else if (Busy || dragging)
             {
                 StopInput();
@@ -233,18 +263,16 @@ namespace Rose.Shell
             if (smoke && drivingTest) return;
             if (!smoke)
             {
-                if (Input.GetKeyDown(KeyCode.M)) Mute();
+                if (watch == null && Input.GetKeyDown(KeyCode.M)) Mute();
                 if (reviewing)
                 {
-                    if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.J)) reviewing = false;
-                    else if (Input.GetKeyDown(KeyCode.LeftArrow)) journal.Older();
-                    else if (Input.GetKeyDown(KeyCode.RightArrow)) journal.Newer();
-                    else if (Input.GetKeyDown(KeyCode.Space)) Toggle();
+                    NotebookKeys();
                     return;
                 }
                 if (!confirm && Input.GetKeyDown(KeyCode.J)) { OpenJournal(); return; }
                 if (Input.GetKeyDown(KeyCode.Escape)) { Back(); return; }
                 if (Input.GetKeyDown(KeyCode.Space)) { Toggle(); return; }
+                if (watch != null) { WatchKeys(); return; }
                 if (Controls.Paused)
                 {
                     if (Input.GetKeyDown(KeyCode.R)) Restart();

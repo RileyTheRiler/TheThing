@@ -278,5 +278,58 @@ namespace Rose.Tests
                 File.Delete(path + ".bak");
             }
         }
+
+        // The last action can reveal evidence even when the turn limit ends the watch.
+        static void FinalTurnEvidence()
+        {
+            var session = new Rose.Simulation.ClassicSession(2, maxTurns: 2);
+            Require(session.TrySubmit(session.Prepare("MOVE:S"), out _));
+            var before = session.Read();
+            Require(session.TrySubmit(session.Prepare("VENT_MOVE:v_nc"), out _));
+            var restored = Rose.Simulation.ClassicSession.Resume(session.Save());
+            foreach (var frame in new[] { session.Read(), restored.Read() })
+            {
+                Require(frame.Actions.Count == 0 && frame.Events.Count == before.Events.Count + 3);
+                var journal = new ObservationLog();
+                journal.ReplaceFrom(before);
+                journal.ReplaceFrom(frame);
+                Require(journal.Current.Source == "Station" &&
+                    journal.Current.Caption == "Simulation ended on turn 2: TURN_LIMIT.");
+                journal.Older();
+                Require(journal.Current.Source == "MacReady" &&
+                    journal.Current.Caption == "The vent grate in Mess Hall has been pushed ajar.");
+                journal.Older();
+                Require(journal.Current.Caption == "MacReady crawls through vents to Mess Hall.");
+            }
+        }
+
+        public static void ClassicSession()
+        {
+            FinalTurnEvidence();
+            var session = new Rose.Simulation.ClassicSession(1, 120);
+            ISession api = session;
+            var initial = api.Read();
+            Require(session.Tick == 0 && session.NextSequence == 0 && ReferenceEquals(initial, api.Read()));
+            Require(!api.TrySubmit(new Command(99, 0, "WAIT", null), out string stale) && !string.IsNullOrEmpty(stale));
+            Require(!api.TrySubmit(new Command(0, 0, "OBSERVE", "nobody"), out string denied) && !string.IsNullOrEmpty(denied));
+            Require(session.Tick == 0 && session.NextSequence == 0 && ReferenceEquals(initial, api.Read()));
+
+            Require(api.TrySubmit(session.Prepare("OBSERVE:garry"), out string error) && error == null);
+            var after = api.Read();
+            Require(session.Tick == 1 && session.NextSequence == 1 && after.Events.Count > 0);
+            for (int i = 0; i < after.Events.Count; i++)
+                Require(after.Events[i].Number == i + 1);
+
+            var log = new ObservationLog();
+            log.ReplaceFrom(after);
+            Require(log.IsEvidence && log.Count == after.Events.Count && !log.Current.Stamp.Contains("Event"));
+
+            string saved = session.Save();
+            var resumed = Rose.Simulation.ClassicSession.Resume(saved);
+            Require(resumed.Tick == session.Tick && resumed.NextSequence == session.NextSequence &&
+                resumed.Read().Events.Count == after.Events.Count);
+            Reject<FormatException>(() => Rose.Simulation.ClassicSession.Resume(saved + "|extra"));
+            Reject<FormatException>(() => Rose.Simulation.ClassicSession.Resume("bad-format"));
+        }
     }
 }

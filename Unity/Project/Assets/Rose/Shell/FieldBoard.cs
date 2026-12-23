@@ -7,6 +7,7 @@ namespace Rose.Shell
     public sealed partial class Bootstrap
     {
         static readonly Color Ink = new Color32(4, 14, 21, 255);
+        static readonly Color Panel = new Color32(9, 24, 33, 255);
         static readonly Color Slate = new Color32(24, 52, 64, 255);
         static readonly Color Edge = new Color32(63, 90, 104, 255);
         static readonly Color Mint = new Color32(123, 241, 199, 255);
@@ -20,6 +21,7 @@ namespace Rose.Shell
         static readonly string[] Numerals = { "1", "2", "3" };
         string pointHint;
         int pointAction;
+        bool Watching => watch != null;
         bool Hovering => focus < 0 && !smoke && !dragging;
         bool measured;
         int smallest = 100;
@@ -53,7 +55,7 @@ namespace Rose.Shell
         void Label(Rect rect, string text, int size, Color tint, bool center = false, bool bold = false, bool wrap = false)
         {
             if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(text)) return;
-            var style = Style(size, center, bold, wrap);
+            var style = Style(size, center, bold, wrap || Watching);
             style.normal.textColor = tint;
             GUI.Label(rect, text, style);
         }
@@ -61,7 +63,7 @@ namespace Rose.Shell
         void Caption(Rect bounds, string value)
         {
             if (Event.current.type != EventType.Repaint) return;
-            int size = large ? 23 : 19;
+            int size = Watching ? (large ? 22 : 18) : (large ? 23 : 19);
             line.text = value;
             while (size > 14 && Style(size, false, wrap:true).CalcHeight(line, bounds.width) > bounds.height) size--;
             if (smoke)
@@ -69,7 +71,7 @@ namespace Rose.Shell
                 measured = true;
                 smallest = Mathf.Min(smallest, size);
                 if (Style(size, false, wrap:true).CalcHeight(line, bounds.width) > bounds.height)
-                    Debug.LogError("ROSE_CAPTION_OVERFLOW " + room.Beat);
+                    Debug.LogError("ROSE_CAPTION_OVERFLOW " + (Watching ? "watch" : room.Beat.ToString()));
             }
             Label(bounds, value, size, Copy, wrap:true);
         }
@@ -77,6 +79,7 @@ namespace Rose.Shell
         bool Key(Rect r, string text, string badge = "", bool selected = false, bool warning = false,
             bool disabled = false, bool transport = false)
         {
+            if (Watching) return WatchKey(r,text,badge,selected,warning,disabled);
             bool hot = Hovering && r.Contains(Event.current.mousePosition);
             bool lit = (hot || selected) && !disabled;
             Color accent = warning ? Red : lit ? Gold : Mint;
@@ -106,6 +109,24 @@ namespace Rose.Shell
             return pressed && !disabled && !smoke;
         }
 
+        // Standalone watches have no room art. Smoke visits them with the room still loaded.
+        bool WatchKey(Rect r, string text, string badge, bool selected, bool warning, bool disabled)
+        {
+            bool hot = !smoke && !disabled && r.Contains(Event.current.mousePosition);
+            Color accent = warning || selected ? Gold : Mint;
+            Box(r.x, r.y, r.width, r.height, hot || selected ? accent : Edge);
+            Box(r.x+1.5f, r.y+1.5f, r.width-3, r.height-3, hot || selected ? Slate : Panel);
+            Color paper = disabled ? Muted : hot || selected || warning ? accent : Copy;
+            if (badge.Length > 0)
+            {
+                Box(r.x+11, r.center.y-13, 26, 26, selected ? Gold : Slate);
+                Label(new Rect(r.x+11,r.center.y-13,26,26), badge, 16, selected ? Ink : accent, true);
+                Label(new Rect(r.x+49,r.y,r.width-53,r.height), text, large ? 18 : 16, paper);
+            }
+            else Label(r, text, 16, paper, true);
+            return GUI.Button(r, GUIContent.none, GUIStyle.none) && !disabled && !smoke;
+        }
+
         // The same rectangles drive focus previews and actual button input.
         Rect Choice(int row, bool tall)
         {
@@ -125,10 +146,11 @@ namespace Rose.Shell
 
         void OnGUI()
         {
-            if (art == null || walk == null) return;
+            if (!Watching && (art == null || walk == null)) return;
             // Tab owns the highlight until the pointer actually moves. Compare
-            // screen positions before applying either canvas transform.
-            if (Event.current.type == EventType.Repaint || Event.current.type == EventType.MouseDown)
+            // screen positions before applying either canvas transform. In a
+            // watch, focus also determines the page and must survive the mouse.
+            if (!Watching && (Event.current.type == EventType.Repaint || Event.current.type == EventType.MouseDown))
             {
                 pointer = Event.current.mousePosition;
                 if (focus >= 0 && (Event.current.type == EventType.MouseDown || Vector2.Distance(pointer,focusOrigin) > 3))
@@ -139,12 +161,20 @@ namespace Rose.Shell
                 if (GUIUtility.hotControl == heldPointer) GUIUtility.hotControl = 0;
                 heldPointer = 0;
             }
+            if (reviewing) { NotebookView(); return; }
             var saved = GUI.matrix;
             Box(0,0,Screen.width,Screen.height,Ink);
             bool tall = Portrait;
             float w = tall ? 390 : 900, h = tall ? 844 : 512;
             float zoom = Mathf.Min(Screen.width / w, Screen.height / h);
             var origin = new Vector3((Screen.width - w * zoom) / 2, (Screen.height - h * zoom) / 2, 0);
+            if (watch != null)
+            {
+                GUI.matrix = Matrix4x4.TRS(origin, Quaternion.identity, Vector3.one * zoom);
+                WatchBoard(w,h,tall);
+                GUI.matrix = saved;
+                return;
+            }
             float roomZoom = zoom * (tall ? 390f / 512 : 1);
             var board = Matrix4x4.TRS(origin + (tall ? new Vector3(0,390) : new Vector3(512,0)) * zoom,
                 Quaternion.identity, Vector3.one * zoom);
@@ -297,7 +327,7 @@ namespace Rose.Shell
 
             float captionTop = y+portraitSize+5;
             if (Event.current.type == EventType.Repaint)
-                journal.Displayed(Name(room.Speaker), room.Caption);
+                captions.Displayed(Name(room.Speaker), room.Caption);
             Caption(new Rect(m+2,captionTop,span-4,Choice(0,tall).y-captionTop-5),room.Caption);
             if (n == 0)
             {
@@ -338,32 +368,59 @@ namespace Rose.Shell
             }
         }
 
-        void JournalBoard(float h, float top, float m, float span)
+        void JournalBoard(float h,float top,float m,float span)
         {
-            float half = (span-10)/2;
-            string title = journal.IsEvidence ? "EVIDENCE" : "CAPTION LOG";
-            Label(new Rect(m,top+6,span,36),title,19,Mint);
-            if (journal.Count == 0)
-                Label(new Rect(m,top+52,span,80),"No entries to review.",18,Muted);
-            else
+            bool tall = PortraitNotes;
+            float end = h-72, pageY = end-46;
+            float indexWidth = tall ? span : 294;
+            float x = tall ? m : m+indexWidth+16;
+            float width = m+span-x;
+            float controls = tall ? 394 : pageY;
+            var card = new Rect(x,top,width,controls-top-12);
+            Box(0,0,span+2*m,h,Binding);
+            Box(m,top-9,span,1,Edge);
+            Box(m,4,36,36,Gold);
+            NoteText(new Rect(m,4,36,36),"31",21,Ink,true,true);
+            NoteText(new Rect(m+48,0,span-140,46),"FIELD NOTES",22,Copy,true);
+            NoteText(new Rect(m+span-84,0,84,46),"PAUSED",16,Mint,true,true);
+
+            if (journal.Count == 0) NoteCard(card,null,false,false);
+            else if (journal.Comparing)
             {
-                var item = journal.Current;
-                Label(new Rect(m+span-94,top+6,94,36),$"{journal.Index+1} / {journal.Count}",16,Muted,true);
-                Box(m,top+46,span,2,Edge);
-                Box(m,top+46,span*(journal.Index+1)/journal.Count,2,Mint);
-                Label(new Rect(m,top+54,span,32),item.Source,large ? 22 : 19,Gold);
-                Label(new Rect(m,top+86,span,30),item.Stamp,15,Muted);
-                Caption(new Rect(m,top+120,span,h-top-243),item.Caption);
+                card.height = (card.height-10)/2;
+                NoteCard(card,journal[journal.PinnedIndex],true,true);
+                card.y += card.height+10;
+                NoteCard(card,journal.Current,false,true);
             }
-            if (Key(new Rect(m,h-112,half,46),"< Older",disabled: journal.Index == 0)) journal.Older();
-            if (Key(new Rect(m+half+10,h-112,half,46),"Newer >",disabled: journal.Index+1 >= journal.Count)) journal.Newer();
-            if (Key(new Rect(m,h-58,half,45),"Back  [Esc]")) reviewing = false;
-            if (Key(new Rect(m+half+10,h-58,half,45),"Resume [Space]")) Toggle();
+            else NoteCard(card,journal.Current,journal.PinnedIndex >= 0,false);
+
+            // The 390-wide page has 340 points after gaps. Reserve extra room for the keyboard hints.
+            float nav = tall ? 74 : (width-18)/4;
+            float pinWidth = tall ? 92 : nav;
+            float swapWidth = width-18-2*nav-pinWidth;
+            if (NoteKey(new Rect(x,controls,nav,46),"< Older",journal.Index > 0)) journal.Older();
+            if (NoteKey(new Rect(x+nav+6,controls,nav,46),"Newer >",journal.Index+1 < journal.Count)) journal.Newer();
+            string pin = journal.PinnedIndex < 0 ? "Pin [P]" : "Unpin [P]";
+            if (NoteKey(new Rect(x+2*(nav+6),controls,pinWidth,46),pin,journal.Count > 0,journal.PinnedIndex >= 0))
+                journal.TogglePin();
+            if (NoteKey(new Rect(x+width-swapWidth,controls,swapWidth,46),"Swap [Tab]",journal.Comparing)) journal.SwapPin();
+
+            NoteIndex(m,tall ? controls+54 : top,indexWidth,pageY);
+            Box(m,end+9,span,1,Edge);
+            float foot = tall ? (span-10)/2 : 166;
+            if (NoteKey(new Rect(m,end+15,foot,46),"Back [Esc]",true)) reviewing = false;
+            if (!tall)
+            {
+                string hint = journal.Comparing ? "Tab swaps the entries   /   P removes the pin" :
+                    journal.PinnedIndex >= 0 ? "Select another entry to compare." :
+                    "Arrows browse   /   PgUp & PgDn turn pages";
+                NoteText(new Rect(m+foot,end+15,span-2*foot,46),hint,15,Muted,false,true);
+            }
+            if (NoteKey(new Rect(m+span-foot,end+15,foot,46),"Resume [Space]",true)) Toggle();
         }
 
         void PauseBoard(float h,float top,float m,float span)
         {
-            if (reviewing) { JournalBoard(h,top,m,span); return; }
             string body = protectedSave
                 ? "This save is incompatible. You’re playing as a guest. Replacing the take will overwrite the old save."
                 : "WASD, arrows or click to walk. Drag from the orange coat to steer. Release to stop. Tab and Enter choose. Esc backs out.";

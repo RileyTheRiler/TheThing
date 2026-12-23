@@ -7,7 +7,8 @@
 - The recording is private until a player explicitly sends it. Keep Back first on the confirmation panel, preserve the short input guard, and keep the active keyboard highlight independent of a stationary mouse.
 - Share the wind envelope between audio and the window panes. Keep weather independent of story time. Verify reduced motion, mute, pause, restored bookmarks, the smoke capture's fixed weather and all three Windows layouts.
 - Rotate around local pivots before applying the room or panel matrix. Check both the bench and portrait reels at fractional zoom. Keep single-line labels separate from wrapping captions and draw flipped crew names after the gestures.
-- Reset the interpolation clock at the smoke handoff to scripted ticks. With the Windows scripts, `passage.png`, `journal-<size>.png` and `receipt-<size>.png` go beside each `launch.log`. Compare all 17 captures between clean cycles.
+- Reset the interpolation clock at the smoke handoff to scripted ticks. The Windows scripts move 14 images from the player. The passage, journal, receipt and other watch captures go directly beside each `launch.log`. Compare the route and passage between clean cycles.
+- Launch `-roseClassic`, `-roseClassic -roseLiving` and `-roseClassic -roseHearing` separately. Smoke keeps the room loaded. Standalone watches have neither room art nor a walk. Keep flat keys, wrapped labels and page focus in watch mode. Check page two after moving the pointer and after pausing.
 
 ### Artwork · 22 December 2026
 
@@ -40,6 +41,13 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 - Never edit `src/sim/`, `tests/sim/`, `NOW.md`, `AGENTS.md`, `.github/workflows/`, `tests/e2e/`, or other roles' notes.
 - Zero-spend rule: zero paid API keys, paid media/LLM endpoints, or external runtime API calls.
 
+## Unity · Field Notes
+- J opens the paused notebook. P pins the current entry. Browse with arrows, the five-entry index, Page Up or Page Down. Home goes to the newest entry and End to the oldest. Tab swaps the two cards. P clears the pin, Esc returns to pause and Space resumes.
+- Read only the active observation log. Keep pins in memory, retain them by observer-local event number across refreshes and clear them on reset or when the report disappears. Show both event and discovery turns. Keep rehearsal captions separate from evidence.
+- The original Antarctic stationery illustration was generated for this project with ImageGen. `Resources/field-notes.bytes` is the unchanged PNG. Preserve the aspect ratio of the lower 40 percent. Use plain paper behind both cards during comparison.
+- In the smoke player check `ROSE_NOTEBOOK_OK` for pin, swap, unpin and silent review, then `ROSE_JOURNAL_OK` for history replacement. Review the small landscape and portrait views with large text.
+- A correct viewport and both success markers can coexist with `ROSE_CAPTION_OVERFLOW`. Check the launch log for that error at every size. Use the actual font to measure shortcuts and index excerpts including the ellipsis. Keep full captions on the cards.
+
 ## Living Station UI (M12)
 - Pass only the current step's new public watch entries to the deck. Anchor tags to visible doorway ends, evidence with `visibleNow`, or the rendered crew hit boxes. Never pin an anonymous broadcast to a person.
 - Draw tags before the parkas and reserve space for names. Keep at most two tags on narrow maps or three on wider maps. Use one expiry repaint and keep reduced-motion tags still.
@@ -57,6 +65,24 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 ## Light and sound
 - Clip equipment pools to rooms. Lay fog and weather below sills, traces and parkas. Advance perimeter drift with the existing turn animation. Freeze it for reduced motion and skip the decorative ice and wind on a clear screen.
 - Use one opt-in receiver, one cue per live turn and the shared volume. A power drop wins over other signals. Prime readings silently on load and fade queued sounds on mute, tab hide or watch change.
+
+## Unity · Classic watch
+- Launch `Rose.exe -roseClassic` for the development watch. Default and trial launches stay in the Rec Room. Choose a numbered action, click it or use Tab and Enter. Left and right change pages. `J` pauses for evidence, arrows browse reports and Space resumes.
+- Each public frame contains the entire journal. Replace it on load, restore and accepted turns. For a look, check only the newly added reports for the target in `Participants`. A simultaneous power cut belongs in evidence. “Nothing stands out.” is temporary feedback about the person.
+- Keep the watch slot separate from the rehearsal bookmark. Never print the save or use a real profile in smoke tests. An incompatible slot stays protected through guest actions and restarts.
+- Pause Classic and press `H` for **The Chair** or launch `Rose.exe -roseClassic -roseHearing`. These guest cases join two live watches after 13 and 10 ordinary waits. Pause and press `N` to switch cases, `R R` to retry the current one or `H` to return to a suspended watch. Leaving discards both cases.
+- Launch `Rose.exe -roseClassic -roseLiving` to start or resume the crew watch in its own slot. `I` switches between crew files and actions. Use Tab or a portrait to select someone, arrows to read and `F` to follow the other side. Link a named source to a participant, never a name in quoted speech. Keep dated warnings as past observations.
+- In a living crew file, `H` toggles personal history. Turn back with Left and open the top encounter in Field Notes with `E`. Pin it with `P`, resume with Space, pick another encounter and open it to compare. Escape goes back to accounts. No time passes. Rebuild the timeline from attributed reports and actions on load. A refusal, a search or a person keeping their distance is a dated observation. Never calculate their feelings or read another observer's memory. Check `ROSE_HISTORY_OK` for the journal link and restored encounters.
+- Follow live offers for questions (`Q`), observation (`O`), tests (`B`), accusations (`C`) and release (`U`). Wait with period. A confrontation can offer attack (`X`) in place of observation, with a different key. Confirm a charge, release, attack or new test with `Y`. Escape, pause or focus loss cancels the offer. Check `ROSE_CREW_OK` for both cases and a separate living journal round trip.
+- In Classic, press `I` to investigate. Tab or a number selects a crew member. Left and right browse reports. `F` follows a shared report to the other person. Only an offered question (`Q`) or observation (`O`) spends a turn in this view. `Esc` or `I` returns to actions.
+- Launch `Rose.exe -roseClassic -rosePractice` for a repeatable, unsaved case. Try `Q Q Q Tab Q F`, then read back to the first reply. Taking another action ends the hints and keeps the watch playable. Pause and restart to try again. The practice flag alone leaves the Rec Room unchanged.
+- Keep the first response visible when more events arrive. Pair reports by discovery turn (`Observed`), retaining both dates for delayed clues. In ordinary Classic, only `Participants` links people. Never infer a witness from the words of an alibi. The smoke check follows Copper’s disagreement with Garry, asks a follow-up and restores the watch when Copper has left.
+- In Classic, `M` switches between the map and actions. WASD walks in either view. On the map use arrows, period to wait, numbers 1–4 for nearby actions and Tab for the next page. `I` opens the crew file. Returning to the map costs no turns.
+- Pick a room on the map or press `P` and use the arrows. The amber line previews the walk. `V` compares entrances. For Radio Run, leave a turn for the call when reporting time to spare. Walking estimates assume a clear route. Only current public offers establish whether a step or a call is possible.
+- `G` walks to the room, `E` takes one step and Esc stops. Stop for new reports, contact, local tasks, a blocked path, the last call opportunity or the end of the watch. Return to local actions on arrival. Never queue a vent trip, door change, repair or transmission. Pause, loss of focus and reloading cancel movement. Keep plans out of saves and evidence. Check `ROSE_ROUTE_OK` and the walk plan and arrival captures.
+- Pause Classic with Space and press `T` for Radio Run or `B` for Blackout. Pause and repeat that shortcut to leave the guest run and restore the suspended watch. For a standalone drill use `Rose.exe -roseClassic -roseRadioRun` or `Rose.exe -roseClassic -roseBlackout`. Restart repeats the case. Neither drill owns a save slot.
+- In Radio Run, weigh a call by turn 10 against the danger of a contaminated landing. `Y` sends the offered call. Escape, pause or focus loss cancels it. In Blackout, find the drum in Storage, reach the Generator and try a restart. A snag or a failed restart is a spent turn. The station publishes the ending.
+- The map is a printed directory. Rebuild its trail from first-person travel receipts in the full public history while `Frame.Route` is empty. Keep a missing or unrecognised vent destination off the trail. Take controls from `Frame.Actions`, never from the diagram. Show the last public power report and the player’s drum, never a projected gauge. Check `ROSE_RADIO_OK` and `ROSE_BLACKOUT_OK` alongside the journal and investigation smoke markers.
 
 ## Repeatable spot checks (Normal / Classic)
 - ID 4, question Garry three times, then compare T01. ID 10, question him four times for two disputes from one interview. ID 9, question Garry twelve times, then Fuchs once and Garry once for conflicting accounts of T11.
