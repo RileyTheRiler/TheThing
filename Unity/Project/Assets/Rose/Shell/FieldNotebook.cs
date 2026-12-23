@@ -70,7 +70,10 @@ namespace Rose.Shell
                 source += 70;
             }
             string who = entry.HasValue ? NoteSource(entry.Value) : "FIELD NOTES";
-            string stamp = !entry.HasValue ? "" : journal.IsEvidence ? entry.Value.Stamp : "REHEARSAL";
+            // Both dates can reach three digits. Keep the receipt intact and
+            // tighten only the space between the dates on the paper.
+            string stamp = !entry.HasValue ? "" : journal.IsEvidence ?
+                entry.Value.Stamp.Replace("   Noted "," Noted ") : "REHEARSAL";
             float stampWidth = journal.IsEvidence ? 150 : 96;
             NoteText(new Rect(source,r.y,x+width-source-stampWidth,head),who,compact ? 17 : 20,TypeInk,true);
             NoteText(new Rect(x+width-stampWidth,r.y,stampWidth,head),stamp,15,RedInk,true,true);

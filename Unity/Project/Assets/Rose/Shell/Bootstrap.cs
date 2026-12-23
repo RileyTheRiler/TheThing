@@ -61,6 +61,7 @@ namespace Rose.Shell
                     Flag("-roseCutLoose") ? LiveWatch.CutLooseCase() :
                     Flag("-roseBlackout") ? LiveWatch.BlackoutCase() :
                     Flag("-rosePractice") ? LiveWatch.PracticeCase() :
+                    Flag("-roseThinIce") ? LiveWatch.ThinIceCase() :
                     Flag("-roseHearing") ? LiveWatch.ChairCase() :
                     Flag("-roseLiving") ? LiveWatch.Open(Application.isEditor ? null : "living-watch", WatchSeed(), true) :
                     LiveWatch.Open(Application.isEditor ? null : "classic-watch", WatchSeed());
@@ -221,6 +222,7 @@ namespace Rose.Shell
             }
             else if (night != null) NightBack();
             else if (watch != null && watch.Deciding) watch.CancelDecision();
+            else if (watch != null && watch.Encounter != null) watch.BackFromEncounter();
             else if (watch != null && watch.Calling) watch.CancelCall();
             else if (watch != null && watch.Investigating && watch.ReadingHistory) watch.ReadingHistory = false;
             else if (watch != null && watch.Investigating) ToggleInvestigation();

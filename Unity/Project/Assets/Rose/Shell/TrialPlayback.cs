@@ -463,6 +463,108 @@ namespace Rose.Shell
                     "return from guest run")) yield break;
                 Debug.Log("ROSE_RADIO_OK");
 
+                // Same opening, different opportunities. Reading a statement
+                // takes no time. Listening gives the crew a turn to move.
+                Pause();
+                SwitchThinIce();
+                var scene = watch.Encounter;
+                if (!Check(watch.ThinIce && watch.Guest && watch.Turn == 9 && scene?.BothWatched == true &&
+                    scene.First == "childs" && scene.Second == "palmer" && scene.Lead.Source == "Childs" &&
+                    watch.Investigation.InReach("childs") && watch.Investigation.InReach("palmer"),
+                    "witnesses at the grate")) yield break;
+                yield return frame;
+                Capture("thin-ice" + size, true);
+                var originalRoute = watch.Map.Plan;
+                EncounterPlan();
+                if (!Check(watch.Map.Preview?.Destination == StationPlan.Generator &&
+                    !originalRoute.Open && watch.CanWalkToReport && !watch.Walking && watch.Turn == 9,
+                    "preview the reported place")) yield break;
+                yield return frame;
+                Capture("reported-place" + size, true);
+                Back();
+                if (!Check(watch.Map.Plan == originalRoute && watch.Encounter == scene && watch.Turn == 9,
+                    "return to witnesses")) yield break;
+                EncounterNote(scene.Lead);
+                if (!Check(reviewing && journal.Current.Caption == scene.Lead.Caption &&
+                    !SmokeAction("WAIT") && watch.Turn == 9, "witness note")) yield break;
+                Toggle();
+                if (!Check(SmokeAction("INTERROGATE:childs") && watch.Encounter?.Lead.Source == "Palmer" &&
+                    watch.Encounter.Alongside == scene.Lead && watch.Encounter.Reaction == watch.Response &&
+                    watch.Encounter.Heading == "Both cite T08",
+                    "two accounts")) yield break;
+                yield return frame;
+                Capture("two-accounts" + size, true);
+                if (!Check(!SmokeAction("ACCUSE:palmer") && watch.Deciding, "hold charge")) yield break;
+                Back();
+                if (!Check(!watch.Deciding && watch.Turn == 10 && watch.Encounter != null,
+                    "return to exchange")) yield break;
+
+                watch = watch.Restart(1);
+                EncounterPlan();
+                WalkToReport();
+                if (!Check(watch.Turn == 10 && watch.Encounter?.Lead.Source == "Palmer" &&
+                    watch.Map.Preview == null && !watch.Walking && watch.Map.Plan.Destination == StationPlan.Generator,
+                    "stop for a witness and keep the route")) yield break;
+                watch = watch.Restart(1);
+                if (!Check(!SmokeAction("BLOOD_TEST_START:childs") && watch.Deciding, "hold sample")) yield break;
+                CommitDecision();
+                EncounterPlan();
+                WalkToReport();
+                if (!Check(watch.SampleInProgress && watch.Map.Preview != null && !watch.CanWalkToReport &&
+                    !watch.Walking && watch.Turn == 10, "keep the sample while planning")) yield break;
+                watch = watch.Restart(1);
+                if (!Check(SmokeAction("OBSERVE:childs") && watch.QuietTarget == "childs" &&
+                    watch.Response == null && watch.Encounter?.Lead.Source == "Palmer" &&
+                    !watch.Frame.Events.Any(e => e.Caption == "Nothing stands out."), "separate quiet look")) yield break;
+                watch = watch.Restart(1);
+                if (!Check(SmokeAction("WAIT") && !watch.Investigation.InReach("childs") &&
+                    !SmokeAction("INTERROGATE:childs") && SmokeAction("INTERROGATE:palmer") &&
+                    watch.Turn == 11 && watch.Encounter?.Lead.Source == "Childs" &&
+                    watch.Encounter.Alongside == watch.Response && watch.Response?.Source == "Palmer" &&
+                    watch.CanPlotReport && StationPlan.Rooms[watch.Encounter.ReportedRoom].Name == "Hangar",
+                    "challenge the latest account")) yield break;
+                yield return frame;
+                Capture("alibi-challenge" + size, true);
+                var firstCase = watch;
+                Pause();
+                OtherCase();
+                if (!Check(watch.ThinIce && watch.SecondCase && watch.Encounter?.First == "garry" &&
+                    SmokeAction("INTERROGATE:garry") && watch.Encounter?.Lead.Source == "Garry" &&
+                    watch.Investigation.InReach("garry"), "question the witness")) yield break;
+                watch = watch.Restart(1);
+                if (!Check(!SmokeAction("ACCUSE:garry") && watch.PendingAction == "ACCUSE:garry" &&
+                    watch.Turn == 4, "hold accusation")) yield break;
+                CommitDecision();
+                if (!Check(watch.Turn == 5 && !watch.Investigation.InReach("garry") &&
+                    watch.Encounter?.Lead.Caption == "Garry will not stay alone with MacReady." &&
+                    watch.Encounter.Reaction == watch.Response, "witness backs away")) yield break;
+                yield return frame;
+                Capture("keeping-clear" + size, true);
+                Pause();
+                OtherCase();
+                if (!Check(watch == firstCase && watch.Turn == 11, "keep first exchange")) yield break;
+                Pause();
+                SwitchThinIce();
+                if (!Check(watch == prior && watch.Turn == 5 && watch.Investigation == file &&
+                    !Controls.Paused && heldWatch == null, "return from thin ice")) yield break;
+
+                watch = LiveWatch.Open(null,4,true);
+                OpenPlan(StationPlan.Radio);
+                BeginWalk(true);
+                if (!Check(watch.Turn == 1 && !watch.Walking && watch.Encounter?.Ambushed == true &&
+                    watch.Investigation.Subject == "garry" && watch.Investigation.Observe < 0 &&
+                    Confrontation() >= 0, "named attack stops the walk")) yield break;
+                yield return frame;
+                Capture("ambush" + size, true);
+                if (!Check(!SmokeAction("ATTACK:garry") && watch.Deciding, "hold counterattack")) yield break;
+                Back();
+                Back();
+                if (!Check(!watch.Deciding && watch.Encounter == null && !watch.Walking &&
+                    watch.Map.Plan.Open && watch.Turn == 1, "return to route without attacking")) yield break;
+                watch = prior;
+                ResetWatchFocus();
+                Debug.Log("ROSE_ENCOUNTER_OK");
+
                 // Previewing a detour, reading the journal and changing plans
                 // are free. Only explicitly ordered walking spends turns.
                 Pause();

@@ -34,7 +34,7 @@ namespace Rose.Shell
         public bool StartWalk(bool continuous)
         {
             var plan = Map.Plan;
-            if (Walking || !Mapping || Investigating || Calling || !plan.Open || plan.Steps < 1 ||
+            if (Walking || !Mapping || Investigating || Calling || Encounter != null || !plan.Open || plan.Steps < 1 ||
                 (continuous && SampleInProgress)) return false;
             course = new int[plan.Steps+1];
             for (int i=0; i<course.Length; i++) course[i] = plan.Tile(i);
@@ -74,7 +74,7 @@ namespace Rose.Shell
             // additional discovery, new person or newly available station task.
             if (!plan.Open || plan.Arrived) StopWalk();
             else if (plan.Steps < 1 || plan.Tile(0) != course[step]) StopWalk("Route changed");
-            else if (after.Events.Count != before.Events.Count+1) StopWalk("New report");
+            else if (Encounter != null || after.Events.Count != before.Events.Count+1) StopWalk("New report");
             else if (question != null) StopWalk("Within reach", question.Substring("INTERROGATE:".Length));
             else if (contact != null) StopWalk("Crew in sight", contact);
             else if (after.Actions.FirstOrDefault(IsOpportunity) is string option) StopWalk(action:option);
