@@ -242,7 +242,7 @@ namespace Rose.Shell
 
         void JournalBoard(float h,float top,float m,float span)
         {
-            bool tall = Portrait;
+            bool tall = PortraitNotes;
             float end = h-72, pageY = end-46;
             float indexWidth = tall ? span : 294;
             float x = tall ? m : m+indexWidth+16;
@@ -266,14 +266,16 @@ namespace Rose.Shell
             }
             else NoteCard(card,journal.Current,journal.PinnedIndex >= 0,false);
 
-            float nav = (width-18)/4 - (tall ? 6 : 0);
-            float action = (width-18)/2-nav;
+            // The 390-wide page has 340 points after gaps. Reserve extra room for the keyboard hints.
+            float nav = tall ? 74 : (width-18)/4;
+            float pinWidth = tall ? 92 : nav;
+            float swapWidth = width-18-2*nav-pinWidth;
             if (NoteKey(new Rect(x,controls,nav,46),"< Older",journal.Index > 0)) journal.Older();
             if (NoteKey(new Rect(x+nav+6,controls,nav,46),"Newer >",journal.Index+1 < journal.Count)) journal.Newer();
             string pin = journal.PinnedIndex < 0 ? "Pin [P]" : "Unpin [P]";
-            if (NoteKey(new Rect(x+2*(nav+6),controls,action,46),pin,journal.Count > 0,journal.PinnedIndex >= 0))
+            if (NoteKey(new Rect(x+2*(nav+6),controls,pinWidth,46),pin,journal.Count > 0,journal.PinnedIndex >= 0))
                 journal.TogglePin();
-            if (NoteKey(new Rect(x+width-action,controls,action,46),"Swap [Tab]",journal.Comparing)) journal.SwapPin();
+            if (NoteKey(new Rect(x+width-swapWidth,controls,swapWidth,46),"Swap [Tab]",journal.Comparing)) journal.SwapPin();
 
             NoteIndex(m,tall ? controls+54 : top,indexWidth,pageY);
             Box(m,end+9,span,1,Edge);

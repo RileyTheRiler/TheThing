@@ -8,7 +8,7 @@ namespace Rose.Shell
 {
     public sealed partial class Bootstrap
     {
-        bool drivingTest;
+        bool drivingTest, probePortraitNotes;
 
         // Only the explicit offline verification launch takes screenshots.
         static void Capture(string name)
@@ -182,6 +182,13 @@ namespace Rose.Shell
             yield return frame;
             if (!Check(journal.Comparing && Controls.Paused && !sound.Playing && walk.Bookmark == bookmark,
                 "silent comparison")) yield break;
+            // Exercise the 390-wide controls with the player's actual font during a normal 960x540 smoke run.
+            if (!Portrait)
+            {
+                probePortraitNotes = true;
+                yield return frame;
+                probePortraitNotes = false;
+            }
             journal.SwapPin();
             if (!Check(journal.PinnedIndex == journal.Count-1 && journal.Index == journal.Count-2,
                 "swap notebook entries")) yield break;

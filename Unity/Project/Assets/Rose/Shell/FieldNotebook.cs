@@ -7,11 +7,13 @@ namespace Rose.Shell
     public sealed partial class Bootstrap
     {
         const int NotesPerPage = 5;
+        enum NoteFormat { Line, Paragraph, Preview, Key }
         static readonly Color Binding = new Color32(14, 34, 43, 255);
         static readonly Color TypeInk = new Color32(22, 44, 58, 255);
         static readonly Color RedInk = new Color32(135, 49, 27, 255);
         Texture2D notePaper;
         GUIStyle typewriter;
+        bool PortraitNotes => Portrait || (smoke && probePortraitNotes);
 
         void NotebookKeys()
         {
@@ -39,9 +41,9 @@ namespace Rose.Shell
             }
             var saved = GUI.matrix;
             Box(0,0,Screen.width,Screen.height,Ink);
-            float h = Portrait ? 844 : 480;
-            float zoom = Mathf.Min(Screen.width / (Portrait ? 390f : 800f), Screen.height / h);
-            float w = Portrait ? 390 : Mathf.Min(930,Screen.width/zoom);
+            float h = PortraitNotes ? 844 : 480;
+            float zoom = Mathf.Min(Screen.width / (PortraitNotes ? 390f : 800f), Screen.height / h);
+            float w = PortraitNotes ? 390 : Mathf.Min(930,Screen.width/zoom);
             var origin = new Vector3((Screen.width-w*zoom)/2,(Screen.height-h*zoom)/2,0);
             GUI.matrix = Matrix4x4.TRS(origin,Quaternion.identity,Vector3.one*zoom);
             try { JournalBoard(h,56,16,w-32); }
@@ -74,20 +76,30 @@ namespace Rose.Shell
             NoteText(new Rect(x+width-stampWidth,r.y,stampWidth,head),stamp,15,RedInk,true,true);
             Box(x,r.y+head,width,1,RedInk);
             var body = new Rect(x,r.y+head+4,width,upper.height-head-8);
-            NoteText(body,entry?.Caption ?? "No entries to review.",large ? 23 : 19,TypeInk,wrap:true);
+            NoteText(body,entry?.Caption ?? "No entries to review.",large ? 23 : 19,TypeInk,format:NoteFormat.Paragraph);
         }
 
         static string NoteSource(ObservationLog.Entry entry) =>
             string.IsNullOrWhiteSpace(entry.Source) ? "UNATTRIBUTED" : entry.Source.ToUpperInvariant();
 
-        static string Excerpt(string caption,int limit)
+        // Only shorten the index preview. Measure the ellipsis with the same font used to draw it.
+        string Excerpt(string caption,float width)
         {
             string text = caption.Replace('\n',' ').Replace('\r',' ');
-            if (text.Length <= limit) return text;
-            int space = text.LastIndexOf(' ',limit-1);
-            int end = space > limit/2 ? space : limit-1;
-            if (char.IsHighSurrogate(text[end-1])) end--;
-            return text.Substring(0,end).TrimEnd()+"…";
+            line.text = text;
+            float measured = typewriter.CalcSize(line).x;
+            if (measured <= width) return text;
+            int limit = Math.Min(text.Length-1,(int)(text.Length*width/measured));
+            while (limit > 0)
+            {
+                int space = text.LastIndexOf(' ',limit);
+                int end = space > limit/2 ? space : limit;
+                if (char.IsHighSurrogate(text[end-1])) end--;
+                line.text = text.Substring(0,end).TrimEnd()+"…";
+                if (typewriter.CalcSize(line).x <= width) return line.text;
+                limit = end-1;
+            }
+            return "…";
         }
 
         void NoteIndex(float x,float y,float width,float pageY)
@@ -97,7 +109,7 @@ namespace Rose.Shell
             if (journal.Count == 0)
             {
                 string hint = journal.IsEvidence ? "New reports will appear here." : "New captions will appear here.";
-                NoteText(new Rect(x,y+30,width,62),hint,large ? 22 : 18,Muted,wrap:true);
+                NoteText(new Rect(x,y+30,width,62),hint,large ? 22 : 18,Muted,format:NoteFormat.Paragraph);
                 return;
             }
             // The first page always starts with the most recently discovered entry.
@@ -120,15 +132,14 @@ namespace Rose.Shell
                 NoteText(new Rect(x+12,r.y+1,width-86,22),NoteSource(item),large ? 17 : 15,
                     selected ? Mint : Gold,true);
                 if (marked) NoteText(new Rect(r.xMax-70,r.y+1,68,22),"PINNED",14,Gold,true,true);
-                int size = large ? 16 : 14;
-                int limit = (int)((width-22)/(size*.6f));
-                NoteText(new Rect(x+12,r.y+22,width-22,r.height-23),Excerpt(item.Caption,limit),size,selected ? Copy : Muted);
+                NoteText(new Rect(x+12,r.y+22,width-22,r.height-23),item.Caption,large ? 16 : 14,
+                    selected ? Copy : Muted,format:NoteFormat.Preview);
                 if (GUI.Button(r,GUIContent.none,GUIStyle.none) && !smoke) journal.Select(index);
             }
             if (pages == 1)
             {
                 string hint = journal.Comparing ? "The pinned entry stays on top." :
-                    journal.PinnedIndex >= 0 ? "Your pin lasts for this session." : "Pin one entry, then pick another.";
+                    journal.PinnedIndex >= 0 ? "Your pin lasts for this session." : "Pin one, then choose another.";
                 NoteText(new Rect(x,pageY,width,46),hint,15,Muted,false,true);
                 return;
             }
@@ -144,27 +155,30 @@ namespace Rose.Shell
             Color accent = marked ? Gold : Mint;
             Box(r.x,r.y,r.width,r.height,lit || marked ? accent : Edge);
             Box(r.x+1,r.y+1,r.width-2,r.height-2,lit ? Slate : Ink);
-            NoteText(new Rect(r.x+5,r.y,r.width-10,r.height),value,large ? 17 : 15,
-                !enabled ? Muted : lit || marked ? accent : Copy,true,true);
+            float inset = PortraitNotes ? 3 : 5;
+            NoteText(new Rect(r.x+inset,r.y,r.width-2*inset,r.height),value,large ? 17 : 15,
+                !enabled ? Muted : lit || marked ? accent : Copy,true,true,NoteFormat.Key);
             return GUI.Button(r,GUIContent.none,GUIStyle.none) && enabled && !smoke;
         }
 
-        void NoteText(Rect r,string text,int size,Color tint,bool bold=false,bool center=false,bool wrap=false)
+        void NoteText(Rect r,string text,int size,Color tint,bool bold=false,bool center=false,NoteFormat format=NoteFormat.Line)
         {
             if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(text)) return;
             if (typewriter == null) typewriter = new GUIStyle { font = terminal };
             typewriter.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
             typewriter.normal.textColor = tint;
             typewriter.alignment = center ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft;
-            typewriter.wordWrap = wrap;
+            typewriter.wordWrap = format == NoteFormat.Paragraph;
             typewriter.fontSize = size;
-            line.text = text;
-            bool Fits() => wrap ? typewriter.CalcHeight(line,r.width) <= r.height : typewriter.CalcSize(line).x <= r.width;
+            line.text = format == NoteFormat.Preview ? Excerpt(text,r.width) : text;
+            bool Fits() => typewriter.wordWrap ? typewriter.CalcHeight(line,r.width) <= r.height : typewriter.CalcSize(line).x <= r.width;
             while (typewriter.fontSize > 14 && !Fits()) typewriter.fontSize--;
+            // A wide system font can put the shortcut on a second line inside the same button.
+            if (format == NoteFormat.Key && !Fits()) typewriter.wordWrap = true;
             if (smoke)
             {
-                if (wrap) smallest = Mathf.Min(smallest,typewriter.fontSize);
-                if (!Fits()) Debug.LogError("ROSE_CAPTION_OVERFLOW notebook");
+                if (format == NoteFormat.Paragraph) smallest = Mathf.Min(smallest,typewriter.fontSize);
+                if (!Fits()) Debug.LogError($"ROSE_CAPTION_OVERFLOW notebook {format} rect={r.x:0},{r.y:0},{r.width:0},{r.height:0} font={typewriter.fontSize}");
             }
             GUI.Label(r,line.text,typewriter);
         }
