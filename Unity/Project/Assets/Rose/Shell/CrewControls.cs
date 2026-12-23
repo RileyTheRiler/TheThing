@@ -82,15 +82,33 @@ namespace Rose.Shell
             return file.Observe >= 0 ? -1 : watch.Map.Offer("ATTACK:"+file.Subject);
         }
 
+        void ToggleHistory()
+        {
+            watch.ReadingHistory = !watch.ReadingHistory;
+            if (watch.ReadingHistory) watch.History.Latest();
+        }
+
+        void HistoryNote()
+        {
+            var moment = watch.History.Current;
+            if (!moment.HasValue) return;
+            journal.Select(moment.Value.JournalIndex);
+            OpenJournal();
+        }
+
         void CrewKeys()
         {
             var file = watch.Investigation;
             var map = watch.Map;
-            if (Input.GetKeyDown(KeyCode.LeftArrow)) watch.Record.Older();
+            if (Input.GetKeyDown(KeyCode.H)) ToggleHistory();
+            else if (watch.ReadingHistory && Input.GetKeyDown(KeyCode.LeftArrow)) watch.History.Older();
+            else if (watch.ReadingHistory && Input.GetKeyDown(KeyCode.RightArrow)) watch.History.Newer();
+            else if (watch.ReadingHistory && (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Return))) HistoryNote();
+            else if (Input.GetKeyDown(KeyCode.LeftArrow)) watch.Record.Older();
             else if (Input.GetKeyDown(KeyCode.RightArrow)) watch.Record.Newer();
             else if (Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.DownArrow)) file.Cycle(1);
             else if (Input.GetKeyDown(KeyCode.UpArrow)) file.Cycle(-1);
-            else if (Input.GetKeyDown(KeyCode.F)) FollowSpeaker();
+            else if (!watch.ReadingHistory && Input.GetKeyDown(KeyCode.F)) FollowSpeaker();
             else if (Input.GetKeyDown(KeyCode.Q)) ChooseWatchAction(file.Question);
             else if (Input.GetKeyDown(KeyCode.O)) ChooseWatchAction(file.Observe);
             else if (Input.GetKeyDown(KeyCode.X)) ChooseWatchAction(Confrontation());

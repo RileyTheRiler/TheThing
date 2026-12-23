@@ -164,6 +164,7 @@ namespace Rose.Shell
             }
 
             var after = Session.Read();
+            ReadingHistory = false;
             WalkNote = WalkContact = WalkAction = null;
             guiding = onRoute;
             Journal.ReplaceFrom(after);

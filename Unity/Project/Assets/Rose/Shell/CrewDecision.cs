@@ -1,4 +1,5 @@
 using System.Linq;
+using Rose.Presentation;
 using UnityEngine;
 
 namespace Rose.Shell
@@ -41,11 +42,14 @@ namespace Rose.Shell
             Caption(new Rect(x,y+90,width,divider-y-94),caution);
 
             var warning = watch.Record.Warning;
-            var evidence = warning ?? watch.Frame.Events.LastOrDefault(item => item.Participants.Contains(target));
+            var last = CrewHistory.LastContact(watch.Frame,target);
+            var report = watch.Frame.Events.LastOrDefault(item => item.Participants.Contains(target));
+            // A fresh development still matters more than an older encounter.
+            var evidence = warning ?? (report?.Observed == watch.Turn ? report : last ?? report);
             Box(x,divider,width,1,Edge);
             if (evidence != null)
             {
-                string header = warning != null ? "CREW WARNING" : evidence.Source;
+                string header = warning != null ? "CREW WARNING" : evidence == last ? "YOUR HISTORY" : evidence.Source;
                 Label(new Rect(x,divider+4,width,24),$"{header}   /   Noted T{evidence.Observed:00}",15,
                     warning == null ? Mint : Gold);
                 Caption(new Rect(x,divider+30,width,y+height-divider-153),evidence.Caption);

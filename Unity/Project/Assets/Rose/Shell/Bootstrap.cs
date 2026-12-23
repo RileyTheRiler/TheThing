@@ -199,6 +199,7 @@ namespace Rose.Shell
             }
             else if (watch != null && watch.Deciding) watch.CancelDecision();
             else if (watch != null && watch.Calling) watch.CancelCall();
+            else if (watch != null && watch.Investigating && watch.ReadingHistory) watch.ReadingHistory = false;
             else if (watch != null && watch.Investigating) ToggleInvestigation();
             else if (watch != null && watch.Map.Plan.Open) BackFromPlan();
             else if (watch != null && watch.Mapping) ToggleMap();
