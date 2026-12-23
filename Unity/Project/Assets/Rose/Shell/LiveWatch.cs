@@ -176,7 +176,11 @@ namespace Rose.Shell
             Response = person == null ? null : after.Events.Skip(before.Events.Count)
                 .FirstOrDefault(item => item.Participants.Contains(person));
             if (command.Id == "CALL_RESCUE") Response = Map.Signal;
+            if (command.Id == "OBSERVE" && Response != null && !Investigation.IsLook(Response,person))
+                Response = after.Events.Skip(before.Events.Count).FirstOrDefault(item => Investigation.IsLook(item,person));
             Investigation.ReplaceFrom(after, person, Response, Living);
+            Ropes?.Advance(after,before.Events.Count,before.Actions[index]);
+            if (Facing) Investigation.Select(Ropes.Subject);
             if (after.Actions.Count == 0) Investigating = false;
             QuietTarget = command.Id == "OBSERVE" && Response == null ? command.Target : null;
             Feedback = QuietTarget != null ? "Nothing stands out." : added == 0 ? "No new reports." :

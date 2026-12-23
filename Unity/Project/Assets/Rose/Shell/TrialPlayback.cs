@@ -480,6 +480,13 @@ namespace Rose.Shell
                 Debug.Log("ROSE_ROUTE_OK");
 
                 Pause();
+                SwitchCrisis();
+                foreach (var step in PlayCutLoose(frame,size)) yield return step;
+                if (!Check(watch == prior && watch.Turn == 5 && !Controls.Paused &&
+                    LiveWatch.Open(slot,1).Turn == 5,"return from Cut Loose")) yield break;
+                Debug.Log("ROSE_TRUST_OK");
+
+                Pause();
                 SwitchDrill(true);
                 map = watch.Map;
                 if (!Check(watch.Blackout && watch.Guest && SmokeAction("MOVE:S") && map.PowerReport == "Power out" &&
@@ -529,6 +536,88 @@ namespace Rose.Shell
             Debug.Log("ROSE_FIELD_OK " + Screen.width + "x" + Screen.height + " smallest caption " + smallest);
             Debug.Log("ROSE_ROOM_FRAME_OK " + Application.unityVersion + " muted resume glove");
             Application.Quit(0);
+        }
+
+        IEnumerable PlayCutLoose(WaitForEndOfFrame frame,string size)
+        {
+            bool Release(string person)
+            {
+                string action = "RELEASE:"+person;
+                if (SmokeAction(action) || watch.PendingAction != action) return false;
+                long turn = watch.Turn;
+                CommitDecision();
+                return !watch.Deciding && watch.Turn == turn+1;
+            }
+
+            if (!Check(watch.CutLoose && watch.Guest && watch.Facing && watch.Turn == 10 &&
+                watch.Ropes.Subject == "palmer","join Cut Loose")) yield break;
+            yield return frame;
+            Capture("cut-loose"+size,true);
+            if (!Check(!SmokeAction("RELEASE:palmer") && watch.PendingAction == "RELEASE:palmer",
+                "release needs confirmation")) yield break;
+            Back();
+            if (!Check(watch.Facing && !watch.Deciding && watch.Turn == 10,"keep the ropes tied")) yield break;
+            if (!Check(SmokeAction("OBSERVE:palmer") && watch.CanStandBy,"first look")) yield break;
+            watch.StandBy();
+            if (!Check(watch.Turn == 14 && SmokeAction("OBSERVE:palmer") && watch.Ropes.BreathChanged &&
+                watch.Ropes.First.Observed == 15 && watch.Ropes.Second.Observed == 11,"two dated looks")) yield break;
+            yield return frame;
+            Capture("breath-check"+size,true);
+            RopesNote(watch.Ropes.Second);
+            if (!Check(reviewing && journal.Current.Caption == watch.Ropes.Second.Caption && watch.Turn == 15,
+                "original observation")) yield break;
+            Toggle();
+            Restart();
+            Restart();
+            if (!Check(Release("palmer") && watch.Map.PowerReport == "Power back" && CanPlanRadio &&
+                watch.Ropes.First.Caption == "Palmer restores generator power.","extra hands")) yield break;
+            yield return frame;
+            Capture("power-back"+size,true);
+            PlanRadio();
+            if (!Check(!watch.Facing && watch.Map.Plan.Open && watch.Map.Plan.Destination == StationPlan.Radio &&
+                watch.Turn == 11 && !watch.Walking,"plan without moving")) yield break;
+            Restart();
+            Restart();
+            if (!Check(SmokeAction("OBSERVE:palmer"),"revisit generator")) yield break;
+            watch.StandBy();
+            if (!Check(Release("palmer") && watch.Ropes.Threat == "palmer" && !watch.CanStandBy &&
+                RopesOffer(KeyCode.O) < 0 && RopesOffer(KeyCode.X) >= 0,"ambush after waiting")) yield break;
+            yield return frame;
+            Capture("loose-ambush"+size,true);
+
+            NextCrisis();
+            if (!Check(watch.Ropes.Threat == "fuchs" && !watch.CanStandBy && Release("garry") &&
+                watch.Map.Outcome != null && watch.Ropes.First.Caption == "Fuchs was killed by Garry.",
+                "crew intervention")) yield break;
+            yield return frame;
+            Capture("last-stand"+size,true);
+            Restart();
+            Restart();
+            if (!Check(SmokeAction("WAIT") && watch.Map.Outcome != null &&
+                watch.Frame.Events.Any(e => e.Caption.Contains("MacReady was killed by Fuchs")),"hold off")) yield break;
+            NextCrisis();
+            if (!Check(watch.Ropes.Cold && !watch.CanStandBy && SmokeAction("OBSERVE:norris") &&
+                Release("norris") && watch.Map.PowerReport == "Power back","restart in the cold")) yield break;
+            NextCrisis();
+            if (!Check(watch.Map.Signal != null && watch.Ropes.First.Source == "Norris" &&
+                watch.Ropes.Second.Observed == 16,"check the alibi")) yield break;
+            yield return frame;
+            Capture("last-flight"+size,true);
+            if (!Check(Release("norris") && watch.Map.Outcome?.Contains("assimilated") == true,
+                "risk before rescue")) yield break;
+            var finished = watch.Frame;
+            watch.Ropes.ToggleReview();
+            if (!Check(watch.Ropes.Reviewing && watch.Ropes.Top.Source == "Norris" &&
+                watch.Ropes.Bottom.Observed == 16 && watch.Frame == finished && journal.PinnedIndex == -1,
+                "review without rewinding")) yield break;
+            yield return frame;
+            Capture("before-choice"+size,true);
+            watch.Ropes.ToggleReview();
+            NextCrisis();
+            if (!Check(watch.Crisis == 1 && watch.Turn == 15 && watch.Ropes.Threat == "palmer",
+                "preserve each crisis")) yield break;
+            Pause();
+            SwitchCrisis();
         }
 
         // Cover delayed and missing receipts without injecting fixtures into either player's journal.

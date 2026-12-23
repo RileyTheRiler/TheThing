@@ -98,6 +98,7 @@ namespace Rose.Shell
 
         void CrewKeys()
         {
+            if (Input.GetKeyDown(KeyCode.K)) { FaceSelected(); return; }
             var file = watch.Investigation;
             var map = watch.Map;
             if (Input.GetKeyDown(KeyCode.H)) ToggleHistory();
