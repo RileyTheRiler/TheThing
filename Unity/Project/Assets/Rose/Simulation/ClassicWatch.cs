@@ -15,7 +15,7 @@ namespace Rose.Simulation.M17
         static readonly string[] Role={"Pilot","Mechanic","Biologist","Commander","Doctor","Assistant Mechanic","Geologist","Biologist"};
         static readonly int[] MaxHp={6,5,4,4,4,4,3,4};
         static readonly string[] RoomsById={"infirmary","mess_hall","radio_room","storage","sleeping_quarters","rec_room","lab","kennel","hangar","generator"};
-        static readonly int[] Offset={0,2,0,-3,1,3,0,-10,-8,6};
+        static readonly int[] Offset={1,2,0,-3,1,3,0,-10,-8,6};
         int[] pos={147,357,252,148,42,347,57,52};
         int[] hp=(int[])MaxHp.Clone();
         bool[] infected=new bool[8];
@@ -32,6 +32,11 @@ namespace Rose.Simulation.M17
         int paranoia=10;
         bool radio=true, power=true, damaged;
         int[] snow=new int[8];
+        int fuel=70, drums=3;
+        bool carrying;
+        // Gauges as MacReady last read them. Each can only be read in its own room.
+        (int value,int turn)? fuelGauge, drumCount;
+        (bool online,int turn)? radioCheck;
 
         public static ReferenceTurn Classic(uint seed,int limit)
         {
@@ -194,6 +199,7 @@ namespace Rose.Simulation.M17
                     if(infected[i]) Hunt(i);
                     else if(Others(i).Any(j=>exposed[j])) Fight(i,Others(i).First(j=>exposed[j]));
                     else if(!power && (i==1 || i==5 || temperature<=-10)) Repair(i);
+                    else if((i==1 || i==5) && TopUp(i)) {}
                     else if(Prowess[i]>=3 && Enumerable.Range(1,7).Any(j=>hp[j]>0 && exposed[j]))
                         Walk(i,pos[Enumerable.Range(1,7).First(j=>hp[j]>0 && exposed[j])]);
                     else if(paranoia>=35 && main.Draw()/4294967296.0<0.65) Walk(i,147);
@@ -220,11 +226,15 @@ namespace Rose.Simulation.M17
         }
         double LocalTemperature(int p)=>temperature+(Room(p)<0?-4:Offset[Room(p)]);
         static object Coord(int p)=>new {x=p%20,y=p/20};
+        static object Reading((int value,int turn)? gauge)=>gauge.HasValue?new {gauge.Value.value,gauge.Value.turn}:null;
         static string RoomId(int p)=>Room(p)<0?null:RoomsById[Room(p)];
         bool Sight(int i)=>i==0 || (hp[0]>0 && hp[i]>0 && (Reach(Position,pos[i])||Visible(Position,pos[i],power)));
         void Remember()
         {
             if(RoomId(Position) is string id) visits[id]=Turn;
+            if(Room(Position)==9) fuelGauge=(fuel,Turn);
+            if(Room(Position)==3) drumCount=(drums,Turn);
+            if(Room(Position)==2) radioCheck=(radio,Turn);
             for(int i=1;i<8;i++)
                 if(Sight(i)) seen[i]=(pos[i],Turn,false);
                 else if(seen[i] is var old && old.HasValue && old.Value.turn<Turn && Visible(Position,old.Value.tile,power))
@@ -271,6 +281,10 @@ namespace Rose.Simulation.M17
                     ("BLOOD_TEST_START","Blood test"),("ACCUSE","Accuse"),("ATTACK","Attack")})
                     yield return new {action=new {type=pair.Item1,targetId=Id[i]},label=pair.Item2+" "+Name(i)};
             }
+            if(CanRestart) yield return new {action=new {type="REPAIR_GENERATOR"},label="Restart the generator"};
+            if(CanRefuel) yield return new {action=new {type="REFUEL"},label="Pour fuel into the generator"};
+            if(CanFetch) yield return new {action=new {type="FETCH_FUEL"},label="Pick up a fuel drum"};
+            if(Room(Position)==2 && !radio) yield return new {action=new {type="REPAIR_RADIO"},label="Repair the radio"};
             if(CanCall)
                 yield return new {action=new {type="CALL_RESCUE"},label="Call McMurdo for rescue"};
             yield return new {action=new {type="WAIT"},label="Wait"};
@@ -286,7 +300,7 @@ namespace Rose.Simulation.M17
             }
         }
         // Public choices that already have a complete handler, as (command, target, reference input).
-        // Blood tests, accusations and attacks are left out until they do.
+        // Blood tests, accusations, attacks and radio repairs are left out until they do.
         internal IEnumerable<(string id,string target,string input)> Choices()
         {
             if(Ended) yield break;
@@ -302,6 +316,9 @@ namespace Rose.Simulation.M17
                 if(!exposed[i]) yield return ("OBSERVE",Id[i],"OBSERVE:"+Id[i]);
                 yield return ("INTERROGATE",Id[i],"INTERROGATE:"+Id[i]);
             }
+            if(CanRestart) yield return ("REPAIR_GENERATOR",null,"REPAIR_GENERATOR");
+            if(CanRefuel) yield return ("REFUEL",null,"REFUEL");
+            if(CanFetch) yield return ("FETCH_FUEL",null,"FETCH_FUEL");
             if(CanCall) yield return ("CALL_RESCUE",null,"CALL_RESCUE");
             yield return ("WAIT",null,"WAIT");
             foreach(string door in Offers())
@@ -312,6 +329,10 @@ namespace Rose.Simulation.M17
         }
         // Radio condition is only consulted inside the Radio Room, where MacReady can read it.
         bool CanCall=>Room(Position)==2 && radio && !Eta.HasValue && Turn+1<=limit-29;
+        // The same goes for the tank and the drums. He can read a dry gauge, so a restart is not offered on one.
+        bool CanRestart=>Room(Position)==9 && !power && fuel>0;
+        bool CanRefuel=>Room(Position)==9 && carrying;
+        bool CanFetch=>Room(Position)==3 && !carrying && drums>0;
         internal Frame Observe()=>new Frame(Enumerable.Range(0,8).Where(Sight).Select(i=>Id[i]).ToArray(),
             Choices().Select(c=>c.target==null?c.id:c.id+":"+c.target).ToArray(),Array.Empty<string>(),history.ToArray());
         // Opening watch only. No private actor references in the exported snapshot.
@@ -333,8 +354,9 @@ namespace Rose.Simulation.M17
                 player=new {pos=Coord(p),room=RoomId(p),hp=hp[0],maxHp=6,
                     stats=new {prowess=3,logic=3,influence=3},inVent=InVent},
                 crew,roomVisits=new Dictionary<string,int>(visits),crewMood="guarded",mutiny="NONE",
-                station=new {stormActive=Storm,carryingFuel=false,rescueEta=Eta,
-                    readings=new {fuel=none,fuelDrums=none,radio=Room(p)==2?new {value=radio?"ONLINE":"SABOTAGED",turn=Turn}:none}},
+                station=new {stormActive=Storm,carryingFuel=carrying,rescueEta=Eta,
+                    readings=new {fuel=Reading(fuelGauge),fuelDrums=Reading(drumCount),
+                        radio=radioCheck is var set && set.HasValue?new {value=set.Value.online?"ONLINE":"SABOTAGED",set.Value.turn}:none}},
                 bloodTest=new {phase="IDLE",targetId=none,wireTemp=20,startedTurn=none},
                 log=log.Select(l=>l.subject<0?(object)new {l.turn,l.type,l.message}:
                     new {l.turn,l.type,l.message,subjectId=Id[l.subject]}).ToArray(),deathReports=reports.ToArray(),

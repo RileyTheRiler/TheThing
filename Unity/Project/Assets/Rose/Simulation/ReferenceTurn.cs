@@ -200,6 +200,12 @@ namespace Rose.Simulation.M17
                 AdvanceCrew();
                 return available;
             }
+            if (watch && (input=="FETCH_FUEL" || input=="REFUEL" || input=="REPAIR_GENERATOR"))
+            {
+                available=input=="FETCH_FUEL"?FetchFuel():input=="REFUEL"?Refuel():RestartGenerator();
+                AdvanceCrew();
+                return available;
+            }
             if (watch && input.StartsWith("INTERROGATE:",StringComparison.Ordinal))
             {
                 available=QuestionCrew(Array.IndexOf(Id,input.Substring(12)));
