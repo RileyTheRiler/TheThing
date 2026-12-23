@@ -39,6 +39,9 @@ namespace Rose.Shell
             if (ResumeRoom >= 0 && Here == RoomTile(ResumeRoom)) ResumeRoom = -1;
             Lead = night.TryLocate("norris",out x,out y,out int turn) ? y*Size+x : -1;
             LeadTurn = turn;
+            // An empty starting post is no longer a destination. Offer Ask
+            // around even when the last known position is still the T0 post.
+            if (Lead == Here && !InSight && !InReach) Lead = -1;
             visible.Clear();
             foreach (string id in Frame.Objects)
                 if (id != "norris" && id != "palmer" && night.TryLocate(id,out x,out y,out turn) && turn == Turn)
@@ -142,7 +145,7 @@ namespace Rose.Shell
             else if (contact || (Hiding && Frame.Objects.Count < before.Objects.Count) ||
                 Frame.Actions.Any(a => !before.Actions.Contains(a) && (a.StartsWith("TALK:",StringComparison.Ordinal) ||
                     a == Take || a == "CUT_POWER"))) Stop();
-            else if (Asking && (Lead >= 0 || Offered("TALK:"+Contact))) Stop();
+            else if (Asking && ((Lead >= 0 && LeadTurn > 0) || Offered("TALK:"+Contact))) Stop();
             else if (!Hiding && !Asking && Room < 0 && (!CanFind || (before.Objects.Contains("norris") && !InSight))) Stop();
             else
             {

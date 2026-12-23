@@ -168,7 +168,9 @@ namespace Rose.Shell
 
         void NightQuestion(Rect area)
         {
-            NightHead(area,"palmer","Your alibi","Answer now  /  one turn");
+            if (night.Reports.OnAir)
+                NightHead(area,"macready","On the intercom","Everyone can hear you.");
+            else NightHead(area,"palmer","Your alibi","Answer now  /  one turn");
             NightText(area,night.Reports.Question ?? "Someone wants to know where you were.",5);
             if (Key(NightRow(area,5,0,2),"Truth","1")) { night.Choose("ANSWER:truth"); return; }
             if (Key(NightRow(area,5,1,2),"Refuse","3",warning:true)) { night.Choose("REFUSE"); return; }

@@ -11,6 +11,8 @@ namespace Rose.Presentation
         readonly Dictionary<string, List<Perception>> replies = new Dictionary<string, List<Perception>>();
         public Perception News { get; private set; }
         public string Question { get; private set; }
+        public bool OnAir => Question != null &&
+            Question.StartsWith("Over the intercom, MacReady asks Palmer to account for ",StringComparison.Ordinal);
         public string LastSpeaker { get; private set; }
         public bool Taken { get; private set; }
         public string Outcome { get; private set; }
@@ -44,11 +46,14 @@ namespace Rose.Presentation
                 if (item.Observed != turn || turn == 0) continue;
                 if (item.Source == "Palmer" && item.Participants.Count == 0 &&
                     line.StartsWith("Palmer moves ",StringComparison.Ordinal)) continue;
-                if (line.Contains(" asks Palmer to account for ")) Question = line;
+                bool question = item.Participants.Count == 1 && item.Participants[0] == "palmer" &&
+                    (item.Source == "Palmer" || item.Source == "MacReady") && line.Contains(" asks Palmer to account for ");
+                if (question) Question = line;
+                bool answer = direct && item.Participants[0] == "palmer" && line.StartsWith("Palmer: \"",StringComparison.Ordinal);
                 int rank = line == "MacReady draws a blood sample from Palmer." ||
                     line == "MacReady's copper wire glows cherry-red." || line == "MacReady heats a copper wire." ? 6 :
                     change || line == "Norris tears himself away from Palmer." ? 5 :
-                    line.Contains("blood test") || line.Contains("asks Palmer to account for ") ? 4 :
+                    line.Contains("blood test") || question || answer ? 4 :
                     reply || line.Contains(" says Norris was in ") ? 3 :
                     line.StartsWith("Palmer crawls ",StringComparison.Ordinal) ? 1 : 2;
                 if (rank < priority) continue;

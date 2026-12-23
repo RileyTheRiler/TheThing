@@ -58,8 +58,14 @@ namespace Rose.Shell
         {
             if (slot != null && PlayerPrefs.HasKey(slot))
             {
-                try { return new NightWatch(AlienSession.Resume(PlayerPrefs.GetString(slot)),slot); }
-                catch (FormatException) { slot = null; }
+                AlienSession restored;
+                // Older replays can also reject a whitespace-only command in Prepare.
+                try { restored = AlienSession.Resume(PlayerPrefs.GetString(slot)); }
+                catch (Exception e) when (e is FormatException || e is ArgumentException)
+                {
+                    return Fresh(null,seed);
+                }
+                return new NightWatch(restored,slot);
             }
             return Fresh(slot,seed);
         }
