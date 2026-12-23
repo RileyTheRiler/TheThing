@@ -11,7 +11,7 @@ namespace Rose.Simulation
     // A rejected command changes nothing: no turn, no dice, no event.
     public sealed class AlienSession : ISession
     {
-        const string Format = "rose-night/1";
+        const string Format = "rose-night/2";
         readonly uint seed;
         readonly List<string> accepted = new List<string>();
         ReferenceTurn game;
@@ -102,7 +102,7 @@ namespace Rose.Simulation
             var session = new AlienSession(Number(fields[1]));
             if (fields[4].Length > 0)
                 foreach (string action in fields[4].Split(' '))
-                    if (action.Length == 0 || !session.TrySubmit(session.Prepare(action), out _))
+                    if (!session.Read().Actions.Contains(action) || !session.TrySubmit(session.Prepare(action), out _))
                         throw new FormatException("Invalid night");
             if (session.game.MainState != Number(fields[2]) || session.game.Weather != Number(fields[3]))
                 throw new FormatException("Incompatible night");

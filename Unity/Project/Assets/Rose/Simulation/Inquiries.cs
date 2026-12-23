@@ -186,6 +186,7 @@ namespace Rose.Simulation.M17
                 string kind=marks[lead.Mark].kind;
                 Show("OBSERVE",$"{Name(i)} stops to examine {Trace(kind)} in {Place(lead.Tile)}.",i,i,i);
                 if(kind!="BODY") Learn(i,"SCENE",-1,lead.About,Room(lead.Tile),lead.Mark);
+                if(kind!="BODY") RaiseAlarm(i,lead);
                 if(infected[i]) Frame(i,lead,kind);
                 leads[i]=lead;
                 return true;
@@ -257,7 +258,7 @@ namespace Rose.Simulation.M17
                 Note("OBSERVE",$"{Name(i)} is questioning {Name(j)}, too far off to hear.",Sight(j)?j:i);
             if(Night && j==Alien)
             {
-                Demand(i,lead.About,false);
+                demand=(i,lead.About,false);
                 CrewSeeQuestion(i,j,lead.About);
                 return lead;
             }
@@ -289,14 +290,14 @@ namespace Rose.Simulation.M17
             return lead;
         }
         // Each listener weighs an account against their own memory. True if the one who asked finds fault with it.
-        bool Overhear(Statement said,int asker)
+        bool Overhear(Statement said,int asker,bool all=false)
         {
             if(!living) return false;
             int ears=0;
             bool fault=false;
             for(int w=1;w<8;w++)
             {
-                if(w==said.Speaker || !Voter(w) || (w!=asker && !Reach(pos[w],pos[said.Speaker]))) continue;
+                if(w==said.Speaker || !Voter(w) || (w!=asker && !all && !Reach(pos[w],pos[said.Speaker]))) continue;
                 ears|=1<<w;
                 if(!infected[w] && Weigh(w,said) && w==asker) fault=true;
             }
