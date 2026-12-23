@@ -51,18 +51,20 @@ namespace Rose.Simulation.M17
             "Fine. Ask me anything.", "You want to know where I was?", "Same as everybody else."
         };
         // Out of reach, dead, unknown or MacReady himself: no dice, but the turn still passes.
-        bool QuestionCrew(int i)
+        // On the night he can also ask over the intercom, and then everyone hears the answer.
+        bool QuestionCrew(int i,bool hailed=false)
         {
-            if(i<=0 || !Target(i)) return false;
+            if(i<=0 || !(hailed?CanHail(i):Target(i))) return false;
             questioned[i]=Turn;
-            if(Night && i==Alien) return Demand(0,Topic(i));
+            if(Night && i==Alien) return Demand(0,Topic(i),hailed);
             int roll=main.Range(1,6)+main.Range(1,6)+1;
             if(roll<7)
             {
                 paranoia=Math.Min(100,paranoia+2);
                 Hold(i,12);
                 Note("INTERROGATE",$"{Name(i)} won't talk (2d6+1={roll}).",i);
-                CrewHear(i,$"{Name(i)} won't answer MacReady.",i);
+                if(hailed) CrewAll($"{Name(i)} won't answer MacReady.");
+                else CrewHear(i,$"{Name(i)} won't answer MacReady.",i);
                 return true;
             }
             var known=whereabouts.Where(w=>w.turn<Turn && w.rooms[i]!=Dead).ToArray();
@@ -76,10 +78,11 @@ namespace Rose.Simulation.M17
             var (about,rooms)=Night?known[0]:known[main.Range(0,known.Length-1)];
             if(Night) rooms=RoomsOn(about=Topic(i));
             var said=Account(i,about,rooms);
-            CrewSeeQuestion(0,i,about);
+            if(hailed) Hail(i,about);
+            else CrewSeeQuestion(0,i,about);
             Hear(0,said);
-            CrewHearAccount(0,said);
-            Overhear(said,0);
+            CrewHearAccount(0,said,hailed);
+            Overhear(said,0,hailed);
             if(roll>=12 && infected[i] && !Night) Slip(i,"Under questioning: ");
             return true;
         }

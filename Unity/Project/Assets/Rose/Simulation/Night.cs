@@ -10,13 +10,15 @@ namespace Rose.Simulation.M17
     // MacReady plays himself and the crew are a living crew. Nothing here runs in any other watch.
     public sealed partial class ReferenceTurn
     {
-        const int Alien=5, Quarry=6, NightLength=40;
+        const int Alien=5, Quarry=6, NightLength=40, Table=67;
         internal static string AlienId=>Id[Alien];
         bool Night;
+        // Norris keeps to his end of the station: Storage, the Radio Room, the Mess Hall and the Rec Room.
+        static readonly int[] Rounds={3,2,1,5};
         // MacReady has one blood test for the whole night. It is spent when the wire touches the blood.
         int kits;
         // A question put to Palmer. The next command answers it, or leaves it unanswered.
-        (int asker,int about)? demand;
+        (int asker,int about,bool hailed)? demand;
         // What MacReady holds against someone for how they behaved towards him.
         List<(int turn,int who,int weight)> slights=new List<(int,int,int)>();
         // Traces MacReady has only been told about, by position in marks and date.
@@ -32,6 +34,13 @@ namespace Rose.Simulation.M17
             game.Night=true;
             game.kits=1;
             for(int i=0;i<8;i++) game.infected[i]=i==Alien;
+            // Palmer starts at supper in the Mess Hall, in the middle of things. Everyone else is at work.
+            game.pos[Alien]=Table;
+            for(int i=0;i<8;i++) game.met[i,Alien]=(Table,0);
+            game.whereabouts.Clear();
+            game.RecordWhereabouts();
+            game.minds[0].Seen[Alien]=null;
+            game.Remember(0);
             game.RecordEveryone();
             game.Publish(Alien,0,-1,$"Palmer is the Thing. Norris must become one before dawn, on turn {NightLength}, and nobody may find Palmer out.",Alien,Quarry);
             return game;
@@ -107,14 +116,14 @@ namespace Rose.Simulation.M17
             demand=null;
             // MacReady had him sitting for a blood test. Moving out of reach ends it, and he takes note.
             bool sitting=Held(Alien);
-            if(question.HasValue && hp[question.Value.asker]>0 && Reach(pos[question.Value.asker],pos[Alien]))
+            if(question is (int asker,int about,bool hailed) && hp[asker]>0 && (hailed?power:Reach(pos[asker],pos[Alien])))
             {
                 if(id=="ANSWER")
                 {
-                    Reply(question.Value.asker,question.Value.about,target);
+                    Reply(asker,about,target,hailed);
                     return;
                 }
-                Silence(question.Value.asker,question.Value.about);
+                Silence(asker,about,hailed);
             }
             int door=Array.IndexOf(Names,target);
             switch(id)
@@ -124,6 +133,7 @@ namespace Rose.Simulation.M17
                     pos[Alien]=Vents[Array.IndexOf(VentIds,target)];
                     venting[Alien]=true;
                     VentExit(Alien);
+                    Overheard(marks.FindLastIndex(m=>m.kind=="VENT_DISTURBED" && m.tile==pos[Alien]),6);
                     CrewDo(Alien,$"Palmer crawls through vents to {Place(pos[Alien])}.");
                     break;
                 case "TALK": Talk(Array.IndexOf(Id,target)); break;
@@ -167,6 +177,7 @@ namespace Rose.Simulation.M17
                 int p=pos[Quarry];
                 CrewDo(Alien,"Palmer takes Norris over. The new Norris straightens his collar.",Quarry);
                 Mark("BLOOD",p,$"Shredded clothing lies in a smear of blood in {Place(p)}.");
+                Overheard(marks.Count-1,8);
             }
             else
             {
@@ -187,6 +198,8 @@ namespace Rose.Simulation.M17
             paranoia=Math.Min(100,paranoia+10);
             damaged=main.Draw()/4294967296.0<0.35;
             Mark("TAMPERING",pos[Alien],$"Fresh tool marks and torn wiring in {Place(pos[Alien])}.");
+            // Everybody knows when it went dark, and where that is done.
+            tips.Add((marks.FindLastIndex(m=>m.kind=="TAMPERING"),Turn));
             Note("SABOTAGE","Power cuts out across Outpost 31! Someone has been at the generator.",source:-1);
             foreach(int o in Crew) if(o!=Alien) Put(o,null,"Power cuts out across Outpost 31! Someone has been at the generator.",source:-1);
             CrewDo(Alien,"Palmer tears out the generator's wiring. The station goes dark.");
@@ -238,15 +251,26 @@ namespace Rose.Simulation.M17
         }
 
         // Somebody asks Palmer where he was. He answers with his next command.
-        bool Demand(int asker,int about,bool announce=true)
+        bool Demand(int asker,int about,bool hailed)
         {
-            demand=(asker,about);
-            if(!announce) return true;
-            Note("OBSERVE",$"MacReady asks Palmer to account for {When(about)}.",Alien);
-            CrewSeeQuestion(asker,Alien,about);
+            demand=(asker,about,hailed);
+            if(hailed) Hail(Alien,about);
+            else
+            {
+                Note("OBSERVE",$"MacReady asks Palmer to account for {When(about)}.",Alien);
+                CrewSeeQuestion(asker,Alien,about);
+            }
             return true;
         }
-        void Reply(int asker,int about,string story)
+        // The intercom reaches the whole station and dies with the power.
+        bool CanHail(int i)=>i>0 && power && hp[i]>0 && !exposed[i];
+        void Hail(int i,int about)
+        {
+            string call=$"Over the intercom, MacReady asks {Name(i)} to account for {When(about)}.";
+            Note("OBSERVE",call,i);
+            foreach(int o in Crew) Put(o,null,call,i,0);
+        }
+        void Reply(int asker,int about,string story,bool hailed)
         {
             var rooms=RoomsOn(about);
             int room=Corridor;
@@ -264,11 +288,11 @@ namespace Rose.Simulation.M17
             }
             var said=Tale(Alien,about,room,companions);
             if(hp[0]>0 && (asker==0 || Near(0,asker) || Near(0,Alien))) Hear(0,said);
-            CrewHearAccount(asker,said);
+            CrewHearAccount(asker,said,hailed);
             if(asker>0 && leads[asker] is Lead lead) leads[asker]=FollowUp(asker,lead,said);
-            else Overhear(said,asker);
+            else Overhear(said,asker,hailed);
         }
-        void Silence(int asker,int about)
+        void Silence(int asker,int about,bool hailed)
         {
             if(asker==0)
             {
@@ -281,7 +305,8 @@ namespace Rose.Simulation.M17
                 Learn(asker,"SILENT",Alien,about,Corridor);
                 if(Near(0,asker) || Near(0,Alien)) Note("INTERROGATE",$"Palmer won't answer {Name(asker)}.",Alien);
             }
-            CrewHear(Alien,$"Palmer won't answer {Name(asker)}.",Alien);
+            if(hailed) CrewAll("Palmer won't answer MacReady.");
+            else CrewHear(Alien,$"Palmer won't answer {Name(asker)}.",Alien);
         }
         Statement Tale(int i,int about,int room,int[] companions)
         {
@@ -303,7 +328,7 @@ namespace Rose.Simulation.M17
             if(Night) slights.Add((Turn,i,weight));
         }
         string ChooseForNight()=>Ended?null:hp[0]==0 || mutiny=="MUTINY"?"WAIT":
-            BarDoor()??Fight()??Test()??Chase()??Restart()??Corner()??Press()??Look();
+            BarDoor()??Fight()??Test()??Chase()??Restart()??Corner()??Press()??Canvass()??Look();
         // Looking tells him only things that have a cause.
         bool Examine(int i)
         {
@@ -365,10 +390,56 @@ namespace Rose.Simulation.M17
             var here=Company.Where(i=>!exposed[i] && Doubted(i)).ToArray();
             int suspect=Worst(here.Where(i=>Worry(i)>=45));
             if(suspect>0 && kits>0) return Do("BLOOD_TEST_START",suspect);
-            foreach(int i in here) if(!questioned[i].HasValue || Turn-questioned[i].Value>8) return Do("INTERROGATE",i);
+            foreach(int i in here) if(Unasked(i) || !questioned[i].HasValue || Turn-questioned[i].Value>8) return Do("INTERROGATE",i);
             foreach(int i in here)
                 if(LocalTemperature(pos[i])<=0 && !log.Any(l=>l.type=="TELL" && l.subject==i && Turn-l.turn<=8)) return Do("OBSERVE",i);
             return null;
+        }
+
+        // Whoever is nearest within earshot, and did not see it, goes to find out what the noise was.
+        void Overheard(int mark,int range)
+        {
+            var (_,tile,turn,_)=marks[mark];
+            int i=Enumerable.Range(0,8).Where(j=>!infected[j] && hp[j]>0 && Distance(At(j),tile)<=range && !Sees(j,tile) &&
+                (j==0 || (Voter(j) && !leads[j].HasValue))).OrderBy(j=>Distance(At(j),tile)).DefaultIfEmpty(-1).First();
+            if(i<0) return;
+            Put(i,"OBSERVE",$"{Name(i)} hears something from {The(Room(tile))}.",-1);
+            if(i==0) tips.Add((mark,turn));
+            else
+            {
+                noticed.Add((i,mark,turn));
+                leads[i]=new Lead{Mark=mark,Tile=tile,About=turn,Until=turn+16,Suspect=-1};
+            }
+        }
+        // Whoever finds a trace calls it in, if the intercom has power and they trust MacReady. The whole station hears.
+        void RaiseAlarm(int i,Lead lead)
+        {
+            if(!Night || !power || infected[i] || !Voter(i) || trust[i,0]<30 || hp[0]==0) return;
+            int mark=lead.Mark;
+            if(tips.Contains((mark,lead.About))) return;
+            tips.Add((mark,lead.About));
+            for(int f=0;f<findings.Count;f++) if(findings[f].Kind=="SCENE" && findings[f].Mark==mark) told.Add(f);
+            string news=$"{Name(i)} reports over the intercom: {Words(new Finding{Who=i,Kind="SCENE",Target=-1,About=lead.About,Room=Room(lead.Tile),Mark=mark})}";
+            foreach(int o in Everyone) Put(o,"REPORT",news,i,i);
+        }
+        // He still wants this person's account of a trace he knows of. He waits three turns before asking the same person again.
+        bool Unasked(int i)=>(!questioned[i].HasValue || Turn-questioned[i].Value>=3) && Incidents().Any(m=>m.turn<Turn && Turn-m.turn<=10 &&
+            !minds[0].Statements.Any(s=>s.Speaker==i && s.About==m.turn));
+        // With a trace unexplained, he wants an account of that turn from everyone, starting with whoever worries him most.
+        // He calls them over the intercom, or goes to find them when it is dead.
+        string Canvass()
+        {
+            var open=Alive.Where(i=>!exposed[i] && Unasked(i) && !Target(i)).OrderByDescending(Worry).ToArray();
+            if(power)
+            {
+                if(open.Length>0) return Do("HAIL",open[0]);
+                // On a quiet night he still checks on whoever he has not heard from for longest.
+                int quiet=Alive.Where(i=>!exposed[i] && !Target(i)).OrderBy(i=>questioned[i]??0).DefaultIfEmpty(-1).First();
+                return quiet>0 && Turn-(questioned.Max()??0)>=3 && Turn-(questioned[quiet]??0)>=6?Do("HAIL",quiet):null;
+            }
+            if(open.Length==0) return null;
+            var near=open.Select(i=>LastSeenBy(0,i)).Where(at=>at.HasValue).OrderBy(at=>Steps(Position,at.Value.tile)).ToArray();
+            return near.Length>0?Toward(near[0].Value.tile):null;
         }
 
         // What Palmer sees and may do.
@@ -383,9 +454,13 @@ namespace Rose.Simulation.M17
         {
             int i=Array.IndexOf(Id,crew);
             if(i<0) throw new ArgumentException("Unknown crew",nameof(crew));
-            if(i==Alien) return (pos[Alien],Turn);
-            // Everyone knows who works where, which is where they all are when the night begins.
-            if(!(minds[Alien].Seen[i] is (int tile,int turn,bool searched))) return (Posts[i],0);
+            return i==Alien?(pos[Alien],Turn):LastSeenBy(Alien,i);
+        }
+        // Everyone knows where the others are when the night begins: at work, except Palmer.
+        static int Start(int i)=>i==Alien?Table:Posts[i];
+        (int tile,int turn)? LastSeenBy(int o,int i)
+        {
+            if(!(minds[o].Seen[i] is (int tile,int turn,bool searched))) return (Start(i),0);
             return searched?((int,int)?)null:(tile,turn);
         }
         // Everything MacReady held against Palmer, in order. Only once the night is over.

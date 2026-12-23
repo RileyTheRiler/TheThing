@@ -95,6 +95,9 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 - `Topic` can roll a die, so call it once per question. Calling it inside a lambda broke a night.
 - `CheckPrivacy` covers MacReady. `NightPrivacy` covers Palmer, including the forecast and last known positions.
 - Playing styles live in `Unity/Reference/Nights.cs`. They read only the session, so they measure what a player could do.
+- Captions made with `Put` reach a frame at the end of the turn, so a staged question needs one more command before it shows.
+- Tune with 300 nights a style. Two settings can differ by 20 wins from luck alone. Late takeovers meant almost no questions about guilty turns, so when Norris is found matters more than how often MacReady asks.
+- Codex's screen reads the night's captions. Changing one is a contract change.
 
 ## Endings (`Finish` in `WatchEvents.cs`)
 - `Finish` runs after MacReady acts, after each crew member and after the cold. The first match wins, in M17's order. An early end skips the rest of the crew, the cold, the whereabouts record and check-ins. Marks and clues still settle.
