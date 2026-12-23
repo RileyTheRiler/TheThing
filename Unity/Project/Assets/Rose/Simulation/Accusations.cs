@@ -162,6 +162,7 @@ namespace Rose.Simulation.M17
             if(i<=0 || !Target(i) || !restrained[i].HasValue) return false;
             restrained[i]=null;
             Sway(i,0,10);
+            if(living) Resent(i);
             Note("RESTRAIN",$"MacReady cuts {Name(i)} loose.",i);
             return true;
         }
