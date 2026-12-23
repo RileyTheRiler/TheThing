@@ -57,7 +57,9 @@ namespace Rose.Shell
 
         void UpdateEncounter(int start, string target = null)
         {
-            if (!Living || Hearing || !Interruptions) return;
+            // The ropes already show the reaction. A second encounter behind
+            // that view would steal focus and intercept the next map command.
+            if (!Living || Hearing || Facing || !Interruptions) return;
             var previous = Encounter;
             Encounter = CrewEncounter.Read(Frame,start,previous,Response);
             if (Encounter == null) return;
