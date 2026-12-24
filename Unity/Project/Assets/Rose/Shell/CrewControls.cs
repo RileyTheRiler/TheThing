@@ -101,6 +101,12 @@ namespace Rose.Shell
             OpenJournal();
         }
 
+        void CompareAccounts()
+        {
+            var record = watch.Record;
+            if (journal.TryPair(record.Current,record.Alongside)) OpenJournal();
+        }
+
         void CrewKeys()
         {
             if (Input.GetKeyDown(KeyCode.K)) { FaceSelected(); return; }
@@ -110,6 +116,9 @@ namespace Rose.Shell
             else if (watch.ReadingHistory && Input.GetKeyDown(KeyCode.LeftArrow)) watch.History.Older();
             else if (watch.ReadingHistory && Input.GetKeyDown(KeyCode.RightArrow)) watch.History.Newer();
             else if (watch.ReadingHistory && (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Return))) HistoryNote();
+            else if (!watch.ReadingHistory && Input.GetKeyDown(KeyCode.E)) EncounterNote(watch.Record.Current);
+            else if (!watch.ReadingHistory && Input.GetKeyDown(KeyCode.R)) EncounterNote(watch.Record.Alongside);
+            else if (!watch.ReadingHistory && Input.GetKeyDown(KeyCode.T)) CompareAccounts();
             else if (Input.GetKeyDown(KeyCode.LeftArrow)) watch.Record.Older();
             else if (Input.GetKeyDown(KeyCode.RightArrow)) watch.Record.Newer();
             else if (Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.DownArrow)) file.Cycle(1);

@@ -14,14 +14,10 @@ namespace Rose.Shell
 
         void EncounterNote(Perception item)
         {
-            var events = watch.Frame.Events;
-            for (int i=0; i<events.Count; i++)
-            {
-                if (events[i].Number != item.Number) continue;
-                journal.Select(i);
-                OpenJournal();
-                return;
-            }
+            int index = journal.Find(item);
+            if (index < 0) return;
+            journal.Select(index);
+            OpenJournal();
         }
 
         void EncounterFile()

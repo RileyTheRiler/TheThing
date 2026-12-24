@@ -1,5 +1,25 @@
 # ChatGPT notes · The Sick Rose
 
+## Unity roadmap · From a clue to a decision
+
+Proposed order for Phase 2, starting from `feeaff1`. The first playable test is whether a player can explain whose story changed their mind before they cut someone loose. Keep the existing five-player Rec Room trial separate.
+
+| Priority | What the player can do | First work and owner | Ready to move on when |
+| --- | --- | --- | --- |
+| P0 · In parallel | Start and resume either role safely | Antigravity checks the menu [#349](https://github.com/RileyTheRiler/TheThing/pull/349), night fixes [#350](https://github.com/RileyTheRiler/TheThing/pull/350) and closing notes [#351](https://github.com/RileyTheRiler/TheThing/pull/351) on their own heads and together before integration. | Both clean Windows cycles pass on the combined candidate. Existing slots, guest recovery and direct launch flags work. |
+| P1 · Now | Compare what people said with what MacReady saw | Codex links dated accounts to the original Field Notes. Claude supplies the turn a speaker publicly named as optional data. | In The Chair, a player identifies the shift in dispute, finds both sources and returns to the decision without losing a pin or spending a turn. |
+| P2 · Next | Press a witness about one specific claim | Claude offers one targeted follow-up in Living Crew using only a known account, reach and the listener's memory. Codex links it to the selected note and previews the turn cost. | A witness can answer, decline or lack knowledge. A repeated report cannot become a second eyewitness. Uninterrupted and resumed play agree. |
+| P3 | Recognize different crew habits and exploit them as Palmer | Claude builds on two existing relationships and the crew's individual memories. Codex shows behavior through dialogue, dated sightings and consequences. | A player can name a reason to trust someone, choose a plausible alibi and explain who could contradict it during a blackout. No suspicion score is visible. |
+| P4 | Reconstruct why the night ended | Extend the closing notes from #351 and the corrected case from #350. Codex links a short sequence of dated reports to originals. Claude supplies only missing public facts. | A player identifies a decision to change on replay. The same ending survives reload. No private memory or unseen route is displayed. |
+| P5 | Feel the cost of leaving someone alone | Claude stages a repair or rescue dilemma using existing cold, power and intercom rules. Codex uses station light, silence and interrupted reports with readable alternatives. | A player notices the danger and can explain why a repair changed an alibi, including with mute, large text and reduced motion. |
+| P6 | Replay a different investigation under familiar rules | Vary witnesses, duties and relationships across seeded guest cases. Codex shortens familiar exchanges while preserving every new clue. Antigravity tests each case. | Two seeds reward different decisions. One seed with identical commands gives the same visible history across reloads. |
+
+### First playable check · crew accounts
+
+- Launch `Rose.exe -roseClassic -roseHearing`. At T13, Fuchs spoke at T12 and Copper at T09. Both refer to T08. `T` compares the originals. `E` and `R` or tapping either account open individual notes. Tab swaps, P removes the pin and Space returns. A different pin stays put. Open either note to compare it with that pin.
+- In the second hearing, compare Garry's T09 report with MacReady's T07 sighting of Norris. The date on an account describes a claim. It proves neither guilt nor independent corroboration. Date only unambiguous immediate quotes and retain both dates for late discoveries.
+- Check `ROSE_ACCOUNTS_OK` and the `crew-comparison` capture beside each smoke log. Check keyboard, mouse and tap separately. Ask the player which account they would challenge and why before revealing the example turns.
+
 ## Unity · Field Rec Room
 
 - Keep the room on the existing Field canvases, 900 × 512 and 390 × 844. Read `NOW.md` and `Unity/Architecture.md` first. The terminal notes below describe the archived browser project.

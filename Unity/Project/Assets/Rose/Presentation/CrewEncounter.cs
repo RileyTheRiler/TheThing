@@ -40,7 +40,7 @@ namespace Rose.Presentation
         // "Last shift" and "2 shifts back" can refer to the same turn.
         // Date only an unambiguous statement, relative to when it was spoken.
         // The label describes the claim. It is not a new piece of evidence.
-        static long? About(Perception item)
+        internal static long? About(Perception item)
         {
             if (!Quote(item) || item.Occurred != item.Observed) return null;
             var time = relativeTime.Match(item.Caption);

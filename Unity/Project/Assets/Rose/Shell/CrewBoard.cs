@@ -23,9 +23,15 @@ namespace Rose.Shell
 
             if (past) HistoryCards(span,bottom);
             else if (AccountCards(record,span,bottom)) return;
-            float half = (span-8)/2;
-            if (Key(new Rect(18,bottom-54,half,44),$"Journal [J]  {journal.Count}")) { OpenJournal(); return; }
-            if (Key(new Rect(26+half,bottom-54,half,44),"Pause [Space]")) { Toggle(); return; }
+            bool pair = !past && journal.CanPair(record.Current,record.Alongside);
+            float notes = pair ? (span-16)*.27f : (span-8)/2;
+            float pause = pair ? (span-16)*.39f : notes;
+            float row = bottom-54;
+            if (Key(new Rect(18,row,notes,44),pair ? "Notes [J]" : $"Journal [J]  {journal.Count}"))
+            { OpenJournal(); return; }
+            if (pair && Key(new Rect(26+notes,row,span-notes-pause-16,44),"Compare [T]"))
+            { CompareAccounts(); return; }
+            if (Key(new Rect(18+span-pause,row,pause,44),"Pause [Space]")) { Toggle(); return; }
 
             float top = tall ? bottom : 0;
             CrewPanel(width-372,top,354,height-top,tall);
@@ -34,8 +40,10 @@ namespace Rose.Shell
         bool AccountCards(CrewRecord record, float span, float bottom)
         {
             float card = (bottom-162)/2;
-            CrewCard(18,46,span,card,record.Current,true,record.Quiet);
-            CrewCard(18,52+card,span,card,record.Alongside,false,false);
+            if (CrewCard(18,46,span,card,record.Current,true,record.Quiet))
+            { EncounterNote(record.Current); return true; }
+            if (CrewCard(18,52+card,span,card,record.Alongside,false,false))
+            { EncounterNote(record.Alongside); return true; }
             float row = bottom-104;
             if (Key(new Rect(18,row,84,44),"< Older",disabled:record.Index == 0)) record.Older();
             if (Key(new Rect(18+span-84,row,84,44),"Newer >",disabled:!record.CanAdvance)) record.Newer();
@@ -61,10 +69,12 @@ namespace Rose.Shell
             if (Key(new Rect(108,row,span-180,44),"Field Notes [E]",disabled:history.Count == 0)) HistoryNote();
         }
 
-        void CrewCard(float x, float y, float width, float height, Perception item, bool first, bool quiet,
+        bool CrewCard(float x, float y, float width, float height, Perception item, bool first, bool quiet,
             CrewHistory.Moment? moment = null)
         {
-            Box(x,y,width,height,Ink);
+            var area = new Rect(x,y,width,height);
+            bool link = item != null && !watch.ReadingHistory;
+            Box(x,y,width,height,link && !smoke && area.Contains(Event.current.mousePosition) ? Slate : Ink);
             Box(x,y,3,height,first ? Gold : Edge);
             if (item == null)
             {
@@ -81,22 +91,28 @@ namespace Rose.Shell
                 }
                 Label(new Rect(x+12,y+4,width-24,24),heading,15,Muted);
                 Caption(new Rect(x+12,y+29,width-24,height-33),text);
-                return;
+                return false;
             }
 
             // The speaker is already in the byline. Keep the quote and journal verbatim.
             string caption = item.Caption;
             if (caption.StartsWith(item.Source+": \"", System.StringComparison.Ordinal))
                 caption = caption.Substring(item.Source.Length+2);
-            bool portrait = item.Source != "Station" && caption.Length <= (width > 400 ? 140 : 78) &&
-                (width > 400 || item.Observed == item.Occurred);
+            var claim = first ? watch.Record.CurrentClaim : watch.Record.AlongsideClaim;
+            string stamp = item.Occurred != item.Observed ? $"T{item.Occurred:00}  Noted T{item.Observed:00}" :
+                link && claim.HasValue ? $"T{item.Occurred:00} about T{claim.Value:00}" : $"T{item.Observed:00}";
+            string byline = (moment?.Heading ?? item.Source)+"  /  "+stamp;
+            float hint = link ? 78 : 0;
             float face = width > 400 ? 90 : 62;
+            line.text = byline;
+            bool portrait = item.Source != "Station" && caption.Length <= (width > 400 ? 140 : 78) &&
+                Style(15,false).CalcSize(line).x <= width-face-28-hint;
             if (portrait) CrewPortrait(new Rect(x+10,y+10,face,face),moment?.Portrait ?? item.Source);
             float inset = portrait ? face+20 : 12;
-            string stamp = item.Occurred == item.Observed ? $"T{item.Observed:00}" :
-                $"T{item.Occurred:00}  Noted T{item.Observed:00}";
-            Label(new Rect(x+inset,y+3,width-inset-8,26),(moment?.Heading ?? item.Source)+"  /  "+stamp,15,first ? Gold : Mint);
+            Label(new Rect(x+inset,y+3,width-inset-8-hint,26),byline,15,first ? Gold : Mint);
+            if (link) Label(new Rect(x+width-hint-4,y+3,hint,26),first ? "Note [E]" : "Note [R]",14,Muted,true);
             Caption(new Rect(x+inset,y+30,width-inset-8,height-34),caption);
+            return link && PortraitButton(area);
         }
 
         void CrewPanel(float x, float y, float width, float height, bool tall)
