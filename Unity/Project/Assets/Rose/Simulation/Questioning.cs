@@ -43,7 +43,12 @@ namespace Rose.Simulation.M17
         void RecordWhereabouts()
         {
             whereabouts.Add((Turn,Enumerable.Range(0,8).Select(i=>hp[i]>0?Room(pos[i]):Dead).ToArray()));
-            if(whereabouts.Count>(Night?20:12)) whereabouts.RemoveAt(0);
+            Forget();
+        }
+        // A turn that Palmer has yet to answer for is kept until he has, so that whoever hears him still remembers it.
+        void Forget()
+        {
+            while(whereabouts.Count>(Night?20:12) && demand?.about!=whereabouts[0].turn) whereabouts.RemoveAt(0);
         }
 
         static readonly string[] Openers={
