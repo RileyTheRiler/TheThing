@@ -745,6 +745,43 @@ namespace Rose.Shell
                 night = null;
                 Debug.Log("ROSE_NIGHT_OK");
 
+                // The menu finds each save without touching it and never
+                // replaces one without asking.
+                string crewSave = PlayerPrefs.GetString(slot+"-living"), classicSave = PlayerPrefs.GetString(slot);
+                OpenMenu(nightSlot,slot+"-living",slot);
+                if (!Check(menu.Page == MenuPage.Title && menu.Night.Guest && !menu.Crew.Guest &&
+                    menu.Crew.Turn == 1 && menu.Classic.Turn == 5, "menu saves")) yield break;
+                yield return frame;
+                Capture("menu" + size, true);
+                menu.Choose(0);
+                yield return frame;
+                Capture("menu-human" + size, true);
+                menu.Choose(0);
+                if (!Check(menu.Page == MenuPage.Saved && watch == null, "saved watch first")) yield break;
+                yield return frame;
+                Capture("menu-saved" + size, true);
+                menu.Choose(1);
+                if (!Check(menu.Page == MenuPage.Replace && !menu.Rows[menu.Index].Warning,
+                    "ask before replacing")) yield break;
+                yield return frame;
+                Capture("menu-replace" + size, true);
+                menu.Choose(1);
+                menu.Choose(0);
+                if (!Check(menu == null && watch.Living && watch.Turn == 1 && !Controls.Paused &&
+                    PlayerPrefs.GetString(slot+"-living") == crewSave && PlayerPrefs.GetString(slot) == classicSave,
+                    "continue from the menu")) yield break;
+                watch = LiveWatch.PracticeCase();
+                Pause();
+                LeaveGame();
+                if (!Check(menu?.Page == MenuPage.Leave && !menu.Rows[menu.Index].Warning, "warn guests")) yield break;
+                yield return frame;
+                Capture("menu-leave" + size, true);
+                menu.Choose(1);
+                if (!Check(menu == null && watch.Practice && Controls.Paused, "stay in the game")) yield break;
+                Toggle();
+                watch = null;
+                Debug.Log("ROSE_MENU_OK");
+
                 PlayerPrefs.SetString(slot, "invalid-watch");
                 watch = LiveWatch.Open(slot, 1);
                 if (!Check(watch.Guest && journal.Count == 0 && SmokeAction("OBSERVE:garry") &&
@@ -755,6 +792,7 @@ namespace Rose.Shell
             }
             finally
             {
+                menu = null;
                 watch = null;
                 night = null;
                 PlayerPrefs.DeleteKey(slot + "-night");

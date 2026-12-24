@@ -70,6 +70,10 @@ namespace Rose.Shell
             return restored == null ? Fresh(slot,seed) : new NightWatch(restored,slot);
         }
 
+        // The menu looks for a night without starting one.
+        public static NightWatch Saved(string slot, uint seed) =>
+            slot != null && PlayerPrefs.HasKey(slot) ? Open(slot,seed) : null;
+
         static NightWatch Fresh(string slot, uint seed)
         {
             var watch = new NightWatch(new AlienSession(seed),slot);

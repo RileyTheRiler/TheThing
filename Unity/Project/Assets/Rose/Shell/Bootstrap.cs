@@ -45,18 +45,16 @@ namespace Rose.Shell
             lens = GetComponent<Camera>();
             lens.cullingMask = 0;
             terminal = Font.CreateDynamicFontFromOSFont("Consolas", 18);
-            if (!trial && !smoke && Flag("-roseNight"))
+            // Coming back from a game always reaches the menu, whatever the
+            // player was launched with.
+            bool direct = !returning;
+            returning = false;
+            if (!trial && !smoke && direct && Flag("-roseNight"))
             {
-                const string nightSlot = "palmer-night";
-                night = NightWatch.Open(Application.isEditor ? null : nightSlot,WatchSeed());
-                if (!Application.isEditor)
-                {
-                    large = PlayerPrefs.GetInt(nightSlot+"-large",PlayerPrefs.GetInt("large")) == 1;
-                    reduced = PlayerPrefs.GetInt(nightSlot+"-reduced",PlayerPrefs.GetInt("reduced")) == 1;
-                }
+                StartNight(NightWatch.Open(Application.isEditor ? null : NightSlot,WatchSeed()));
                 return;
             }
-            if (!trial && !smoke && Flag("-roseClassic"))
+            if (!trial && !smoke && direct && Flag("-roseClassic"))
             {
                 watch = Flag("-roseRadioRun") ? LiveWatch.RadioCase() :
                     Flag("-roseCutLoose") ? LiveWatch.CutLooseCase() :
@@ -64,20 +62,53 @@ namespace Rose.Shell
                     Flag("-rosePractice") ? LiveWatch.PracticeCase() :
                     Flag("-roseThinIce") ? LiveWatch.ThinIceCase() :
                     Flag("-roseHearing") ? LiveWatch.ChairCase() :
-                    Flag("-roseLiving") ? LiveWatch.Open(Application.isEditor ? null : "living-watch", WatchSeed(), true) :
-                    LiveWatch.Open(Application.isEditor ? null : "classic-watch", WatchSeed());
+                    Flag("-roseLiving") ? LiveWatch.Open(Application.isEditor ? null : CrewSlot, WatchSeed(), true) :
+                    LiveWatch.Open(Application.isEditor ? null : ClassicSlot, WatchSeed());
                 return;
             }
+            if (!trial && !smoke && !(direct && Flag("-roseField")))
+            {
+                if (!Application.isEditor) ReadSharedPreferences();
+                OpenMenu(Application.isEditor ? null : NightSlot,Application.isEditor ? null : CrewSlot,
+                    Application.isEditor ? null : ClassicSlot);
+                return;
+            }
+            StartRoom();
+        }
+
+        void StartNight(NightWatch game)
+        {
+            night = game;
+            if (Application.isEditor) return;
+            large = PlayerPrefs.GetInt(NightSlot+"-large",PlayerPrefs.GetInt("large")) == 1;
+            reduced = PlayerPrefs.GetInt(NightSlot+"-reduced",PlayerPrefs.GetInt("reduced")) == 1;
+        }
+
+        void ReadSharedPreferences()
+        {
+            muted = PlayerPrefs.GetInt("silent") == 1;
+            soft = PlayerPrefs.GetInt("soft") == 1;
+            large = PlayerPrefs.GetInt("large") == 1;
+            reduced = PlayerPrefs.GetInt("reduced") == 1;
+        }
+
+        void StoreSharedPreferences()
+        {
+            PlayerPrefs.SetInt("silent", muted ? 1 : 0);
+            PlayerPrefs.SetInt("soft", soft ? 1 : 0);
+            PlayerPrefs.SetInt("large", large ? 1 : 0);
+            PlayerPrefs.SetInt("reduced", reduced ? 1 : 0);
+        }
+
+        void StartRoom()
+        {
             art = new FieldArt();
             sound = new RoomSound(gameObject);
             string bookmark = "R1";
             if (CanSave)
             {
                 bookmark = PlayerPrefs.GetString(Save, bookmark);
-                muted = PlayerPrefs.GetInt("silent") == 1;
-                soft = PlayerPrefs.GetInt("soft") == 1;
-                large = PlayerPrefs.GetInt("large") == 1;
-                reduced = PlayerPrefs.GetInt("reduced") == 1;
+                ReadSharedPreferences();
             }
             try { Load(new RoomWalk(bookmark)); }
             catch (FormatException)
@@ -118,16 +149,13 @@ namespace Rose.Shell
         {
             if (!CanSave || walk == null) return;
             PlayerPrefs.SetString(Save, walk.Bookmark);
-            PlayerPrefs.SetInt("silent", muted ? 1 : 0);
-            PlayerPrefs.SetInt("soft", soft ? 1 : 0);
-            PlayerPrefs.SetInt("large", large ? 1 : 0);
-            PlayerPrefs.SetInt("reduced", reduced ? 1 : 0);
+            StoreSharedPreferences();
             PlayerPrefs.Save();
         }
 
         void OnApplicationQuit() => Persist();
-        void OnApplicationFocus(bool value) { if (!value && !smoke && (walk != null || watch != null || night != null)) Pause(); }
-        void OnApplicationPause(bool value) { if (value && !smoke && (walk != null || watch != null || night != null)) Pause(); }
+        void OnApplicationFocus(bool value) { if (!value && !smoke) Pause(); }
+        void OnApplicationPause(bool value) { if (value && !smoke) Pause(); }
 
         void OnDestroy()
         {
@@ -146,6 +174,7 @@ namespace Rose.Shell
             confirm = false;
             if (night != null) { night.Cancel(); return; }
             if (watch != null) { watch.CancelCall(); watch.StopWalk(); return; }
+            if (walk == null) return;
             StopInput();
             focus = -1;
             RefreshAudio();
@@ -288,6 +317,7 @@ namespace Rose.Shell
             if (smoke && drivingTest) return;
             if (!smoke)
             {
+                if (menu != null) { MenuKeys(); return; }
                 if (watch == null && night == null && Input.GetKeyDown(KeyCode.M)) Mute();
                 if (reviewing)
                 {
@@ -302,6 +332,7 @@ namespace Rose.Shell
                 if (Controls.Paused)
                 {
                     if (Input.GetKeyDown(KeyCode.R)) Restart();
+                    else if (Input.GetKeyDown(KeyCode.Q)) LeaveGame();
                     else if (Input.GetKeyDown(KeyCode.V)) { reduced = !reduced; Persist(); }
                     else if (Input.GetKeyDown(KeyCode.L)) { large = !large; Persist(); }
                     else if (Input.GetKeyDown(KeyCode.B)) { soft = !soft; RefreshAudio(); Persist(); }

@@ -21,7 +21,7 @@ namespace Rose.Shell
         static readonly string[] Numerals = { "1", "2", "3" };
         string pointHint;
         int pointAction;
-        bool Watching => night != null || watch != null;
+        bool Watching => menu != null || night != null || watch != null;
         bool Hovering => focus < 0 && !smoke && !dragging;
         bool measured;
         int smallest = 100;
@@ -71,7 +71,7 @@ namespace Rose.Shell
                 measured = true;
                 smallest = Mathf.Min(smallest, size);
                 if (Style(size, false, wrap:true).CalcHeight(line, bounds.width) > bounds.height)
-                    Debug.LogError("ROSE_CAPTION_OVERFLOW " + (night != null ? "night" : watch != null ? "watch" : room.Beat.ToString()));
+                    Debug.LogError("ROSE_CAPTION_OVERFLOW " + (menu != null ? "menu" : night != null ? "night" : watch != null ? "watch" : room.Beat.ToString()));
             }
             Label(bounds, value, size, Copy, wrap:true);
         }
@@ -171,7 +171,8 @@ namespace Rose.Shell
             if (Watching)
             {
                 GUI.matrix = Matrix4x4.TRS(origin, Quaternion.identity, Vector3.one * zoom);
-                if (night != null) NightBoard(w,h,tall);
+                if (menu != null) MenuBoard(w,h,tall);
+                else if (night != null) NightBoard(w,h,tall);
                 else WatchBoard(w,h,tall);
                 GUI.matrix = saved;
                 return;
@@ -441,8 +442,10 @@ namespace Rose.Shell
             if (Key(new Rect(m,y+104,span,46),soft ? "Volume     Low" : "Volume     Normal","B"))
             { soft = !soft; RefreshAudio(); Persist(); }
             float width = (span-10)/2;
+            if (!trial) width = (span-12)/3;
             if (Key(new Rect(m,y+156,width,46),"Journal [J]")) OpenJournal();
-            if (Key(new Rect(m+width+10,y+156,width,46),"New take [R]")) Restart();
+            if (Key(new Rect(m+width+(trial ? 10 : 6),y+156,width,46),"New take [R]")) Restart();
+            if (!trial && Key(new Rect(m+2*(width+6),y+156,width,46),"Menu [Q]")) LeaveGame();
             Transport(h,m,span);
         }
     }
