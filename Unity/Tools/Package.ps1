@@ -7,7 +7,8 @@ foreach ($i in 1,2) {
     foreach ($stage in 'generate','repeat','EditMode','PlayMode','build','launch') {
         if (!($results -match "^$stage exit=0 ")) { throw "Missing $stage success in $dir" }
     }
-    foreach($marker in 'ROSE_APPROACH_OK','ROSE_PLAYBACK_OK','ROSE_FIELD_OK 960x540','ROSE_ROOM_FRAME_OK 6000.7.0f1') {
+    foreach($marker in 'ROSE_APPROACH_OK','ROSE_PLAYBACK_OK','ROSE_FIELD_OK 960x540','ROSE_ROOM_FRAME_OK 6000.7.0f1',
+        'ROSE_BLACKOUT_OK','ROSE_STATION_REPORTS_OK','ROSE_JOURNAL_OK') {
         if (!(Select-String -Path "$dir/launch.log" -SimpleMatch -Pattern $marker)) { throw "Missing $marker" }
     }
     if (Select-String -Path "$dir/launch.log" -Pattern 'ROSE_FAILED|ROSE_CAPTION_OVERFLOW|Exception:') {
