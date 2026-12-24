@@ -14,8 +14,9 @@ namespace Rose.Shell
                 if (Key(new Rect(x,h-58,width,45),"Keep playing  [Esc]")) confirm = false;
                 return;
             }
-            Caption(new Rect(x,56,width,h-390),
-                "Four emergencies. Switch to keep your place or retry to change a decision. Leaving Cut Loose ends all four cases.");
+            Caption(new Rect(x,56,width,h-390),heldWatch == null ?
+                "Switching keeps your place in each case. Retry starts this one over. The cases last until you quit." :
+                "Switching keeps your place in each case. Returning to your watch ends all four cases.");
             if (Key(new Rect(x,h-324,width,46),"Next crisis","N")) { NextCrisis(); return; }
             if (Key(new Rect(x,h-271,width,46),"Return to the ropes","I")) { BackToRopes(); return; }
             float half = (width-10)/2;

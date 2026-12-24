@@ -101,16 +101,7 @@ namespace Rose.Presentation
 
         // A quiet look has no receipt. Gossip or another crew member's question
         // about the same person must not become the result of that look.
-        public static bool IsLook(Perception item, string target)
-        {
-            if (item.Source != "MacReady" || Subject(item) != target || target == null) return false;
-            string line = item.Caption;
-            string name = Name(target);
-            return line.StartsWith("MacReady observes "+name+" (",StringComparison.Ordinal) ||
-                line.StartsWith("Observed: ",StringComparison.Ordinal) ||
-                line.StartsWith("No vapor from "+name+"'s breath at ",StringComparison.Ordinal) ||
-                line.StartsWith(name+"'s breath fogs in the ",StringComparison.Ordinal);
-        }
+        public static bool IsLook(Perception item, string target) => Investigation.IsLook(item,target);
 
         public static CrewEncounter Read(Frame frame, int start, CrewEncounter previous = null, Perception reply = null)
         {

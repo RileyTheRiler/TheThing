@@ -10,6 +10,14 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 - Delete scratch folders (e.g., `tests/sim/_tmp/`) before committing.
 - Zero-spend rule: never add paid API keys, paid LLM/media endpoints, or network calls.
 
+## Workspace and Storage Policy (permanent, from Riley, 2026-12-24)
+- Mirrors `AGENTS.md`, which wins if the two ever differ.
+- **Google Drive** is primary storage for documents, assets, exports, builds, backups and project resources. **GitHub** is authoritative for code, branches, PRs and history.
+- Work from those cloud locations. Prefer cloud environments, remote execution and GitHub Actions for builds and tests.
+- Never create local repos, duplicate folders, downloads, builds, dependencies, caches or temp files on Riley's PC without explicit approval. First say why it is needed and estimate the disk space.
+- Never delete existing local files without explicit permission. Riley is managing the migration.
+- The policy changes where work runs, not what must pass: ownership boundaries, architecture rules and verification requirements still apply. Report a check that is waiting on local storage approval as pending, not passed.
+
 ## Environmental Forensics (save v9)
 - Physical clues (`recordPhysicalClues` in `forensics.ts`) read only what MacReady can see: who stands where, the single fresh print under someone standing alone (tread + heading), and fresh vent/tampering evidence on their tile. Never `infected`, never a print's `makerId` (except `TrackView.mine`, his own boots).
 - Soundness rests on "every NPC moves at most one step per turn" and "humans never vent". If either changes, revisit the clue rules: a truthful human must never get a PHYSICAL contradiction (tested over 120 fair-bot games).
@@ -98,6 +106,9 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 - Captions made with `Put` reach a frame at the end of the turn, so a staged question needs one more command before it shows.
 - Tune with 300 nights a style. Two settings can differ by 20 wins from luck alone. Late takeovers meant almost no questions about guilty turns, so when Norris is found matters more than how often MacReady asks.
 - Codex's screen reads the night's captions. Changing one is a contract change.
+- Palmer answers a turn after he is asked, so anything the answer needs must outlive the end of that turn. `Forget` keeps the ledger entry for him.
+- `Mark` renews an old trace in place. Use the number it returns, never `marks.Count-1`.
+- The night goes on without MacReady, unlike every other watch. Check each rule about him for `hp[0]==0` and `mutiny`.
 
 ## Endings (`Finish` in `WatchEvents.cs`)
 - `Finish` runs after MacReady acts, after each crew member and after the cold. The first match wins, in M17's order. An early end skips the rest of the crew, the cold, the whereabouts record and check-ins. Marks and clues still settle.

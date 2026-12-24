@@ -175,7 +175,7 @@ namespace Rose.Shell
         void NightCrew(Rect area)
         {
             Label(new Rect(area.x,area.y,area.width,area.height-400),
-                "LAST KNOWN   /   T00 = starting post",16,Gold,true);
+                "LAST KNOWN / T00 = starting post",16,Gold,true);
             for (int i=0; i<night.Positions.Count; i++)
             {
                 var (id,tile,turn) = night.Positions[i];

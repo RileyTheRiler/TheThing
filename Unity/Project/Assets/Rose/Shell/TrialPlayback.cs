@@ -658,6 +658,37 @@ namespace Rose.Shell
                     "return from blackout")) yield break;
                 Debug.Log("ROSE_BLACKOUT_OK");
 
+                // A fresh guest uses the ordinary wait action. These reports come from the live watch.
+                watch = LiveWatch.Open(null,32);
+                ToggleMap();
+                for (int turn=1; turn<=26; turn++)
+                {
+                    if (!Check(SmokeAction("WAIT") && watch.Turn == turn, "wait for station reports")) yield break;
+                    if (turn != 20 && turn != 26) continue;
+
+                    var notice = watch.Map.Notice;
+                    if (!Check(notice != null && notice.Observed == turn && journal.Count == watch.Frame.Events.Count,
+                        "current station notice")) yield break;
+                    var entry = journal[(int)notice.Number-1];
+                    if (!Check(entry.Caption == notice.Caption && entry.Source == notice.Source &&
+                        entry.Stamp == $"T{turn:00}   Noted T{turn:00}", "station journal entry")) yield break;
+                    if (turn == 20)
+                    {
+                        if (!Check(watch.Map.PowerReport == "Power back" &&
+                            notice.Caption.StartsWith("HYPOTHERMIA WARNING: Copper ",StringComparison.Ordinal) &&
+                            watch.Frame.Events.Any(e => e.Observed == turn && e.Source == "Norris" &&
+                                e.Caption.Contains("over the intercom")), "cold warning above intercom")) yield break;
+                    }
+                    else if (!Check(watch.Map.PowerReport == "Power out" && notice.Source == "Palmer" &&
+                        notice.Caption.Contains("having run through the dark: Blair is found dead"),
+                        "runner in the blackout")) yield break;
+                    yield return frame;
+                    Capture((turn == 20 ? "cold-warning" : "runner") + size, true);
+                }
+                watch = prior;
+                ResetWatchFocus();
+                Debug.Log("ROSE_STATION_REPORTS_OK");
+
                 // Palmer's notebook and slot never replace either MacReady watch.
                 watch = null;
                 string nightSlot = slot+"-night";
@@ -856,6 +887,30 @@ namespace Rose.Shell
                 RopesOffer(KeyCode.O) < 0 && RopesOffer(KeyCode.X) >= 0,"ambush after waiting")) yield break;
             yield return frame;
             Capture("loose-ambush"+size,true);
+            var ambushFrame = watch.Frame;
+            LeaveRopes(true);
+            if (!Check(watch.Mapping && !watch.Investigating && !watch.Facing && watch.Encounter == null &&
+                watch.Frame == ambushFrame, "go straight to the map after an ambush")) yield break;
+            yield return frame;
+            Capture("crisis-map"+size,true);
+            Pause();
+            BackToRopes();
+            if (!Check(watch.Facing && watch.Investigation.Subject == "palmer" && watch.Frame == ambushFrame &&
+                journal.Count == ambushFrame.Events.Count, "return to the same decision")) yield break;
+
+            // Repeat from the ordinary crew file. An alert should still open
+            // there, and an explicit return to the ropes should dismiss it.
+            Restart();
+            Restart();
+            if (!Check(SmokeAction("OBSERVE:palmer"),"look before leaving")) yield break;
+            watch.StandBy();
+            LeaveRopes();
+            if (!Check(Release("palmer") && watch.Encounter?.Ambushed == true,"crew file alert")) yield break;
+            var alert = watch.Encounter.Lead;
+            Pause();
+            BackToRopes();
+            if (!Check(watch.Facing && watch.Encounter == null && watch.Frame.Events.Contains(alert) &&
+                journal.Count == watch.Frame.Events.Count, "retain the report without the overlay")) yield break;
 
             NextCrisis();
             if (!Check(watch.Ropes.Threat == "fuchs" && !watch.CanStandBy && Release("garry") &&

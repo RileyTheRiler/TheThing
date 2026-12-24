@@ -286,6 +286,81 @@ static partial class Runner
         Hidden<int[]>(Inside(session),"hp")[0]=0;
         while(!session.Ended) Act(session,"WAIT");
         Require(session.Tick==40 && Outcome(session)=="DAWN","without MacReady");
+        // Once he is dead or tied up, the person he was testing goes free and he finds no more clues.
+        foreach(bool dead in new[]{true,false})
+        {
+            session=Alone();
+            Set(Inside(session),"test",("HEATING",4,60,0));
+            if(dead) Hidden<int[]>(Inside(session),"hp")[0]=0;
+            else Set(Inside(session),"mutiny","MUTINY");
+            Act(session,"WAIT");
+            Require(!(bool)Run(Inside(session),"Held",4),"still held for a test");
+        }
+        foreach(bool dead in new[]{true,false})
+        {
+            session=Alone();
+            Place(Inside(session),5,342);
+            Put(Inside(session),348);
+            if(dead) Hidden<int[]>(Inside(session),"hp")[0]=0;
+            Refresh(session);
+            Act(session,"VENT_MOVE:v_sc");
+            int clues=Get<System.Collections.IList>(Hidden<Array>(Inside(session),"minds").GetValue(0),"Clues").Count;
+            Require(clues==(dead?0:1),"clues found by the dead "+clues);
+        }
+
+        // A question about the oldest turn anyone remembers can still be answered a turn later.
+        foreach(string answer in new[]{"ANSWER:truth","ANSWER:corridor","ANSWER:lab+copper","REFUSE"})
+        {
+            session=Alone();
+            var state=Inside(session);
+            Place(state,3,341);
+            Set(state,"power",false);
+            for(int n=1;n<20;n++)
+            {
+                typeof(ReferenceTurn).GetProperty("Turn").SetValue(state,n);
+                Run(state,"RecordWhereabouts");
+            }
+            var leads=Hidden<Array>(state,"leads");
+            object lead=Activator.CreateInstance(typeof(ReferenceTurn).GetNestedType("Lead",Private));
+            foreach(var (name,value) in new (string,object)[]{("About",0),("Until",30),("Suspect",5),("Looked",true)})
+                lead.GetType().GetField(name).SetValue(lead,value);
+            leads.SetValue(lead,3);
+            Refresh(session);
+            Act(session,"WAIT");
+            Require(News(session).Contains("Garry asks Palmer to account for 20 shifts back."),"old question");
+            Act(session,answer,"WAIT");
+            Require(Hidden<List<(int,int[])>>(Inside(session),"whereabouts").Count==20,"ledger");
+        }
+
+        // Once taken, Norris looks into a trace like anybody else but never blames an innocent person for it.
+        // A loose Thing in an ordinary living watch still does.
+        foreach(bool night in new[]{true,false})
+        {
+            int blamed=0;
+            for(uint stream=1;stream<=40;stream++)
+            {
+                var state=night?Inside(Alone()):ReferenceTurn.Living(1,120);
+                Hidden<bool[]>(state,"infected")[6]=true;
+                for(int i=1;i<8;i++) if(i!=6 && i!=5) Hidden<bool[]>(state,"infected")[i]=false;
+                Hidden<Stream32>(state,"main").State=stream*7919;
+                Hidden<(int,int)?[,]>(state,"glimpses")[6,3]=(341,0);
+                Trace(state,"TAMPERING",357);
+                object lead=Activator.CreateInstance(typeof(ReferenceTurn).GetNestedType("Lead",Private));
+                lead.GetType().GetField("Tile").SetValue(lead,357);
+                Run(state,"Frame",6,lead,"TAMPERING");
+                blamed+=Hidden<System.Collections.IList>(state,"findings").Count;
+            }
+            Require(night?blamed==0:blamed>5 && blamed<35,"innocent people blamed "+blamed);
+        }
+
+        // The noise of a takeover comes from where it happened, even over an older bloodstain.
+        session=Alone(loud);
+        Place(Inside(session),4,345);
+        Trace(Inside(session),"BLOOD",341);
+        Trace(Inside(session),"VENT_DISTURBED",57);
+        Refresh(session);
+        Act(session,"TAKE_OVER:norris");
+        Require(Knows(session,"copper",Heard),"noise from the wrong room");
         Console.WriteLine("PASS staged nights");
     }
 
@@ -336,15 +411,23 @@ static partial class Runner
             var calls=session.Read().Events.Where(e=>e.Caption.Contains("MacReady asks Palmer")).Select(e=>e.Observed).ToArray();
             Require(calls.Zip(calls.Skip(1),(a,b)=>b-a).All(gap=>gap>=3),"pestered");
             Require(session.Read().Actions.Count==0 && !session.TrySubmit(session.Prepare("WAIT"),out _),"after the night");
+            CheckCase(session);
             Require(Show(AlienSession.Resume(session.Save()).Read())==Show(session.Read()),"saved ending");
         }
         string good=Act(new AlienSession(3),"WAIT","WAIT").Save(), fresh=new AlienSession(3).Save();
         Require(AlienSession.Resume(good).Save()==good && AlienSession.Resume(fresh).Save()==fresh,"round trip");
-        foreach(string bad in new[]{null,"",good.Replace("rose-night/2","rose-night/1"),good+" WAIT",good+" ",good+"\t",fresh+"\t",good+" :norris",good.Replace("|3|","|4|"),
+        Require(AlienSession.Resume(good.Replace("rose-night/3","rose-night/2")).Save()==good,"earlier night");
+        foreach(string bad in new[]{null,"",good.Replace("rose-night/3","rose-night/1"),good+" WAIT",good+" ",good+"\t",fresh+"\t",good+" :norris",good.Replace("|3|","|4|"),
             new ClassicSession(3).Save()})
             try { AlienSession.Resume(bad); throw new Exception("opened a bad save"); }
             catch(FormatException) {}
         Console.WriteLine($"PASS 60 random nights, {turns} turns");
+    }
+    // The case against Palmer lists only what counted. Failing to find him, or hearing he kept quiet, never does.
+    static void CheckCase(AlienSession session)
+    {
+        foreach(string line in session.CaseAgainstPalmer())
+            Require(!line.Contains("I can't find Palmer") && !line.Contains("Palmer won't say") && !line.Contains("can't both be right"),"case "+line);
     }
     static string Whereabouts(AlienSession session)=>string.Join(" ",
         Crew.Select(c=>session.TryLocate(c,out int x,out int y,out int turn)?$"{x},{y},{turn}":"-"));
@@ -523,6 +606,7 @@ static partial class Runner
                 Act(session,action);
                 if(session.Read().Objects.Any(c=>c!="palmer" && c!="norris")) seen.Add(Now);
             }
+            CheckCase(session);
             return Outcome(session);
         }
     }

@@ -11,6 +11,11 @@ Start new work from `origin/main`. Check the branch, working tree and `Unity/Pro
 - Leave the frozen Python prototype alone. Do not scan or extend it. Historical notes and old branches describe earlier targets.
 - Keep `.meta` files with assets. Keep generated projects, players, local fixtures, logs and licenses out of Git.
 
+## Workspace and storage policy
+- **Google Drive** is primary storage for documents, assets, exports, builds, backups and project resources. **GitHub** is authoritative for code, branches, PRs and history.
+- Work from cloud locations and prefer cloud dev environments and GitHub Actions for builds and tests.
+- Do not create local repos, duplicate folders, downloads, builds, dependencies, caches or temp files without explicit user approval (state why and estimate disk space first). Never delete existing local files without explicit permission.
+
 ## Ownership
 - **Claude** handles `Public`, `Simulation`, `Persistence` and `Unity/Reference`. Coordinate public contract changes with presentation.
 - **ChatGPT / Codex** handles `Presentation`, `Shell` and `Assets/Resources`, including visuals, controls, captions, sound and accessibility.

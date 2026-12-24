@@ -237,7 +237,7 @@ namespace Rose.Simulation.M17
             foreach(int p in sabotage) Mark("TAMPERING",p,$"Fresh tool marks and torn wiring in {Place(p)}.");
             SettleReports();
             if(hp[0]==0 && !Night) return;
-            foreach(int o in Everyone) RecordClues(o);
+            foreach(int o in Everyone) if(hp[o]>0) RecordClues(o);
             if(!Ended)
             {
                 if(living)

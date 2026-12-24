@@ -182,8 +182,6 @@ namespace Rose.Shell
                 .FirstOrDefault(item => command.Id == "OBSERVE" ? CrewEncounter.IsLook(item,person) :
                     item.Participants.Contains(person));
             if (command.Id == "CALL_RESCUE") Response = Map.Signal;
-            if (command.Id == "OBSERVE" && Response != null && !Investigation.IsLook(Response,person))
-                Response = after.Events.Skip(before.Events.Count).FirstOrDefault(item => Investigation.IsLook(item,person));
             Investigation.ReplaceFrom(after, person, Response, Living);
             Ropes?.Advance(after,before.Events.Count,before.Actions[index]);
             if (Facing) Investigation.Select(Ropes.Subject);
