@@ -13,6 +13,9 @@ namespace Rose.Simulation.M17
         }
         // Where and when each person last saw each other person, or was told of. Unlike a glimpse, an empty room does not erase it.
         (int tile,int turn)[,] met=new (int,int)[8,8];
+        // Who they had that from and who saw it first: Self for their own eyes, Posted for where somebody works.
+        const int Posted=-3;
+        (int teller,int origin)[,] metFrom=new (int,int)[8,8];
         Hunting?[] searches=new Hunting?[8];
         // The turn each search for each person ended, or 0 for never.
         int[,] searched=new int[8,8];
@@ -22,16 +25,22 @@ namespace Rose.Simulation.M17
         void CopySearches(ReferenceTurn source)
         {
             met=((int,int)[,])source.met.Clone();
+            metFrom=((int,int)[,])source.metFrom.Clone();
             searches=source.searches.ToArray();
             searched=(int[,])source.searched.Clone();
         }
         void MeetEveryone()
         {
-            for(int i=0;i<8;i++) for(int j=0;j<8;j++) met[i,j]=(Posts[j],0);
+            for(int i=0;i<8;i++) for(int j=0;j<8;j++)
+            {
+                met[i,j]=(Posts[j],0);
+                metFrom[i,j]=(Posted,Posted);
+            }
         }
         void Met(int i,int j)
         {
             met[i,j]=(pos[j],Turn);
+            metFrom[i,j]=(Self,Self);
             if(!(searches[i] is Hunting hunt) || hunt.Who!=j) return;
             searches[i]=null;
             searched[i,j]=Turn;
@@ -68,6 +77,7 @@ namespace Rose.Simulation.M17
                 if(k!=i && Voter(k) && Reach(pos[i],pos[k]) && met[k,who].turn>met[i,who].turn && !(infected[k] && infected[who]))
                 {
                     met[i,who]=met[k,who];
+                    metFrom[i,who]=(k,metFrom[k,who].origin==Self?k:metFrom[k,who].origin);
                     hunt.Post=false;
                 }
             if(!hunt.Post && Reach(pos[i],met[i,who].tile)) hunt.Post=true;

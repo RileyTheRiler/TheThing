@@ -161,13 +161,14 @@ namespace Rose.Simulation.M17
         void PublishLine(int index)
         {
             var l=log[index];
-            Publish(0,l.turn,l.source,l.message,l.subject,l.other,l.claimed);
+            Publish(0,l.turn,l.source,l.message,l.subject,l.other,l.claimed,l.claim);
         }
-        void Publish(int o,int occurred,int source,string caption,int subject=-1,int other=-1,int? claimed=null)
+        void Publish(int o,int occurred,int source,string caption,int subject=-1,int other=-1,int? claimed=null,Claim claim=null)
         {
             var history=minds[o].History;
             history.Add(new Perception(history.Count+1,occurred,Turn,source<0?"Station":Name(source),caption,"","",
-                new[]{Id[o]},new[]{subject,other}.Where(i=>i>=0).Select(i=>Id[i]).ToArray(),claimed));
+                new[]{Id[o]},new[]{subject,other}.Where(i=>i>=0).Select(i=>Id[i]).ToArray(),claimed,claim?.ReplyTo));
+            if(living && !Night && o==0 && claimed.HasValue && claim!=null) claims.Add((history.Count,claim));
         }
         int NotedOn(int o,int mark)=>minds[o].Noted.TryGetValue(mark,out int turn)?turn:-1;
         static bool Lasting(string kind)=>kind=="BODY" || kind=="TAMPERING" || kind=="BROKEN_DOOR";
@@ -194,7 +195,7 @@ namespace Rose.Simulation.M17
         {
             foreach(var d in doubtful)
                 if((!Sight(d.a) && !Sight(d.b)) || (log[d.index].type=="ASSIMILATION" && infected[d.b]))
-                    log[d.index]=(Turn,d.unseen==null?null:log[d.index].type,d.unseen,-1,-1,-1,null);
+                    log[d.index]=(Turn,d.unseen==null?null:log[d.index].type,d.unseen,-1,-1,-1,null,null);
             SettleCrewReports();
             FinishDeaths();
             log.RemoveAll(l=>l.type==null);
@@ -239,7 +240,7 @@ namespace Rose.Simulation.M17
             reports.Add(new {victimId=Id[i],turn=Turn,witnessed,witnesses=witnessed?new[]{Id[0]}.Concat(Enumerable.Range(1,7).Where(j=>hp[j]>0 && Reach(pos[j],p) && Reach(Position,pos[j])).Select(j=>Id[j])).ToArray():Array.Empty<string>(),
                 location=new {room=RoomId(p),roomName,pos=Coord(p)},discovererId=finder<0?null:Id[finder],
                 method=witnessed?"WITNESSED":finder<0?"ROLL_CALL":power?"INTERCOM":"RUNNER",cause,message});
-            log.Insert(index,(Turn,"DEATH",message,i,finder,-1,null));
+            log.Insert(index,(Turn,"DEATH",message,i,finder,-1,null,null));
         }
         static readonly int[] Prowess={3,5,2,3,2,3,1,2};
         void Fight(int i,int j)

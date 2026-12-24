@@ -21,10 +21,10 @@ namespace Rose.Simulation.M17
         bool[] infected=new bool[8];
         // subject and source are crew numbers, or -1 for nobody named and for the station itself.
         // other is a second person the entry is about. The M17 log names only the first.
-        List<(int turn,string type,string message,int subject,int source,int other,int? claimed)> log=
-            new List<(int,string,string,int,int,int,int?)>();
-        void Note(string type,string message,int subject=-1,int source=0,int other=-1,int? claimed=null)=>
-            log.Add((Turn,type,message,subject,source,other,claimed));
+        List<(int turn,string type,string message,int subject,int source,int other,int? claimed,Claim claim)> log=
+            new List<(int,string,string,int,int,int,int?,Claim)>();
+        void Note(string type,string message,int subject=-1,int source=0,int other=-1,int? claimed=null,Claim claim=null)=>
+            log.Add((Turn,type,message,subject,source,other,claimed,claim));
         List<(int p,int date,string dir,bool mine,string tread)> tracks=new List<(int,int,string,bool,string)>();
         double temperature=12;
         int paranoia=10;
@@ -382,7 +382,7 @@ namespace Rose.Simulation.M17
         bool CanRefuel=>Room(Position)==9 && carrying;
         bool CanFetch=>Room(Position)==3 && !carrying && drums>0;
         internal Frame Observe()=>new Frame(Enumerable.Range(0,8).Where(i=>Sight(i)).Select(i=>Id[i]).ToArray(),
-            Choices().Select(c=>c.target==null?c.id:c.id+":"+c.target).ToArray(),Array.Empty<string>(),minds[0].History.ToArray());
+            Choices().Select(c=>c.target==null?c.id:c.id+":"+c.target).ToArray(),Array.Empty<string>(),minds[0].History.ToArray(),ClaimOffers().ToArray());
         // Opening watch only. No private actor references in the exported snapshot.
         public object PublicFrame()
         {

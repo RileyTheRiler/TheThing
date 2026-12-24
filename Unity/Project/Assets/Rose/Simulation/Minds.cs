@@ -103,9 +103,9 @@ namespace Rose.Simulation.M17
         IEnumerable<int> Crew=>Enumerable.Range(1,minds.Length-1).Where(o=>hp[o]>0);
         // MacReady first, then the crew.
         IEnumerable<int> Everyone=>new[]{0}.Concat(Crew);
-        void Put(int o,string type,string message,int subject=-1,int source=Self,int other=-1,int? claimed=null)
+        void Put(int o,string type,string message,int subject=-1,int source=Self,int other=-1,int? claimed=null,Claim claim=null)
         {
-            if(o==0) Note(type,message,subject,source==Self?0:source,other,claimed);
+            if(o==0) Note(type,message,subject,source==Self?0:source,other,claimed,claim);
             else minds[o].Lines.Add(new Line{Type=type,Text=message,Subject=subject,Source=source==Self?o:source,Other=other,Claimed=claimed});
         }
         // Something anyone who can see one of two people sees, MacReady included.

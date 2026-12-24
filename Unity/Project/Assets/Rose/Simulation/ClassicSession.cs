@@ -44,7 +44,7 @@ namespace Rose.Simulation
         // The whole history each time. The same instance is returned until a command is accepted.
         public Frame Read() => frame;
 
-        // Turns an entry of Frame.Actions, such as "OBSERVE:garry" or "WAIT", into a command for now.
+        // Turns an entry of Frame.Actions, such as "OBSERVE:garry" or "WAIT", or ClaimOffer.Action into a command for now.
         public Command Prepare(string action)
         {
             if (string.IsNullOrWhiteSpace(action)) throw new ArgumentException("Missing action", nameof(action));
@@ -62,7 +62,7 @@ namespace Rose.Simulation
             else
             {
                 string target = string.IsNullOrEmpty(command.Target) ? null : command.Target;
-                var choice = game.Choices().FirstOrDefault(c => c.id == command.Id && c.target == target);
+                var choice = game.Offered().FirstOrDefault(c => c.id == command.Id && c.target == target);
                 // One answer for every refusal, so it cannot hint at someone he does not see.
                 if (choice.input == null) rejection = "That is not possible now.";
                 else
@@ -96,7 +96,7 @@ namespace Rose.Simulation
             if (fields[5].Length > 0)
                 foreach (string input in fields[5].Split(' '))
                 {
-                    var choice = session.game.Choices().FirstOrDefault(c => c.input == input);
+                    var choice = session.game.Offered().FirstOrDefault(c => c.input == input);
                     if (choice.input == null || !session.TrySubmit(new Command(session.Tick, session.NextSequence,
                         choice.id, choice.target), out _)) throw new FormatException("Invalid watch");
                 }

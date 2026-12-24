@@ -95,9 +95,16 @@ namespace Rose.Simulation.M17
         // What someone says when asked about one turn. Humans tell the truth.
         Statement Account(int i,int about,int[] rooms)
         {
-            int room=rooms[i];
             if(Posing(i)) return Cover(i,about,rooms);
-            var companions=Enumerable.Range(0,8).Where(j=>j!=i && room!=Corridor && rooms[j]==room).ToArray();
+            var (room,companions)=Story(i,about,rooms);
+            string opener=Openers[main.Range(0,Openers.Length-1)];
+            return new Statement{Turn=Turn,Speaker=i,About=about,Room=room,Companions=companions,
+                Text=$"\"{opener} {Alibi(about,room,companions)}\""};
+        }
+        (int room,int[] companions) Story(int i,int about,int[] rooms)
+        {
+            int room=rooms[i];
+            var companions=Beside(i,rooms);
             // Humans always tell the truth. A Thing lies when the truth would look bad.
             if(infected[i] && (room==9 || companions.Length==0 || acts.Contains((about,i))))
             {
@@ -107,19 +114,24 @@ namespace Rose.Simulation.M17
                 companions=living.Length>0 && main.Draw()<0x80000000u
                     ?new[]{living[main.Range(0,living.Length-1)]}:Array.Empty<int>();
             }
-            string opener=Openers[main.Range(0,Openers.Length-1)];
+            return (room,companions);
+        }
+        string Alibi(int about,int room,int[] companions)
+        {
             string when=Turn-about<=1?"Last shift":$"{Turn-about} shifts back";
             string where=room==Corridor?"I was walking the corridors":"I was in the "+RoomTitles[room];
             string who=companions.Length==0?"by myself":"with "+string.Join(" and ",companions.Select(Name));
-            return new Statement{Turn=Turn,Speaker=i,About=about,Room=room,Companions=companions,
-                Text=$"\"{opener} {when} {where}, {who}.\""};
+            return $"{when} {where}, {who}.";
         }
         // Someone hears an account and holds it against what they already know. Speakers only remember what they said.
-        void Hear(int o,Statement said)
+        // The same story told again when MacReady asks about it is not fresh evidence.
+        void Hear(int o,Statement said,Claim reply=null)
         {
-            var found=o==said.Speaker?new List<Contradiction>():Compare(o,said);
-            minds[o].Statements.Add(said);
-            Put(o,"INTERROGATE",$"{Name(said.Speaker)}: {said.Text}",said.Speaker,said.Speaker,claimed:said.About);
+            bool again=reply!=null && minds[o].Statements.Any(s=>Same(s,said));
+            var found=again || o==said.Speaker?new List<Contradiction>():Compare(o,said);
+            if(!again) minds[o].Statements.Add(said);
+            Put(o,"INTERROGATE",$"{Name(said.Speaker)}: {said.Text}",said.Speaker,said.Speaker,claimed:said.About,
+                claim:reply??new Claim{Speaker=said.Speaker,About=said.About,Said=said});
             foreach(var c in found) Contradict(o,c);
         }
 
@@ -138,9 +150,10 @@ namespace Rose.Simulation.M17
             if(earlier!=null)
                 Add("SELF",$"{Name(i)} first said {Label(earlier.Room)}, now says {Label(said.Room)} (turn {about}).",i);
 
-            var rooms=whereabouts.First(w=>w.turn==about).rooms;
-            int mine=rooms[o];
-            bool together=rooms[i]==mine;
+            // Someone asked about an old statement can go back further than the listener remembers.
+            var rooms=RoomsOn(about);
+            int mine=rooms==null?Corridor:rooms[o];
+            bool together=rooms!=null && rooms[i]==mine;
             if(mine!=Corridor && (said.Room==mine)!=together)
                 Add("WITNESS",together
                     ?$"{Name(i)} claims {Label(said.Room)}, but {Name(o)} saw them in the {Label(mine)} (turn {about})."

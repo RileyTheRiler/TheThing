@@ -282,7 +282,7 @@ static partial class Runner
         if(!ok) throw new Exception("session "+message);
     }
     static string Show(Perception e)=>Json.Serialize(new {e.Number,e.Occurred,e.Observed,e.Source,e.Caption,
-        e.Direction,e.Cue,e.Audience,e.Participants,e.ClaimedTurn});
+        e.Direction,e.Cue,e.Audience,e.Participants,e.ClaimedTurn,e.ReplyTo});
     // The date an entry's own words give, read only from what the observer was told.
     static long? Dated(Perception e)
     {
@@ -301,7 +301,8 @@ static partial class Runner
         }
     }
     static string Show(Frame f)=>string.Join("\n",new[]{string.Join(" ",f.Objects),string.Join(" ",f.Actions),
-        string.Join(" ",f.Route)}.Concat(f.Events.Select(Show)));
+        string.Join(" ",f.Route),string.Join(" ",f.Claims.Select(c=>$"{c.Event}/{c.Speaker}/{c.ClaimedTurn}/{c.Action}"))}
+        .Concat(f.Events.Select(Show)));
 
     static void Refuse(ClassicSession session,Command command,string reason)
     {
@@ -319,7 +320,7 @@ static partial class Runner
     }
 
     // Plays public actions only and checks every turn against the reference simulation.
-    static (int turns,int late) Watch(uint seed,int limit,bool living=false)
+    static (int turns,int late) Watch(uint seed,int limit,bool living=false,bool asking=false)
     {
         const string impossible="That is not possible now.";
         var session=living?ClassicSession.WithLivingCrew(seed,limit):new ClassicSession(seed,limit);
@@ -348,6 +349,10 @@ static partial class Runner
             var people=before.Actions.Where(a=>a.StartsWith("OBSERVE:") || a.StartsWith("INTERROGATE:")).ToArray();
             string action=wire!=null && choice.Range(0,3)>0?wire:people.Length>0 && choice.Range(0,1)==0?people[choice.Range(0,people.Length-1)]
                 :before.Actions[choice.Range(0,before.Actions.Count-1)];
+            CheckOffers(before,living);
+            // Sometimes about something he heard long ago, so the witness has to admit they no longer know.
+            ClaimOffer ask=asking && before.Claims.Count>0 && choice.Range(0,1)==0?before.Claims[choice.Range(0,before.Claims.Count-1)]:null;
+            if(ask!=null) action=ask.Action;
             var parts=action.Split(':');
             string input=parts[0]=="MOVE"?parts[1]:new[]{"OPEN","CLOSE","LOCK","UNLOCK"}.Contains(parts[0])
                 ?parts[1]+"/"+parts[0]:action;
@@ -368,6 +373,7 @@ static partial class Runner
                 if(e.Occurred<e.Observed) late++;
             }
             CheckClaims(after.Events.Skip(before.Events.Count));
+            CheckReply(before,after,ask);
             // The journal closes with the outcome, even if M17 logged a clue after it.
             // Every other log line must retain its order. Extra events must be visible evidence.
             var view=Map(Map(Json.DeserializeObject(Json.Serialize(twin.PublicFrame())))["view"]);
@@ -521,6 +527,7 @@ static partial class Runner
             "WAIT WAIT WAIT WAIT WAIT WAIT WAIT WAIT WAIT");
         Tied();
         Claims();
+        Witness();
 
         Fuel();
         Doors();
@@ -543,6 +550,11 @@ static partial class Runner
         Console.WriteLine($"PASS 24 live sessions, {turns} turns, {late} late discoveries");
         turns=0;
         for(uint seed=100;seed<140;seed++) turns+=Watch(seed,seed%4==0?6:40,true).turns;
+        int plain=turns;
+        for(uint seed=200;seed<224;seed++) turns+=Watch(seed,60,true,true).turns;
+        Require(answers>60 && refusals>30 && blanks>3,$"questions sampled {answers} {refusals} {blanks}");
+        Console.WriteLine($"PASS 24 watches asking about earlier statements, {turns-plain} turns: {answers} answers, {refusals} refusals, {blanks} who no longer knew");
+        turns=plain;
         Inquiries();
         StagedRecords();
         StagedChoices();

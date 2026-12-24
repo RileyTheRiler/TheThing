@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using static Rose.Simulation.M17.Layout;
 
 namespace Rose.Simulation.M17
@@ -183,8 +184,18 @@ namespace Rose.Simulation.M17
         public bool Step(string input)
         {
             if (Ended) return false;
+            // Added after M17, so a reference to nothing on offer costs no turn.
+            bool asks=input.StartsWith(AskAbout,StringComparison.Ordinal);
+            var asked=asks?ClaimOffers().FirstOrDefault(c=>c.Action==input):null;
+            if (asks && asked==null) return false;
             bool available=new List<string>(Offers()).Contains(input);
             BeginTurn();
+            if (asked!=null)
+            {
+                AskAgain(claims.First(c=>c.number==asked.Event));
+                AdvanceCrew();
+                return true;
+            }
             return Act(input,available);
         }
         // The clock and the weather, before anybody does anything.
