@@ -1,5 +1,26 @@
 # Windows verification on main
 
+## Phase 2 · Generator, fuel and station reports
+
+**24 December 2026** · [PR #352](https://github.com/RileyTheRiler/TheThing/pull/352) · [tested commit `7446075`](https://github.com/RileyTheRiler/TheThing/commit/744607536f35a2f530a8067db36784a632d77f7c) · Run `1f7087a6`
+
+Unity 6000.7.0f1 built two Windows x64 Mono players from the same 195 project inputs. The results below cover the station branch before the Palmer changes in [PR #350](https://github.com/RileyTheRiler/TheThing/pull/350).
+
+| Check | Cycle 1 | Cycle 2 |
+| --- | --- | --- |
+| Scene generation and repeat generation | Passed | Passed |
+| Edit Mode and Play Mode | 12/12 and 1/1 | 12/12 and 1/1 |
+| Windows build | 0 errors, 126,315,581 bytes | 0 errors, 126,315,585 bytes |
+| Graphical smoke launch at 960×540 | Passed, exit 0 | Passed, exit 0 |
+
+Both players emitted all 16 smoke markers, including `ROSE_BLACKOUT_OK`, `ROSE_STATION_REPORTS_OK` and `ROSE_JOURNAL_OK`. All 55 screenshots matched across the two launches. Copper’s cold warning appeared on turn 20 alongside an intercom report. Palmer delivered a runner report during the blackout on turn 26. The map and journal agreed, with no caption overflow.
+
+- The source audit checked 101 asset GUIDs, assembly boundaries and package pins. All 11 shared tests passed. Room exploration covered 303,601 route pairs, 79 dialogue paths and 11,388 reloads.
+- `StationReports` checked drum pickup, a rejected duplicate, refuelling, a failed restart followed by a successful one, anonymous restoration, head counts and the low and empty tank warnings. Each reload preserved the available actions and journal order.
+- [M17 fixture v9](Phase2.md#strict-replay) passed 9,416 comparison rows and 789 strict frames across 32 scenarios. Classic, living crew and night replays passed on the tested commit.
+
+An earlier interrupted run is excluded. Additional window sizes, ZIP extraction, physical touch and the [five-player trial](Trial.md) were outside this run.
+
 ## Phase 2 · Classic watch and live journal
 
 **23 December 2026** · [Integration PR #327](https://github.com/RileyTheRiler/TheThing/pull/327) · [Tested commit `fc3d375`](https://github.com/RileyTheRiler/TheThing/commit/fc3d375c71103759a29b9421b152c6b046e4a379) · Run `c40eb050`
