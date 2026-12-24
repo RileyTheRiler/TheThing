@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Rose.Public;
 
 namespace Rose.Presentation
@@ -66,9 +67,11 @@ namespace Rose.Presentation
         public bool Located { get; private set; }
         public Perception Signal { get; private set; }
         public Perception Notice { get; private set; }
-        public string Outcome { get; private set; }
+        public WatchEnding Ending { get; private set; }
+        public string Outcome => Ending?.Outcome;
         public string PowerReport { get; private set; }
         public bool HasDrum { get; private set; }
+        public bool CanListen { get; private set; }
         public Perception Refuel { get; private set; }
         public int Crawls { get; private set; }
         public int NearbyCount => nearby.Count;
@@ -87,6 +90,29 @@ namespace Rose.Presentation
             if (!grates.TryGetValue(id, out var stop)) return id.ToUpperInvariant();
             return stop.Place == "Sleeping Quarters" ? "Quarters" :
                 stop.Place.Replace("Corridor (", "Hall ").TrimEnd(')');
+        }
+
+        internal static bool Thermal(Perception e) => (e.Source == "Station" || e.Source == "MacReady") &&
+            (e.Caption.StartsWith("CRITICAL COLD:",StringComparison.Ordinal) ||
+             e.Caption.StartsWith("HYPOTHERMIA ",StringComparison.Ordinal));
+
+        internal static bool Repair(Perception e) => (e.Source == "MacReady" || e.Source == "Station") &&
+            (e.Caption.Contains(" restores generator power") ||
+             e.Caption == "The generator coughs back to life. Power is restored.");
+
+        // The same public interruptions apply at the ropes and while waiting
+        // after a radio call. No hidden location or temperature is consulted.
+        internal static string ThreatInReach(Frame frame)
+        {
+            var target = frame.Actions.FirstOrDefault(a => a.StartsWith("ATTACK:",StringComparison.Ordinal) &&
+                !frame.Actions.Contains("OBSERVE:"+a.Substring(7)));
+            return target?.Substring(7);
+        }
+
+        internal static bool ColdWarning(Frame frame)
+        {
+            var temperature = frame.Events.LastOrDefault(e => Thermal(e) || Repair(e));
+            return temperature != null && Thermal(temperature);
         }
 
         public void ReplaceFrom(Frame frame)
@@ -115,7 +141,8 @@ namespace Rose.Presentation
             Located = true;
             Crawls = 0;
             HasDrum = false;
-            Outcome = PowerReport = null;
+            Ending = null;
+            PowerReport = null;
             Signal = Notice = Refuel = null;
             int priority = 0;
             foreach (var item in frame.Events)
@@ -130,6 +157,8 @@ namespace Rose.Presentation
                 priority = rank;
                 Notice = item;
             }
+            CanListen = Signal != null && Offer("WAIT") >= 0 && !ColdWarning(frame) &&
+                ThreatInReach(frame) == null;
             if (frame.Actions.Count != 0)
             {
                 Plan.Trace(this);
@@ -138,20 +167,7 @@ namespace Rose.Presentation
             Plan.Close();
             if (frame.Events.Count == 0) return;
             Notice = frame.Events[frame.Events.Count-1];
-            if (Notice.Source != "Station") return;
-            string prefix = $"Simulation ended on turn {Notice.Observed}: ";
-            if (!Notice.Caption.StartsWith(prefix, StringComparison.Ordinal)) return;
-            // Translate only the result already printed by the station. Never decide a winner here.
-            switch (Notice.Caption.Substring(prefix.Length))
-            {
-                case "HUMANS_WIN.": Outcome = "The crew held the station. The infection is contained."; break;
-                case "THINGS_WIN.": Outcome = "The helicopter landed with the infection still loose. Containment failed."; break;
-                case "FROZEN_OUTPOST.": Outcome = "The cold took the station before the crew could contain the infection."; break;
-                case "MACREADY_DEAD.": Outcome = "You died before the watch was over."; break;
-                case "MACREADY_ASSIMILATED.": Outcome = "You were assimilated. Someone else wears your face."; break;
-                case "MACREADY_RESTRAINED.": Outcome = "The crew restrained you. Your watch is over."; break;
-                case "TURN_LIMIT.": Outcome = "Your watch ran out of time. The infection is still at large."; break;
-            }
+            Ending = WatchEnding.Read(frame,false);
         }
 
         // Keep the last report the player actually heard. Never project the gauge,

@@ -121,7 +121,7 @@ namespace Rose.Shell
                 if (Key(new Rect(crowded ? x+tab+8 : x,y+4,tab,44),crowded ? "Ropes [K]" : "Cut Loose [K]"))
                 { FaceSelected(); return; }
             }
-            string back = watch.Mapping ? "Return" : "Actions";
+            string back = watch.Mapping ? "Return" : map.Ending != null ? "Report" : "Actions";
             if (Key(new Rect(x+width-tab,y+4,tab,44),crowded ? back+" [I]" : back,crowded ? "" : "I"))
             { ToggleInvestigation(); return; }
 

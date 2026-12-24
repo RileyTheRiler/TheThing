@@ -50,7 +50,7 @@ namespace Rose.Shell
                 if (Input.GetKeyDown(KeyCode.Y)) Transmit();
                 return;
             }
-            if (watch.Walking) { WalkingKeys(); return; }
+            if (watch.Advancing) { WalkingKeys(); return; }
             if (watch.Encounter != null) { EncounterKeys(); return; }
             if (Input.GetKeyDown(KeyCode.P)) { TogglePlan(); return; }
             if (Input.GetKeyDown(KeyCode.M)) { ToggleMap(); return; }
@@ -58,6 +58,12 @@ namespace Rose.Shell
             if (watch.Living && watch.Investigating) { CrewKeys(); return; }
             if (watch.Investigating) { InvestigationKeys(); return; }
             if (watch.Mapping) { MapKeys(); return; }
+            if (watch.Map.Ending != null)
+            {
+                if (Input.GetKeyDown(KeyCode.R)) Restart();
+                else EndingKeys(watch.Map.Ending);
+                return;
+            }
             int count = watch.Frame.Actions.Count;
             if (count == 0) return;
             if (WalkKey(false)) return;
@@ -116,6 +122,11 @@ namespace Rose.Shell
             if (!paused && watch.Living && watch.Investigating) { CrewBoard(w,h,tall); return; }
             if (!paused && watch.Calling) { RadioDecision(w,h,tall); return; }
             if (!paused && watch.Mapping && !watch.Investigating) { MapBoard(w,h,tall); return; }
+            if (!paused && !watch.Investigating && watch.Map.Ending != null)
+            {
+                EndingBoard(w,h,tall,watch.Map.Ending);
+                return;
+            }
             float m = paused && !tall ? 132 : 18;
             float span = w - 2*m - (tall || paused ? 0 : 390);
             bool investigating = !paused && watch.Investigating;

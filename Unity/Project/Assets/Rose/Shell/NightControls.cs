@@ -91,6 +91,15 @@ namespace Rose.Shell
                 return;
             }
 
+            if (night.Ended && night.Reports.Ending != null)
+            {
+                if (night.Page == NightPage.FinalMap && Hit(KeyCode.M)) { night.Cancel(); return; }
+                if (night.Page == NightPage.Field)
+                {
+                    if (Hit(KeyCode.M)) { night.Show(NightPage.FinalMap); return; }
+                    if (EndingKeys(night.Reports.Ending)) return;
+                }
+            }
             if (CanCheckCrew && Hit(KeyCode.P)) { ToggleNightCrew(); return; }
             int horizontal = Hit(KeyCode.LeftArrow) ? -1 : Hit(KeyCode.RightArrow) ? 1 : 0;
             switch (night.Page)
