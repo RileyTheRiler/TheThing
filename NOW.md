@@ -3,6 +3,7 @@
 **Start here** · [Unity project](Unity/Project/) on `RileyTheRiler/TheThing` → `main`
 **Target** · Unity 6000.7.0f1 (ea2b73bb28cf), C#, Windows x64 Mono
 **Source** · [Assets/Rose](Unity/Project/Assets/Rose/) · [Build guide](Unity/README.md) · [Agent ownership](AGENTS.md)
+**Storage policy** · Google Drive is primary for assets, exports, builds and backups; GitHub is authoritative for code and PRs. Prefer cloud environments and GitHub Actions. Never create local repos, folders, builds, caches or temp files without explicit approval (with reason and space estimate), and never delete existing local files without permission.
 
 ## Playable today
 - The Field Rec Room remains the default. It follows a recording, a privacy decision and a return conversation. Its paused caption log, bookmark and preferences stay separate from the Classic watch.
@@ -16,10 +17,9 @@
 3. Keep the [five-player trial](Unity/Trial.md) separate from automated checks. The trial is pending. Phase 2 can proceed independently. Real-time expansion and Phase 3 are out of scope.
 
 ## Verification
-- From the repository root use PowerShell 7. Run `./Unity/Tools/Audit.ps1` and `./Unity/Tools/Test.ps1 -Portable -ExploreRoom` for the cross-platform checks.
-- The baseline passes 10 shared checks including `ClassicSession`, 303,601 route pairs, 79 dialogue paths and 11,388 reloads. M17 fixture v5 covers 4,637 rows, 303 strict frames across 17 scenarios, and 24 live sessions over 557 turns.
-- On Windows, run `./Unity/Reference/Run.ps1 -Capture` for M17 comparisons and `./Unity/Tools/Verify.ps1` for two clean player cycles. Verify generation, 11 Edit Mode tests, 1 Play Mode test, build and smoke launch in each.
-- [Windows verification](Unity/Verification.md#windows-verification-on-main) passed on `fc3d375` in PR #327, run `c40eb050`. Both clean cycles passed generation and regeneration, 11/11 Edit Mode tests, 1/1 Play Mode test, Windows x64 Mono build and graphical smoke launch with `ROSE_JOURNAL_OK`. Keep artifacts and private traces local.
+- Prefer GitHub Actions (`.github/workflows/ci.yml` and `pr-check.yml`) for `Audit.ps1`, `Test.ps1 -Portable -ExploreRoom` and guardrails. Ask for approval with a disk-space estimate before running local Unity builds or reference captures.
+- Latest `main` (`72087af`, through PR #345) passed `Audit.ps1` (78 GUIDs), `Test.ps1 -Portable -ExploreRoom` (10 shared checks, 303,601 route pairs, 79 dialogue paths, 11,388 reloads) and `Unity/Reference/Run.ps1 -Capture` (9,416 M17 rows, 789 strict frames across 32 scenarios, 24 live sessions, 60 MacReady watches, 40 living crew sessions, staged nights, 60 random nights, 4/200 careless and 116/200 careful wins).
+- Last completed [Windows verification](Unity/Verification.md#windows-verification-on-main) passed on `fc3d375` (PR #327, run `c40eb050`: 11/11 Edit Mode, 1/1 Play Mode, Windows x64 Mono build and graphical smoke launch with `ROSE_JOURNAL_OK` across two clean cycles). Windows verification for `72087af` awaits approval for local Unity build/temp storage (or a cloud Unity runner). Store approved build archives in Google Drive and keep private traces out of Git.
 
 ## Other versions
 - The [HTML reference](Reference/HTML/) is an isolated Vite project for comparison. Its 355 Vitest checks and 55 Playwright tests describe the browser only. The pre-move snapshot is tagged `html-reference-pre-unity`.
