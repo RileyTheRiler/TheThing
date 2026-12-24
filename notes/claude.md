@@ -98,6 +98,9 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 - Captions made with `Put` reach a frame at the end of the turn, so a staged question needs one more command before it shows.
 - Tune with 300 nights a style. Two settings can differ by 20 wins from luck alone. Late takeovers meant almost no questions about guilty turns, so when Norris is found matters more than how often MacReady asks.
 - Codex's screen reads the night's captions. Changing one is a contract change.
+- Palmer answers a turn after he is asked, so anything the answer needs must outlive the end of that turn. `Forget` keeps the ledger entry for him.
+- `Mark` renews an old trace in place. Use the number it returns, never `marks.Count-1`.
+- The night goes on without MacReady, unlike every other watch. Check each rule about him for `hp[0]==0` and `mutiny`.
 
 ## Endings (`Finish` in `WatchEvents.cs`)
 - `Finish` runs after MacReady acts, after each crew member and after the cold. The first match wins, in M17's order. An early end skips the rest of the crew, the cold, the whereabouts record and check-ins. Marks and clues still settle.

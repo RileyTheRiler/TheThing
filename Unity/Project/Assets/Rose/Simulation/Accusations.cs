@@ -123,6 +123,13 @@ namespace Rose.Simulation.M17
         void CoolWire()
         {
             if(heated || test.phase=="IDLE") return;
+            // On the night the others play on without him, so nobody sits waiting for a test he cannot finish.
+            if(Night && (hp[0]==0 || mutiny=="MUTINY"))
+            {
+                test=Idle;
+                revised=true;
+                return;
+            }
             test.wire=Math.Max(WireFloor(20),test.wire-10);
             if(test.wire<90) test.phase="HEATING";
             if(!CanWork) test=Idle;

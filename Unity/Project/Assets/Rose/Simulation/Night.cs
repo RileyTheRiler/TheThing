@@ -27,6 +27,9 @@ namespace Rose.Simulation.M17
         int?[] talked=new int?[8];
         // Norris keeps Palmer company up to this turn.
         int companyUntil;
+        // Something happened that rose-night/2 played differently.
+        bool revised;
+        internal bool Revised=>revised;
 
         public static ReferenceTurn OneNight(uint seed)
         {
@@ -105,6 +108,7 @@ namespace Rose.Simulation.M17
         {
             BeginTurn();
             Play(id,target);
+            Forget();
             bool over=Dawn()!=null && Turn<limit;
             string reply=over?"WAIT":ChooseForMacReady()??"WAIT";
             Act(reply,Offers().Contains(reply));
@@ -176,8 +180,10 @@ namespace Rose.Simulation.M17
                 acts.Add((Turn,Quarry));
                 int p=pos[Quarry];
                 CrewDo(Alien,"Palmer takes Norris over. The new Norris straightens his collar.",Quarry);
-                Mark("BLOOD",p,$"Shredded clothing lies in a smear of blood in {Place(p)}.");
-                Overheard(marks.Count-1,8);
+                // An older bloodstain there is renewed in place, so it need not be the last mark.
+                int mark=Mark("BLOOD",p,$"Shredded clothing lies in a smear of blood in {Place(p)}.")-1;
+                if(mark!=marks.Count-1) revised=true;
+                Overheard(mark,8);
             }
             else
             {
@@ -471,7 +477,8 @@ namespace Rose.Simulation.M17
             return mind.Clues.Where(c=>c.Crew==Alien && (c.Kind=="VENT_EXIT" || c.Kind=="TAMPERING_SCENE")).Select(c=>(c.Turn,c.Detail))
                 .Concat(mind.Contradictions.Where(c=>c.Crew.Contains(Alien)).Select(c=>(c.Turn,c.Message)))
                 .Concat(mind.Tells.Where(t=>t.target==Alien).Select(t=>(t.turn,t.detail)))
-                .Concat(log.Where(l=>l.type=="REPORT" && (l.subject==Alien || l.other==Alien) && l.source!=Alien).Select(l=>(l.turn,l.message)))
+                .Concat(log.Where(l=>l.type=="REPORT" && l.subject==Alien && mind.Reports.Any(r=>r.turn==l.turn && r.who==l.source &&
+                    r.target==Alien && Weight(r.kind)>0 && Believed(r.who))).Select(l=>(l.turn,l.message)))
                 .Concat(slights.Where(s=>s.who==Alien).Select(s=>(s.turn,s.weight==12?"Palmer would not answer MacReady.":"Palmer walked out on a blood test.")))
                 .Concat(Incidents().Where(m=>AtScene(Alien,m)).Select(m=>(m.turn,$"Palmer was placed in {The(m.room)} on turn {m.turn}, where MacReady found a trace.")))
                 .OrderBy(x=>x.Item1).Select(x=>$"Turn {x.Item1}: {x.Item2}").ToArray();
