@@ -8,7 +8,7 @@ The main branch includes the M20 C# checkpoint from b123fe1. Phase 2 is independ
 
 ## Local reproduction
 
-From the repository root run `./Unity/Reference/Run.ps1 -Capture` using PowerShell 7, Node 26 and Unity 6000.7.0f1. Omit -Capture to replay the frozen local trace. No checkout, browser runtime, package restore or network access is required. The loader reads TypeScript directly from local Git object c82f6cf1c7b0013d400a42362a61362108bc55d3. It rejects a changed digest before replacing the v8 fixture. Pass `-Mono <MonoBleedingEdge folder>` when the Editor is installed elsewhere. The folder needs `bin/mono.exe` and `lib/mono/4.5/csc.exe`.
+From the repository root run `./Unity/Reference/Run.ps1 -Capture` using PowerShell 7, Node 26 and Unity 6000.7.0f1. Omit -Capture to replay the frozen local trace. No checkout, browser runtime, package restore or network access is required. The loader reads TypeScript directly from local Git object c82f6cf1c7b0013d400a42362a61362108bc55d3. It rejects a changed digest before replacing the v9 fixture. Pass `-Mono <MonoBleedingEdge folder>` when the Editor is installed elsewhere. The folder needs `bin/mono.exe` and `lib/mono/4.5/csc.exe`.
 
 Keep Artifacts/Reference private. It contains M17 v10 setup saves, random states, observations and development journals. Only static geometry and headless simulation code live in Assets. The Mono runner builds the same Rose.Simulation sources as Unity. Field still uses its existing rehearsal. The reference rules have no clock, device, file or Unity dependencies.
 
@@ -191,7 +191,7 @@ A turn runs Palmer first, then MacReady, then the crew. Commands, refusals and `
 
 No mismatch remains in these thirty-two traces. The earlier first divergence at grid step 1 was missing VENT_MOVE. Later differences included an extra patrol draw, premature evidence expiry, blackout mechanics and witness selection before all deaths had resolved.
 
-This is sampled classic parity. Some offers are projected without implemented command handlers. Every command is complete for Classic. Adaptive alibis are not ported. In 2,850 random watches using every command, no difference was found. Every Classic ending is in place. Adaptive AI and mixed settings need further replays. Several public fields still use opening defaults. The development journal is not a campaign save or browser save importer.
+Every Classic command has a handler. Parity is checked against the sampled watches. Adaptive alibis are not ported. In 2,850 random watches using every command, no difference was found. Every Classic ending is in place. Adaptive AI and mixed settings need further replays. Several public fields still use opening defaults. The development journal is not a campaign save or browser save importer.
 
 ## Verification history
 
