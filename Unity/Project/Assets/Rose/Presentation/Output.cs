@@ -52,20 +52,21 @@ namespace Rose.Presentation
         }
 
         readonly List<Entry> entries = new List<Entry>();
+        IReadOnlyList<Perception> reports;
         public int Count => entries.Count;
         public int Index { get; private set; }
         public int PinnedIndex { get; private set; } = -1;
         public bool Comparing => PinnedIndex >= 0 && PinnedIndex != Index;
         public Entry this[int index] => entries[index];
         public Entry Current => entries[Index];
-        public bool IsEvidence { get; private set; }
+        public bool IsEvidence => reports != null;
 
         public void Reset()
         {
             entries.Clear();
             Index = 0;
             PinnedIndex = -1;
-            IsEvidence = false;
+            reports = null;
         }
 
         public void ReplaceFrom(Frame frame)
@@ -76,7 +77,7 @@ namespace Rose.Presentation
             long? pinned = IsEvidence && PinnedIndex >= 0 ? entries[PinnedIndex].Number : (long?)null;
             int? retained = null;
             Reset();
-            IsEvidence = true;
+            reports = frame.Events;
             foreach (var item in frame.Events)
             {
                 if (item.Number == reading) retained = entries.Count;
@@ -105,6 +106,44 @@ namespace Rose.Presentation
         public void SwapPin()
         {
             if (Comparing) (Index, PinnedIndex) = (PinnedIndex, Index);
+        }
+
+        // Only immediate quotes can be dated this way. Keep both timestamps
+        // on late discoveries and keep the original journal entries intact.
+        public string PaperStamp(int index)
+        {
+            if (!IsEvidence) return "REHEARSAL";
+            var report = reports[index];
+            return CrewEncounter.About(report) is long turn ? $"T{report.Occurred:00} about T{turn:00}" :
+                entries[index].Stamp.Replace("   Noted "," Noted ");
+        }
+
+        // A number alone can refer to a different observer's note. Require
+        // the original report, even in a journal with gaps in its numbering.
+        public int Find(Perception item)
+        {
+            if (item == null || !IsEvidence) return -1;
+            if (item.Number <= Count && reports[(int)item.Number-1] == item) return (int)item.Number-1;
+            for (int i=0; i<Count; i++) if (reports[i] == item) return i;
+            return -1;
+        }
+
+        // A comparison shortcut may reuse either pin, never displace a third note.
+        bool Pair(Perception first, Perception second, out int a, out int b)
+        {
+            a = Find(first);
+            b = Find(second);
+            return a >= 0 && b >= 0 && a != b && (PinnedIndex < 0 || PinnedIndex == a || PinnedIndex == b);
+        }
+
+        public bool CanPair(Perception first, Perception second) => Pair(first,second,out _,out _);
+
+        public bool TryPair(Perception first, Perception second)
+        {
+            if (!Pair(first,second,out int a,out int b)) return false;
+            if (PinnedIndex < 0) PinnedIndex = a;
+            Index = PinnedIndex == a ? b : a;
+            return true;
         }
     }
 

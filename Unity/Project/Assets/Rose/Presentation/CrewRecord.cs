@@ -16,6 +16,8 @@ namespace Rose.Presentation
         public int Index { get; private set; }
         public Perception Current => Index < Count ? entries[Index] : null;
         public Perception Alongside { get; private set; }
+        public long? CurrentClaim { get; private set; }
+        public long? AlongsideClaim { get; private set; }
         public Perception News { get; private set; }
         public Perception Warning { get; private set; }
         public string Other { get; private set; }
@@ -88,23 +90,49 @@ namespace Rose.Presentation
             return From(item,subject) || !item.Participants.Contains(subject) ? null : Byline(item);
         }
 
+        // Two people can describe the same shift several turns apart. A later
+        // dispute between the same people may be about a different shift.
+        Perception Companion(Perception current, string speaker)
+        {
+            bool Reciprocal(Perception item) => Other != null && item != current &&
+                (speaker != null ? From(item,subject) && item.Participants.Contains(Other) :
+                    From(item,Other) && item.Participants.Contains(subject));
+
+            if (CurrentClaim is long turn)
+            {
+                var reverse = entries.LastOrDefault(item => Reciprocal(item) && CrewEncounter.About(item) == turn);
+                if (reverse != null) return reverse;
+                if (current.Participants.Contains(subject))
+                {
+                    // A first-person alibi names only its speaker in Participants.
+                    // Prefer their own reply to a challenge (or the reverse).
+                    var reply = entries.LastOrDefault(item => item.Participants.Contains(subject) &&
+                        (speaker != null ? From(item,subject) : Speaker(item) != null) &&
+                        CrewEncounter.About(item) == turn);
+                    if (reply != null) return reply;
+                    // A dated note by MacReady is another way to check a claim.
+                    var note = entries.LastOrDefault(item => item.Source == "MacReady" && item.Occurred == turn &&
+                        item.Participants.Contains(subject));
+                    if (note != null) return note;
+                }
+            }
+            return entries.LastOrDefault(Reciprocal);
+        }
+
         void Focus(int index)
         {
             Index = index;
             var current = Current;
             Other = null;
             Alongside = null;
+            CurrentClaim = current == null ? null : CrewEncounter.About(current);
+            AlongsideClaim = null;
             News = null;
             if (current != null)
             {
                 string speaker = Speaker(current);
                 Other = speaker ?? current.Participants.FirstOrDefault(id => id != subject && id != "macready");
-                // Pair reciprocal accounts using the published speaker and subject.
-                // Preserve both dates. Neither statement establishes who is right.
-                if (Other != null)
-                    Alongside = entries.LastOrDefault(item => item != current &&
-                        (speaker != null ? From(item,subject) && item.Participants.Contains(Other) :
-                            From(item,Other) && item.Participants.Contains(subject)));
+                Alongside = Companion(current,speaker);
             }
             if (frame.Events.Count == 0) return;
             long turn = frame.Events[frame.Events.Count-1].Observed;
@@ -120,6 +148,7 @@ namespace Rose.Presentation
                 Alongside = entries.LastOrDefault(item => item != current && item != News &&
                     item.Observed == current?.Observed) ??
                     entries.LastOrDefault(item => item != current && item != News);
+            if (Alongside != null) AlongsideClaim = CrewEncounter.About(Alongside);
         }
     }
 }

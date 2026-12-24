@@ -63,9 +63,30 @@ namespace Rose.Shell
             if (log.Current.Caption != b.Caption || log.PinnedIndex != 1) return false;
             log.ReplaceFrom(EvidenceFrame(b));
             if (log.PinnedIndex != -1 || log.Comparing) return false;
+            if (log.TryPair(a,b) || log.PinnedIndex != -1 || log.PaperStamp(0) != "T01 Noted T03") return false;
             log.TogglePin();
             log.Reset();
             return log.PinnedIndex == -1 && log.Count == 0;
+        }
+
+        static bool AccountChecks()
+        {
+            var empty = Array.Empty<string>();
+            var subject = new[] { "norris" };
+            var answer = new Rose.Public.Perception(17,9,9,"Norris",
+                "Norris: \"Last shift I was in the Mess Hall, by myself.\"","","",empty,subject);
+            var challenge = new Rose.Public.Perception(38,12,12,"Garry",
+                "Garry: \"Norris claims the Mess Hall 4 shifts back. I was there. Norris wasn't.\"","","",empty,subject);
+            var late = new Rose.Public.Perception(53,9,13,"Norris",answer.Caption,"","",empty,subject);
+            var frame = EvidenceFrame(answer,challenge,late);
+            var file = new CrewRecord();
+            file.Show(frame,"norris",challenge);
+            var log = new ObservationLog();
+            log.ReplaceFrom(frame);
+            if (file.Alongside != answer || !log.TryPair(challenge,answer) ||
+                log.Index != 0 || log.PinnedIndex != 1 || log.PaperStamp(2) != "T09 Noted T13") return false;
+            var foreign = new Rose.Public.Perception(17,9,9,"Norris",answer.Caption,"","",empty,subject);
+            return !log.TryPair(challenge,foreign) && log.Index == 0 && log.PinnedIndex == 1;
         }
 
         static Rose.Public.Frame EvidenceFrame(params Rose.Public.Perception[] history)
@@ -123,7 +144,7 @@ namespace Rose.Shell
             yield return frame;
             if (!Check(lens.orthographic && UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline &&
                 SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null && measured, "startup")) yield break;
-            if (!Check(NotebookChecks(),"notebook pins")) yield break;
+            if (!Check(NotebookChecks(),"notebook pins") || !Check(AccountChecks(),"account dates")) yield break;
             Capture("room");
             SelectAction(0);
             float limit = Time.realtimeSinceStartup+5;
@@ -376,6 +397,30 @@ namespace Rose.Shell
                     watch.Record.Alongside?.Source == "Copper", "conflicting accounts")) yield break;
                 yield return frame;
                 Capture("crew-accounts" + size, true);
+                var accounts = watch.Record;
+                CompareAccounts();
+                if (!Check(Controls.Paused && reviewing && journal.Comparing &&
+                    accounts.CurrentClaim == 8 && accounts.AlongsideClaim == 8 &&
+                    journal[journal.PinnedIndex].Caption == accounts.Current.Caption &&
+                    journal.Current.Caption == accounts.Alongside.Caption &&
+                    journal.PaperStamp(journal.PinnedIndex) == "T12 about T08" &&
+                    journal.PaperStamp(journal.Index) == "T09 about T08", "same shift, two statements")) yield break;
+                yield return frame;
+                Capture("crew-comparison" + size, true);
+                journal.SwapPin();
+                Toggle();
+                CompareAccounts();
+                if (!Check(reviewing && journal.Comparing && journal.Current.Source == "Fuchs" &&
+                    journal[journal.PinnedIndex].Source == "Copper", "keep second pin")) yield break;
+                journal.TogglePin();
+                journal.Latest();
+                journal.TogglePin();
+                Toggle();
+                CompareAccounts();
+                if (!Check(!reviewing && !Controls.Paused && watch.Turn == 13 &&
+                    journal.Index == journal.Count-1 && journal.PinnedIndex == journal.Index,
+                    "keep unrelated pin")) yield break;
+                journal.TogglePin();
                 FollowSpeaker();
                 if (!Check(watch.Investigation.Subject == "fuchs" && watch.Record.Current?.Source == "Copper" &&
                     watch.Record.Alongside?.Source == "Fuchs", "follow the speaker")) yield break;
@@ -388,6 +433,10 @@ namespace Rose.Shell
                 if (!Check(!watch.Deciding && watch.Turn == 13, "cancel decision")) yield break;
                 Pause();
                 OtherCase();
+                if (!Check(watch.Record.CurrentClaim == 7 && watch.Record.Alongside?.Source == "MacReady" &&
+                    watch.Record.Alongside.Occurred == 7 && watch.Record.AlongsideClaim == null,
+                    "report alongside earlier sighting")) yield break;
+                Debug.Log("ROSE_ACCOUNTS_OK");
                 if (!Check(watch.Guest && watch.SecondCase && watch.Investigation.Subject == "norris" &&
                     SmokeAction("INTERROGATE:norris") && watch.Turn == 11 && watch.Record.Current == watch.Response &&
                     watch.Response != null && watch.Map.Offer("RELEASE:fuchs") >= 0 &&
