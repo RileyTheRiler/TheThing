@@ -332,6 +332,27 @@ static partial class Runner
             Require(Hidden<List<(int,int[])>>(Inside(session),"whereabouts").Count==20,"ledger");
         }
 
+        // Once taken, Norris looks into a trace like anybody else but never blames an innocent person for it.
+        // A loose Thing in an ordinary living watch still does.
+        foreach(bool night in new[]{true,false})
+        {
+            int blamed=0;
+            for(uint stream=1;stream<=40;stream++)
+            {
+                var state=night?Inside(Alone()):ReferenceTurn.Living(1,120);
+                Hidden<bool[]>(state,"infected")[6]=true;
+                for(int i=1;i<8;i++) if(i!=6 && i!=5) Hidden<bool[]>(state,"infected")[i]=false;
+                Hidden<Stream32>(state,"main").State=stream*7919;
+                Hidden<(int,int)?[,]>(state,"glimpses")[6,3]=(341,0);
+                Trace(state,"TAMPERING",357);
+                object lead=Activator.CreateInstance(typeof(ReferenceTurn).GetNestedType("Lead",Private));
+                lead.GetType().GetField("Tile").SetValue(lead,357);
+                Run(state,"Frame",6,lead,"TAMPERING");
+                blamed+=Hidden<System.Collections.IList>(state,"findings").Count;
+            }
+            Require(night?blamed==0:blamed>5 && blamed<35,"innocent people blamed "+blamed);
+        }
+
         // The noise of a takeover comes from where it happened, even over an older bloodstain.
         session=Alone(loud);
         Place(Inside(session),4,345);

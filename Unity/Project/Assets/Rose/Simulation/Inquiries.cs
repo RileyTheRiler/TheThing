@@ -239,7 +239,14 @@ namespace Rose.Simulation.M17
             if(kind!="VENT_DISTURBED" && kind!="TAMPERING") return;
             var scapegoats=Enumerable.Range(1,7).Where(j=>!infected[j] && hp[j]>0 && !restrained[j].HasValue &&
                 glimpses[i,j].HasValue && glimpses[i,j].Value.turn>=lead.About-3).ToArray();
-            if(scapegoats.Length==0 || main.Draw()>=0x80000000u) return;
+            if(scapegoats.Length==0) return;
+            // A taken Norris lies about nothing but the moment it happened.
+            if(Posing(i))
+            {
+                revised=true;
+                return;
+            }
+            if(main.Draw()>=0x80000000u) return;
             Learn(i,kind=="TAMPERING"?"SAW_WIRES":"SAW_VENT",scapegoats[main.Range(0,scapegoats.Length-1)],
                 lead.About,Room(lead.Tile),lead.Mark);
         }
