@@ -2,9 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'integration/*']
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -38,13 +39,17 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y mono-devel
-          mkdir -p /tmp/mono-shim/bin /tmp/mono-shim/lib/mono/4.5
+          mkdir -p /tmp/mono-shim/bin /tmp/mono-shim/lib/mono/4.5 /tmp/toolset
+          curl -fsSL https://api.nuget.org/v3-flatcontainer/microsoft.net.compilers.toolset/4.12.0/microsoft.net.compilers.toolset.4.12.0.nupkg -o /tmp/toolset/pkg.nupkg
+          unzip -q /tmp/toolset/pkg.nupkg "tasks/net472/*" -d /tmp/toolset
+          cp -r /tmp/toolset/tasks/net472/. /tmp/mono-shim/lib/mono/4.5/
           ln -sf "$(command -v mono)" /tmp/mono-shim/bin/mono.exe
-          CSC_EXE="$(find /usr/lib/mono -name csc.exe | head -n 1)"
-          test -n "$CSC_EXE"
-          ln -sf "$CSC_EXE" /tmp/mono-shim/lib/mono/4.5/csc.exe
+          test -f /tmp/mono-shim/lib/mono/4.5/csc.exe
+          test -d /usr/lib/mono/4.7.2-api
       - name: Run M17 reference capture and night simulations
         shell: pwsh
+        env:
+          LIB: /usr/lib/mono/4.7.2-api
         run: ./Unity/Reference/Run.ps1 -Capture -Mono /tmp/mono-shim
 
   test:
