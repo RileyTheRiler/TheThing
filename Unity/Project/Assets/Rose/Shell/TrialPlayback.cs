@@ -797,6 +797,30 @@ namespace Rose.Shell
                 RopesOffer(KeyCode.O) < 0 && RopesOffer(KeyCode.X) >= 0,"ambush after waiting")) yield break;
             yield return frame;
             Capture("loose-ambush"+size,true);
+            var ambushFrame = watch.Frame;
+            LeaveRopes(true);
+            if (!Check(watch.Mapping && !watch.Investigating && !watch.Facing && watch.Encounter == null &&
+                watch.Frame == ambushFrame, "go straight to the map after an ambush")) yield break;
+            yield return frame;
+            Capture("crisis-map"+size,true);
+            Pause();
+            BackToRopes();
+            if (!Check(watch.Facing && watch.Investigation.Subject == "palmer" && watch.Frame == ambushFrame &&
+                journal.Count == ambushFrame.Events.Count, "return to the same decision")) yield break;
+
+            // Repeat from the ordinary crew file. An alert should still open
+            // there, and an explicit return to the ropes should dismiss it.
+            Restart();
+            Restart();
+            if (!Check(SmokeAction("OBSERVE:palmer"),"look before leaving")) yield break;
+            watch.StandBy();
+            LeaveRopes();
+            if (!Check(Release("palmer") && watch.Encounter?.Ambushed == true,"crew file alert")) yield break;
+            var alert = watch.Encounter.Lead;
+            Pause();
+            BackToRopes();
+            if (!Check(watch.Facing && watch.Encounter == null && watch.Frame.Events.Contains(alert) &&
+                journal.Count == watch.Frame.Events.Count, "retain the report without the overlay")) yield break;
 
             NextCrisis();
             if (!Check(watch.Ropes.Threat == "fuchs" && !watch.CanStandBy && Release("garry") &&

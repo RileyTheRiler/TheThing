@@ -6,7 +6,7 @@ namespace Rose.Shell
 {
     public sealed partial class Bootstrap
     {
-        bool CanTryCrisis => heldWatch == null && !watch.CutLoose && !watch.Hearing &&
+        bool CanTryCrisis => heldWatch == null && !watch.CutLoose && !watch.CrewCase &&
             !watch.Practice && !watch.Drill;
 
         void SwitchCrisis()

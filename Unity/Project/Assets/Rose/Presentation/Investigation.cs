@@ -34,8 +34,8 @@ namespace Rose.Presentation
         // Keep that report in the journal, separate from the result of looking.
         public static bool IsLook(Perception item, string id, bool breathOnly = false)
         {
-            if (item.Source != "MacReady" || item.Participants.Count != 1 || item.Participants[0] != id ||
-                string.IsNullOrEmpty(id)) return false;
+            if (id == null || item.Source != "MacReady" || item.Participants.Count != 1 ||
+                CrewRecord.CrewId(item.Participants[0]) != id) return false;
             string name = char.ToUpperInvariant(id[0])+id.Substring(1);
             return item.Caption.StartsWith(name+"'s breath fogs in the ", StringComparison.Ordinal) ||
                 item.Caption.StartsWith("No vapor from "+name+"'s breath at ", StringComparison.Ordinal) ||

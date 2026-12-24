@@ -88,10 +88,18 @@ namespace Rose.Shell
             if (!Living || Walking || Calling || Deciding) return false;
             var scene = CutLooseScene.Open(Frame,subject);
             if (scene == null) return false;
-            Investigation.Select(subject);
             Ropes = scene;
-            Facing = true;
+            ShowRopes();
             return true;
+        }
+
+        void ShowRopes()
+        {
+            // Returning from a report dismisses its overlay and any preview.
+            // The original reports and the player's walking plan stay intact.
+            LeaveEncounter();
+            Investigation.Select(Ropes.Subject);
+            Facing = true;
         }
 
         public void LeaveRopes()
@@ -104,11 +112,7 @@ namespace Rose.Shell
 
         public void Revisit()
         {
-            if (CutLoose && Ropes != null && !Walking && !Deciding && !Calling)
-            {
-                Facing = true;
-                Investigation.Select(Ropes.Subject);
-            }
+            if (CutLoose && Ropes != null && !Walking && !Deciding && !Calling) ShowRopes();
         }
 
         // The longer wait is opt-in and only in the temporary cases. A
