@@ -94,7 +94,7 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 ## Unity · Main menu
 - `Rose.exe` opens the menu. `-roseNight`, `-roseClassic` with its variants and the new `-roseField` skip it. `-roseTrial` and `-roseSmoke` never show it. Claude built this one at Riley's request.
 - `MenuPages.cs` holds the pages and what each row does, `MenuBoard.cs` the drawing and keys. Add a game as a `MenuRow`. Keep the way back as the last row, since Esc chooses it. A row marked as a warning answers only to `Y`, a click or Enter, and is never focused first.
-- Opening the menu reads saves through `NightWatch.Saved` and `LiveWatch.Saved`. Neither may create a slot. Start directly when nothing is saved, offer the save first otherwise, and confirm before replacing one in progress.
+- Opening the menu reads saves through `NightWatch.Saved` and `LiveWatch.Saved`. Neither may create a slot. Start directly when nothing is saved, offer the save first otherwise, and confirm before replacing it. A finished game opens on its ending by default.
 - `Q` in any pause view goes back. It reloads the scene, so nothing from one game reaches the next. Guests are warned. The menu has no room art, so it belongs in `Watching` or `Key` fails on `KeyFace`.
 - Menu settings write the shared preferences and clear the Night's own text and motion choices. Check `ROSE_MENU_OK` and the five menu captures.
 

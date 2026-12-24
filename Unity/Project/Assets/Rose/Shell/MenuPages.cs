@@ -76,23 +76,23 @@ namespace Rose.Shell
             if (game.Open == null) { game.Fresh(); return; }
             menu.Picked = game;
             var leave = new MenuRow("Back",back);
-            var fresh = new MenuRow("Start a new "+game.Noun,game.Fresh);
+            var fresh = new MenuRow("Start a new "+game.Noun,() => MenuReplace(game,back));
             if (game.Guest)
                 menu.Show(MenuPage.Saved,"This save can't be opened. It may be from an earlier version. It will be left alone. "+
                     "You can play as a guest, but nothing will be saved.",0,new MenuRow("Play as a guest",game.Open),leave);
             else if (game.Ended)
-                menu.Show(MenuPage.Saved,$"Your last {game.Noun} ended on turn {game.Turn}. A new one replaces it.",0,
-                    fresh,new MenuRow("See how it ended",game.Open),leave);
+                menu.Show(MenuPage.Saved,$"Your last {game.Noun} ended on turn {game.Turn}.",index,
+                    new MenuRow("See how it ended",game.Open),fresh,leave);
             else if (game.Turn == 0)
                 menu.Show(MenuPage.Saved,$"A new {game.Noun} is ready.",0,new MenuRow("Begin",game.Open),leave);
             else
                 menu.Show(MenuPage.Saved,$"You left off on turn {game.Turn}.",index,
                     new MenuRow($"Continue  /  T{game.Turn:00}",game.Open),
-                    new MenuRow(fresh.Label,() => MenuReplace(game,back)),leave);
+                    fresh,leave);
         }
 
         void MenuReplace(MenuGame game, Action back) => menu.Show(MenuPage.Replace,
-            $"This replaces the {game.Noun} you left on turn {game.Turn}, including its notes. Your other games stay as they are.",1,
+            $"This replaces your {game.Noun} from turn {game.Turn}, including its notes. Your other games stay as they are.",1,
             new MenuRow("Start a new "+game.Noun,game.Fresh,true),
             new MenuRow("Keep it",() => MenuPick(game,back,1)));
 
