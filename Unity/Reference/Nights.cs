@@ -189,7 +189,7 @@ static partial class Runner
         Hidden<List<(int,int[])>>(Inside(session),"whereabouts")[0].Item2[4]=6;
         Trace(Inside(session),"BLOOD",251);
         Hidden<List<(int,int)>>(Inside(session),"tips").Add((0,0));
-        Run(Inside(session),"Hear",0,Run(Inside(session),"Tale",4,0,6,new int[0]));
+        Run(Inside(session),"Hear",0,Run(Inside(session),"Tale",4,0,6,new int[0]),null);
         Act(session,"ANSWER:lab");
         Require(Case(session)==20+12+12,"both claim the Lab "+Case(session));
 
@@ -248,7 +248,7 @@ static partial class Runner
             Require((bool)Run(Inside(session),"Unasked",5)==(asked==3),"peace");
         }
         Hidden<int?[]>(Inside(session),"questioned")[5]=null;
-        Run(Inside(session),"Hear",0,Run(Inside(session),"Tale",5,0,6,new int[0]));
+        Run(Inside(session),"Hear",0,Run(Inside(session),"Tale",5,0,6,new int[0]),null);
         Require(!(bool)Run(Inside(session),"Unasked",5),"asked twice");
 
         // The test is certain, but he can walk out on it. MacReady has only one.

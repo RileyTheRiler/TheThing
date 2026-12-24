@@ -86,6 +86,15 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 - `glimpses` are erased by an empty room. `met` (`Searches.cs`) is not, and can be passed on by word of mouth.
 - Bump `rose-living` when a rule changes. Classic saves stay on their own format.
 
+## Asking About an Earlier Statement (`Claims.cs`)
+- Living watches only. `Frame.Claims` holds a `ClaimOffer` for every dated line whose speaker is in reach: `Event` (its number), `Speaker`, `ClaimedTurn` and `Action` (`ASK_ABOUT:fuchs:6`), which goes to `Prepare` unchanged. They stay out of `Frame.Actions`, because the Shell lists every entry there as a button.
+- The speaker answers, never someone only named in the quote. The one entry with `ReplyTo` equal to `Event` is the reply. Source MacReady is a refusal, the speaker with a `ClaimedTurn` is an answer, the speaker without one no longer knows.
+- Same roll, cost and slip as `INTERROGATE`. `Step` returns false without a turn for an `ASK_ABOUT` that is not on offer, unlike M17's commands.
+- A repeated story draws no new contradiction and nobody weighs it twice. Otherwise asking again would build evidence from one lie.
+- A Thing keeps to a story once told. If asking rolled a new lie each time, two questions would find it out.
+- `metFrom` records who passed on a last sighting and who saw it. Copy it wherever `met` is copied. Keep both names in the answer.
+- The save stays `rose-living/4`, because older command lists replay the same. Older builds refuse a save that holds `ASK_ABOUT`.
+
 ## Everyone's Records (`Minds.cs`)
 - `minds[0]` is MacReady and is always there. The rest exist only after `RecordEveryone`. Sight, memory, clues and contradictions take the observer as a parameter, so never write a MacReady-only copy.
 - `Note` writes MacReady's log, which must match M17. Any new event needs a crew side too: `Show` or `CrewSee` for what is seen, `CrewHear` for what is said, `CrewTold` or `CrewAll` for station news, `CrewDo` for something only the person knows. `Runner.Records` cannot notice a missing one.

@@ -21,6 +21,8 @@ namespace Rose.Simulation.M17
         sealed class Finding
         {
             public int Who, Target, Other, About, Room, Turn, Mark;
+            // For someone missing: who told them where that person was, and who had seen it.
+            public int Teller, Origin;
             public string Kind;
         }
         // Worst first. People lead with what matters most.
@@ -54,6 +56,7 @@ namespace Rose.Simulation.M17
             heard=source.heard.ToList();
             charged=(int[,])source.charged.Clone();
             CopySearches(source);
+            claims=source.claims.ToList();
         }
 
         bool Sees(int i,int tile)=>Reach(pos[i],tile) || Visible(pos[i],tile,power);
@@ -117,7 +120,8 @@ namespace Rose.Simulation.M17
         void Learn(int who,string kind,int target,int about,int room,int mark=-1,int other=-1)
         {
             if(!findings.Any(f=>f.Who==who && f.Kind==kind && f.Target==target && f.Other==other && f.About==about))
-                findings.Add(new Finding{Who=who,Kind=kind,Target=target,Other=other,About=about,Room=room,Turn=Turn,Mark=mark});
+                findings.Add(new Finding{Who=who,Kind=kind,Target=target,Other=other,About=about,Room=room,Turn=Turn,Mark=mark,
+                    Teller=kind=="MISSING"?metFrom[who,target].teller:Self,Origin=kind=="MISSING"?metFrom[who,target].origin:Self});
         }
         // A crew member who lives through an ambush knows exactly who it was. The Thing tells the same story the other
         // way round, so one voice alone proves nothing.
@@ -297,7 +301,7 @@ namespace Rose.Simulation.M17
             return lead;
         }
         // Each listener weighs an account against their own memory. True if the one who asked finds fault with it.
-        bool Overhear(Statement said,int asker,bool all=false)
+        bool Overhear(Statement said,int asker,bool all=false,int already=0)
         {
             if(!living) return false;
             int ears=0;
@@ -306,7 +310,7 @@ namespace Rose.Simulation.M17
             {
                 if(w==said.Speaker || !Voter(w) || (w!=asker && !all && !Reach(pos[w],pos[said.Speaker]))) continue;
                 ears|=1<<w;
-                if(!infected[w] && Weigh(w,said) && w==asker) fault=true;
+                if((already>>w&1)==0 && !infected[w] && Weigh(w,said) && w==asker) fault=true;
             }
             heard.Add((said,ears));
             return fault;
@@ -369,7 +373,8 @@ namespace Rose.Simulation.M17
             string words=$"{Name(found.Who)}: \"{Words(found)}\"";
             // Only a date the words give. Someone who found a scene does not say how old it is.
             int? claimed=found.Target<0?(int?)null:found.About;
-            Note("REPORT",words,found.Target<0?found.Who:found.Target,found.Who,found.Other,claimed);
+            Note("REPORT",words,found.Target<0?found.Who:found.Target,found.Who,found.Other,claimed,
+                new Claim{Speaker=found.Who,About=found.About,Found=found});
             CrewHear(found.Who,words,found.Target<0?found.Who:found.Target,found.Who,found.Other,claimed);
             if(found.Target<0)
             {
