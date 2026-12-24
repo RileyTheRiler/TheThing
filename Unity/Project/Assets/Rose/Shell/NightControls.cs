@@ -81,6 +81,7 @@ namespace Rose.Shell
                 if (Hit(KeyCode.R)) Restart();
                 else if (!confirm && Hit(KeyCode.L)) NightPreference(true);
                 else if (!confirm && Hit(KeyCode.V)) NightPreference(false);
+                else if (Hit(KeyCode.Q)) LeaveGame();
                 return;
             }
             if (night.Moving)
@@ -138,6 +139,7 @@ namespace Rose.Shell
             if (night.Ended)
             {
                 if (Hit(KeyCode.R)) Restart();
+                else if (Hit(KeyCode.Q)) LeaveGame();
                 else if (Hit(KeyCode.C)) night.Show(NightPage.Case);
                 return;
             }

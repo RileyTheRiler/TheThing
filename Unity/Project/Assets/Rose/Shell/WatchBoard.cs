@@ -24,6 +24,7 @@ namespace Rose.Shell
         {
             if (Controls.Paused)
             {
+                if (Input.GetKeyDown(KeyCode.Q)) { LeaveGame(); return; }
                 if (!confirm && Input.GetKeyDown(KeyCode.K)) { SwitchCrisis(); return; }
                 if (!confirm && watch.CutLoose) { CrisisPauseKeys(); return; }
                 if (Input.GetKeyDown(KeyCode.R)) Restart();
@@ -256,8 +257,8 @@ namespace Rose.Shell
             if (Key(new Rect(m,h-165,alerts ? half : span,46),"Journal","J")) { OpenJournal(); return; }
             if (alerts && Key(new Rect(m+half+10,h-165,half,46),watch.Interruptions ? "Alerts on" : "Alerts off","N"))
                 ToggleInterruptions();
-            if (Key(new Rect(m,h-112,span,46),watch.Drill ? "Restart run" :
-                watch.Practice || watch.CrewCase ? "Restart case" : "New watch","R")) Restart();
+            if (Key(new Rect(m,h-112,half,46),watch.Drill || watch.Practice || watch.CrewCase ? "Restart" : "New watch","R")) Restart();
+            if (Key(new Rect(m+half+10,h-112,half,46),"Menu","Q")) { LeaveGame(); return; }
             if (Key(new Rect(m,h-58,span,45),"Resume [Space]")) Toggle();
         }
     }

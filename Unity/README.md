@@ -1,6 +1,6 @@
 # The Sick Rose · Rec Room · Field view
 
-Extract the entire Windows ZIP and open **Rose.exe**. MacReady wears orange. The Windows player remembers its own take and settings locally. The original M19 player keeps its separate save.
+Extract the entire Windows ZIP and open **Rose.exe**. The main menu asks whose side you're on. Play a watch as MacReady, one night as Palmer, or the Rec Room rehearsal described here. In the Rec Room, MacReady wears orange. The Windows player remembers its own take and settings locally. The original M19 player keeps its separate save.
 
 | Action | Controls |
 | --- | --- |
@@ -9,11 +9,12 @@ Extract the entire Windows ZIP and open **Rose.exe**. MacReady wears orange. The
 | Cancel | Walk to interrupt an approach. Esc stops a route, backs out of tape confirmation or opens pause. |
 | Pause | Space or the pause button. Losing focus or rotating the layout pauses until explicit resume. |
 | Preferences | M mutes. While paused, use V for reduced motion, L for larger text and B for lower volume. |
+| Main menu | Pause any game and press Q. Saved games close at once. Guest games ask first because leaving ends them. |
 | New take | Pause, choose New take, then confirm. Press Esc to keep the current take. Alt+F4 closes the player. |
 
 ## Classic watch
 
-The development watch runs separately from the Field rehearsal. In PowerShell, open the extracted player folder and run `.\Rose.exe -roseClassic`. Launching `Rose.exe` without the flag still opens the Rec Room.
+The development watch runs separately from the Field rehearsal. Choose **MacReady**, then **Classic watch** in the main menu. To skip the menu, open the extracted player folder in PowerShell and run `.\Rose.exe -roseClassic`. `-roseNight` opens Palmer's night and `-roseField` opens the Rec Room the same way. `-roseTrial` and `-roseSmoke` never show the menu.
 
 - Choose an offered action by clicking it, pressing its number, or using Tab and Enter. Left and right change action pages. Each accepted action advances one turn.
 - Look for **Observe Garry** or **Question Garry** when offered. A quiet observation can coincide with a station report. Only discoveries enter the journal.

@@ -172,7 +172,8 @@ namespace Rose.Shell
             if (Key(NightRow(area,4),"Field notes","J")) OpenJournal();
             if (Key(NightRow(area,3),large ? "Large text on" : "Large text off","L")) NightPreference(true);
             if (Key(NightRow(area,2),reduced ? "Reduced motion on" : "Reduced motion off","V")) NightPreference(false);
-            if (Key(NightRow(area,1),"New night","R")) Restart();
+            if (Key(NightRow(area,1,0,2),"New night","R")) Restart();
+            if (Key(NightRow(area,1,1,2),"Menu","Q")) LeaveGame();
         }
 
         void NightMoving(Rect area)
@@ -191,7 +192,8 @@ namespace Rose.Shell
             NightText(area,night.Reports.Outcome ?? night.Frame.Events.Last().Caption,3);
             if (Key(NightRow(area,3),"MacReady's case","C",true)) night.Show(NightPage.Case);
             if (Key(NightRow(area,2),"Read your notes","J")) OpenJournal();
-            if (Key(NightRow(area,1),"Another night","R")) Restart();
+            if (Key(NightRow(area,1,0,2),"New night","R")) Restart();
+            if (Key(NightRow(area,1,1,2),"Menu","Q")) LeaveGame();
         }
     }
 }

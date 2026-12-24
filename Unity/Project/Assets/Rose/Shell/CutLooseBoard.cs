@@ -24,7 +24,8 @@ namespace Rose.Shell
             if (Key(new Rect(x+half+10,h-218,half,46),"Journal","J")) { OpenJournal(); return; }
             if (heldWatch != null && Key(new Rect(x,h-165,width,46),"Return to watch","K"))
             { SwitchCrisis(); return; }
-            if (Key(new Rect(x,h-112,width,46),"Retry this crisis","R")) { Restart(); return; }
+            if (Key(new Rect(x,h-112,half,46),"Retry","R")) { Restart(); return; }
+            if (Key(new Rect(x+half+10,h-112,half,46),"Menu","Q")) { LeaveGame(); return; }
             if (Key(new Rect(x,h-58,width,45),"Resume [Space]")) Toggle();
         }
 

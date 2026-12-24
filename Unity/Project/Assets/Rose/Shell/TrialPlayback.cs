@@ -776,6 +776,45 @@ namespace Rose.Shell
                 night = null;
                 Debug.Log("ROSE_NIGHT_OK");
 
+                if (!Check(KeepsFinishedGames(slot+"-finished"), "finished games survive the menu")) yield break;
+
+                // The menu finds each save without touching it and never
+                // replaces one without asking.
+                string crewSave = PlayerPrefs.GetString(slot+"-living"), classicSave = PlayerPrefs.GetString(slot);
+                OpenMenu(nightSlot,slot+"-living",slot);
+                if (!Check(menu.Page == MenuPage.Title && menu.Night.Guest && !menu.Crew.Guest &&
+                    menu.Crew.Turn == 1 && menu.Classic.Turn == 5, "menu saves")) yield break;
+                yield return frame;
+                Capture("menu" + size, true);
+                menu.Choose(0);
+                yield return frame;
+                Capture("menu-human" + size, true);
+                menu.Choose(0);
+                if (!Check(menu.Page == MenuPage.Saved && watch == null, "saved watch first")) yield break;
+                yield return frame;
+                Capture("menu-saved" + size, true);
+                menu.Choose(1);
+                if (!Check(menu.Page == MenuPage.Replace && !menu.Rows[menu.Index].Warning,
+                    "ask before replacing")) yield break;
+                yield return frame;
+                Capture("menu-replace" + size, true);
+                menu.Choose(1);
+                menu.Choose(0);
+                if (!Check(menu == null && watch.Living && watch.Turn == 1 && !Controls.Paused &&
+                    PlayerPrefs.GetString(slot+"-living") == crewSave && PlayerPrefs.GetString(slot) == classicSave,
+                    "continue from the menu")) yield break;
+                watch = LiveWatch.PracticeCase();
+                Pause();
+                LeaveGame();
+                if (!Check(menu?.Page == MenuPage.Leave && !menu.Rows[menu.Index].Warning, "warn guests")) yield break;
+                yield return frame;
+                Capture("menu-leave" + size, true);
+                menu.Choose(1);
+                if (!Check(menu == null && watch.Practice && Controls.Paused, "stay in the game")) yield break;
+                Toggle();
+                watch = null;
+                Debug.Log("ROSE_MENU_OK");
+
                 PlayerPrefs.SetString(slot, "invalid-watch");
                 watch = LiveWatch.Open(slot, 1);
                 if (!Check(watch.Guest && journal.Count == 0 && SmokeAction("OBSERVE:garry") &&
@@ -786,6 +825,7 @@ namespace Rose.Shell
             }
             finally
             {
+                menu = null;
                 watch = null;
                 night = null;
                 PlayerPrefs.DeleteKey(slot + "-night");
@@ -801,6 +841,69 @@ namespace Rose.Shell
             Debug.Log("ROSE_FIELD_OK " + Screen.width + "x" + Screen.height + " smallest caption " + smallest);
             Debug.Log("ROSE_ROOM_FRAME_OK " + Application.unityVersion + " muted resume glove");
             Application.Quit(0);
+        }
+
+        // A finished game opens on its ending. Only a confirmed restart replaces it,
+        // and that leaves the other two alone.
+        bool KeepsFinishedGames(string prefix)
+        {
+            string[] slots = { prefix+"-night", prefix+"-living", prefix };
+            var palmer = new AlienSession(57);
+            while (!palmer.Ended)
+                if (!palmer.TrySubmit(palmer.Prepare(palmer.Read().Actions.Contains("ANSWER:truth") ?
+                    "ANSWER:truth" : "WAIT"),out _)) return false;
+            var crew = ClassicSession.WithLivingCrew(32,1);
+            var classic = new ClassicSession(32,1);
+            if (!crew.TrySubmit(crew.Prepare("WAIT"),out _) ||
+                !classic.TrySubmit(classic.Prepare("WAIT"),out _)) return false;
+            string[] endings = { palmer.Save(), crew.Save(), classic.Save() };
+
+            bool Kept(int except = -1) => Enumerable.Range(0,slots.Length)
+                .All(i => i == except || PlayerPrefs.GetString(slots[i]) == endings[i]);
+            void Pick(int game)
+            {
+                night = null;
+                watch = null;
+                OpenMenu(slots[0],slots[1],slots[2]);
+                menu.Choose(game == 0 ? 1 : 0);
+                if (game > 0) menu.Choose(game-1);
+            }
+            bool Playing(int game, bool ended) => menu == null && (game == 0 ? night != null && night.Ended == ended :
+                watch != null && watch.Ended == ended && watch.Living == (game == 1));
+
+            try
+            {
+                for (int i=0; i<slots.Length; i++) PlayerPrefs.SetString(slots[i],endings[i]);
+                for (int i=0; i<slots.Length; i++)
+                {
+                    Pick(i);
+                    menu.Choose(menu.Index);
+                    if (!Playing(i,true) || !Kept()) return false;
+
+                    // Enter on the focused row and Esc on the last row both cancel.
+                    Pick(i);
+                    for (int cancel=0; cancel<2; cancel++)
+                    {
+                        menu.Choose(1);
+                        if (menu?.Page != MenuPage.Replace || menu.Rows[menu.Index].Warning) return false;
+                        menu.Choose(cancel == 0 ? menu.Index : menu.Rows.Count-1);
+                        if (menu?.Page != MenuPage.Saved || !Kept()) return false;
+                    }
+
+                    menu.Choose(1);
+                    menu.Choose(0);
+                    if (!Playing(i,false) || !Kept(i) || PlayerPrefs.GetString(slots[i]) == endings[i]) return false;
+                    PlayerPrefs.SetString(slots[i],endings[i]);
+                }
+                return true;
+            }
+            finally
+            {
+                menu = null;
+                night = null;
+                watch = null;
+                foreach (string saved in slots) PlayerPrefs.DeleteKey(saved);
+            }
         }
 
         IEnumerable PlayCutLoose(WaitForEndOfFrame frame,string size)

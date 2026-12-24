@@ -15,6 +15,7 @@ namespace Rose.Shell
         ISession Session => classic;
         public Frame Frame => Session.Read();
         public long Turn => classic.Tick;
+        public bool Ended => Frame.Actions.Count == 0;
         public ObservationLog Journal { get; } = new ObservationLog();
         public Investigation Investigation { get; } = new Investigation();
         public StationMap Map { get; } = new StationMap();
@@ -59,6 +60,10 @@ namespace Rose.Shell
             }
             return Fresh(slot, seed, living);
         }
+
+        // The menu looks for a watch without starting one.
+        public static LiveWatch Saved(string slot, uint seed, bool living = false) =>
+            slot != null && PlayerPrefs.HasKey(slot) ? Open(slot, seed, living) : null;
 
         static LiveWatch Fresh(string slot, uint seed, bool living)
         {
