@@ -22,8 +22,10 @@ if ($LASTEXITCODE -ne 0) { throw "Launch failed, see $view" }
 foreach ($name in $names) {
     Move-Item -LiteralPath "$dir/Player/$name.png" -Destination "$view/$name.png"
 }
-if (!(Select-String -Path "$view/launch.log" -SimpleMatch -Pattern "ROSE_FIELD_OK $Size") -or
-    (Select-String -Path "$view/launch.log" -Pattern 'ROSE_FAILED|ROSE_CAPTION_OVERFLOW|Exception:')) {
+foreach ($marker in "ROSE_FIELD_OK $Size",'ROSE_BLACKOUT_OK','ROSE_STATION_REPORTS_OK','ROSE_JOURNAL_OK') {
+    if (!(Select-String -Path "$view/launch.log" -SimpleMatch -Pattern $marker)) { throw "Missing $marker in $view" }
+}
+if (Select-String -Path "$view/launch.log" -Pattern 'ROSE_FAILED|ROSE_CAPTION_OVERFLOW|Exception:') {
     throw "Check viewport size or captions in $view/launch.log"
 }
 Write-Host "PASS $Size in $view"

@@ -24,6 +24,29 @@ jobs:
         run: ./Unity/Tools/Test.ps1 -Portable -ExploreRoom
       - run: node scripts/check-zero-spend.mjs
 
+  reference:
+    name: M17 reference and night checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install Mono and prepare shim for Unity/Reference/Run.ps1
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mono-devel
+          mkdir -p /tmp/mono-shim/bin /tmp/mono-shim/lib/mono/4.5
+          ln -sf "$(command -v mono)" /tmp/mono-shim/bin/mono.exe
+          CSC_EXE="$(find /usr/lib/mono -name csc.exe | head -n 1)"
+          test -n "$CSC_EXE"
+          ln -sf "$CSC_EXE" /tmp/mono-shim/lib/mono/4.5/csc.exe
+      - name: Run M17 reference capture and night simulations
+        shell: pwsh
+        run: ./Unity/Reference/Run.ps1 -Capture -Mono /tmp/mono-shim
+
   test:
     name: HTML reference
     runs-on: ubuntu-latest

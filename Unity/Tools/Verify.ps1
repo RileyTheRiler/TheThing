@@ -76,7 +76,7 @@ foreach ($pass in 1,2) {
     foreach ($dep in $deps.PSObject.Properties) {
         if ($lock.dependencies.($dep.Name).version -ne $dep.Value) { throw "Package drift $($dep.Name)" }
     }
-    Test-Suite EditMode EditTests @('Input','Audio','Presentation','Topics','Save','Room','Walk','Replies','Foley','ClassicSession','RoomScene')
+    Test-Suite EditMode EditTests @('Input','Audio','Presentation','Topics','Save','Room','Walk','Replies','Foley','ClassicSession','StationReports','RoomScene')
     Test-Suite PlayMode PlayTests @('RoomPlayer')
     $player = "$cycle/Player/Rose.exe"
     $old = $env:ROSE_PLAYER
@@ -88,7 +88,8 @@ foreach ($pass in 1,2) {
         throw 'Missing successful Windows build report'
     }
     Invoke-JobProcess $player '-roseSmoke -screen-fullscreen 0 -screen-width 960 -screen-height 540' launch 120
-    foreach ($marker in 'ROSE_ROOM_FRAME_OK 6000.7.0f1','ROSE_FIELD_OK 960x540','ROSE_APPROACH_OK','ROSE_PLAYBACK_OK','ROSE_JOURNAL_OK') {
+    foreach ($marker in 'ROSE_ROOM_FRAME_OK 6000.7.0f1','ROSE_FIELD_OK 960x540','ROSE_APPROACH_OK','ROSE_PLAYBACK_OK',
+        'ROSE_BLACKOUT_OK','ROSE_STATION_REPORTS_OK','ROSE_JOURNAL_OK') {
         if (!(Select-String -Path "$cycle/launch.log" -SimpleMatch -Pattern $marker)) { throw "Missing $marker" }
     }
     if (Select-String -Path "$cycle/launch.log" -Pattern 'ROSE_FAILED|ROSE_CAPTION_OVERFLOW|Exception:') {

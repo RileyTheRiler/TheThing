@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Collections.Generic;
 using Rose.Public;
 using Rose.Presentation;
@@ -301,6 +302,85 @@ namespace Rose.Tests
                 journal.Older();
                 Require(journal.Current.Caption == "MacReady crawls through vents to Mess Hall.");
             }
+        }
+
+        // Use the player's offers, journal and map. No private crew or station state.
+        public static void StationReports()
+        {
+            var session = new Rose.Simulation.ClassicSession(2);
+            var map = new StationMap();
+            var journal = new ObservationLog();
+            void Act(string action)
+            {
+                if (!session.TrySubmit(session.Prepare(action), out string why))
+                    throw new Exception($"Station turn {session.Tick} rejected {action}. {why}");
+            }
+            void Resume()
+            {
+                var before = session.Read();
+                session = Rose.Simulation.ClassicSession.Resume(session.Save());
+                var frame = session.Read();
+                map.ReplaceFrom(frame);
+                journal.ReplaceFrom(frame);
+                Require(before.Actions.SequenceEqual(frame.Actions) && before.Events.Count == journal.Count);
+                for (int i = 0; i < journal.Count; i++)
+                {
+                    var item = before.Events[i];
+                    Require(journal[i].Source == item.Source && journal[i].Caption == item.Caption &&
+                        journal[i].Stamp == $"T{item.Occurred:00}   Noted T{item.Observed:00}");
+                }
+            }
+            void WaitUntil(int turn)
+            {
+                while (session.Tick < turn) Act("WAIT");
+                Resume();
+            }
+
+            foreach (string step in new[] { "MOVE:S", "VENT_MOVE:v_ce_in", "VENT_MOVE:v_ce", "VENT_MOVE:v_ne", "FETCH_FUEL" })
+                Act(step);
+            Resume();
+            Require(map.HasDrum && map.Offer("FETCH_FUEL") < 0 && map.PowerReport == "Power out");
+            var loaded = session.Read();
+            Require(!session.TrySubmit(session.Prepare("FETCH_FUEL"), out _) && ReferenceEquals(loaded, session.Read()));
+            Act("VENT_MOVE:v_ce");
+            Act("VENT_MOVE:v_se");
+            Act("REFUEL");
+            Resume();
+            Require(!map.HasDrum && map.Refuel?.Observed == 8 && map.PowerReport == "Power out");
+            Act("REPAIR_GENERATOR");
+            Resume();
+            Require(map.PowerReport == "Power out" && map.Offer("REPAIR_GENERATOR") >= 0);
+            Act("REPAIR_GENERATOR");
+            Resume();
+            Require(map.PowerReport == "Power back" && map.Offer("REPAIR_GENERATOR") < 0);
+
+            session = new Rose.Simulation.ClassicSession(32);
+            journal.Reset();
+            WaitUntil(17);
+            Require(map.PowerReport == "Power back" && map.Notice.Source == "Station" &&
+                map.Notice.Participants.Count == 0);
+            WaitUntil(20);
+            Require(map.Notice.Caption.StartsWith("HYPOTHERMIA WARNING: Copper ", StringComparison.Ordinal) &&
+                map.Notice.Participants.Single() == "copper" &&
+                session.Read().Events.Any(e => e.Observed == 20 && e.Source == "Norris" &&
+                    e.Caption.Contains("over the intercom")));
+            WaitUntil(26);
+            Require(map.PowerReport == "Power out" && map.Notice.Source == "Palmer" &&
+                map.Notice.Participants.Single() == "blair" && map.Notice.Caption.Contains("having run through the dark") &&
+                session.Read().Events.Any(e => e.Observed == 24 && e.Caption == "Copper was killed by hypothermia."));
+
+            session = new Rose.Simulation.ClassicSession(64);
+            journal.Reset();
+            WaitUntil(24);
+            Require(map.Notice.Source == "Station" && map.Notice.Caption.Contains("Fuchs misses the head count") &&
+                !session.Read().Events.Any(e => e.Caption.Contains("Fuchs is shaking badly")));
+
+            session = new Rose.Simulation.ClassicSession(7);
+            journal.Reset();
+            WaitUntil(60);
+            Require(map.Notice.Caption.Contains("Fuel is running low") && map.PowerReport == "Power back");
+            WaitUntil(75);
+            Require(map.Notice.Caption.Contains("The tank is dry") && map.PowerReport == "Power out");
         }
 
         public static void ClassicSession()

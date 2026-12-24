@@ -709,6 +709,37 @@ namespace Rose.Shell
                     "return from blackout")) yield break;
                 Debug.Log("ROSE_BLACKOUT_OK");
 
+                // A fresh guest uses the ordinary wait action. These reports come from the live watch.
+                watch = LiveWatch.Open(null,32);
+                ToggleMap();
+                for (int turn=1; turn<=26; turn++)
+                {
+                    if (!Check(SmokeAction("WAIT") && watch.Turn == turn, "wait for station reports")) yield break;
+                    if (turn != 20 && turn != 26) continue;
+
+                    var notice = watch.Map.Notice;
+                    if (!Check(notice != null && notice.Observed == turn && journal.Count == watch.Frame.Events.Count,
+                        "current station notice")) yield break;
+                    var entry = journal[(int)notice.Number-1];
+                    if (!Check(entry.Caption == notice.Caption && entry.Source == notice.Source &&
+                        entry.Stamp == $"T{turn:00}   Noted T{turn:00}", "station journal entry")) yield break;
+                    if (turn == 20)
+                    {
+                        if (!Check(watch.Map.PowerReport == "Power back" &&
+                            notice.Caption.StartsWith("HYPOTHERMIA WARNING: Copper ",StringComparison.Ordinal) &&
+                            watch.Frame.Events.Any(e => e.Observed == turn && e.Source == "Norris" &&
+                                e.Caption.Contains("over the intercom")), "cold warning above intercom")) yield break;
+                    }
+                    else if (!Check(watch.Map.PowerReport == "Power out" && notice.Source == "Palmer" &&
+                        notice.Caption.Contains("having run through the dark: Blair is found dead"),
+                        "runner in the blackout")) yield break;
+                    yield return frame;
+                    Capture((turn == 20 ? "cold-warning" : "runner") + size, true);
+                }
+                watch = prior;
+                ResetWatchFocus();
+                Debug.Log("ROSE_STATION_REPORTS_OK");
+
                 // Palmer's notebook and slot never replace either MacReady watch.
                 watch = null;
                 string nightSlot = slot+"-night";
