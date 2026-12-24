@@ -10,6 +10,14 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 - Delete scratch folders (e.g., `tests/sim/_tmp/`) before committing.
 - Zero-spend rule: never add paid API keys, paid LLM/media endpoints, or network calls.
 
+## Workspace and Storage Policy (permanent, from Riley, 2026-12-24)
+- Mirrors `AGENTS.md`, which wins if the two ever differ.
+- **Google Drive** is primary storage for documents, assets, exports, builds, backups and project resources. **GitHub** is authoritative for code, branches, PRs and history.
+- Work from those cloud locations. Prefer cloud environments, remote execution and GitHub Actions for builds and tests.
+- Never create local repos, duplicate folders, downloads, builds, dependencies, caches or temp files on Riley's PC without explicit approval. First say why it is needed and estimate the disk space.
+- Never delete existing local files without explicit permission. Riley is managing the migration.
+- The policy changes where work runs, not what must pass: ownership boundaries, architecture rules and verification requirements still apply. Report a check that is waiting on local storage approval as pending, not passed.
+
 ## Environmental Forensics (save v9)
 - Physical clues (`recordPhysicalClues` in `forensics.ts`) read only what MacReady can see: who stands where, the single fresh print under someone standing alone (tread + heading), and fresh vent/tampering evidence on their tile. Never `infected`, never a print's `makerId` (except `TrackView.mine`, his own boots).
 - Soundness rests on "every NPC moves at most one step per turn" and "humans never vent". If either changes, revisit the clue rules: a truthful human must never get a PHYSICAL contradiction (tested over 120 fair-bot games).
