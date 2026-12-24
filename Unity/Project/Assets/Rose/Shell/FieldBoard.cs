@@ -408,9 +408,18 @@ namespace Rose.Shell
 
             NoteIndex(m,tall ? controls+54 : top,indexWidth,pageY);
             Box(m,end+9,span,1,Edge);
-            float foot = tall ? (span-10)/2 : 166;
+            var question = SelectedQuestion();
+            float foot = tall ? (question.HasValue ? 100 : (span-10)/2) : 166;
             if (NoteKey(new Rect(m,end+15,foot,46),"Back [Esc]",true)) reviewing = false;
-            if (!tall)
+            if (question.HasValue)
+            {
+                var offer = question.Value;
+                string name = CrewName(offer.Speaker);
+                string ask = offer.Offer < 0 ? name+" unavailable" : "Ask "+name+" [Q]";
+                if (NoteKey(new Rect(m+foot+6,end+15,span-2*foot-12,46),ask,offer.Offer >= 0))
+                { ReviewQuestion(); return; }
+            }
+            else if (!tall)
             {
                 string hint = journal.Comparing ? "Tab swaps the entries   /   P removes the pin" :
                     journal.PinnedIndex >= 0 ? "Select another entry to compare." :

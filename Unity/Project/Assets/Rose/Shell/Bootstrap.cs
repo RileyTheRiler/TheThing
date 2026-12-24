@@ -142,6 +142,7 @@ namespace Rose.Shell
         void Pause()
         {
             watch?.CancelDecision();
+            interview = null;
             Controls.Suspend();
             confirm = false;
             if (night != null) { night.Cancel(); return; }
@@ -162,6 +163,7 @@ namespace Rose.Shell
         void Toggle()
         {
             if (!Controls.Paused) { Pause(); return; }
+            interview = null;
             reviewing = false;
             Controls.ResumeExplicitly();
             confirm = false;

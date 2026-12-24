@@ -17,8 +17,10 @@ namespace Rose.Shell
 
         void NotebookKeys()
         {
+            if (interview.HasValue) { InterviewKeys(interview.Value); return; }
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.J)) reviewing = false;
             else if (Input.GetKeyDown(KeyCode.Space)) Toggle();
+            else if (Input.GetKeyDown(KeyCode.Q)) ReviewQuestion();
             else if (Input.GetKeyDown(KeyCode.P)) journal.TogglePin();
             else if (Input.GetKeyDown(KeyCode.Tab)) journal.SwapPin();
             else if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.DownArrow)) journal.Older();
@@ -46,7 +48,11 @@ namespace Rose.Shell
             float w = PortraitNotes ? 390 : Mathf.Min(930,Screen.width/zoom);
             var origin = new Vector3((Screen.width-w*zoom)/2,(Screen.height-h*zoom)/2,0);
             GUI.matrix = Matrix4x4.TRS(origin,Quaternion.identity,Vector3.one*zoom);
-            try { JournalBoard(h,56,16,w-32); }
+            try
+            {
+                if (interview.HasValue) InterviewBoard(interview.Value,w,h);
+                else JournalBoard(h,56,16,w-32);
+            }
             finally { GUI.matrix = saved; }
         }
 

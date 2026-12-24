@@ -10,8 +10,6 @@ namespace Rose.Presentation
     public sealed class CrewEncounter
     {
         const string Seen = "Seen at the grate";
-        static readonly Regex relativeTime = new Regex(
-            @"[ ""](?:just now|(?<last>[Ll]ast shift)|(?<ago>[1-9][0-9]{0,2}) shifts back)(?=\.| I was )");
         static readonly Regex roomName = new Regex(@"\bthe (" +
             string.Join("|",StationPlan.Rooms.Select(room => Regex.Escape(room.Name))) + @"|corridors)\b");
 
@@ -33,28 +31,23 @@ namespace Rose.Presentation
 
         static string Name(string id) => id == "macready" ? "MacReady" : char.ToUpperInvariant(id[0])+id.Substring(1);
 
-        static bool Quote(Perception item) => CrewRecord.Byline(item) != null &&
+        internal static bool Quote(Perception item) => CrewRecord.Byline(item) != null &&
             item.Caption.StartsWith(item.Source+": \"",StringComparison.Ordinal) &&
             item.Caption.EndsWith("\"",StringComparison.Ordinal);
 
-        // "Last shift" and "2 shifts back" can refer to the same turn.
-        // Date only an unambiguous statement, relative to when it was spoken.
+        // Keep both receipt dates on a delayed discovery. For an immediate
+        // account, use the turn the speaker named, including turn zero.
         // The label describes the claim. It is not a new piece of evidence.
-        static long? About(Perception item)
+        internal static long? About(Perception item)
         {
-            if (!Quote(item) || item.Occurred != item.Observed) return null;
-            var time = relativeTime.Match(item.Caption);
-            if (!time.Success || time.NextMatch().Success) return null;
-            int ago = time.Groups["last"].Success ? 1 : 0;
-            if (time.Groups["ago"].Success && !int.TryParse(time.Groups["ago"].Value,out ago)) return null;
-            return ago <= item.Occurred ? item.Occurred-ago : (long?)null;
+            return item.Observed == item.Occurred ? item.ClaimedTurn : null;
         }
 
         // A place mentioned in a dated claim is a lead, never a crew position.
         // Don't choose between two rooms or interpret a corridor as a room.
         static int Room(Perception item)
         {
-            if (!About(item).HasValue) return -1;
+            if (!Quote(item) || !About(item).HasValue) return -1;
             var place = roomName.Match(item.Caption);
             if (!place.Success || place.NextMatch().Success) return -1;
             for (int i=0; i<StationPlan.Rooms.Count; i++)

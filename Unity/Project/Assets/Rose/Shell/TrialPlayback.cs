@@ -113,6 +113,72 @@ namespace Rose.Shell
             return true;
         }
 
+        static bool WitnessDates()
+        {
+            // Wording must neither supply a missing date nor erase turn zero.
+            var empty = Array.Empty<string>();
+            var crew = new[] { "copper" };
+            Rose.Public.Perception Report(long heard, string words, long? turn) =>
+                new Rose.Public.Perception(1,1,heard,"Fuchs","Fuchs: \""+words+"\"","","",empty,crew,turn);
+            return WitnessQuestion.Date(Report(1,"Copper was with me at the start.",0)) == "T01 about T00" &&
+                WitnessQuestion.Date(Report(1,"Last shift I was with Copper.",null)) == "T01" &&
+                WitnessQuestion.Date(Report(3,"Last shift I was with Copper.",0)) == "T01  Noted T03";
+        }
+
+        IEnumerable PlayWitnessQuestions(WaitForEndOfFrame frame, string size)
+        {
+            if (!Check(WitnessDates(),"public claim dates")) yield break;
+            var held = watch;
+            watch = LiveWatch.ChairCase();
+            OpenJournal();
+            journal.TogglePin();
+            int pin = journal.PinnedIndex;
+            journal.Select(watch.Frame.Events.ToList().FindIndex(e => e.Source == "Fuchs"));
+            ReviewQuestion();
+            if (!Check(interview?.Speaker == "fuchs" && replyNote < 0 && watch.Turn == 13 &&
+                journal.PinnedIndex == pin, "question the speaker")) yield break;
+            yield return frame;
+            Capture("witness-question"+size,true);
+            Pause();
+            AskWitness();
+            if (!Check(reviewing && !interview.HasValue && watch.Turn == 13,
+                "interrupted question")) yield break;
+            ReviewQuestion();
+            AskWitness();
+            AskWitness();
+            if (!Check(interview.HasValue && replyNote >= 0 && watch.Turn == 14 && Controls.Paused &&
+                journal.PinnedIndex == pin && journal.Current.Source == "Fuchs" &&
+                WitnessQuestion.Date(interview.Value.Statement) == "T12 about T08" &&
+                WitnessQuestion.Date(watch.Frame.Events[replyNote]) == "T14 about T13",
+                "one question, different shifts")) yield break;
+            yield return frame;
+            Capture("witness-answer"+size,true);
+            ReturnToNote(interview.Value.Index);
+            if (!Check(journal.PinnedIndex == pin && journal.Current.Source == "Fuchs" &&
+                journal.Current.Caption != watch.Response.Caption, "original note")) yield break;
+            Toggle();
+
+            watch = LiveWatch.ChairCase(true);
+            OpenJournal();
+            journal.Select(watch.Frame.Events.ToList().FindIndex(e => e.Source == "Garry"));
+            ReviewQuestion();
+            AskWitness();
+            if (!Check(interview.HasValue && replyNote >= 0 && watch.Turn == 11 &&
+                journal.Current.Caption.StartsWith("Garry won't talk",StringComparison.Ordinal) &&
+                WitnessQuestion.Date(interview.Value.Statement) == "T09 about T07" &&
+                WitnessQuestion.Date(watch.Frame.Events[replyNote]) == "T11" &&
+                interview.Value.CompareTurns(watch.Frame.Events[replyNote]) == null &&
+                OtherReport(interview.Value) == replyNote+1 && journal.Count == replyNote+3,
+                "refusal and two other reports")) yield break;
+            yield return frame;
+            Capture("witness-refusal"+size,true);
+            ReturnToNote(OtherReport(interview.Value));
+            if (!Check(journal.Current.Caption.Contains("accuses Fuchs"),"open the separate charge")) yield break;
+            Toggle();
+            watch = held;
+            Debug.Log("ROSE_WITNESS_OK");
+        }
+
         IEnumerator Start()
         {
             if (!smoke) yield break;
@@ -366,6 +432,7 @@ namespace Rose.Shell
                 yield return frame;
                 Capture("follow-up" + size, true);
                 Debug.Log("ROSE_INVESTIGATION_OK");
+                foreach (var step in PlayWitnessQuestions(frame,size)) yield return step;
 
                 prior = watch;
                 Pause();
