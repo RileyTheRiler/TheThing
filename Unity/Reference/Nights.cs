@@ -402,6 +402,7 @@ static partial class Runner
                     Whereabouts(resumed)==Whereabouts(session) && resumed.Save()==session.Save(),"resumed night");
                 CheckLocations(session);
                 var events=session.Read().Events;
+                CheckClaims(events.Skip(before.Events.Count));
                 Require(before.Events.Count<=events.Count && before.Events.Select(Show).SequenceEqual(events.Take(before.Events.Count).Select(Show)),"night history");
                 // What Palmer did unseen stays with him.
                 foreach(string other in Crew.Where(c=>c!="palmer"))

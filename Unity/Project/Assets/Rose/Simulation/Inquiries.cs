@@ -367,8 +367,10 @@ namespace Rose.Simulation.M17
                 if(f==best || (found.Target>=0 && findings[f].Who==found.Who && findings[f].Kind==found.Kind &&
                     findings[f].Target==found.Target)) told.Add(f);
             string words=$"{Name(found.Who)}: \"{Words(found)}\"";
-            Note("REPORT",words,found.Target<0?found.Who:found.Target,found.Who,found.Other);
-            CrewHear(found.Who,words,found.Target<0?found.Who:found.Target,found.Who,found.Other);
+            // Only a date the words give. Someone who found a scene does not say how old it is.
+            int? claimed=found.Target<0?(int?)null:found.About;
+            Note("REPORT",words,found.Target<0?found.Who:found.Target,found.Who,found.Other,claimed);
+            CrewHear(found.Who,words,found.Target<0?found.Who:found.Target,found.Who,found.Other,claimed);
             if(found.Target<0)
             {
                 if(Night) tips.Add((found.Mark,found.About));
