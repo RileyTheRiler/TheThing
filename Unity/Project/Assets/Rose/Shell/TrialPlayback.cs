@@ -12,20 +12,23 @@ namespace Rose.Shell
     {
         bool drivingTest, probePortraitNotes;
 
+        // Verify and CheckLayout move a fixed list of PNGs out of Player.
+        // Write extra views directly into each run's separate log directory.
+        static string EvidenceFolder()
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            int i = Array.IndexOf(args,"-logFile");
+            if (i >= 0 && i+1 < args.Length && Path.IsPathRooted(args[i+1]))
+                return Path.GetDirectoryName(args[i+1]);
+            return Path.Combine(Application.dataPath,"..");
+        }
+
         // Only the explicit offline verification launch takes screenshots.
         static void Capture(string name, bool besideLog = false)
         {
-            string folder = Path.Combine(Application.dataPath, "..");
-            // Verify and CheckLayout move a fixed set of shots out of the player.
-            if (besideLog)
-            {
-                var args = Environment.GetCommandLineArgs();
-                int i = Array.IndexOf(args, "-logFile");
-                if (i >= 0 && i+1 < args.Length && Path.IsPathRooted(args[i+1]))
-                    folder = Path.GetDirectoryName(args[i+1]);
-            }
+            string folder = besideLog ? EvidenceFolder() : Path.Combine(Application.dataPath,"..");
             var shot = ScreenCapture.CaptureScreenshotAsTexture();
-            try { File.WriteAllBytes(Path.Combine(folder, name + ".png"), shot.EncodeToPNG()); }
+            try { File.WriteAllBytes(Path.Combine(folder,name + ".png"),shot.EncodeToPNG()); }
             finally { Destroy(shot); }
         }
 
@@ -130,6 +133,8 @@ namespace Rose.Shell
             Debug.Log("ROSE_APPROACH_OK");
 
             drivingTest = true;
+            // Discard the real-time approach's fractional step before manual ticks.
+            clock.Reset();
             // Interrupt an approach without committing the choice. Continue only on explicit resume.
             SelectAction(0);
             Pause();
@@ -157,6 +162,7 @@ namespace Rose.Shell
                 return !Busy && elapsed == 0;
             }
 
+            Rect cueKey = default;
             foreach (int i in new[]{1,0,0,0,0,0,0,1,0,0,0,0,0,0})
             {
                 if (!Check(Act(i),"broadcast path " + room.Beat)) yield break;
@@ -168,16 +174,31 @@ namespace Rose.Shell
                     Capture("recording");
                 }
                 if (room.Beat == SceneBeat.Switch) Capture("switch");
-                if (room.Beat == SceneBeat.Question) Capture("call");
+                if (room.Beat == SceneBeat.Question)
+                {
+                    cueKey = Choice(0,Portrait);
+                    Capture("call");
+                }
                 if (room.Beat == SceneBeat.Cue)
                 {
                     Capture("confirm");
                     if (!Check(ActionAt(0) == 1 && ActionAt(1) == 0, "safe defaults")) yield break;
+                    if (!Check(cueKey.height > 0 && !cueKey.Overlaps(Choice(1,Portrait)),
+                        "repeat click could broadcast")) yield break;
                     elapsed = .1f;
                     SelectAction(0);
                     if (!Check(!Busy && room.Beat == SceneBeat.Cue,"broadcast guard")) yield break;
                 }
-                if (room.Beat == SceneBeat.Return) Capture("palmer");
+                if (room.Outside)
+                {
+                    if (!Check(sound.BedPlaying(Noise.Passage), "passage wind")) yield break;
+                    Capture("passage",besideLog:true);
+                }
+                if (room.Beat == SceneBeat.Return)
+                {
+                    if (!Check(sound.BedPlaying(Noise.Room), "room tone on return")) yield break;
+                    Capture("palmer");
+                }
             }
             if (!Check(room.TurnAway && !sound.Motor,"playback")) yield break;
             Debug.Log("ROSE_PLAYBACK_OK");

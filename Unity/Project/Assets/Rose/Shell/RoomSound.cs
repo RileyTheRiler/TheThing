@@ -38,16 +38,19 @@ namespace Rose.Shell
 
         public bool Playing => effects.isPlaying || boots.isPlaying || bed.isPlaying || motor.isPlaying;
         public bool Motor => motor.isPlaying;
+        public bool BedPlaying(Noise cue) => bed.isPlaying && bed.clip == clips[(int)cue];
 
-        void Loop(AudioSource source, Noise cue)
+        void Loop(AudioSource source, Noise cue, float offset = 0)
         {
             var clip = clips[(int)cue];
             if (source.isPlaying && source.clip == clip) return;
+            source.Stop();
             source.clip = clip;
+            source.time = offset;
             source.Play();
         }
 
-        public void Set(Rehearsal room, bool paused, bool muted, bool soft)
+        public void Set(Rehearsal room, bool paused, bool muted, bool soft, float atmosphere)
         {
             quiet = paused || muted;
             float volume = soft ? .45f : 1;
@@ -57,7 +60,7 @@ namespace Rose.Shell
                 Silence();
                 return;
             }
-            Loop(bed, room.Outside ? Noise.Passage : Noise.Room);
+            Loop(bed, room.Outside ? Noise.Passage : Noise.Room, atmosphere);
             if (room.Recording) Loop(motor, Noise.Reels);
             else motor.Stop();
         }

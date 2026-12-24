@@ -5,23 +5,26 @@ using UnityEngine;
 namespace Rose.Shell
 {
     // One 512-unit room. Build the small pieces once, then composite only the
-    // parts that move. The Field sheets are direct offline copies of M16 art.
-    sealed class FieldArt : IDisposable
+    // parts that move. Artwork sources are recorded in notes/chatgpt.md.
+    sealed partial class FieldArt : IDisposable
     {
-        public readonly Texture2D Floor, Faces, Rest, North, South, Side, Stride;
-        public readonly Texture2D Light, Ring, Table, Radio, Door, Mitt, Note, Lamp, Recorder, Handset;
+        public readonly Texture2D Floor, Passage, Faces, Rest, North, South, Side, Stride;
+        public readonly Texture2D Light, Ring, Grip;
+        public readonly Cutout Table, Radio, Door, Lamp, Recorder, Mitt, Note, Handset, Inscription;
+        public readonly Cutout Reel, Sleeve, TapeRoll, Pencil, BatteryCover, UpperStrip, LowerStrip;
+        public readonly Texture2D Snow, Signal, Shade;
         readonly List<Texture2D> textures = new List<Texture2D>();
 
-        Texture2D Sheet(string key, int width, int height, bool matte = false)
+        Texture2D Sheet(string key, int width, int height, bool matte = false, bool mips = false)
         {
-            var t = LoadSheet(key,width,height,matte);
+            var t = LoadSheet(key,width,height,matte,mips);
             textures.Add(t);
             return t;
         }
 
-        internal static Texture2D LoadSheet(string key, int width, int height, bool matte = false)
+        internal static Texture2D LoadSheet(string key, int width, int height, bool matte = false, bool mips = false)
         {
-            var t = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            var t = new Texture2D(2, 2, TextureFormat.RGBA32, mips);
             var asset = Resources.Load<TextAsset>(key);
             if (!asset || !t.LoadImage(asset.bytes, !matte) || t.width != width || t.height != height)
                 throw new FormatException("Unexpected Field sheet " + key);
@@ -92,6 +95,48 @@ namespace Rose.Shell
             return Bake(ring ? "Boot ring" : "Falloff", size, size, data, true);
         }
 
+        // A single repeated tile per layer keeps the snow behind the glass.
+        // The TV uses the same fixed pattern source at a finer scale.
+        Texture2D Grain(bool snow)
+        {
+            const int size = 128;
+            var data = new Color32[size*size];
+            uint grain = 31;
+            for (int i = 0; i < data.Length; i++)
+            {
+                grain = unchecked(1664525u * grain + 1013904223u);
+                int value = (int)(grain >> 24);
+                if (!snow)
+                {
+                    data[i] = Paint(value < 128 ? 0x00122e : 0xe7fbff, (byte)(value % 128 + 80));
+                    continue;
+                }
+                if (value < 253) continue;
+                int length = 3 + (int)(grain % 6);
+                for (int k = 0; k < length; k++)
+                {
+                    int x = (i % size + k) % size, y = (i / size + k * 2 / 3) % size;
+                    data[y*size+x] = Paint(0xdbf8ff,(byte)(235 - k*200/length));
+                }
+            }
+            var tile = Bake(snow ? "Spindrift" : "Static", size, size, data, snow);
+            tile.wrapMode = TextureWrapMode.Repeat;
+            return tile;
+        }
+
+        Texture2D Corners()
+        {
+            const int size = 128;
+            var data = new Color32[size*size];
+            for (int i = 0; i < data.Length; i++)
+            {
+                float x = ((i % size) + .5f) / 64 - 1, y = ((i / size) + .5f) / 64 - 1;
+                float edge = x*x*x*x + y*y*y*y;
+                data[i] = Paint(0x020917,(byte)(Mathf.Min(1.6f,edge) * 90));
+            }
+            return Bake("Corner shade",size,size,data,true);
+        }
+
         // Pixel coordinates here have a top-left origin to match the room.
         sealed class Tile
         {
@@ -121,223 +166,64 @@ namespace Rose.Shell
 
         Texture2D Bake(string name, Tile t) => Bake(name, t.Width, t.Height, t.Pixels);
 
-        const int Ink = 0x10131c, Gun = 0x313947, Steel = 0x758396, Ice = 0xc3d2cb,
-            Brass = 0xdf9442, Honey = 0xffce73, Wool = 0x633924;
-
-        Texture2D Bench()
+        // Sheet coordinates are measured from the top left. The in-room
+        // controls and the speaker panel use the same illustrations.
+        public readonly struct Cutout
         {
-            var t = new Tile(138, 47);
-            foreach (int i in new[]{7, 123})
+            readonly Texture2D sheet;
+            readonly Rect uv;
+            public Cutout(Texture2D sheet) : this(sheet,0,0,sheet.width,sheet.height) {}
+            public Cutout(Texture2D sheet, float x, float y, float width, float height)
             {
-                t.Box(i,32,8,15,Ink);
-                t.Box(i+1,36,5,9,0x432820);
-                t.Box(i+1,41,1,4,0x966145);
-                t.Box(i+1,44,6,2,Gun);
+                this.sheet = sheet;
+                uv = new Rect(x/sheet.width,1-(y+height)/sheet.height,width/sheet.width,height/sheet.height);
             }
-            t.Box(0,2,138,36,Ink);
-            t.Box(2,0,134,40,Ink);
-            t.Box(3,34,132,4,0x49271b);
-            t.Box(3,34,132,1,0x88442b);
-            for (int j = 0; j < 4; j++)
+            public void Draw(Rect destination) => GUI.DrawTextureWithTexCoords(destination,sheet,uv);
+        }
+
+        // Keep the metal web and its three slots separate from the fixed hub.
+        Texture2D Spool()
+        {
+            const int size = 48;
+            var data = new Color32[size*size];
+            for (int i = 0; i < data.Length; i++)
             {
-                int y = 1 + j*8;
-                t.Box(2,y,134,7,j%2==0?0x9b5933:0x874125);
-                t.Box(2,y,134,1,0xdf9153);
-                t.Box(2,y+6,134,1,0x68351f);
-                for (int i = 0; i < 44; i++)
+                float x = i%size - 23.5f, y = i/size - 23.5f;
+                float r = Mathf.Sqrt(x*x + y*y);
+                if (r > 23 || r < 6) continue;
+                float spoke = Mathf.Cos(3 * Mathf.Atan2(y,x));
+                bool slot = r > 9 && r < 21 && spoke < 0;
+                data[i] = Paint(slot ? 0x301f1b : r > 22 || spoke > .96f ? 0xe2ceb1 : 0x9e9387);
+            }
+            return Bake("Spool",size,size,data,true);
+        }
+
+        // A shaded, quilted cuff and rounded fist, tinted to match each coat.
+        Texture2D Quilt(bool fist)
+        {
+            int height = fist ? 14 : 22;
+            var t = new Tile(14,height);
+            for (int y=0; y<height; y++)
+            {
+                int edge = Mathf.Min(y,height-1-y);
+                int pad = edge == 0 ? 4 : edge == 1 ? 2 : edge == 2 ? 1 : 0;
+                t.Box(pad,y,14-2*pad,1,0x151515);
+                if (edge < 1) continue;
+                for (int x=pad+1; x<13-pad; x++)
                 {
-                    int x = 5 + (i*47 + j*33)%120;
-                    t.Box(x,y+1+(i*17+j)%5,1+(i*i+3*j)%9,1,i%3==0?0x6a341e:0xb76a39);
+                    int light = 240 - (x-4)*(x-4)*2;
+                    if (edge == 1 || (!fist && (y+x/6)%8==0)) light /= 2;
+                    else if ((x+y*3)%9==0) light -= 26;
+                    t.Dot(x,y,0x010101 * light);
                 }
             }
-            foreach (int x in new[]{2,129})
-            {
-                t.Box(x,1,7,37,Ink);
-                t.Box(x+1,1,5,36,Gun);
-                t.Box(x+1,1,1,32,Steel);
-                t.Box(x+1,1,5,1,Ice);
-                for (int y=4;y<37;y+=8) { t.Box(x+3,y,2,2,Ink); t.Dot(x+3,y,Ice); }
-            }
-            // The repair roll, loose tape and pencil.
-            t.Disc(57,21,6,0x39211a);
-            t.Disc(57,19,6,Ink);
-            t.Disc(57,18,5,Gun);
-            t.Disc(57,18,3,Honey);
-            t.Disc(57,18,2,0x73391d);
-            t.Box(59,22,10,2,Ink);
-            for (int i=0;i<18;i++)
-            {
-                t.Box(69+i,26-i/4,1,3,0x462216);
-                t.Dot(69+i,26-i/4,i>14?0xbc4432:Honey);
-            }
-            t.Dot(68,27,Ice);
-            return Bake("Workbench",t);
-        }
-
-        Texture2D Cassette()
-        {
-            var t = new Tile(40,26);
-            t.Box(1,1,39,25,Ink);
-            t.Box(0,0,39,24,Gun);
-            t.Box(1,0,37,1,Ice);
-            t.Box(1,1,37,21,Steel);
-            t.Box(2,2,35,19,Ink);
-            t.Box(3,3,33,12,0x20232b);
-            for (int i = 0; i < 2; i++)
-            {
-                int x = 12+i*15;
-                t.Disc(x,9,6,Ink);
-                t.Disc(x,8,5,0xa69b85);
-                t.Disc(x,8,4,0x372c28);
-                t.Disc(x,8,2,Ice);
-                t.Dot(x,8,Ink);
-            }
-            t.Box(4,4,2,10,Brass);
-            t.Box(33,4,2,10,Brass);
-            for (int j=0;j<6;j++)
-            {
-                t.Box(5+5*j,17,4,3,j==0?0xb32924:Steel);
-                t.Box(5+5*j,17,4,1,j==0?0xfc7253:Ice);
-            }
-            t.Box(4,23,23,1,Ink);
-            t.Dot(34,23,Honey);
-            return Bake("Cassette",t);
-        }
-
-        Texture2D TestLamp()
-        {
-            var t = new Tile(32,29);
-            t.Box(5,1,22,11,Ink);
-            t.Box(6,1,20,2,Steel);
-            t.Box(9,4,14,6,0x995630);
-            t.Box(0,8,32,18,Ink);
-            t.Box(2,6,28,23,Ink);
-            t.Box(1,8,30,17,0xbc6428);
-            t.Box(2,7,28,3,Brass);
-            t.Box(2,7,28,1,Honey);
-            t.Box(4,10,24,14,Ink);
-            t.Box(5,11,22,12,Steel);
-            t.Box(6,12,20,10,Gun);
-            for (int i=0;i<4;i++) t.Box(7,12+i*3,18,1,Steel);
-            t.Box(8,12,2,9,Ice);
-            t.Box(5,25,22,1,Brass);
-            for (int i=0;i<2;i++)
-            {
-                t.Box(1+i*28,10,2,15,Wool);
-                t.Box(3+i*21,26,5,2,Gun);
-            }
-            return Bake("Test lamp",t);
-        }
-
-        Texture2D Intercom()
-        {
-            var t = new Tile(28,36);
-            t.Box(1,1,27,35,Ink);
-            t.Box(0,0,26,34,Steel);
-            t.Box(1,1,24,31,Gun);
-            t.Box(2,1,23,1,Ice);
-            t.Box(3,4,20,18,0x141d2a);
-            for (int j=0;j<6;j++) t.Box(5,5+j*3,15,1,Steel);
-            t.Box(3,24,20,6,Ink);
-            t.Box(5,25,8,3,Brass);
-            t.Box(16,25,4,3,Steel);
-            t.Box(3,27,19,1,0x44332a);
-            t.Box(1,32,24,1,Ink);
-            for (int x=2;x<26;x+=21)
-            {
-                t.Dot(x,2,Ice);
-                t.Dot(x,30,Ice);
-                t.Box(x+1,1,1,29,0x4f5665);
-            }
-            t.Box(6,1,8,1,0x7d8f8e);
-            t.Box(7,31,9,1,Steel);
-            return Bake("Intercom",t);
-        }
-
-        Texture2D Receiver()
-        {
-            var t = new Tile(10,21);
-            t.Box(4,1,6,19,Ink);
-            t.Box(5,2,4,16,Gun);
-            t.Box(7,4,1,13,Steel);
-            t.Box(8,5,1,8,Ice);
-            for (int i=0;i<2;i++)
-            {
-                int y = i*15;
-                t.Box(1,y,7,6,Ink);
-                t.Box(0,y+1,7,4,Ink);
-                t.Box(2,y+1,5,4,Gun);
-                t.Box(2,y+1,5,1,Steel);
-                t.Box(1,y+1,1,4,Brass);
-            }
-            return Bake("Receiver",t);
-        }
-
-        Texture2D Hatch()
-        {
-            var t = new Tile(30,44);
-            t.Box(0,0,30,44,Ink);
-            t.Box(1,1,28,42,Steel);
-            t.Box(2,2,26,40,Gun);
-            t.Box(4,3,22,37,Ink);
-            t.Box(5,4,20,35,0x2c4556);
-            t.Box(6,5,18,33,0x152635);
-            for (int i=0;i<4;i++)
-            {
-                t.Box(8,8+3*i,14,1,Steel);
-                t.Box(1,4+10*i,3,5,0x52667c);
-            }
-            t.Box(18,23,8,3,Brass);
-            t.Box(18,23,8,1,Honey);
-            for (int i=0;i<6;i++) t.Box(4+i*4,40,2,2,Honey);
-            t.Box(7,20,1,17,0x304353);
-            t.Box(8,36,14,1,0x0d1b25);
-            t.Box(21,27,1,9,0x314654);
-            t.Box(23,5,1,17,0x59798b);
-            t.Box(9,24,2,6,0x263344);
-            t.Box(9,24,1,1,0x607786);
-            for (int i=0;i<4;i++)
-            {
-                t.Box(1,4+i*10,3,1,Ice);
-                t.Box(2,5+i*10,1,3,0x253e4a);
-                t.Dot(26,7+i*10,Steel);
-            }
-            return Bake("Door",t);
-        }
-
-        Texture2D Mitten()
-        {
-            var t = new Tile(14,17);
-            t.Box(4,1,9,15,Ink);
-            t.Box(3,2,11,10,Ink);
-            t.Box(5,0,7,16,Ink);
-            t.Box(0,6,5,5,Ink);
-            t.Box(1,8,5,5,Ink);
-            t.Box(1,7,4,3,Wool);
-            t.Box(4,3,9,9,0x844734);
-            t.Box(5,2,7,9,0xb36d42);
-            t.Box(5,2,1,8,Brass);
-            t.Box(6,1,5,2,Honey);
-            t.Box(4,12,9,4,Gun);
-            for (int i=4;i<13;i+=2) t.Box(i,13,1,3,Steel);
-            t.Box(4,16,9,1,Ink);
-            return Bake("Wool glove",t);
-        }
-
-        Texture2D CheckTag()
-        {
-            var t = new Tile(22,16);
-            t.Box(0,1,22,15,Wool);
-            t.Box(0,0,21,15,0xf5dfaa);
-            t.Box(1,1,19,2,0xa13224);
-            for (int y=5;y<12;y+=3) t.Box(2,y,16,1,0xae946c);
-            t.Box(13,11,6,2,0xa13224);
-            return Bake("Tag",t);
+            return Bake(fist ? "Grip" : "Sleeve",t);
         }
 
         public FieldArt()
         {
             Floor = Sheet("quarters",1536,1024);
+            Passage = Sheet("passage",1254,1254,mips:true);
             Faces = Sheet("faces",1024,512);
             Side = Sheet("parkas",1774,887,true);
             Rest = Sheet("rest",640,640);
@@ -346,14 +232,32 @@ namespace Rose.Shell
             Stride = Sheet("stride",640,320);
             Light = Radial(false);
             Ring = Radial(true);
-            Table = Bench();
-            Radio = Intercom();
-            Handset = Receiver();
-            Door = Hatch();
-            Recorder = Cassette();
-            Lamp = TestLamp();
-            Mitt = Mitten();
-            Note = CheckTag();
+            Snow = Grain(true);
+            Signal = Grain(false);
+            Shade = Corners();
+            Console = Enamel();
+            Stamp = Peaks();
+            KeyFace = Rocker();
+            var kit = Sheet("hardware",1254,1254,mips:true);
+            Table = new Cutout(kit,125,32,1004,304);
+            Radio = new Cutout(kit,704,797,360,355);
+            Door = new Cutout(kit,223,732,327,497);
+            Recorder = new Cutout(kit,159,365,455,338);
+            Lamp = new Cutout(kit,753,372,324,331);
+            var items = Sheet("keepsakes",1254,1254,mips:true);
+            Mitt = new Cutout(items,89,24,395,560);
+            Note = new Cutout(items,620,87,610,413);
+            Inscription = new Cutout(items,5,749,613,341);
+            Handset = new Cutout(items,806,589,256,627);
+            var repair = Sheet("repair",1254,1254,mips:true);
+            TapeRoll = new Cutout(repair,184,169,378,377);
+            BatteryCover = new Cutout(repair,815,59,228,537);
+            Pencil = new Cutout(repair,110,705,1030,113);
+            UpperStrip = new Cutout(repair,73,960,494,211);
+            LowerStrip = new Cutout(repair,682,956,497,211);
+            Reel = new Cutout(Spool());
+            Sleeve = new Cutout(Quilt(false));
+            Grip = Quilt(true);
         }
 
         public void Dispose()
