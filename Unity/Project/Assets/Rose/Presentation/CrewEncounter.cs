@@ -33,14 +33,14 @@ namespace Rose.Presentation
 
         static string Name(string id) => id == "macready" ? "MacReady" : char.ToUpperInvariant(id[0])+id.Substring(1);
 
-        static bool Quote(Perception item) => CrewRecord.Byline(item) != null &&
+        internal static bool Quote(Perception item) => CrewRecord.Byline(item) != null &&
             item.Caption.StartsWith(item.Source+": \"",StringComparison.Ordinal) &&
             item.Caption.EndsWith("\"",StringComparison.Ordinal);
 
         // "Last shift" and "2 shifts back" can refer to the same turn.
         // Date only an unambiguous statement, relative to when it was spoken.
         // The label describes the claim. It is not a new piece of evidence.
-        static long? About(Perception item)
+        internal static long? About(Perception item)
         {
             if (!Quote(item) || item.Occurred != item.Observed) return null;
             var time = relativeTime.Match(item.Caption);

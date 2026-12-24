@@ -10,6 +10,13 @@
 - Reset the interpolation clock at the smoke handoff to scripted ticks. The Windows scripts move 14 images from the player. The passage, journal, receipt and other watch captures go directly beside each `launch.log`. Compare the route and passage between clean cycles.
 - Launch `-roseClassic`, `-roseClassic -roseLiving`, `-roseClassic -roseHearing` and `-roseNight` separately. Smoke keeps the room loaded. Standalone watches have neither room art nor a walk. Keep flat keys, wrapped labels and page focus in watch mode. Check page two after moving the pointer and after pausing.
 
+### Field Notes · Question a witness
+
+- In a MacReady watch, open Field Notes with J, select a crew quotation and use Q or the named button to preview a question. The speaker comes from the byline. A name inside the quotation can be someone else. Show availability only from the current public offers.
+- Only Y or the separate confirmation button spends a turn. Keep it away from the first tap. Escape or focus loss cancels. Today's INTERROGATE asks for an alibi, so the speaker chooses what turn to describe. A question about one specific prior claim still needs a public offer from Simulation.
+- In `-roseClassic -roseHearing`, Fuchs speaks at T12 about T08. Ask him from T13. His T14 answer concerns T13. In the other hearing Garry refuses at T11. His accusation and the restraint are separate news. E and R open the original and reply. N opens other news. None of these replace a pin.
+- In each Windows cycle check `ROSE_WITNESS_OK` and the `witness-question`, `witness-answer` and `witness-refusal` captures beside the launch log. Check touch, keyboard, large text and focus loss separately.
+
 ### Artwork · 22 December 2026
 
 Codex generated the following original PNG sheets with OpenAI image generation for this project's Field rehearsal, using the supplied M16 room and in-project previews for visual continuity. Store each intact PNG as a Unity TextAsset in `Unity/Project/Assets/Resources/` with its paired `.meta`. `FieldArt` selects sprites in top-left pixel coordinates. No external runtime service is needed. Keep this art with the project under the same local use and distribution guidance as the [Field sources](../Unity/Architecture.md#local-art-provenance).
