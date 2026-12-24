@@ -21,10 +21,10 @@ namespace Rose.Simulation.M17
         bool[] infected=new bool[8];
         // subject and source are crew numbers, or -1 for nobody named and for the station itself.
         // other is a second person the entry is about. The M17 log names only the first.
-        List<(int turn,string type,string message,int subject,int source,int other)> log=
-            new List<(int,string,string,int,int,int)>();
-        void Note(string type,string message,int subject=-1,int source=0,int other=-1)=>
-            log.Add((Turn,type,message,subject,source,other));
+        List<(int turn,string type,string message,int subject,int source,int other,int? claimed)> log=
+            new List<(int,string,string,int,int,int,int?)>();
+        void Note(string type,string message,int subject=-1,int source=0,int other=-1,int? claimed=null)=>
+            log.Add((Turn,type,message,subject,source,other,claimed));
         List<(int p,int date,string dir,bool mine,string tread)> tracks=new List<(int,int,string,bool,string)>();
         double temperature=12;
         int paranoia=10;

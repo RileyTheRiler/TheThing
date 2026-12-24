@@ -8,11 +8,19 @@ namespace Rose.Public
         public readonly long Number, Occurred, Observed;
         public readonly string Source, Caption, Direction, Cue;
         public readonly IReadOnlyList<string> Audience, Participants;
+        // The turn a speaker says they are describing, or null when they name none.
+        // It dates the claim only. The claim itself may be a lie.
+        public readonly long? ClaimedTurn;
 
         public Perception(long number, long occurred, long observed, string source,
             string caption, string direction, string cue, string[] audience, string[] participants)
+            : this(number, occurred, observed, source, caption, direction, cue, audience, participants, null) { }
+
+        public Perception(long number, long occurred, long observed, string source, string caption,
+            string direction, string cue, string[] audience, string[] participants, long? claimedTurn)
         {
-            if (number <= 0 || occurred < 0 || observed < occurred || string.IsNullOrWhiteSpace(caption))
+            if (number <= 0 || occurred < 0 || observed < occurred || string.IsNullOrWhiteSpace(caption) ||
+                claimedTurn < 0 || claimedTurn > occurred)
                 throw new ArgumentException("Invalid perception");
             Number = number;
             Occurred = occurred;
@@ -23,6 +31,7 @@ namespace Rose.Public
             Cue = cue;
             Audience = Array.AsReadOnly((string[])audience.Clone());
             Participants = Array.AsReadOnly((string[])participants.Clone());
+            ClaimedTurn = claimedTurn;
         }
     }
 

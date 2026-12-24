@@ -282,7 +282,24 @@ static partial class Runner
         if(!ok) throw new Exception("session "+message);
     }
     static string Show(Perception e)=>Json.Serialize(new {e.Number,e.Occurred,e.Observed,e.Source,e.Caption,
-        e.Direction,e.Cue,e.Audience,e.Participants});
+        e.Direction,e.Cue,e.Audience,e.Participants,e.ClaimedTurn});
+    // The date an entry's own words give, read only from what the observer was told.
+    static long? Dated(Perception e)
+    {
+        if(!e.Caption.StartsWith(e.Source+": \"")) return null;
+        var when=System.Text.RegularExpressions.Regex.Matches(e.Caption,@"\b(?:(just now)|([Ll]ast shift)|(\d+) shifts back)\b");
+        Require(when.Count<=1,"two dates in one quote: "+e.Caption);
+        return when.Count==0?(long?)null:e.Occurred-(when[0].Groups[1].Success?0:when[0].Groups[2].Success?1:long.Parse(when[0].Groups[3].Value));
+    }
+    static int dated;
+    static void CheckClaims(IEnumerable<Perception> events)
+    {
+        foreach(var e in events)
+        {
+            Require(e.ClaimedTurn==Dated(e),$"claimed turn {e.ClaimedTurn} on T{e.Occurred} {e.Source}> {e.Caption}");
+            if(e.ClaimedTurn.HasValue) dated++;
+        }
+    }
     static string Show(Frame f)=>string.Join("\n",new[]{string.Join(" ",f.Objects),string.Join(" ",f.Actions),
         string.Join(" ",f.Route)}.Concat(f.Events.Select(Show)));
 
@@ -350,6 +367,7 @@ static partial class Runner
                 Require(e.Observed==session.Tick && !string.IsNullOrEmpty(e.Source),"time or source");
                 if(e.Occurred<e.Observed) late++;
             }
+            CheckClaims(after.Events.Skip(before.Events.Count));
             // The journal closes with the outcome, even if M17 logged a clue after it.
             // Every other log line must retain its order. Extra events must be visible evidence.
             var view=Map(Map(Json.DeserializeObject(Json.Serialize(twin.PublicFrame())))["view"]);
@@ -502,6 +520,7 @@ static partial class Runner
         Ending(1564,"HUMANS_WIN","N N N N N E E E E CALL_RESCUE W W S S W ACCUSE:blair W S S E E "+
             "WAIT WAIT WAIT WAIT WAIT WAIT WAIT WAIT WAIT");
         Tied();
+        Claims();
 
         Fuel();
         Doors();
@@ -532,7 +551,78 @@ static partial class Runner
         Balance();
         Require(sameSpot>0,"nobody shared MacReady's view");
         Console.WriteLine($"PASS 40 living crew sessions, {turns} turns, and staged inquiries");
+        Require(dated>1000,"too few dated claims sampled");
+        Console.WriteLine($"PASS {dated} claimed turns match the words the observer heard");
         Console.WriteLine($"PASS {learned} entries in crew records, {sameSpot} turns beside MacReady");
+    }
+
+    // The turn a speaker says they are describing, and nothing else.
+    static void Claims()
+    {
+        var none=new string[0];
+        Perception Said(long occurred,long? claimed)=>new Perception(1,occurred,occurred,"Garry","words","","",none,none,claimed);
+        Require(new Perception(1,5,9,"Garry","words","","",none,none).ClaimedTurn==null && Said(5,null).ClaimedTurn==null &&
+            Said(5,0).ClaimedTurn==0 && Said(5,5).ClaimedTurn==5,"claim contract");
+        foreach(long bad in new long[]{-1,6})
+        {
+            bool refused=false;
+            try { Said(5,bad); } catch(ArgumentException) { refused=true; }
+            Require(refused,"impossible claim "+bad);
+        }
+
+        // The Chair, both hearings, played straight through and restored before every turn.
+        Perception[] Hearing(uint seed,int waits)
+        {
+            var whole=ClassicSession.WithLivingCrew(seed);
+            var pieces=ClassicSession.WithLivingCrew(seed);
+            for(int n=0;n<waits;n++)
+            {
+                pieces=ClassicSession.Resume(pieces.Save());
+                Require(whole.TrySubmit(whole.Prepare("WAIT"),out _) && pieces.TrySubmit(pieces.Prepare("WAIT"),out _),"hearing");
+            }
+            Require(Show(whole.Read())==Show(pieces.Read()) && Show(ClassicSession.Resume(whole.Save()).Read())==Show(whole.Read()),"hearing resumed");
+            CheckClaims(whole.Read().Events);
+            return whole.Read().Events.ToArray();
+        }
+        var chair=Hearing(4466,13);
+        foreach(var (who,turn) in new[]{("Copper",9),("Fuchs",12)})
+            Require(chair.Single(e=>e.Source==who && e.Occurred==turn && e.ClaimedTurn.HasValue) is var said &&
+                said.ClaimedTurn==8 && said.Observed==turn,"first hearing "+who);
+        chair=Hearing(245,10);
+        var garry=chair.Single(e=>e.Source=="Garry" && e.Occurred==9 && e.ClaimedTurn.HasValue);
+        var seen=chair.Single(e=>e.Source=="MacReady" && e.Occurred==7 && e.Participants.Contains("norris"));
+        Require(garry.ClaimedTurn==7 && garry.Observed==9 && seen.ClaimedTurn==null && seen.Number!=garry.Number,"second hearing");
+
+        // The first answer of a watch is about turn zero, which is a date and not a blank.
+        var opening=new ClassicSession(1);
+        Require(opening.TrySubmit(opening.Prepare("INTERROGATE:garry"),out _),"opening question");
+        var first=opening.Read().Events.Single(e=>e.Source=="Garry");
+        Require(first.ClaimedTurn==0 && first.Occurred==1 && first.Observed==1,"turn zero");
+
+        // What Blair tells MacReady and Garry on turn 4 about something on an earlier turn.
+        Perception[] Tells(string kind,int target,int about,bool thing=false,int other=-1)
+        {
+            var state=Stage().RecordEveryone();
+            Place(state,2,148);
+            Hidden<bool[]>(state,"infected")[2]=thing;
+            if(kind=="SCENE") Trace(state,"BLOOD",253);
+            typeof(ReferenceTurn).GetProperty("Turn").SetValue(state,4);
+            Run(state,"Learn",2,kind,target,about,6,kind=="SCENE"?0:-1,other);
+            Run(state,"Confer");
+            foreach(int o in new[]{0,3}) Run(state,"Discover",o);
+            var told=new[]{0,3}.Select(o=>state.Through(Crew[o]).Events.Single(e=>e.Source=="Blair")).ToArray();
+            CheckClaims(told);
+            Require(told[0].ClaimedTurn==told[1].ClaimedTurn && told[0].Caption==told[1].Caption,"heard two dates");
+            return told;
+        }
+        foreach(string kind in new[]{"AMBUSH","SAW_VENT","SAW_WIRES","NOT_THERE","ELSEWHERE","NOT_WITH_ME","TWO_STORIES","SILENT","MISSING"})
+            foreach(int about in new[]{0,2,3})
+                Require(Tells(kind,7,about)[0].ClaimedTurn==about,"dated report "+kind);
+        Require(Tells("DISPUTE",7,2,false,1)[0].ClaimedTurn==2,"dated dispute");
+        // A lie reads exactly like the truth.
+        Require(Tells("SAW_VENT",3,2).Select(Show).SequenceEqual(Tells("SAW_VENT",3,2,true).Select(Show)),"a lie showed");
+        // Blair does not say how old the blood is, so nothing may differ when its real date does.
+        Require(Tells("SCENE",-1,1)[0].ClaimedTurn==null && Show(Tells("SCENE",-1,1)[0])==Show(Tells("SCENE",-1,3)[0]),"undated scene");
     }
 
     static int learned, sameSpot;
@@ -575,6 +665,7 @@ static partial class Runner
                 .Select(Show).SequenceEqual(now.Events.Skip(was.Events.Count).Select(Show)) &&
                 Memory(copy,who)==(memories[o]=Memory(after,who)),"copied record "+who);
             fresh[o]=now.Events.Skip(was.Events.Count).ToArray();
+            CheckClaims(fresh[o]);
             for(int n=0;n<now.Events.Count;n++)
                 Require(now.Events[n].Number==n+1 && now.Events[n].Audience.Single()==who,"record order "+who);
             if(o==0) continue;

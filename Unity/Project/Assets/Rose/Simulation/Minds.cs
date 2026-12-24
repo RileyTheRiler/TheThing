@@ -45,6 +45,8 @@ namespace Rose.Simulation.M17
             public string Type, Text;
             // Someone whose death is reported here once the turn is over.
             public int? Victim;
+            // The turn a speaker says they are describing.
+            public int? Claimed;
         }
         // The source of anything a person perceives for themselves.
         const int Self=-2;
@@ -101,10 +103,10 @@ namespace Rose.Simulation.M17
         IEnumerable<int> Crew=>Enumerable.Range(1,minds.Length-1).Where(o=>hp[o]>0);
         // MacReady first, then the crew.
         IEnumerable<int> Everyone=>new[]{0}.Concat(Crew);
-        void Put(int o,string type,string message,int subject=-1,int source=Self,int other=-1)
+        void Put(int o,string type,string message,int subject=-1,int source=Self,int other=-1,int? claimed=null)
         {
-            if(o==0) Note(type,message,subject,source==Self?0:source,other);
-            else minds[o].Lines.Add(new Line{Type=type,Text=message,Subject=subject,Source=source==Self?o:source,Other=other});
+            if(o==0) Note(type,message,subject,source==Self?0:source,other,claimed);
+            else minds[o].Lines.Add(new Line{Type=type,Text=message,Subject=subject,Source=source==Self?o:source,Other=other,Claimed=claimed});
         }
         // Something anyone who can see one of two people sees, MacReady included.
         void Show(string type,string message,int a,int b,int subject)
@@ -116,9 +118,9 @@ namespace Rose.Simulation.M17
         {
             foreach(int o in Crew) if(Sight(o,a) || Sight(o,b)) Put(o,null,message,subject);
         }
-        void CrewHear(int speaker,string message,int subject,int source=Self,int other=-1)
+        void CrewHear(int speaker,string message,int subject,int source=Self,int other=-1,int? claimed=null)
         {
-            foreach(int o in Crew) if(Near(o,speaker)) Put(o,null,message,subject,source,other);
+            foreach(int o in Crew) if(Near(o,speaker)) Put(o,null,message,subject,source,other,claimed);
         }
         // For those who see neither person. The whole station hears about tests, restraints and deaths.
         void CrewTold(int a,int b,string news)
