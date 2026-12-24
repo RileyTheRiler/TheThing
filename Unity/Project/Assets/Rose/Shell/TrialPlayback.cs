@@ -113,8 +113,21 @@ namespace Rose.Shell
             return true;
         }
 
+        static bool WitnessDates()
+        {
+            // Wording must neither supply a missing date nor erase turn zero.
+            var empty = Array.Empty<string>();
+            var crew = new[] { "copper" };
+            Rose.Public.Perception Report(long heard, string words, long? turn) =>
+                new Rose.Public.Perception(1,1,heard,"Fuchs","Fuchs: \""+words+"\"","","",empty,crew,turn);
+            return WitnessQuestion.Date(Report(1,"Copper was with me at the start.",0)) == "T01 about T00" &&
+                WitnessQuestion.Date(Report(1,"Last shift I was with Copper.",null)) == "T01" &&
+                WitnessQuestion.Date(Report(3,"Last shift I was with Copper.",0)) == "T01  Noted T03";
+        }
+
         IEnumerable PlayWitnessQuestions(WaitForEndOfFrame frame, string size)
         {
+            if (!Check(WitnessDates(),"public claim dates")) yield break;
             var held = watch;
             watch = LiveWatch.ChairCase();
             OpenJournal();
@@ -152,6 +165,9 @@ namespace Rose.Shell
             AskWitness();
             if (!Check(interview.HasValue && replyNote >= 0 && watch.Turn == 11 &&
                 journal.Current.Caption.StartsWith("Garry won't talk",StringComparison.Ordinal) &&
+                WitnessQuestion.Date(interview.Value.Statement) == "T09 about T07" &&
+                WitnessQuestion.Date(watch.Frame.Events[replyNote]) == "T11" &&
+                interview.Value.CompareTurns(watch.Frame.Events[replyNote]) == null &&
                 OtherReport(interview.Value) == replyNote+1 && journal.Count == replyNote+3,
                 "refusal and two other reports")) yield break;
             yield return frame;

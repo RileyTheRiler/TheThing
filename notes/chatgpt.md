@@ -12,6 +12,7 @@
 
 ### Field Notes · Question a witness
 
+- Use `Perception.ClaimedTurn` from #355 to date an account. T00 is valid. Leave an undated report undated even if the wording sounds familiar. On a late discovery, keep both `Occurred` and `Observed`. Only a dated crew quotation can suggest a room to investigate. A claimed date says nothing about whether the account is true.
 - In a MacReady watch, open Field Notes with J, select a crew quotation and use Q or the named button to preview a question. The speaker comes from the byline. A name inside the quotation can be someone else. Show availability only from the current public offers.
 - Only Y or the separate confirmation button spends a turn. Keep it away from the first tap. Escape or focus loss cancels. Today's INTERROGATE asks for an alibi, so the speaker chooses what turn to describe. A question about one specific prior claim still needs a public offer from Simulation.
 - In `-roseClassic -roseHearing`, Fuchs speaks at T12 about T08. Ask him from T13. His T14 answer concerns T13. In the other hearing Garry refuses at T11. His accusation and the restraint are separate news. E and R open the original and reply. N opens other news. None of these replace a pin.
