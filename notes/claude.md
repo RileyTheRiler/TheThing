@@ -44,6 +44,7 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 - Evidence is discovered from where he stands at the end of the turn, as in M17, not when the mark is made.
 - When a command gains a complete handler, add it to `Choices()`. Until then it stays in the reference offers only.
 - Change `Format` in `ClassicSession` when a rule change makes old command lists replay differently.
+- `Perception.ClaimedTurn` may only repeat a date the caption gives. A `SCENE` finding knows the age of the trace but does not say it, so it stays null. `CheckClaims` in `Runner.cs` compares every claim with the words. New dated dialogue needs `claimed:` on its `Put` or `Note`.
 
 ## Questioning (`Questioning.cs`)
 - Order of draws: 2d6, which turn, then for a lie the room, whether to name someone, and whom, then the opener, then a slip on a 12. Humans never lie. A Thing lies only when it was alone, in a corridor or the Generator, or had attacked or sabotaged that turn (`acts`, private).

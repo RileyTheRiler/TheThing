@@ -119,7 +119,7 @@ namespace Rose.Simulation.M17
         {
             var found=o==said.Speaker?new List<Contradiction>():Compare(o,said);
             minds[o].Statements.Add(said);
-            Put(o,"INTERROGATE",$"{Name(said.Speaker)}: {said.Text}",said.Speaker,said.Speaker);
+            Put(o,"INTERROGATE",$"{Name(said.Speaker)}: {said.Text}",said.Speaker,said.Speaker,claimed:said.About);
             foreach(var c in found) Contradict(o,c);
         }
 
