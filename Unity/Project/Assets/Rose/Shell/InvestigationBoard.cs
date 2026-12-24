@@ -83,7 +83,8 @@ namespace Rose.Shell
                 }
             }
             else Label(new Rect(x,y+4,width-162,44),"CREW   /   Tab",17,Mint);
-            if (Key(new Rect(x+width-158,y+4,158,44),watch.Mapping ? "Map" : "Actions","I")) { ToggleInvestigation(); return; }
+            string back = watch.Mapping ? "Map" : watch.Map.Ending != null ? "Report" : "Actions";
+            if (Key(new Rect(x+width-158,y+4,158,44),back,"I")) { ToggleInvestigation(); return; }
             float half = (width-8)/2;
             float step = (height-298)/2;
             int rows = 0;

@@ -79,10 +79,10 @@ namespace Rose.Shell
             OpenPlan(StationPlan.Radio);
         }
 
-        void RopesNote(Perception item)
+        void OpenReceipt(Perception item)
         {
             if (item == null) return;
-            var events = watch.Frame.Events;
+            var events = (night?.Frame ?? watch.Frame).Events;
             for (int i=0; i<events.Count; i++)
             {
                 if (events[i] != item) continue;
@@ -123,8 +123,8 @@ namespace Rose.Shell
             else if (Hit(KeyCode.N)) NextCrisis();
             else if (Hit(KeyCode.R) && watch.CutLoose) Restart();
             else if (Hit(KeyCode.E)) watch.Ropes.ToggleReview();
-            else if (Hit(KeyCode.Alpha1) || Hit(KeyCode.Keypad1)) RopesNote(watch.Ropes.Top);
-            else if (Hit(KeyCode.Alpha1+1) || Hit(KeyCode.Keypad1+1)) RopesNote(watch.Ropes.Bottom);
+            else if (Hit(KeyCode.Alpha1) || Hit(KeyCode.Keypad1)) OpenReceipt(watch.Ropes.Top);
+            else if (Hit(KeyCode.Alpha1+1) || Hit(KeyCode.Keypad1+1)) OpenReceipt(watch.Ropes.Bottom);
             else if (Hit(KeyCode.V)) watch.StandBy();
             else foreach (var key in RopesActions)
                 if (Hit(key)) { ChooseWatchAction(RopesOffer(key)); return; }

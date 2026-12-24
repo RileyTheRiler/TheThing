@@ -51,7 +51,7 @@ namespace Rose.Presentation
                  e.Caption.Contains(" ties "+name+" to a chair ")));
             var words = events.LastOrDefault(e => CrewRecord.Byline(e) == id);
             var evidence = Later(LastBreath,events.LastOrDefault(Test));
-            var danger = events.LastOrDefault(e => (Threat != null && Danger(e)) || (Cold && Thermal(e)));
+            var danger = events.LastOrDefault(e => (Threat != null && Danger(e)) || (Cold && StationMap.Thermal(e)));
             // Pair an injury with the person's account of it, or a more recent
             // claim with the restraint. Neither is a verdict about the speaker.
             var wound = events.LastOrDefault(e => Named(e) && e.Source == "MacReady" &&
@@ -88,29 +88,16 @@ namespace Rose.Presentation
 
         bool Look(Perception e) => Investigation.IsLook(e,Subject);
 
-        static bool Thermal(Perception e) => (e.Source == "Station" || e.Source == "MacReady") &&
-            (e.Caption.StartsWith("CRITICAL COLD:",StringComparison.Ordinal) ||
-             e.Caption.StartsWith("HYPOTHERMIA ",StringComparison.Ordinal));
-
-        static bool Repair(Perception e) => (e.Source == "MacReady" || e.Source == "Station") &&
-            (e.Caption.Contains(" restores generator power") ||
-             e.Caption == "The generator coughs back to life. Power is restored.");
-
         static bool Danger(Perception e) => e.Source == "MacReady" &&
             (e.Caption.Contains(" attacks MacReady (") || e.Caption.Contains(" fights off an ambush by ") ||
              e.Caption.Contains(" was killed by ") || e.Caption.Contains(" lashes out during the test "));
 
-        // As on the crew board, a fight has a separate input and a named
-        // confirmation. Never offer an attack in place of a failed look.
         void Read(Frame frame)
         {
             Tied = frame.Actions.Contains("RELEASE:"+Subject);
-            var target = frame.Actions.FirstOrDefault(a => a.StartsWith("ATTACK:",StringComparison.Ordinal) &&
-                !frame.Actions.Contains("OBSERVE:"+a.Substring(7)));
-            Threat = target?.Substring(7);
+            Threat = StationMap.ThreatInReach(frame);
+            Cold = StationMap.ColdWarning(frame);
             LastBreath = frame.Events.LastOrDefault(Breath);
-            var temperature = frame.Events.LastOrDefault(e => Thermal(e) || Repair(e));
-            Cold = temperature != null && Thermal(temperature);
         }
 
         public void Advance(Frame frame, int start, string action)
@@ -147,14 +134,14 @@ namespace Rose.Presentation
                 action == "INTERROGATE:"+Subject ? fresh.FirstOrDefault(e => CrewRecord.Byline(e) == Subject) :
                 action.StartsWith("BLOOD_TEST_",StringComparison.Ordinal) ? fresh.FirstOrDefault(e =>
                     Named(e) && e.Source == "MacReady") : null;
-            var repair = fresh.FirstOrDefault(e => Repair(e) || (e.Source == "MacReady" &&
+            var repair = fresh.FirstOrDefault(e => StationMap.Repair(e) || (e.Source == "MacReady" &&
                 e.Caption.StartsWith("MacReady fails to restart the generator ",StringComparison.Ordinal)));
             var danger = fresh.LastOrDefault(Danger);
             var direct = fresh.FirstOrDefault(e => e.Source == "MacReady" &&
                 (e.Caption.StartsWith("MacReady attacks ",StringComparison.Ordinal) ||
                  Named(e) && e.Caption.StartsWith(name+" attacks ",StringComparison.Ordinal)));
             var news = fresh.LastOrDefault(e => e != released && e != reply &&
-                (Named(e) || CrewRecord.Byline(e) == Subject || Thermal(e)));
+                (Named(e) || CrewRecord.Byline(e) == Subject || StationMap.Thermal(e)));
             if (frame.Actions.Count == 0)
             {
                 // The outcome has its own headline. Keep the last blow and

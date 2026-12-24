@@ -72,7 +72,7 @@ namespace Rose.Shell
         // Restart only the current shift, leaving the other decisions intact.
         public LiveWatch ChangeCrisis(bool restart)
         {
-            if (!CutLoose || Deciding || Calling || Walking) return this;
+            if (!CutLoose || Deciding || Calling || Advancing) return this;
             var others = otherShifts ?? new LiveWatch[Crises];
             int next = restart ? Crisis-1 : Crisis%Crises;
             var destination = others[next] ?? CutLooseCase(next+1);
@@ -85,7 +85,7 @@ namespace Rose.Shell
 
         public bool Face(string subject)
         {
-            if (!Living || Walking || Calling || Deciding) return false;
+            if (!Living || Advancing || Calling || Deciding) return false;
             var scene = CutLooseScene.Open(Frame,subject);
             if (scene == null) return false;
             Ropes = scene;
@@ -112,7 +112,7 @@ namespace Rose.Shell
 
         public void Revisit()
         {
-            if (CutLoose && Ropes != null && !Walking && !Deciding && !Calling) ShowRopes();
+            if (CutLoose && Ropes != null && !Advancing && !Deciding && !Calling) ShowRopes();
         }
 
         // The longer wait is opt-in and only in the temporary cases. A

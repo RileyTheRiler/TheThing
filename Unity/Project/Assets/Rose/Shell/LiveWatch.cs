@@ -130,7 +130,7 @@ namespace Rose.Shell
 
         bool TryAction(int index)
         {
-            if (Walking || Calling || index < 0 || index >= Frame.Actions.Count) return false;
+            if (Advancing || Calling || index < 0 || index >= Frame.Actions.Count) return false;
             if (Frame.Actions[index] == "CALL_RESCUE")
             {
                 Calling = true;
@@ -180,7 +180,11 @@ namespace Rose.Shell
             Investigation.ReplaceFrom(after, person, Response, Living);
             Ropes?.Advance(after,before.Events.Count,before.Actions[index]);
             if (Facing) Investigation.Select(Ropes.Subject);
-            if (after.Actions.Count == 0) Investigating = false;
+            if (after.Actions.Count == 0)
+            {
+                Investigating = false;
+                Mapping = false;
+            }
             QuietTarget = command.Id == "OBSERVE" && Response == null ? command.Target : null;
             Feedback = QuietTarget != null ? "Nothing stands out." : added == 0 ? "No new reports." :
                 added == 1 ? "One new report." : $"{added} new reports.";

@@ -7,12 +7,16 @@ namespace Rose.Shell
 {
     sealed partial class LiveWatch
     {
-        // Consent covers only this walk, along this line, on this exact watch.
-        // Neither the plan nor automatic movement is part of the saved session.
+        // Consent covers one walk or one wait on this exact watch. Neither
+        // order is saved. Waiting uses no route and can only submit WAIT.
         Frame approved;
         int[] course;
         int step;
-        public bool Walking => approved != null;
+        public bool Advancing => approved != null;
+        public bool Walking => Advancing && course != null;
+        public bool WaitingForNews => Advancing && course == null;
+        public bool CanWaitForNews => Mapping && !Advancing && !Investigating && !Facing && !Calling && !Deciding &&
+            Encounter == null && !Map.Plan.Open && !SampleInProgress && Map.CanListen;
         public string WalkNote { get; private set; }
         public string WalkContact { get; private set; }
         public string WalkAction { get; private set; }
@@ -31,10 +35,30 @@ namespace Rose.Shell
             WalkAction = action;
         }
 
+        public bool WaitForNews()
+        {
+            if (!CanWaitForNews) return false;
+            StopWalk();
+            approved = Frame;
+            return true;
+        }
+
+        public void AdvanceWait()
+        {
+            if (!WaitingForNews) return;
+            var before = approved;
+            approved = null;
+            if (Frame != before || !CanWaitForNews || !Submit(Map.Offer("WAIT"))) return;
+            var after = Frame;
+            if (CanWaitForNews && before.Events.Count == after.Events.Count &&
+                before.Actions.SequenceEqual(after.Actions) && before.Objects.SequenceEqual(after.Objects) &&
+                before.Route.SequenceEqual(after.Route)) approved = after;
+        }
+
         public bool StartWalk(bool continuous)
         {
             var plan = Map.Plan;
-            if (Walking || !Mapping || Investigating || Calling || Encounter != null || !plan.Open || plan.Steps < 1 ||
+            if (Advancing || !Mapping || Investigating || Calling || Encounter != null || !plan.Open || plan.Steps < 1 ||
                 (continuous && SampleInProgress)) return false;
             course = new int[plan.Steps+1];
             for (int i=0; i<course.Length; i++) course[i] = plan.Tile(i);

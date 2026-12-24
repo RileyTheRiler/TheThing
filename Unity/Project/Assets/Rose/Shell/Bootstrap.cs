@@ -132,6 +132,7 @@ namespace Rose.Shell
         void OnDestroy()
         {
             if (crisisArt) Destroy(crisisArt);
+            if (endingArt) Destroy(endingArt);
             if (crewFaces) Destroy(crewFaces);
             sound?.Dispose();
             art?.Dispose();
@@ -226,6 +227,7 @@ namespace Rose.Shell
             else if (watch != null && watch.Deciding) watch.CancelDecision();
             else if (watch != null && watch.Encounter != null) watch.BackFromEncounter();
             else if (watch != null && watch.Calling) watch.CancelCall();
+            else if (watch != null && watch.WaitingForNews) watch.StopWalk();
             else if (watch != null && watch.Investigating && watch.ReadingHistory) watch.ReadingHistory = false;
             else if (watch != null && watch.Investigating) ToggleInvestigation();
             else if (watch != null && watch.Map.Plan.Open) BackFromPlan();

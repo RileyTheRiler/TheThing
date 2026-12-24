@@ -11,10 +11,17 @@ namespace Rose.Shell
 
         void NightBoard(float w, float h, bool tall)
         {
+            if (!Controls.Paused && night.Page == NightPage.Field && night.Reports.Ending != null)
+            {
+                EndingBoard(w,h,tall,night.Reports.Ending);
+                return;
+            }
             float left = tall ? w : 464;
             float foot = tall ? 332 : 428;
             Box(0,0,left,foot+76,Panel);
             Label(new Rect(18,0,left-234,44),night.Guest ? "PALMER / GUEST" : "PALMER'S NIGHT",tall ? 18 : 20,Ember);
+            if (!Controls.Paused && night.Page == NightPage.FinalMap &&
+                Key(new Rect(left-213,0,80,44),"End [M]")) { night.Cancel(); return; }
             if (!Controls.Paused && CanCheckCrew &&
                 Key(new Rect(left-213,0,80,44),"Crew [P]",selected:night.Page == NightPage.Crew))
             {
@@ -53,7 +60,7 @@ namespace Rose.Shell
                 else NightPause(panel);
             }
             else if (night.Moving) NightMoving(panel);
-            else if (night.Page != NightPage.Field) NightChoices(panel);
+            else if (night.Page != NightPage.Field && night.Page != NightPage.FinalMap) NightChoices(panel);
             else if (night.Ended) NightEnd(panel);
             else NightField(panel);
         }

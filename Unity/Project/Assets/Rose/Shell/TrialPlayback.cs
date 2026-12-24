@@ -477,6 +477,7 @@ namespace Rose.Shell
                     map.Offer("CALL_RESCUE") < 0, "single transmission")) yield break;
                 yield return frame;
                 Capture("radio-reply" + size, true);
+                foreach (var step in PlayLanding(frame,size)) yield return step;
                 Pause();
                 SwitchDrill(false);
                 if (!Check(watch == prior && watch.Investigating && watch.Investigation == file &&
@@ -696,6 +697,19 @@ namespace Rose.Shell
                 Capture("night-crew" + size, true);
                 ToggleNightCrew();
                 if (!Check(ReachDawn("NORRIS_TAKEN") && night.Case.Count > 0, "night dawn")) yield break;
+                var dawn = night.Reports.Ending;
+                if (!Check(dawn?.Still == WatchEnding.Picture.Dawn && dawn.First?.Observed == 5 &&
+                    dawn.Second?.Observed == 6, "night report")) yield break;
+                yield return frame;
+                Capture("night-report" + size,true);
+                OpenReceipt(dawn.Second);
+                if (!Check(reviewing && journal.Current.Caption == dawn.Second.Caption,
+                    "night report opens the original")) yield break;
+                Toggle();
+                night = NightWatch.Open(nightSlot,1);
+                if (!Check(night.Ended && night.Reports.Ending?.First?.Number == dawn.First.Number &&
+                    night.Reports.Ending.Second?.Number == dawn.Second.Number, "restore night report")) yield break;
+                Debug.Log("ROSE_ENDING_OK");
 
                 // The vent alarm and the local grate discovery arrive together.
                 night = night.Restart(1);
@@ -772,6 +786,50 @@ namespace Rose.Shell
             Application.Quit(0);
         }
 
+        IEnumerable PlayLanding(WaitForEndOfFrame frame,string size)
+        {
+            if (!Check(!watch.CanWaitForNews && SmokeAction("WAIT") && SmokeAction("WAIT") &&
+                SmokeAction("WAIT") && watch.CanWaitForNews, "wait only after the fight")) yield break;
+            ListenForNews();
+            if (!Check(watch.WaitingForNews && !SmokeAction("WAIT") && watch.Turn == 8,
+                "wait order spends no turn")) yield break;
+            yield return frame;
+            Capture("wait-news" + size,true);
+            OpenJournal();
+            Toggle();
+            PaceWalk(5);
+            if (!Check(!watch.Advancing && watch.Turn == 8, "journal stops waiting")) yield break;
+            foreach (int stop in new[] {11,20,25,29,30})
+            {
+                ListenForNews();
+                long start = watch.Turn;
+                PaceWalk(5);
+                if (!Check(watch.Turn == start+1, "one wait per frame")) yield break;
+                for (long turn=start+1; turn<stop && watch.WaitingForNews; turn++) PaceWalk(WalkInterval);
+                if (!Check(watch.Turn == stop && !watch.Advancing, "stop for first news")) yield break;
+            }
+            var report = watch.Map.Ending;
+            var final = watch.Frame;
+            if (!Check(!watch.Mapping && report?.Still == WatchEnding.Picture.Flight &&
+                report.First == watch.Map.Signal && report.Second != null, "landing report")) yield break;
+            yield return frame;
+            Capture("landing-report" + size,true);
+            OpenReceipt(report.First);
+            journal.TogglePin();
+            Toggle();
+            OpenReceipt(report.Second);
+            if (!Check(reviewing && journal.Comparing && journal.Current.Caption == report.Second.Caption &&
+                journal[journal.PinnedIndex].Caption == report.First.Caption, "compare original reports")) yield break;
+            Toggle();
+            ToggleMap();
+            Back();
+            Restart();
+            Back();
+            Toggle();
+            if (!Check(watch.Frame == final && !watch.Mapping && !Controls.Paused && !confirm &&
+                journal.Comparing && !watch.WaitForNews(), "keep completed watch")) yield break;
+        }
+
         IEnumerable PlayCutLoose(WaitForEndOfFrame frame,string size)
         {
             bool Release(string person)
@@ -797,7 +855,7 @@ namespace Rose.Shell
                 watch.Ropes.First.Observed == 15 && watch.Ropes.Second.Observed == 11,"two dated looks")) yield break;
             yield return frame;
             Capture("breath-check"+size,true);
-            RopesNote(watch.Ropes.Second);
+            OpenReceipt(watch.Ropes.Second);
             if (!Check(reviewing && journal.Current.Caption == watch.Ropes.Second.Caption && watch.Turn == 15,
                 "original observation")) yield break;
             Toggle();

@@ -94,7 +94,8 @@ namespace Rose.Shell
             }
             if (watch.Map.Plan.Open) { PlanKeys(); return; }
             if (WalkKey(true)) return;
-            if (Input.GetKeyDown(KeyCode.Period)) ChooseWatchAction(watch.Map.Offer("WAIT"));
+            if (Input.GetKeyDown(KeyCode.B)) ListenForNews();
+            else if (Input.GetKeyDown(KeyCode.Period)) ChooseWatchAction(watch.Map.Offer("WAIT"));
             else if (Input.GetKeyDown(KeyCode.Tab)) NextLocalPage();
             else for (int i=0; i<LocalRows; i++)
                 if (Input.GetKeyDown(KeyCode.Alpha1+i) || Input.GetKeyDown(KeyCode.Keypad1+i))
@@ -102,6 +103,14 @@ namespace Rose.Shell
                     ChooseWatchAction(watch.Map.Nearby(localFirst+i));
                     return;
                 }
+        }
+
+        void ListenForNews()
+        {
+            if (Controls.Paused || !watch.WaitForNews()) return;
+            ResetWatchFocus();
+            // Give the player time to cancel before the first turn.
+            walkDelay = 1;
         }
 
         void RadioDecision(float w,float h,bool tall)
@@ -136,10 +145,31 @@ namespace Rose.Shell
             var chart = new Rect(18,82,span,end-150);
             StationChart(chart);
             if (PickRoom(chart)) return;
-            float half = (span-8)/2;
-            if (Key(new Rect(18,end-58,half,46),$"Journal [J]  {journal.Count}")) { OpenJournal(); return; }
-            if (Key(new Rect(26+half,end-58,half,46),"Pause [Space]")) { Toggle(); return; }
+            bool listen = watch.CanWaitForNews || watch.WaitingForNews;
+            float side = listen ? (span-188)/2 : (span-8)/2;
+            if (Key(new Rect(18,end-58,side,46),listen ? "Log [J]" : $"Journal [J]  {journal.Count}")) { OpenJournal(); return; }
+            if (Key(new Rect(18+span-side,end-58,side,46),listen && tall ? "Pause" : "Pause [Space]")) { Toggle(); return; }
+            if (listen && Key(new Rect(26+side,end-58,172,46),watch.WaitingForNews ? "Stop [Esc]" : "Wait for news [B]",
+                selected:true))
+            {
+                if (watch.WaitingForNews) watch.StopWalk();
+                else ListenForNews();
+                return;
+            }
             float y = tall ? end : 0;
+            if (watch.WaitingForNews)
+            {
+                float x = w-372, height = h-y;
+                Label(new Rect(x,y+12,354,44),"WAITING FOR NEWS",20,Gold);
+                Caption(new Rect(x,y+56,354,108),
+                    "Time is passing. You can still be hurt. A new report or a change nearby will stop the wait.");
+                Box(x,y+184,354,height-268,Ink);
+                Box(x,y+184,3,height-268,Mint);
+                Label(new Rect(x+14,y+192,326,32),$"YOUR CALL   /   T{map.Signal.Observed:00}",16,Mint);
+                Caption(new Rect(x+14,y+224,326,height-318),map.Signal.Caption);
+                Label(new Rect(x,h-72,354,48),"Press Esc to stop",16,Gold,true);
+                return;
+            }
             if (map.Plan.Open) { PlanBoard(w-372,y,354,h-y); return; }
             MapControls(w-372,y,354,h-y);
         }
@@ -150,7 +180,7 @@ namespace Rose.Shell
             float half = (width-8)/2;
             Box(x-18,y,width+36,height,Ink);
             float tab = (width-12)/3;
-            if (Key(new Rect(x,y+4,tab,44),"Actions [M]")) { ToggleMap(); return; }
+            if (Key(new Rect(x,y+4,tab,44),map.Ending == null ? "Actions [M]" : "End [M]")) { ToggleMap(); return; }
             if (Key(new Rect(x+tab+6,y+4,tab,44),"Plan [P]",disabled:!map.Located || watch.Frame.Actions.Count == 0))
                 { TogglePlan(); return; }
             if (Key(new Rect(x+2*tab+12,y+4,tab,44),"Crew [I]")) { ToggleInvestigation(); return; }

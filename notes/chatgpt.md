@@ -98,6 +98,13 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 - Pause with Space. `L` changes text size and `V` reduces motion during walks. Keep these preferences and the `palmer-night` slot separate from the other watches. Restore `rose-night/2` through the session. Leave an older or damaged slot intact and keep the night in memory if a write fails, including on restart.
 - Check `ROSE_NIGHT_OK` in both launch logs. Seed 57 goes north from the Mess Hall, vents to Radio and steps east. TALK and INVITE raise the forecast from 28% to 42% and the takeover wins at dawn. Seed 1 checks a crew alarm, a restored T14 question about T04, refusal and blackout. Seed 2 checks an immediate generator repair and a separate search of an empty post. Seed 20 checks a guest alibi about T11. Inspect the contact, crew, power and question captures.
 
+## Unity · End of the watch
+
+- On the station map after a confirmed rescue call, `B` waits for news. Period still waits one turn. Use each current `WAIT` offer separately. Stop at a report, a change in sight, route or choices, or the end of the watch. Keep the order out of saves. Cancel on input, pause, notes or focus loss.
+- Build the closing page only from a final Station report with no actions left. Keep up to two earlier entries from that observer in discovery order. `1 P Space 2` compares the originals when both exist. `J` reads the whole journal. `M` reviews the last map, `I` the crew or `C` Palmer's case. `R` asks before restarting. In Cut Loose, Esc leaves the ropes for the report.
+- Check `ROSE_ENDING_OK`, the `wait-news`, `landing-report` and `night-report` captures and a restored ending. The smoke call uses a vent route. On foot in Radio Run try `P G`, then `1 Y` on arrival. Waiting stops at critical cold. Continue manually or act on the warning.
+- `last-watch.bytes` is an original 1536 × 1024 PNG generated with OpenAI image generation for this project on 24 December 2026. Its four panels show dawn, a landing, ice and an abandoned glove. Use the same [local artwork guidance](../Unity/Architecture.md#local-art-provenance) as the Field sheets.
+
 ## Repeatable spot checks (Normal / Classic)
 - ID 4, question Garry three times, then compare T01. ID 10, question him four times for two disputes from one interview. ID 9, question Garry twelve times, then Fuchs once and Garry once for conflicting accounts of T11.
 - ID 4, B H H A gives a positive result. ID 1982, B H H A gives a negative result. Review the date and compare the incident reports after an attack.

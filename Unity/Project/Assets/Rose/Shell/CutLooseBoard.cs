@@ -43,8 +43,8 @@ namespace Rose.Shell
             float face = tall ? 110 : 150;
             if (RopesPortrait(18,55,left,face)) return;
             float top = 63+face, row = (bottom-top-14)/2;
-            if (RopesReceipt(new Rect(18,top,left,row),scene.Top,1)) return;
-            if (RopesReceipt(new Rect(18,top+row+6,left,row),scene.Bottom,2)) return;
+            if (FieldReceipt(new Rect(18,top,left,row),scene.Top,1)) return;
+            if (FieldReceipt(new Rect(18,top+row+6,left,row),scene.Bottom,2)) return;
             float y = tall ? bottom : 0;
             RopesPanel(w-372,y,354,h-y);
         }
@@ -88,7 +88,7 @@ namespace Rose.Shell
             return true;
         }
 
-        bool RopesReceipt(Rect box,Perception item,int number)
+        bool FieldReceipt(Rect box,Perception item,int number)
         {
             float x = box.x+12, y = box.y+3, width = box.width-24;
             Box(box.x,box.y,box.width,box.height,Ink);
@@ -107,7 +107,7 @@ namespace Rose.Shell
             if (text.StartsWith(item.Source+": \"",System.StringComparison.Ordinal)) text = text.Substring(item.Source.Length+2);
             Caption(new Rect(x,y+24,width,box.height-32),text);
             if (!PortraitButton(box)) return false;
-            RopesNote(item);
+            OpenReceipt(item);
             return true;
         }
 
@@ -232,7 +232,7 @@ namespace Rose.Shell
                     scene.Reviewing ? "Return to final reports" : "Before the last turn","E"))
                 { scene.ToggleReview(); return; }
                 if (Key(new Rect(x,start+52,width,46),"Read Field Notes","J")) { OpenJournal(); return; }
-                if (Key(new Rect(x,start+104,width,46),"Leave scene  [Esc]")) { LeaveRopes(); return; }
+                if (Key(new Rect(x,start+104,width,46),"Watch report  [Esc]")) { LeaveRopes(); return; }
             }
             if (!watch.CutLoose) return;
             if (Key(Slot(0,4),"Retry","R")) { Restart(); return; }

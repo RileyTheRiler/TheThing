@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace Rose.Shell
 {
-    enum NightPage { Field, Room, Search, Nearby, Question, Risk, History, Case, Crew }
+    enum NightPage { Field, Room, Search, Nearby, Question, Risk, History, Case, Crew, FinalMap }
 
     sealed partial class NightWatch
     {

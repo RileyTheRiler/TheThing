@@ -16,7 +16,8 @@ namespace Rose.Presentation
         public const string Refusal = "Palmer won't answer MacReady.";
         public string LastSpeaker { get; private set; }
         public bool Taken { get; private set; }
-        public string Outcome { get; private set; }
+        public WatchEnding Ending { get; private set; }
+        public string Outcome => Ending?.Outcome;
 
         public IReadOnlyList<Perception> With(string person) =>
             person != null && replies.TryGetValue(person,out var entries) ? entries : (IReadOnlyList<Perception>)Array.Empty<Perception>();
@@ -25,15 +26,14 @@ namespace Rose.Presentation
         {
             replies.Clear();
             Taken = OnAir = RefusedOnAir = false;
-            Question = Outcome = LastSpeaker = null;
+            Question = LastSpeaker = null;
             News = null;
             int priority = 0;
             foreach (var item in frame.Events)
             {
                 string line = item.Caption;
                 bool direct = item.Source == "Palmer" && item.Participants.Count == 1;
-                bool change = direct && item.Participants[0] == "norris" &&
-                    line == "Palmer takes Norris over. The new Norris straightens his collar.";
+                bool change = Takeover(item);
                 Taken |= change;
                 bool reply = direct && IsReply(line,item.Participants[0]);
                 if (reply)
@@ -70,7 +70,7 @@ namespace Rose.Presentation
                 News = item;
                 priority = rank;
             }
-            if (frame.Actions.Count == 0 && frame.Events.Count > 0) Outcome = Ending(frame.Events[frame.Events.Count-1]);
+            Ending = WatchEnding.Read(frame,true);
         }
 
         // The byline can be Palmer himself. Read the asker and relative time
@@ -115,21 +115,8 @@ namespace Rose.Presentation
                 line == "MacReady nods along. His mind is on somebody else.";
         }
 
-        static string Ending(Perception item)
-        {
-            string prefix = $"Simulation ended on turn {item.Observed}: ";
-            if (item.Source != "Station" || !item.Caption.StartsWith(prefix,StringComparison.Ordinal)) return null;
-            switch (item.Caption.Substring(prefix.Length))
-            {
-                case "NORRIS_TAKEN.": return "Dawn. Two of you now. The crew never found you out.";
-                case "DAWN.": return "First light. You ran out of night before you could take Norris.";
-                case "PALMER_EXPOSED.": return "They saw what you are. Your cover is gone.";
-                case "PALMER_RESTRAINED.": return "The crew tied you down before dawn.";
-                case "PALMER_DEAD.": return "Palmer is dead. You did not survive the night.";
-                case "NORRIS_DEAD.": return "Norris is dead. The night is lost.";
-                case "FROZEN_OUTPOST.": return "The cold took the station before dawn.";
-                default: return null;
-            }
-        }
+        internal static bool Takeover(Perception item) => item.Source == "Palmer" &&
+            item.Participants.Count == 1 && item.Participants[0] == "norris" &&
+            item.Caption == "Palmer takes Norris over. The new Norris straightens his collar.";
     }
 }

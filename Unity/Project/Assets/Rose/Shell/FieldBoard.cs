@@ -56,6 +56,13 @@ namespace Rose.Shell
         {
             if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(text)) return;
             var style = Style(size, center, bold, wrap || Watching);
+            // A fallback font can be wider than Consolas in a narrow window.
+            if (!wrap && (!style.wordWrap || rect.height < 2*size) && text.Length*size > rect.width)
+            {
+                line.text = text;
+                while (size > 14 && style.CalcSize(line).x > rect.width)
+                    style = Style(--size,center,bold,style.wordWrap);
+            }
             style.normal.textColor = tint;
             GUI.Label(rect, text, style);
         }

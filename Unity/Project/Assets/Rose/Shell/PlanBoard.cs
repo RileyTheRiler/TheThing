@@ -1,3 +1,4 @@
+using System.Linq;
 using Rose.Presentation;
 using UnityEngine;
 
@@ -40,7 +41,7 @@ namespace Rose.Shell
 
         void OpenPlan(int roomIndex)
         {
-            if (Controls.Paused || watch.Calling || watch.Walking || !watch.Map.Located ||
+            if (Controls.Paused || watch.Calling || watch.Advancing || !watch.Map.Located ||
                 watch.Frame.Actions.Count == 0) return;
             watch.Mapping = true;
             watch.Investigating = false;
@@ -91,11 +92,20 @@ namespace Rose.Shell
         // cannot commit a batch, and a pause discards the rest of the order.
         void PaceWalk(float elapsedSeconds)
         {
-            if (Controls.Paused || !watch.Walking) return;
+            if (Controls.Paused || !watch.Advancing) return;
             walkDelay -= elapsedSeconds;
             if (walkDelay > 0) return;
-            watch.AdvanceWalk();
             walkDelay = WalkInterval;
+            if (watch.WaitingForNews)
+            {
+                var before = watch.Frame;
+                watch.AdvanceWait();
+                if (!watch.Advancing && watch.Frame != before)
+                    mapFeedback = watch.Frame.Events.Count > before.Events.Count ? "News" :
+                        !watch.Frame.Objects.SequenceEqual(before.Objects) ? "In sight" : "Choices";
+                return;
+            }
+            watch.AdvanceWalk();
             CheckArrival();
         }
 
@@ -119,7 +129,7 @@ namespace Rose.Shell
 
         bool PickRoom(Rect area)
         {
-            if (smoke || !watch.Map.Located || watch.Walking || watch.Frame.Actions.Count == 0) return false;
+            if (smoke || !watch.Map.Located || watch.Advancing || watch.Frame.Actions.Count == 0) return false;
             for (int i=0; i<StationPlan.Rooms.Count; i++)
             {
                 var room = StationPlan.Rooms[i];
