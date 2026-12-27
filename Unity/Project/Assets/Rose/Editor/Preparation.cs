@@ -168,7 +168,7 @@ namespace Rose.Editor
                 "Invalid Rec Room");
             Check(PlayerSettings.productName == "The Sick Rose Field" && PlayerSettings.resizableWindow,
                 "Invalid Field profile");
-            foreach (var sheet in new[]{"quarters","faces","parkas","rest","north","south","stride"})
+            foreach (var sheet in new[]{"quarters","faces","parkas","rest","north","south","stride","plant","outside"})
                 Check(AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/" + sheet + ".bytes"),
                     "Missing Field sheet " + sheet);
             Debug.Log("ROSE_ROOM_SCENE_OK");

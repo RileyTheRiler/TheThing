@@ -411,5 +411,47 @@ namespace Rose.Tests
             Reject<FormatException>(() => Rose.Simulation.ClassicSession.Resume(saved + "|extra"));
             Reject<FormatException>(() => Rose.Simulation.ClassicSession.Resume("bad-format"));
         }
+
+        public static void StormChapter()
+        {
+            static string Page(StormView v) => string.Join("\n", v.Lines.Select(l => l.Speaker + l.Text)
+                .Concat(v.Offers.Select(o => o.Id + o.Label + o.Hint + o.Cost))
+                .Concat(v.Crew.Select(p => p.Id + p.Place + p.Mood + p.Condition + p.Job + p.Alive))
+                .Concat(v.Notes.Select(n => n.Subject + n.Heading + n.Text))
+                .Concat(new[] { v.Part + v.Clock + v.Place + v.Goal + v.Food + v.Fuel + v.Kits + v.Parts + v.Warmth }));
+            for (uint seed = 1; seed <= 40; seed++)
+            {
+                var pick = new Random((int)seed);
+                var played = new StormSession(seed);
+                StormSession reopened = null;
+                int opensAt = pick.Next(5, 60);
+                var parts = new HashSet<StormPart>();
+                for (int step = 0; !played.Ended; step++)
+                {
+                    Require(step < 5000);
+                    var view = played.View();
+                    parts.Add(view.Part);
+                    Require(view.Offers.Count > 0 && view.Offers.Select(o => o.Id).Distinct().Count() == view.Offers.Count);
+                    Require(view.Food >= 0 && view.Fuel >= 0 && view.Kits >= 0 && view.Parts >= 0 && view.BagRoom >= 0);
+                    Require(played.Truth().Count == 0);
+                    string saved = played.Save();
+                    Require(!played.TrySubmit(new Command(played.Tick, played.NextSequence, "NOPE", null), out string refused) &&
+                        !string.IsNullOrEmpty(refused) && played.Save() == saved && ReferenceEquals(view, played.View()));
+                    if (step == opensAt) reopened = StormSession.Resume(saved);
+                    string choice = view.Offers[pick.Next(view.Offers.Count)].Id;
+                    Require(played.TrySubmit(played.Prepare(choice), out _));
+                    if (reopened == null) continue;
+                    Require(reopened.TrySubmit(reopened.Prepare(choice), out _));
+                    Require(reopened.Save() == played.Save() && Page(reopened.View()) == Page(played.View()));
+                }
+                foreach (var part in new[] { StormPart.Evening, StormPart.Supper, StormPart.Dark, StormPart.Ice, StormPart.Morning, StormPart.Breakfast })
+                    Require(parts.Contains(part));
+                Require(played.Truth().Count > 0);
+            }
+            string fresh = new StormSession(7).Save();
+            Require(StormSession.Resume(fresh).Save() == fresh);
+            foreach (string damaged in new[] { null, "", "rose-storm/1", "rose-storm/2" + fresh.Substring(12), fresh + "|more", fresh + "NOPE" })
+                Reject<FormatException>(() => StormSession.Resume(damaged));
+        }
     }
 }

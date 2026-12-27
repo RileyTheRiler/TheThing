@@ -15,6 +15,7 @@ namespace Rose.Tests
         [Test] public void Foley() => Checks.Foley();
         [Test] public void ClassicSession() => Checks.ClassicSession();
         [Test] public void StationReports() => Checks.StationReports();
+        [Test] public void StormChapter() => Checks.StormChapter();
         [Test] public void RoomScene() => Rose.Editor.Preparation.Verify();
     }
 }

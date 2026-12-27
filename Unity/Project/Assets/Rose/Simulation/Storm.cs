@@ -1,0 +1,312 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Rose.Public;
+using Rose.Simulation.M17;
+
+namespace Rose.Simulation
+{
+    // The opening chapter: one evening, one night and one morning with the station short of everything.
+    // Time passes only when an offer says it does. Talking and looking are free.
+    public sealed class StormSession : ISession
+    {
+        const string Format = "rose-storm/1";
+        readonly uint seed;
+        readonly List<string> accepted = new List<string>();
+        Storm game;
+        StormView view;
+        Frame frame;
+
+        public long Tick => accepted.Count;
+        public long NextSequence => accepted.Count;
+        public bool Ended => game.Part == StormPart.End;
+
+        public StormSession(uint seed)
+        {
+            this.seed = seed;
+            game = new Storm(seed);
+            Observe();
+        }
+
+        void Observe()
+        {
+            view = game.View();
+            frame = new Frame(view.Crew.Where(p => p.Here).Select(p => p.Id).ToArray(),
+                view.Offers.Select(o => o.Id).ToArray(), new string[0], game.History());
+        }
+
+        public StormView View() => view;
+        public Frame Read() => frame;
+
+        // Who was human and what really happened. Empty until the chapter is over.
+        public IReadOnlyList<StormLine> Truth() => Array.AsReadOnly(Ended ? game.Truth() : new StormLine[0]);
+
+        public Command Prepare(string action)
+        {
+            if (string.IsNullOrWhiteSpace(action)) throw new ArgumentException("Missing action", nameof(action));
+            int colon = action.IndexOf(':');
+            return colon < 0
+                ? new Command(Tick, NextSequence, action, null)
+                : new Command(Tick, NextSequence, action.Substring(0, colon), action.Substring(colon + 1));
+        }
+
+        public bool TrySubmit(Command command, out string rejection)
+        {
+            rejection = null;
+            string action = string.IsNullOrEmpty(command.Target) ? command.Id : command.Id + ":" + command.Target;
+            if (Ended) rejection = "The chapter is over.";
+            else if (command.Tick != Tick || command.Sequence != NextSequence) rejection = "That moment has passed.";
+            else if (!frame.Actions.Contains(action)) rejection = "That is not possible now.";
+            else
+            {
+                try
+                {
+                    game.Choose(action);
+                }
+                catch
+                {
+                    // Put the last good moment back before passing the fault on.
+                    game = Replay(seed, accepted);
+                    throw;
+                }
+                accepted.Add(action);
+                Observe();
+            }
+            return rejection == null;
+        }
+
+        static Storm Replay(uint seed, IEnumerable<string> actions)
+        {
+            var storm = new Storm(seed);
+            foreach (string action in actions)
+                if (!storm.Choose(action)) throw new FormatException("Invalid chapter");
+            return storm;
+        }
+
+        // For storage only. The seed gives everything away, so never display or log this text.
+        public string Save() => string.Join("|", Format, seed.ToString(CultureInfo.InvariantCulture),
+            game.Stream.ToString(CultureInfo.InvariantCulture), string.Join(" ", accepted));
+
+        // Replays the accepted commands. A damaged save, or one from different rules, throws FormatException.
+        public static StormSession Resume(string saved)
+        {
+            var fields = (saved ?? "").Split('|');
+            if (fields.Length != 4 || fields[0] != Format) throw new FormatException("Incompatible chapter");
+            var session = new StormSession(Number(fields[1]));
+            if (fields[3].Length > 0)
+            {
+                var actions = fields[3].Split(' ');
+                session.game = Replay(session.seed, actions);
+                session.accepted.AddRange(actions);
+                session.Observe();
+            }
+            if (session.game.Stream != Number(fields[2])) throw new FormatException("Incompatible chapter");
+            return session;
+        }
+
+        static uint Number(string text) =>
+            uint.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out uint value)
+                ? value : throw new FormatException("Invalid chapter");
+    }
+
+    // Private state. Each file below adds one part of the chapter.
+    internal sealed partial class Storm
+    {
+        const int Mac = 0, Childs = 1, Blair = 2, Garry = 3, Copper = 4, Palmer = 5, Norris = 6, Fuchs = 7;
+        static readonly string[] Id = { "macready", "childs", "blair", "garry", "copper", "palmer", "norris", "fuchs" };
+        static readonly string[] Names = { "MacReady", "Childs", "Blair", "Garry", "Copper", "Palmer", "Norris", "Fuchs" };
+        static readonly int[] Everyone = { 1, 2, 3, 4, 5, 6, 7 };
+
+        // Two streams, so that what the player does cannot reshuffle who is human.
+        readonly Stream32 deal, dice;
+        public uint Stream => dice.State;
+        public StormPart Part { get; private set; } = StormPart.Evening;
+
+        readonly bool[] thing = new bool[8], alive = Enumerable.Repeat(true, 8).ToArray();
+        readonly bool[] hungry = new bool[8], tired = new bool[8], hurt = new bool[8], tied = new bool[8], fled = new bool[8];
+        readonly bool[] proven = new bool[8], cleared = new bool[8];
+        // 0 to 10. The player sees a word for it.
+        readonly int[] trust = { 10, 4, 5, 5, 6, 6, 6, 5 };
+        readonly string[] place = new string[8];
+        string here = "rec_room";
+        int hours = 4, food = 22, fuel = 2, kits = 3, parts = 3;
+        bool power = true;
+        readonly HashSet<string> done = new HashSet<string>();
+        readonly HashSet<string> built = new HashSet<string>();
+
+        // What the player is in the middle of: a person, a reply list or a single choice.
+        int talking = -1;
+        Reply[] replies;
+
+        sealed class Promise
+        {
+            public int Who;
+            public string Key, Text, State = "Open";
+        }
+        readonly List<Promise> promises = new List<Promise>();
+        readonly List<(int who, string heading, string text)> notes = new List<(int, string, string)>();
+        readonly List<StormLine> page = new List<StormLine>();
+        readonly List<Perception> history = new List<Perception>();
+        readonly List<(StormOffer offer, Action act)> offers = new List<(StormOffer, Action)>();
+        long moment;
+
+        public Storm(uint seed)
+        {
+            deal = new Stream32(seed);
+            dice = new Stream32(deal.Draw());
+            Deal();
+            Open();
+            Build();
+        }
+
+        public bool Choose(string id)
+        {
+            int i = offers.FindIndex(o => o.offer.Id == id);
+            if (i < 0) return false;
+            var act = offers[i].act;
+            page.Clear();
+            moment++;
+            act();
+            Build();
+            return true;
+        }
+
+        void Build()
+        {
+            offers.Clear();
+            if (replies != null)
+            {
+                for (int i = 0; i < replies.Length; i++)
+                {
+                    var reply = replies[i];
+                    if (reply.When != null && !reply.When(this)) continue;
+                    Offer("SAY:" + (i + 1), reply.Prompt, StormKind.Say, () => Answer(reply), 0,
+                        talking < 0 ? null : Id[talking], reply.Hint);
+                }
+                if (offers.Count > 0) return;
+                replies = null;
+            }
+            switch (Part)
+            {
+                case StormPart.Evening: EveningOffers(); break;
+                case StormPart.Supper: SupperOffers(); break;
+                case StormPart.Dark: RotaOffers(); break;
+                case StormPart.Ice: IceOffers(); break;
+                case StormPart.Morning: MorningOffers(); break;
+                case StormPart.Breakfast: BreakfastOffers(); break;
+                case StormPart.Tonight: TonightOffers(); break;
+            }
+            if (offers.Count == 0 && Part != StormPart.End) throw new InvalidOperationException("Nothing to do in " + Part);
+        }
+
+        void Offer(string id, string label, StormKind kind, Action act, int cost = 0, string target = null, string hint = null) =>
+            offers.Add((new StormOffer(id, label, kind, cost, target, hint), act));
+
+        // Lines
+        void See(string text) => Speak(-1, text);
+        void Speak(int who, string text)
+        {
+            page.Add(new StormLine(who < 0 ? null : Id[who], text));
+            history.Add(new Perception(history.Count + 1, moment, moment, who < 0 ? "MacReady" : Names[who],
+                text, "", "", new[] { "macready" }, who <= 0 ? new string[0] : new[] { Id[who] }));
+        }
+        void Note(int who, string heading, string text)
+        {
+            if (!notes.Any(n => n.who == who && n.text == text)) notes.Add((who, heading, text));
+        }
+
+        void Trust(int who, int change)
+        {
+            if (who > 0) trust[who] = Math.Max(0, Math.Min(10, trust[who] + change));
+        }
+
+        void Vow(int who, string key, string text)
+        {
+            if (promises.All(p => p.Key != key)) promises.Add(new Promise { Who = who, Key = key, Text = text });
+        }
+        bool Owed(string key) => promises.Any(p => p.Key == key && p.State == "Open");
+        void Settle(string key, bool kept)
+        {
+            var promise = promises.FirstOrDefault(p => p.Key == key && p.State == "Open");
+            if (promise == null) return;
+            promise.State = kept ? "Kept" : "Broken";
+            Trust(promise.Who, kept ? 3 : -3);
+        }
+
+        void Spend(int cost) => hours = Math.Max(0, hours - cost);
+        bool Chance(int percent) => dice.Range(1, 100) <= percent;
+        T Pick<T>(IReadOnlyList<T> from) => from[dice.Range(0, from.Count - 1)];
+        static string List(IEnumerable<int> people)
+        {
+            var names = people.Select(i => Names[i]).ToArray();
+            return names.Length < 2 ? string.Concat(names)
+                : string.Join(", ", names.Take(names.Length - 1)) + " and " + names[names.Length - 1];
+        }
+        static string Poss(int i) => Names[i] + (i == Childs ? "'" : "'s");
+        bool Able(int i) => alive[i] && !tied[i] && !fled[i];
+        IEnumerable<int> Living => Everyone.Where(i => alive[i] && !fled[i]);
+
+        static string Mood(int trust) =>
+            trust <= 2 ? "Against you" : trust <= 4 ? "Wary" : trust <= 6 ? "Steady" : trust <= 8 ? "Warm" : "With you";
+
+        string Condition(int i)
+        {
+            if (!alive[i]) return "Dead";
+            if (fled[i]) return "Gone";
+            var words = new List<string>();
+            if (hurt[i]) words.Add("hurt");
+            if (hungry[i]) words.Add("hungry");
+            if (tired[i]) words.Add("tired");
+            string text = string.Join(", ", words);
+            return text.Length == 0 ? "Well" : char.ToUpperInvariant(text[0]) + text.Substring(1);
+        }
+
+        public StormView View()
+        {
+            var crew = Enumerable.Range(0, 8).Select(i => new StormPerson(Id[i], i == 0 ? here : Known(i),
+                i == 0 ? "" : Mood(trust[i]), Condition(i), i == 0 ? "" : Job(i), alive[i],
+                i > 0 && alive[i] && !fled[i] && place[i] == here)).ToArray();
+            var book = promises.Select(p => new StormNote(Id[p.Who], "Promise / " + p.State, p.Text))
+                .Concat(notes.Select(n => new StormNote(n.who < 0 ? null : Id[n.who], n.heading, n.text))).ToArray();
+            return new StormView(Part, Clock(), here, Goal(), talking < 0 ? null : Id[talking], !power || Part == StormPart.Ice,
+                hours, warmth, food, fuel, kits, parts, BagRoom, bag.Select(b => ItemNames[b]).ToArray(),
+                page.ToArray(), offers.Select(o => o.offer).ToArray(), crew, book);
+        }
+
+        // Nobody has a place on the page until MacReady would know it.
+        string Known(int i) => i == missing && Part >= StormPart.Dark && !found ? null : fled[i] ? null : place[i];
+
+        public Perception[] History() => history.ToArray();
+
+        string Clock()
+        {
+            switch (Part)
+            {
+                case StormPart.Evening: return (19 - Math.Min(4, hours)) + ":00";
+                case StormPart.Supper: return "19:00";
+                case StormPart.Dark: return "20:10";
+                case StormPart.Ice: return "Night";
+                case StormPart.Morning: return "0" + (8 - Math.Min(4, hours)) + ":00";
+                case StormPart.Breakfast: return "08:00";
+                case StormPart.Tonight: return "19:00";
+                default: return "Day two";
+            }
+        }
+
+        string Goal()
+        {
+            switch (Part)
+            {
+                case StormPart.Evening: return hours > 0 ? "Get to know the crew before supper" : "Supper is on the table";
+                case StormPart.Supper: return "Decide how the food goes round";
+                case StormPart.Dark: return Names[missing] + " is missing. Give everyone a job";
+                case StormPart.Ice: return found ? "Get home before the cold wins" : "Find " + Names[missing];
+                case StormPart.Morning: return "A kit is gone. Find who took it";
+                case StormPart.Breakfast: return "The crew want an answer";
+                case StormPart.Tonight: return "Choose who keeps the generator alive";
+                default: return "The storm has four days left";
+            }
+        }
+    }
+}
