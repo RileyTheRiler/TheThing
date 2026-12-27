@@ -11,6 +11,18 @@ Extract the entire Windows ZIP and open **Rose.exe**. MacReady wears orange. The
 | Preferences | M mutes. While paused, use V for reduced motion, L for larger text and B for lower volume. |
 | New take | Pause, choose New take, then confirm. Press Esc to keep the current take. Alt+F4 closes the player. |
 
+## Survival chapter
+
+Run `.\Rose.exe -roseStorm` for the opening of the survival game, planned to last about half an hour. MacReady has four hours before supper, one storm night and one breakfast. The chapter keeps its own save. The Rec Room, the Classic watch and Palmer's night don't change.
+
+- **Before supper** walk between ten rooms, talk to the crew and look at anything marked `?`. Talking and looking are free. Work takes an hour.
+- **Supper and the blackout** decide who eats, then who comes outside with you, who minds the engine, who sits in the hall and who sleeps. People can refuse.
+- **Outside** every step costs warmth, and the bag holds a few things. The rope is the way home.
+- **In the morning** count what's left and compare accounts. A medical kit treats somebody or pays for one blood test.
+- **At breakfast** accuse someone, test someone or tell the crew you don't know. The last page says what really happened.
+
+Number keys choose, **Tab** moves, **Enter** confirms, **C** opens the casebook, **Esc** pauses. The player saves after every choice. Each new game draws a different secret. This mode has no sound yet.
+
 ## Classic watch
 
 The development watch runs separately from the Field rehearsal. In PowerShell, open the extracted player folder and run `.\Rose.exe -roseClassic`. Launching `Rose.exe` without the flag still opens the Rec Room.

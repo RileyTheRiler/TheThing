@@ -11,7 +11,7 @@ namespace Rose.Shell
         readonly ObservationLog captions = new ObservationLog();
         LiveWatch watch;
         NightWatch night;
-        ObservationLog journal => night?.Journal ?? watch?.Journal ?? captions;
+        ObservationLog journal => storm?.Journal ?? night?.Journal ?? watch?.Journal ?? captions;
         bool reviewing;
         RoomWalk walk;
         Rehearsal room => walk.Room;
@@ -45,6 +45,7 @@ namespace Rose.Shell
             lens = GetComponent<Camera>();
             lens.cullingMask = 0;
             terminal = Font.CreateDynamicFontFromOSFont("Consolas", 18);
+            if (!trial && !smoke && Flag("-roseStorm")) { OpenStorm(); return; }
             if (!trial && !smoke && Flag("-roseNight"))
             {
                 const string nightSlot = "palmer-night";
@@ -126,13 +127,14 @@ namespace Rose.Shell
         }
 
         void OnApplicationQuit() => Persist();
-        void OnApplicationFocus(bool value) { if (!value && !smoke && (walk != null || watch != null || night != null)) Pause(); }
-        void OnApplicationPause(bool value) { if (value && !smoke && (walk != null || watch != null || night != null)) Pause(); }
+        void OnApplicationFocus(bool value) { if (!value && !smoke && (walk != null || watch != null || night != null || storm != null)) Pause(); }
+        void OnApplicationPause(bool value) { if (value && !smoke && (walk != null || watch != null || night != null || storm != null)) Pause(); }
 
         void OnDestroy()
         {
             if (crisisArt) Destroy(crisisArt);
             if (crewFaces) Destroy(crewFaces);
+            ForgetStormSheets();
             sound?.Dispose();
             art?.Dispose();
             if (notePaper) Destroy(notePaper);
@@ -144,6 +146,7 @@ namespace Rose.Shell
             watch?.CancelDecision();
             Controls.Suspend();
             confirm = false;
+            if (storm != null) return;
             if (night != null) { night.Cancel(); return; }
             if (watch != null) { watch.CancelCall(); watch.StopWalk(); return; }
             StopInput();
@@ -155,7 +158,7 @@ namespace Rose.Shell
         void OpenJournal()
         {
             if (!Controls.Paused) Pause();
-            if (watch == null && night == null) captions.Latest();
+            if (!Watching) captions.Latest();
             reviewing = true;
         }
 
@@ -166,13 +169,19 @@ namespace Rose.Shell
             Controls.ResumeExplicitly();
             confirm = false;
             noticeTime = 0;
-            if (watch == null && night == null) RefreshAudio();
+            if (!Watching) RefreshAudio();
         }
 
         void Restart()
         {
             if (!Controls.Paused) Pause();
             if (!confirm) { confirm = true; return; }
+            if (storm != null)
+            {
+                StormAgain();
+                Toggle();
+                return;
+            }
             if (night != null)
             {
                 night = night.Restart(WatchSeed());
@@ -222,6 +231,7 @@ namespace Rose.Shell
                 if (confirm) confirm = false;
                 else Toggle();
             }
+            else if (storm != null) StormBack();
             else if (night != null) NightBack();
             else if (watch != null && watch.Deciding) watch.CancelDecision();
             else if (watch != null && watch.Encounter != null) watch.BackFromEncounter();
@@ -288,7 +298,7 @@ namespace Rose.Shell
             if (smoke && drivingTest) return;
             if (!smoke)
             {
-                if (watch == null && night == null && Input.GetKeyDown(KeyCode.M)) Mute();
+                if (!Watching && Input.GetKeyDown(KeyCode.M)) Mute();
                 if (reviewing)
                 {
                     NotebookKeys();
@@ -297,6 +307,7 @@ namespace Rose.Shell
                 if (!confirm && Input.GetKeyDown(KeyCode.J)) { OpenJournal(); return; }
                 if (Input.GetKeyDown(KeyCode.Escape)) { Back(); return; }
                 if (Input.GetKeyDown(KeyCode.Space)) { Toggle(); return; }
+                if (storm != null) { StormKeys(); return; }
                 if (night != null) { NightKeys(); return; }
                 if (watch != null) { WatchKeys(); return; }
                 if (Controls.Paused)

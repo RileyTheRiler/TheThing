@@ -7,7 +7,8 @@ public static class Standalone
     {
         foreach (Action check in new Action[] {
             Checks.Input, Checks.Audio, Checks.Presentation, Checks.Topics, Checks.Save, Checks.Room,
-            Checks.Walk, Checks.Replies, Checks.Foley, Checks.ClassicSession, Checks.StationReports })
+            Checks.Walk, Checks.Replies, Checks.Foley, Checks.ClassicSession, Checks.StationReports,
+            Checks.StormChapter })
         {
             check();
             Console.WriteLine("PASS " + check.Method.Name);

@@ -116,6 +116,15 @@ Durable lessons and conventions for *The Sick Rose* simulation work. Only Claude
 - A tied-up Thing does not spoil the landing. Mutiny is checked between the landing and the freeze.
 - Reports about other people use what MacReady can see at the end of the turn. Write them with `Witnessed`, which drops the ones he missed. `Note` is for what he always learns.
 
+## Survival chapter (`Storm*.cs`, `-roseStorm`)
+- `StormSession` saves as `rose-storm/1`, a seed and a command list. Changing any rule or draw makes old lists replay differently, so change `Format` with it.
+- The secret is drawn at the start and `Truth()` stays empty until the end. Notes and moods may only use what MacReady saw or was told.
+- A human's account is backed up by a second person about two times in three (`tellTrue`). At 100% the one gap in the evidence always named the Thing.
+- Nobody is stuck: every page offers a choice, and trips stop offering detours when there isn't warmth to get back.
+- Text limits come from the 390x844 screen: lines under about 165 characters, button labels under about 45.
+- Player art: `plant.bytes` is `Reference/HTML/src/ui/plant.webp` saved as PNG. `outside.bytes` was painted by a Python script for this chapter, with no outside source.
+- `Checks.StormChapter` plays 40 seeds to the end with random choices and compares a reopened save with an uninterrupted game.
+
 ## Verification Before Handoff
 1. `npm run typecheck`
 2. `npm test`

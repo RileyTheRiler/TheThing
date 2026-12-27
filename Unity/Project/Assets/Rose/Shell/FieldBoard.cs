@@ -21,7 +21,7 @@ namespace Rose.Shell
         static readonly string[] Numerals = { "1", "2", "3" };
         string pointHint;
         int pointAction;
-        bool Watching => night != null || watch != null;
+        bool Watching => storm != null || night != null || watch != null;
         bool Hovering => focus < 0 && !smoke && !dragging;
         bool measured;
         int smallest = 100;
@@ -71,7 +71,7 @@ namespace Rose.Shell
                 measured = true;
                 smallest = Mathf.Min(smallest, size);
                 if (Style(size, false, wrap:true).CalcHeight(line, bounds.width) > bounds.height)
-                    Debug.LogError("ROSE_CAPTION_OVERFLOW " + (night != null ? "night" : watch != null ? "watch" : room.Beat.ToString()));
+                    Debug.LogError("ROSE_CAPTION_OVERFLOW " + (storm != null ? "storm" : night != null ? "night" : watch != null ? "watch" : room.Beat.ToString()));
             }
             Label(bounds, value, size, Copy, wrap:true);
         }
@@ -171,7 +171,8 @@ namespace Rose.Shell
             if (Watching)
             {
                 GUI.matrix = Matrix4x4.TRS(origin, Quaternion.identity, Vector3.one * zoom);
-                if (night != null) NightBoard(w,h,tall);
+                if (storm != null) StormBoard(w,h,tall);
+                else if (night != null) NightBoard(w,h,tall);
                 else WatchBoard(w,h,tall);
                 GUI.matrix = saved;
                 return;

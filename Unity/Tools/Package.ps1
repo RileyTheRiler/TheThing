@@ -38,6 +38,7 @@ For a fresh take without gameplay saves use .\Rose.exe -roseTrial
 Run .\Rose.exe -roseClassic for the watch. M opens the map and J opens the journal.
 Run .\Rose.exe -roseClassic -roseBlackout to try a fuel run without changing your watch.
 Take a drum from Storage to the Generator. Refuel and restart separately.
+Run .\Rose.exe -roseStorm for the survival chapter. Number keys choose, C opens the casebook.
 Physical touch and human timing remain untested.
 To repeat the automated check run .\Rose.exe -roseSmoke -logFile smoke.log
 Check for ROSE_BLACKOUT_OK, ROSE_STATION_REPORTS_OK, ROSE_JOURNAL_OK, ROSE_ROOM_FRAME_OK and exit code 0.
