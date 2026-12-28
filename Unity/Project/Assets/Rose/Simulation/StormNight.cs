@@ -151,8 +151,8 @@ namespace Rose.Simulation
             }
             else
             {
-                foreach (int i in Everyone) hungry[i] = i != extra;
-                hungry[Mac] = extra >= 0;
+                foreach (int i in Everyone) hunger[i] = i == extra ? 0 : 1;
+                hunger[Mac] = extra >= 0 ? legacy ? 1 : 2 : legacy ? 0 : 1;
                 Trust(Garry, 1);
                 Trust(Childs, extra == Childs ? 0 : -1);
                 if (extra < 0) See("Half a ladle each. Forks scrape for a long time after there's anything to scrape.");
@@ -162,7 +162,7 @@ namespace Rose.Simulation
                     Voice(extra, Thanks[extra]);
                 }
             }
-            hungry[skipper] = true;
+            hunger[skipper] = legacy ? 1 : 2;
             step = 2;
             See(skipper == Norris ? "Norris serves everyone and hasn't filled a plate." :
                 Poss(skipper) + " plate goes round the table and comes back full.");
@@ -249,6 +249,11 @@ namespace Rose.Simulation
             }
             See("In the dark, chairs. Somebody swears. Then something hits the outer door. Twice, hard, low down. Then nothing.");
             See("Garry gets a lamp lit and counts heads out loud. The count stops at seven.");
+            if (!legacy)
+            {
+                Speak(Childs, "\"I can turn that engine over alone. Anyone else, send a second pair of hands. Somebody ought to watch the hall too.\"");
+                See("One goes outside with you. The others can work or rest. Whoever takes the hall will miss the whole night's sleep.");
+            }
             Note(missing, "Seen", Names[missing] + " left the table a minute before the lights went out.");
             foreach (int i in Everyone) place[i] = i == missing ? null : "rec_room";
             here = "rec_room";
@@ -267,8 +272,15 @@ namespace Rose.Simulation
 
         string Objection(int who, int to)
         {
+            if (!legacy)
+            {
+                if (to == Along && who == Norris) return "Norris grips the sink.|\"I can't get enough air in here. Put me in the hall. Please.\"";
+                if (to == Hall && who == Fuchs)
+                    return HasPartner() ? null : "\"Get someone else to take the hall first. I'll sit it with them. I won't sit it alone.\"";
+                if (to == Along && Willingness(who) <= 2) return "\"No. Find somebody else for that rope. I'll take the engine.\"";
+            }
             if (done.Contains("insist." + who + "." + to)) return null;
-            if (to == Along && trust[who] <= 3) return "\"Out there, in the dark, with you? Ask someone who likes you.\"";
+            if (to == Along && Willingness(who) <= 3) return "\"Out there, in the dark, with you? Ask someone who likes you.\"";
             if (to == Along && who == Norris) return "Norris puts a hand flat on the wall.|\"I'd slow you down, Mac. I'd only slow you down.\"";
             if (to == Engine && who == Childs && job[Palmer] == Engine) return "\"Not with Palmer. I'd like to still have a wrench at sunrise.\"";
             if (to == Engine && who == Palmer && job[Childs] == Engine) return "\"With Childs? He'll make me hold the light and then complain about the light.\"";
@@ -278,18 +290,52 @@ namespace Rose.Simulation
         }
 
         int asked = -1, askedFor;
+        bool HasPartner() => Home.Any(i => i != Fuchs && job[i] == Hall);
+        bool Firm(int who, int to) => !legacy && (to == Along && (who == Norris || Willingness(who) <= 2) ||
+            to == Hall && who == Fuchs && !HasPartner());
+
+        // Changing one's mind cannot put two people on the rope or strand a reluctant
+        // partner on watch alone. Only the original replay allowed the former on INSIST.
+        void GiveJob(int who, int to)
+        {
+            if (to == Along)
+                foreach (int i in Home.Where(p => job[p] == Along)) job[i] = None;
+            job[who] = to;
+            if (!legacy && job[Fuchs] == Hall && !HasPartner())
+            {
+                job[Fuchs] = None;
+                Speak(Fuchs, "\"That leaves me by myself, Mac. I said I wouldn't.\"");
+            }
+        }
 
         void RotaOffers()
         {
             if (asked > 0)
             {
                 int who = asked, to = askedFor;
-                Offer("INSIST", "\"I need you to do it.\"", StormKind.Say, () =>
+                if (Firm(who, to))
+                {
+                    int instead = who == Norris ? Hall : who == Fuchs && to == Hall ? Sleep : Engine;
+                    if (job[who] != instead)
+                        Offer("INSTEAD", instead == Hall ? "\"Take the hall, then.\"" : instead == Sleep ?
+                            "\"Get some sleep.\"" : "\"Take the engine.\"", StormKind.Say, () =>
+                        {
+                            talking = asked = -1;
+                            GiveJob(who, instead);
+                            Speak(who, "\"That I can do.\"");
+                        }, 0, Id[who], "He won't take the first job");
+                }
+                else Offer("INSIST", "\"I need you to do it.\"", StormKind.Say, () =>
                 {
                     asked = -1;
                     done.Add("insist." + who + "." + to);
                     Trust(who, -2);
-                    job[who] = to;
+                    if (legacy) job[who] = to;
+                    else
+                    {
+                        GiveJob(who, to);
+                        Note(who, "Rota", "You pressed " + Names[who] + " to take the job after he objected.");
+                    }
                     Speak(who, "\"Fine. I want it remembered that I said something.\"");
                     talking = -1;
                 }, 0, Id[who], "They'll do it, and like you less");
@@ -298,6 +344,7 @@ namespace Rose.Simulation
                     asked = -1;
                     talking = -1;
                     Speak(who, "\"Thanks, Mac.\"");
+                    if (!legacy && done.Add("heard." + who)) Trust(who, 1);
                 }, 0, Id[who]);
                 return;
             }
@@ -306,7 +353,9 @@ namespace Rose.Simulation
                 {
                     if (job[i] == to) continue;
                     int who = i, what = to;
-                    Offer("ROTA:" + Id[i] + "=" + to, JobName(to), StormKind.Rota, () => Assign(who, what), 0, Id[i]);
+                    Offer("ROTA:" + Id[i] + "=" + to, JobName(to), StormKind.Rota, () => Assign(who, what), 0, Id[i],
+                        to == Along ? "One partner. Replaces the last choice." : to == Engine ? "Childs knows the engine. Help matters." :
+                        to == Hall ? "A witness, but no sleep." : "Rest restores energy.");
                 }
             if (Home.All(i => job[i] != None) && Home.Count(i => job[i] == Along) == 1 && Home.Any(i => job[i] == Engine))
                 Offer("GO_OUT", "Open the outer door", StormKind.Next, BeginIce, 0, null, "Everyone goes to their jobs");
@@ -320,12 +369,12 @@ namespace Rose.Simulation
                 talking = asked = who;
                 askedFor = to;
                 Voice(who, no);
+                if (!legacy)
+                    Note(who, "Refusal", Names[who] + (to == Along ? " balked at going out on the ice." :
+                        to == Hall ? " refused to take the hall alone." : " objected to the sleeping rota."));
                 return;
             }
-            // Only one person can hold the other end of the rope.
-            if (to == Along)
-                foreach (int i in Home.Where(p => job[p] == Along)) job[i] = None;
-            job[who] = to;
+            GiveJob(who, to);
             if (to == Along) Voice(who, Volunteer[who]);
             else if (to == Engine && Home.Count(i => job[i] == Engine) == 1)
                 See(Names[who] + " takes the generator. On their own, unless you send somebody.");
@@ -371,7 +420,7 @@ namespace Rose.Simulation
             if (built.Contains("alarm") && beds.Contains(thief)) cans = thief;
             foreach (int i in home)
             {
-                tired[i] = job[i] != Sleep;
+                fatigue[i] = job[i] == Sleep ? 0 : legacy ? 1 : Math.Min(2, fatigue[i] + (job[i] == Hall ? 2 : 1));
                 place[i] = job[i] == Engine ? "generator" : job[i] == Hall ? "rec_room" : "sleeping_quarters";
             }
         }
@@ -385,7 +434,7 @@ namespace Rose.Simulation
             forced = keyholder >= 0 && keyholder != thief;
             kits--;
             events.Add(Names[thief] + " took the kit at two. " + Motive[thief].truth);
-            int hands = engine.Sum(i => (i == Childs ? 4 : 2) - (hungry[i] ? 1 : 0));
+            int hands = engine.Sum(i => i == Childs ? 4 : Math.Max(1, 2 - (hunger[i] + fatigue[i]) / 2));
             wrecked = engine.Length == 1 && !done.Contains("tuned") && engine[0] != Childs;
             power = !wrecked && hands + (done.Contains("tuned") ? 2 : 0) >= 3;
             if (wrecked) events.Add("The loose fuel line split during the restart. The crew had to cut it back.");
@@ -436,7 +485,7 @@ namespace Rose.Simulation
                 (thing[thief] ? "It was smashed in the stove, so there would be one less test." : Motive[thief].truth));
 
             // The generator
-            int hands = engine.Sum(i => (i == Childs || i == Palmer ? 45 : 25) - (hungry[i] ? 10 : 0)) + (done.Contains("tuned") ? 25 : 0);
+            int hands = engine.Sum(i => (i == Childs || i == Palmer ? 45 : 25) - (hunger[i] > 0 ? 10 : 0)) + (done.Contains("tuned") ? 25 : 0);
             wrecked = engine.Any(i => thing[i]) && engine.Count(i => !thing[i]) == 0 && Chance(60);
             power = !wrecked && Chance(Math.Min(95, hands + 10));
             if (wrecked) events.Add(List(engine) + " could have fixed the generator. " + (engine.Length > 1 ? "They" : "It") + " cut a hose instead.");

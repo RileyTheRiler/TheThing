@@ -451,6 +451,21 @@ namespace Rose.Tests
             const string supper = "MEAL:full SKIP:quiet KEY:macready DOG:tell";
             const string jobs = "ROTA:childs=2 ROTA:blair=3 ROTA:garry=1 ROTA:copper=4 ROTA:norris=4 ROTA:fuchs=4 GO_OUT";
             const string rope = "ICE:rope ROPE:haul";
+            var negotiation = new StormSession(23);
+            Do(negotiation, "SUPPER DOG:coat " + supper + " ROTA:garry=1 ROTA:norris=1");
+            Require(negotiation.View().Offers.All(o => o.Id != "INSIST"));
+            Do(negotiation, "INSTEAD ROTA:fuchs=3 ROTA:norris=4");
+            Require(negotiation.View().Crew.Single(p => p.Id == "fuchs").Job == "No job yet");
+            Do(negotiation, "ROTA:fuchs=3");
+            Require(negotiation.View().Offers.All(o => o.Id != "INSIST"));
+            Do(negotiation, "RELENT ROTA:blair=4 INSIST");
+            Require(negotiation.View().Notes.Any(n => n.Heading.Contains("Refusal")));
+
+            var replace = new StormSession(55);
+            Do(replace, "SUPPER DOG:tin MEAL:half SKIP:quiet KEY:copper DOG:tell ROTA:garry=1 ROTA:childs=1 INSIST");
+            Require(replace.View().Crew.Single(p => p.Job == "With you").Id == "childs");
+            Require(replace.View().Crew.Single(p => p.Id == "garry").Job == "No job yet");
+
             Do(shift, supper + " " + jobs + " " + rope + " ICE:hut SEARCH:hut TAKE:notebook ICE:back ICE:shed SAY:2 HOME:together");
             Require(shift.View().Part == StormPart.Morning && shift.View().Offers.Any(o => o.Id == "COUNT:record"));
             var hearing = StormSession.Resume(shift.Save());

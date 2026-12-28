@@ -181,7 +181,7 @@ namespace Rose.Simulation
                     "\"Wind, mostly. It's for my kid. She turns six on Sunday and she wants a minute of Antarctica.\"|He turns the recorder so you can read the label. ONE MINUTE, DAD.",
                     1, "Palmer's daughter turns six on Sunday.", next: new[]
                     {
-                        R("\"Get me on it. I'll do a penguin.\"", "It is a terrible penguin. He plays it back three times.", 2),
+                        R("\"Get me on it. I'll do a penguin.\"", "It is a terrible penguin. He plays it back three times.", 2, then: s => s.done.Add("penguin")),
                         R("\"She'll like that.\"", "\"She'll say it's too short. She says that about everything I do.\"", 1),
                     })),
                 T("batteries", R("\"Is it still running?\"",
@@ -314,6 +314,7 @@ namespace Rose.Simulation
         void FirstShift()
         {
             missing = Palmer;
+            fatigue[Fuchs] = 1;
             skipper = barrer = Fuchs;
             trio = new[] { Garry, Childs, Fuchs };
             tell[Garry] = tell[Fuchs] = 1;

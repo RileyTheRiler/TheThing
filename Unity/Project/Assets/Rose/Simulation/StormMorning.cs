@@ -17,7 +17,12 @@ namespace Rose.Simulation
             hours = 4;
             here = "infirmary";
             place[missing] = "infirmary";
-            tired[companion] = true;
+            fatigue[companion] = legacy ? 1 : 2;
+            if (!legacy)
+            {
+                fatigue[Mac] = done.Contains("rested") ? 1 : 2;
+                fatigue[missing] = 2;
+            }
             bool spare = bag.Remove("kit");
             if (spare) kits++;
             if (bag.Remove("tins")) food += 4;
@@ -27,8 +32,10 @@ namespace Rose.Simulation
             if (rescue == "left") LeftBehind();
             else
             {
-                See("You put " + Names[missing] + " on the nearest bed. The leg needs a kit. It needed one yesterday.");
-                Note(missing, "Seen", Names[missing] + " has a bad break and won't last long without a medical kit.");
+                stable = !legacy && companion == Copper;
+                See(stable ? "Copper splinted the break on the way in. Keep the heat on and Palmer has a chance without a kit." :
+                    "You put " + Names[missing] + " on the nearest bed. The leg needs a kit. It needed one yesterday.");
+                Note(missing, "Seen", Names[missing] + " has a bad break. " + (stable ? "Copper set it. Keep the heat on." : "Treat it or spend time keeping the wound clean."));
             }
             string how = forced ? "The lock's been levered off with something flat." : keyholder < 0 ? "The door is hanging open." : "The lock isn't scratched.";
             Note(-1, "Seen", "A medical kit was taken in the night. " + how);
@@ -350,7 +357,7 @@ namespace Rose.Simulation
             switch (here)
             {
                 case "infirmary":
-                    if (rescue != "left" && alive[missing] && hurt[missing])
+                    if (rescue != "left" && alive[missing] && hurt[missing] && !stable)
                         Work("sit", "Sit with " + Names[missing], "Clean the wound and keep them warm. It buys time", () =>
                         {
                             stable = true;

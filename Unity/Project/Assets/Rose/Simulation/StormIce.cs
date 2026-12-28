@@ -14,7 +14,7 @@ namespace Rose.Simulation
             ["belt"] = "Spare belt", ["log"] = "Station log", ["kit"] = "Medical kit", ["case"] = "Steel case", ["batteries"] = "Batteries",
             ["notebook"] = "Green notebook", ["tins"] = "Four tins", ["flare"] = "Flare",
         };
-        static int Size(string item) => item == "case" ? 2 : 1;
+        int Size(string item) => item == "case" && (legacy || companion != Blair) ? 2 : 1;
         readonly List<string> bag = new List<string>();
         readonly Dictionary<string, List<string>> left = new Dictionary<string, List<string>>
         {
@@ -36,11 +36,17 @@ namespace Rose.Simulation
             Part = StormPart.Ice;
             talking = -1;
             warmth = 8 + (built.Contains("liners") ? 2 : 0) + (done.Contains("rested") ? 1 : 0)
-                - (hungry[Mac] ? 1 : 0) - (done.Contains("dog.coat") ? 1 : 0);
+                - hunger[Mac] - (done.Contains("dog.coat") ? 1 : 0);
             foreach (int i in Home.Where(p => p != companion)) place[i] = null;
             GoIce("yard");
             See("You and " + Names[companion] + " go out on one rope. The door shuts behind you, and the station is gone. Not dark. Gone.");
             See("There's a dent in the outside of the door, low down, and frozen blood in the dent. Whoever hit it was on their knees.");
+            if (!legacy)
+            {
+                if (companion == Blair) Speak(Blair, "\"I'll take one end of the sample case. Leaves you an extra space.\"");
+                if (companion == Copper) Speak(Copper, "\"I'll splint anything that's broken. After that we'll need heat or a kit.\"");
+                if (companion == Childs) Speak(Childs, "\"If there's a drum out there I'll drag it in. Just get him home.\"");
+            }
         }
 
         void GoIce(string to)
@@ -332,7 +338,7 @@ namespace Rose.Simulation
                 case "carried":
                     See(m + " weighs what a person weighs. You feel every breath through your coat, and you count them.");
                     Trust(missing, 3);
-                    if (legacy ? Chance(thing[companion] ? 45 : trust[companion] >= 5 ? 90 : 60) : trust[companion] >= 5)
+                    if (legacy ? Chance(thing[companion] ? 45 : trust[companion] >= 5 ? 90 : 60) : companion == Childs || Willingness(companion) >= 5)
                     {
                         fuelHome = true;
                         See(c + " comes in a long time after you, with the drum, and lies down on the floor beside it.");

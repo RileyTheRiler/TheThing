@@ -37,8 +37,8 @@ namespace Rose.Shell
             {
                 case StormPart.Evening: return ("Before supper", "Talking and looking are free. Work takes an hour.");
                 case StormPart.Supper: return ("Supper", "Food, fuel and medicine don't come back.");
-                case StormPart.Dark: return ("Lights out", "Pick one person to go outside with you. Give the rest jobs.");
-                case StormPart.Ice: return ("Outside", "Every move costs warmth. Your bag has four spaces.");
+                case StormPart.Dark: return ("Lights out", "Ask one to join you and one to tend the engine.");
+                case StormPart.Ice: return ("Outside", "Watch your warmth. Your bag has four spaces.");
                 case StormPart.Morning: return ("The count", "Ask everyone where they were. Then check what you can.");
                 case StormPart.Breakfast: return ("Breakfast", "One kit treats one person or tests one person. Not both.");
                 case StormPart.Tonight: return ("Tonight", "Whoever you pick is alone all night.");
@@ -80,15 +80,15 @@ namespace Rose.Shell
                 for (int i = 0; i < 4; i++) Box(x + i * 14, 12, 11, 13, i < view.Hours ? Gold : Edge);
                 x += 62;
             }
-            Label(new Rect(x, 0, (tall ? bar.width : 500) - x - 4, 38), view.Goal, 16, Copy);
+            Label(new Rect(x, 0, (tall ? bar.width : 500) - x - 4, 38), view.Goal, tall ? 15 : 16, Copy);
             var stock = new Rect(tall ? 8 : 506, tall ? 38 : 0, tall ? 374 : 386, tall ? 32 : 38);
             if (view.Part == StormPart.Ice)
             {
-                Label(new Rect(stock.x, stock.y, 70, stock.height), "Warmth", 16, view.Warmth <= 3 ? Red : Mint);
-                float step = Mathf.Min(17, (stock.width - 214) / 11);
+                Label(new Rect(stock.x, stock.y, 86, stock.height), "Warmth " + view.Warmth, 15, view.Warmth <= 3 ? Red : Mint);
+                float step = Mathf.Min(17, (stock.width - 226) / 11);
                 for (int i = 0; i < 11; i++)
-                    Box(stock.x + 72 + i * step, stock.y + 9, step - 3, 16, i < view.Warmth ? view.Warmth <= 3 ? Red : Gold : Edge);
-                Label(new Rect(stock.xMax - 136, stock.y, 68, stock.height), "Bag", 16, Mint, true);
+                    Box(stock.x + 88 + i * step, stock.y + 9, step - 3, 16, i < view.Warmth ? view.Warmth <= 3 ? Red : Gold : Edge);
+                Label(new Rect(stock.xMax - 136, stock.y, 68, stock.height), "Bag " + (4 - view.BagRoom) + "/4", 15, Mint, true);
                 for (int i = 0; i < 4; i++) Box(stock.xMax - 72 + i * 18, stock.y + 9, 14, 16, i < 4 - view.BagRoom ? Gold : Edge);
                 return;
             }
@@ -122,7 +122,7 @@ namespace Rose.Shell
                 Box(r.x + 1.5f, r.y + 1.5f, r.width - 3, r.height - 3, lit || hot ? Slate : Panel);
                 var people = view.Crew.Skip(1).Where(p => p.Alive && p.Place == id).ToArray();
                 Label(new Rect(r.x + 1, r.y, r.width - 2, people.Length > 0 ? r.height - 15 : r.height), StormRoomName(id), area.width < 400 ? 12 : 14, lit ? Gold : Copy, true);
-                float face = 15, start = r.center.x - people.Length * face / 2;
+                float face = Mathf.Min(15, (r.width - 2) / Mathf.Max(1, people.Length)), start = r.center.x - people.Length * face / 2;
                 for (int k = 0; k < people.Length; k++) CrewPortrait(new Rect(start + k * face, r.yMax - face - 1, face - 1, face - 1), people[k].Id);
                 if (!Controls.Paused && !storm.Book && PortraitButton(r) && !here) { StormChoose("GO:" + id); return true; }
             }
@@ -318,7 +318,7 @@ namespace Rose.Shell
 
         // Six people, four jobs. The lit one is theirs.
         static readonly string[] StormJob = { "With you", "Generator", "Keeping watch", "Asleep" };
-        static readonly string[] StormJobShort = { "Come", "Engine", "Hall", "Sleep" };
+        static readonly string[] StormJobShort = { "Ice", "Engine", "Hall", "Sleep" };
 
         void StormJobs(Rect area, float pitch)
         {
@@ -326,6 +326,7 @@ namespace Rose.Shell
             float w = (area.width - name) / 4;
             for (int j = 0; j < 4; j++) Label(new Rect(area.x + name + j * w, area.y, w, 24), StormJobShort[j], 15, Mint, true);
             int row = 0;
+            string detail = null;
             foreach (string id in StormCrew)
             {
                 if (storm.Rota.All(o => o.Target != id)) continue;
@@ -339,15 +340,17 @@ namespace Rose.Shell
                     var r = new Rect(area.x + name + j * w + 2, y, w - 4, pitch - 4);
                     bool set = p.Job == StormJob[j], focused = stormFocus == row * 4 + j;
                     bool hot = !smoke && r.Contains(Event.current.mousePosition);
+                    string action = "ROTA:" + id + "=" + (j + 1);
+                    if (focused || hot) detail = set ? CrewName(id) + " / " + p.Job : storm.Find(action)?.Hint;
                     Box(r.x, r.y, r.width, r.height, focused ? Copy : set ? Gold : hot ? Mint : Edge);
                     Box(r.x + 1.5f, r.y + 1.5f, r.width - 3, r.height - 3, set ? Gold : hot ? Slate : Ink);
                     if (set) Label(r, "Yes", 14, Ink, true);
-                    if (PortraitButton(r) && !set) { StormChoose("ROTA:" + id + "=" + (j + 1)); return; }
+                    if (PortraitButton(r) && !set) { StormChoose(action); return; }
                 }
                 row++;
             }
             var go = storm.Find("GO_OUT");
-            string next = go != null ? "Open the outer door  [Enter]" : "One to come, one on the engine";
+            string next = go != null ? "Open the outer door  [G]" : detail ?? "Ask all six. One on ice, one on engine";
             if (Key(new Rect(area.x, area.yMax - 46, area.width, 46), next, selected: go != null, disabled: go == null)) StormChoose("GO_OUT");
         }
 

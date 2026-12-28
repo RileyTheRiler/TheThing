@@ -116,7 +116,7 @@ namespace Rose.Simulation
                     }, 0, null, "They'll be slower to believe you");
                     break;
                 default:
-                    Offer("NIGHT", "Let the day go by", StormKind.Next, BeginTonight);
+                    Offer("NIGHT", "Meet the next watch", StormKind.Next, BeginTonight);
                     break;
             }
         }
@@ -124,8 +124,8 @@ namespace Rose.Simulation
         void Feed(bool full)
         {
             food = Math.Max(0, food - (full ? 8 : 4));
-            foreach (int i in Living) hungry[i] = !full;
-            hungry[Mac] = !full;
+            foreach (int i in Living.Concat(new[] { Mac }))
+                hunger[i] = full ? 0 : legacy ? 1 : Math.Min(2, hunger[i] + 1);
             See(full ? "They eat like people who've been told it's the last time." : "Four tins between you. It's gone before it's warm.");
             int who = Living.Where(Handy).DefaultIfEmpty(-1).First();
             if (who > 0) Speak(who, "\"Somebody shut that door. Nobody here will own up to it. Who are you worried about, Mac?\"");
@@ -198,7 +198,7 @@ namespace Rose.Simulation
                 fact.Key == "glove" && (done.Contains("checked.hatch") || done.Contains("tape")) ||
                 fact.Key.StartsWith("named.", StringComparison.Ordinal) && (done.Contains("wrapper") || done.Contains("look.cans") && cans == who));
             var support = Living.Where(i => i != who && Able(i) && !hurt[i] &&
-                trust[i] + (fact == null ? -2 : backed ? 2 : i == fact.Source ? 1 : 0) >= 6).ToArray();
+                Willingness(i) + (fact == null ? -2 : backed ? 2 : i == fact.Source ? 1 : 0) >= 6).ToArray();
             if (support.Length > 0) See(List(support) + (support.Length == 1 ? " stands" : " stand") + " with you.");
             ResolveCharge(support.Length >= 2);
         }
@@ -305,7 +305,7 @@ namespace Rose.Simulation
             "\"Ow. Can you put that on the record?\"", "\"Well. That's a relief, isn't it? I found I was wondering.\"", "\"I'm me. I'm me. Sorry. I'm just going to say it for a while.\"",
         };
 
-        bool WillHelp(int i) => i != tested && Able(i) && !hurt[i] && trust[i] >= 6 && (!legacy || !thing[i]);
+        bool WillHelp(int i) => i != tested && Able(i) && !hurt[i] && Willingness(i) >= 6 && (!legacy || !thing[i]);
         int Allies() => Living.Count(WillHelp);
 
         void Fight(string how)
@@ -365,12 +365,18 @@ namespace Rose.Simulation
         void AfterKits()
         {
             step = 4;
+            if (!legacy)
+            {
+                Settle("chest", true);
+                Settle("thief", true);
+                Settle("ask", true);
+            }
             if (!power)
             {
                 See("The generator stays quiet all day. People wear their blankets and get in each other's way at the stove.");
                 foreach (int i in Living)
                 {
-                    tired[i] = true;
+                    fatigue[i] = legacy ? 1 : Math.Min(2, fatigue[i] + 1);
                     Trust(i, -1);
                 }
             }
@@ -401,19 +407,37 @@ namespace Rose.Simulation
         {
             Part = StormPart.Tonight;
             here = "generator";
-            foreach (int i in Living) place[i] = Handy(i) ? here : place[i];
+            if (!legacy)
+                foreach (int i in Living.Where(i => Able(i) && !hurt[i])) place[i] = here;
             See("Seven in the evening again. The forecast comes through for eleven seconds. Four more days.");
+            if (!legacy && !power) See("By dusk the crew have spliced the line. It'll run if somebody stands over it.");
             See("The generator needs one person all night, awake, with the door shut. Two would be better. You haven't got two you'd leave together.");
+            if (!legacy && fuel == 1) See("This is the last drum. You can still hear the one you left behind rolling in its cradle.");
         }
 
         void TonightOffers()
         {
-            foreach (int i in Living.Where(i => Able(i) && !hurt[i]))
+            foreach (int i in Living.Where(i => Able(i) && !hurt[i] && !done.Contains("declined." + i)))
             {
                 int who = i;
-                Offer("KEEP:" + Id[i], Names[i] + " takes it", StormKind.Next, () => Finish(who), 0, Id[i], tests.Contains(i) ? "Sample taken" : Against(i));
+                Offer("KEEP:" + Id[i], "Ask " + Names[i], StormKind.Next, () => AskKeeper(who), 0, Id[i],
+                    fatigue[i] == 2 ? Condition(i) : tests.Contains(i) ? "Sample taken" : Against(i));
             }
             Offer("KEEP:macready", "Take it yourself", StormKind.Next, () => Finish(Mac), 0, null, "You won't be watching anybody else");
+        }
+
+        void AskKeeper(int who)
+        {
+            if (!legacy && (Willingness(who) <= 2 || fatigue[who] == 2 && Willingness(who) < 5))
+            {
+                done.Add("declined." + who);
+                Speak(who, fatigue[who] == 2 ? "\"I can barely stay upright, Mac. I'd fall asleep on the switch.\"" :
+                    done.Contains("heard." + who) ? "\"You heard me out last night. Hear me now. No.\"" :
+                    "\"You want to lock me in here with the engine after that? Get somebody else.\"");
+                Note(who, "Refusal", Names[who] + " wouldn't take the next watch.");
+                return;
+            }
+            Finish(who);
         }
 
         void Finish(int who)
@@ -422,6 +446,12 @@ namespace Rose.Simulation
             Part = StormPart.End;
             talking = -1;
             here = "generator";
+            if (!legacy)
+            {
+                power = fuel > 0;
+                fuel = Math.Max(0, fuel - 1);
+                fatigue[who] = 2;
+            }
             if (who == Mac)
                 See("You sit with your back against the housing and feel it run through your ribs. Around two you hear the door to the Quarters open and close. You can't leave the engine to see who it was.");
             else if (thing[who])
@@ -440,6 +470,16 @@ namespace Rose.Simulation
             else if (rescue == "left" && !alive[missing]) See("Out at the end of the rope, in the fuel shed, a lamp comes on.");
             else if (Living.Any(i => thing[i])) See("Down the hall, somebody who isn't asleep turns over so that you'll think they are.");
             else See("For the first time in days, everyone you can hear breathing is somebody. You don't know that. You won't be sure for a long while.");
+            if (!legacy)
+            {
+                if (alive[Palmer] && !fled[Palmer] && !tied[Palmer])
+                    See(done.Contains("tape") && done.Contains("penguin") ? "From the next room your own terrible penguin call. Palmer rewinds it. You hear it twice more." :
+                        done.Contains("dog.tin") ? "Palmer has washed out the dog's tin and stood it beside his bed." :
+                        "From the next room Palmer whistles two low notes. You wait with him for an answer.");
+                else See("Under the card table you find the three of clubs. Nobody has the heart to put it back.");
+                See((Living.Count() + 1) + " still here. " + food + " tins, " + kits + (kits == 1 ? " kit" : " kits") + " and " +
+                    (fuel == 0 ? "no fuel left after tonight." : "fuel for " + fuel + (fuel == 1 ? " more night." : " more nights.")));
+            }
         }
 
         public StormLine[] Truth()
@@ -456,6 +496,11 @@ namespace Rose.Simulation
                         (!alive[i] ? " He died." : hurt[i] ? " He is still hurt." : ""));
                 Tell(-1, "Fuchs dropped the bar on Palmer while the others were looking for lamps.");
                 foreach (string line in events) Tell(-1, line);
+                foreach (int i in tests)
+                    Tell(i, Poss(i) + " sample came from " + (thing[i] ? "a copy." : "a human being.") +
+                        (fled[i] ? " He got away." : !alive[i] ? " He died at the table." : ""));
+                if (promises.Count > 0)
+                    Tell(-1, "Promises kept " + promises.Count(p => p.State == "Kept") + ". Broken " + promises.Count(p => p.State == "Broken") + ".");
                 return lines.ToArray();
             }
             foreach (int i in Everyone)

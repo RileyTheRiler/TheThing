@@ -147,7 +147,9 @@ namespace Rose.Simulation
         public StormPart Part { get; private set; } = StormPart.Evening;
 
         readonly bool[] thing = new bool[8], alive = Enumerable.Repeat(true, 8).ToArray();
-        readonly bool[] hungry = new bool[8], tired = new bool[8], hurt = new bool[8], tied = new bool[8], fled = new bool[8];
+        readonly bool[] hurt = new bool[8], tied = new bool[8], fled = new bool[8];
+        // Zero is fed or rested. Two missed half meals or a whole watch is the limit.
+        readonly int[] hunger = new int[8], fatigue = new int[8];
         // 0 to 10. The player sees a word for it.
         readonly int[] trust = { 10, 4, 5, 5, 6, 6, 6, 5 };
         readonly string[] place = new string[8];
@@ -290,6 +292,7 @@ namespace Rose.Simulation
         static string Poss(int i) => Names[i] + (i == Childs ? "'" : "'s");
         bool Able(int i) => alive[i] && !tied[i] && !fled[i];
         IEnumerable<int> Living => Everyone.Where(i => alive[i] && !fled[i]);
+        int Willingness(int i) => trust[i] - (legacy ? 0 : (hunger[i] + fatigue[i] + 1) / 2);
 
         static string Mood(int trust) =>
             trust <= 2 ? "Against you" : trust <= 4 ? "Wary" : trust <= 6 ? "Steady" : trust <= 8 ? "Warm" : "With you";
@@ -300,8 +303,8 @@ namespace Rose.Simulation
             if (fled[i]) return "Gone";
             var words = new List<string>();
             if (hurt[i]) words.Add("hurt");
-            if (hungry[i]) words.Add("hungry");
-            if (tired[i]) words.Add("tired");
+            if (hunger[i] > 0) words.Add(hunger[i] == 2 ? "famished" : "hungry");
+            if (fatigue[i] > 0) words.Add(fatigue[i] == 2 ? "exhausted" : "tired");
             string text = string.Join(", ", words);
             return text.Length == 0 ? "Well" : char.ToUpperInvariant(text[0]) + text.Substring(1);
         }
@@ -344,7 +347,12 @@ namespace Rose.Simulation
             {
                 case StormPart.Evening: return hours > 0 ? "Get to know the crew before supper" : "Supper is on the table";
                 case StormPart.Supper: return step < 0 ? "Get the dog in out of the wind" : "Decide how the food goes round";
-                case StormPart.Dark: return Names[missing] + " is missing. Give everyone a job";
+                case StormPart.Dark:
+                    if (asked > 0) return "Hear " + Names[asked] + " out";
+                    if (!Home.Any(i => job[i] == Along)) return Names[missing] + " missing. Ask for a partner";
+                    if (!Home.Any(i => job[i] == Engine)) return "Ask someone to take the engine";
+                    int open = Home.Count(i => job[i] == None);
+                    return open == 0 ? "Follow the rope to " + Names[missing] : "Still to ask (" + open + " of 6)";
                 case StormPart.Ice: return found ? "Get home before the cold wins" : "Find " + Names[missing];
                 case StormPart.Morning:
                     if (step == -1) return "Hear both sides";
