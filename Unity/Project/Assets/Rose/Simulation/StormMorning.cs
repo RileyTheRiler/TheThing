@@ -46,6 +46,8 @@ namespace Rose.Simulation
                 return;
             }
 
+            if (bag.Count > 0)
+                Note(-1, "Bag", "Hand these over before breakfast. " + string.Join(", ", bag.Select(b => ItemNames[b] + " for " + Names[Gifts.First(g => g.item == b).who])) + ".");
             step = -1;
             foreach (int i in Living) place[i] = here;
             Speak(Garry, "\"" + Count(Living.Count() + 1) + " of us back. " + Count(food) + " tins. Fuel for " +
@@ -158,7 +160,7 @@ namespace Rose.Simulation
             if (hours > 0) MorningWork();
             TravelOffers();
             Offer("BREAKFAST", hours > 0 ? "Call everyone to breakfast early" : "Sit down to breakfast", StormKind.Next, BeginBreakfast, 0, null,
-                hours > 0 ? "Ends the search" : null);
+                !legacy && bag.Count > 0 ? "Last chance to give out your finds" : hours > 0 ? "Ends the search" : null);
         }
 
         void PersonOffers(int who)
@@ -388,6 +390,8 @@ namespace Rose.Simulation
                         Work("restart", "Get the generator running", done.Contains("belt.fitted") ? "The new belt is in. The station gets its heat back" : "The station gets its heat back", () =>
                         {
                             power = true;
+                            if (!legacy)
+                                foreach (int i in Home.Where(i => job[i] == Engine)) Trust(i, 1);
                             See("It takes most of an hour and the skin off two knuckles. Then it catches, and the bulbs come up brown, orange, white.");
                             if (wrecked)
                             {

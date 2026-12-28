@@ -536,10 +536,15 @@ namespace Rose.Simulation
                     });
                     break;
                 case "sleeping_quarters":
-                    Work("nap", "Lie down for an hour", "You'll last longer in the cold", () =>
+                    Work("nap", "Lie down for an hour", legacy ? "You'll last longer in the cold" : "Ask Fuchs to wake you. +1 warmth", () =>
                     {
                         done.Add("rested");
                         See("You sleep like a dropped coat. When you wake, the wind is still on the same note.");
+                        if (!legacy)
+                        {
+                            Trust(Fuchs, -1);
+                            Speak(Fuchs, "\"An hour to the minute. One of these days I'd like a turn.\"");
+                        }
                     });
                     break;
                 case "hangar":
@@ -552,6 +557,7 @@ namespace Rose.Simulation
         {
             void Make(string id, string name, int cost, string hint, string text)
             {
+                if (!legacy && Part == StormPart.Morning && id != "flare") return;
                 if (hours < 1 || parts < cost || built.Contains(id)) return;
                 Offer("BUILD:" + id, "Build " + name, StormKind.Work, () =>
                 {
@@ -559,14 +565,23 @@ namespace Rose.Simulation
                     built.Add(id);
                     Spend(1);
                     See(text);
+                    if (!legacy)
+                    {
+                        if (id == "sled") Trust(Palmer, 1);
+                        if (id == "alarm") Trust(Garry, 1);
+                        if (id == "liners") Trust(Childs, -1);
+                        if (id == "flare") Trust(Garry, -1);
+                        Note(-1, "Built", "Made " + name + ". " + hint);
+                    }
                     if (hours == 0 && Part == StormPart.Evening) See("Norris bangs a pan. Supper.");
                     if (hours == 0 && Part == StormPart.Morning) See("Somewhere behind you Garry rings the bell for breakfast.");
                 }, 1, null, cost + " parts. " + hint);
             }
-            Make("sled", "a sled", 3, "Drags a heavy load home", "Two ski blades and a door nobody was using. It pulls to the left. It pulls.");
-            Make("alarm", "a tin-can alarm", 2, "Shows who left their bunk", "Six cans and a length of fishing line, low across the Quarters door. You tell no one.");
-            Make("liners", "boot liners", 2, "Two more warmth outside", "Felt from the dead billiard table. Nobody will miss it more than your toes would.");
-            Make("flare", "a flare torch", 2, "Fire, once", "A road flare, a pipe and a trigger. You test everything but the part that matters.");
+            Make("sled", "a sled", 3, "Bring a heavy load home", "You follow Palmer's sketch. Two ski blades and a door nobody was using. It pulls to the left. It pulls.");
+            Make("alarm", "a tin-can alarm", 2, "Check for movement at the bunks", "Six cans on a line across the Quarters door. Only Garry knows to step over it.");
+            Make("liners", "boot liners", 2, "Childs' pool table felt. +2 warmth", "You slice into the last good corner of felt. Childs put that table together himself.");
+            Make("flare", "a flare torch", 2, Part == StormPart.Morning ? "Stop a fight over a test" : "Light a rescue or stop a fight",
+                "One of Garry's last road flares, a pipe and a trigger. You hear him ask who signed it out.");
         }
 
         void LookOffers()

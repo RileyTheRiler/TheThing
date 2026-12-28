@@ -243,6 +243,14 @@ namespace Rose.Simulation
                     Trust(Copper, 1);
                     See("It takes an hour. When it's over the leg is straight, and " + Names[missing] + " is asleep, and there's one less box in the cabinet.");
                 }, 0, Id[missing], "1 kit");
+            if (!legacy && kits > 0 && hurt[companion] && alive[companion] && !fled[companion])
+                Offer("TREAT:" + Id[companion], "Treat " + Names[companion], StormKind.Work, () =>
+                {
+                    OpenKit();
+                    hurt[companion] = false;
+                    Trust(companion, 3);
+                    Speak(companion, "\"I thought you'd forgotten I was out there too.\"");
+                }, 0, Id[companion], "1 kit");
             if (kits > 0 && hurt[Mac])
                 Offer("TREAT:macready", "Treat your own hand", StormKind.Work, () =>
                 {

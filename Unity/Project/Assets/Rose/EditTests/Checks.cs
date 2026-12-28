@@ -466,6 +466,22 @@ namespace Rose.Tests
             Require(replace.View().Crew.Single(p => p.Job == "With you").Id == "childs");
             Require(replace.View().Crew.Single(p => p.Id == "garry").Job == "No job yet");
 
+            var cold = new StormSession(9);
+            Do(cold, "GO:hangar BUILD:flare SUPPER DOG:coat MEAL:half SKIP:quiet KEY:copper DOG:tell " + jobs + " " + rope);
+            Require(cold.View().Warmth == 5 && cold.View().Offers.Single(o => o.Id == "ICE:snowcat").Hint.Contains("Last stop"));
+            Do(cold, "ICE:snowcat SEARCH:snowcat TAKE:kit ICE:back");
+            Require(!cold.View().Offers.Any(o => o.Id == "ICE:hut"));
+            Do(cold, "ICE:shed SAY:1");
+            Require(cold.View().Offers.Single(o => o.Id == "HOME:ahead").Hint.Contains("Frostbite"));
+            var risk = StormSession.Resume(cold.Save());
+            Do(risk, "HOME:ahead");
+            Require(risk.View().Crew.Single(p => p.Id == "macready").Condition.StartsWith("Hurt"));
+            Do(cold, "HOME:flare");
+            Require(cold.View().Kits == 3 && cold.View().Fuel == 4 && cold.View().Crew.All(p => p.Id == "palmer" || !p.Condition.StartsWith("Hurt")));
+            Do(cold, "COUNT:record BREAKFAST MEAL:full NOBODY TEST:garry");
+            Require(cold.View().Offers.All(o => o.Id != "FIGHT:flare"));
+            PrivatePage(cold);
+
             Do(shift, supper + " " + jobs + " " + rope + " ICE:hut SEARCH:hut TAKE:notebook ICE:back ICE:shed SAY:2 HOME:together");
             Require(shift.View().Part == StormPart.Morning && shift.View().Offers.Any(o => o.Id == "COUNT:record"));
             var hearing = StormSession.Resume(shift.Save());

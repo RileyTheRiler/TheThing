@@ -118,9 +118,7 @@ namespace Rose.Shell
             Journal.ReplaceFrom(session.Read());
             Rota = View.Offers.Where(o => o.Kind == StormKind.Rota).ToArray();
             bool outside = View.Part == StormPart.Ice;
-            // On the way home the fuel can be looked at in the picture. The list is for the decision.
-            bool leaving = View.Offers.Any(o => o.Id.StartsWith("HOME:", StringComparison.Ordinal));
-            Choices = View.Offers.Where(o => o.Kind != StormKind.Rota && (outside || o.Kind != StormKind.Go) && !(leaving && o.Kind == StormKind.Look))
+            Choices = View.Offers.Where(o => o.Kind != StormKind.Rota && (outside || o.Kind != StormKind.Go))
                 .OrderBy(o => Order(o.Kind)).ToArray();
             Read = Sheet = 0;
         }

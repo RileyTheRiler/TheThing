@@ -30,6 +30,14 @@ namespace Rose.Simulation
         // Always enough to reach the shed and start for home.
         bool Spare(int cost) => warmth - cost >= 3;
 
+        string Detour(string stop)
+        {
+            bool only = !Spare(4) || done.Contains(stop == "hut" ? "snowcat" : "hut");
+            string reason = string.Join(", ", Gifts.Where(g => Owed(g.vow) && left[stop].Contains(g.item)).Select(g => Names[g.who]));
+            return "1 there + 1 search" + (only ? ". Last stop" : "") +
+                (reason.Length > 0 ? ". For " + reason : "");
+        }
+
         void BeginIce()
         {
             companion = Home.First(i => job[i] == Along);
@@ -105,11 +113,11 @@ namespace Rose.Simulation
                     break;
                 case "rope":
                     if (!done.Contains("snowcat") && Spare(2))
-                        March("snowcat", "Turn off to the snowcat", "snowcat", 1, "The snowcat is a hump with an aerial. You dig out the door with your forearms.", () => done.Add("snowcat"));
+                        March("snowcat", "Snowcat / belt, log, medical kit", "snowcat", 1, "The snowcat is a hump with an aerial. You dig out the door with your forearms.", () => done.Add("snowcat"), Detour("snowcat"));
                     if (!done.Contains("hut") && Spare(2))
-                        March("hut", "Turn off to the drill hut", "hut", 1, "The drill hut's door is open. It has been open a while. Snow has come in and sat down.", () => done.Add("hut"));
+                        March("hut", "Drill hut / case, tape cells, book, tins", "hut", 1, "The drill hut's door is open. It has been open a while. Snow has come in and sat down.", () => done.Add("hut"), Detour("hut"));
                     March("shed", "Go on to the fuel shed", "shed", 1, "The shed is a corner of something, then a wall, then a door with a light under it.", FindMissing,
-                        Spare(2) ? null : "You're too cold to stop anywhere else");
+                        "1 there + 2 or 3 home. No more stops");
                     break;
                 case "snowcat":
                     Search("snowcat", "Search the cab", "The seat is still warm on one side. No. It's the heater. It's only the heater.",
@@ -150,7 +158,7 @@ namespace Rose.Simulation
                     left[at].Remove(what);
                     bag.Add(what);
                     See(Taking(what));
-                }, 0, what, Size(what) == 1 ? "1 space" : Size(what) + " spaces");
+                }, 0, what, (Size(what) == 1 ? "1 space" : Size(what) + " spaces") + (Owed(what) ? ". You promised" : ""));
             }
             foreach (string item in bag.ToArray())
             {
@@ -160,8 +168,8 @@ namespace Rose.Simulation
                 {
                     bag.Remove(what);
                     left[at].Add(what);
-                    See("You put " + Article(what) + " down where you could find it again. You won't be back.");
-                }, 0, what);
+                    See("You put " + Article(what) + " down. Once you're back on the rope you can't return for it.");
+                }, 0, what, Owed(what) ? "You promised to bring this back" : "Free " + Size(what) + (Size(what) == 1 ? " space" : " spaces"));
             }
         }
 
@@ -201,6 +209,8 @@ namespace Rose.Simulation
                 Speak(companion, "\"Don't. Don't say anything. Just pull.\"");
                 Trust(companion, choice == 0 ? 2 : 1);
             }
+            if (!legacy)
+                See("The rope forks. Allow one warmth to reach a side stop and one to search it. Save three for the shed and a light carry home, four for a heavy one.");
         }
 
         static readonly Reply[] Rope =
@@ -268,6 +278,8 @@ namespace Rose.Simulation
             hurt[missing] = true;
             talking = missing;
             Voice(missing, Hurt[missing]);
+            if (!legacy && done.Contains("penguin"))
+                Speak(missing, "\"Do the penguin for me, Mac. Just until I can feel my feet.\"");
             Speak(missing, "\"I only stepped out to look. The door shut behind me and I heard the bar drop. That was me knocking. Twice. Nobody came.\"");
             replies = new[]
             {
@@ -299,24 +311,37 @@ namespace Rose.Simulation
                     Note(-1, "Seen", "One drum in the shed is three nights of heat. At home there are two nights left.");
                 }, 0, "drum");
             void Home(string how, string label, int cost, string hint) =>
-                Offer("HOME:" + how, label, StormKind.Next, () => GoHome(how), cost, null, hint);
-            if (built.Contains("sled")) Home("sled", "Put " + m + " and the fuel on the sled", 3, "Slow, but you bring everything");
-            Home("together", "Carry " + m + " home together", 2, "The fuel stays. Nobody is alone");
-            Home("ahead", c + " carries " + m, 3, "You drag the fuel. They'll be alone");
-            Home("carried", "You carry " + m, 3, c + " drags the fuel, out of sight");
-            Home("left", "Leave " + m + " and take the fuel", 3, "It's forty below. You both know");
+                Offer("HOME:" + how, label, StormKind.Next, () => GoHome(how, cost), cost, null,
+                    (cost > warmth ? "Frostbite. " : "") + hint);
+            if (built.Contains("sled")) Home("sled", "Sled / " + m + " and fuel", legacy ? 3 : 2, "Bring both home together");
+            if (!legacy && built.Contains("flare")) Home("flare", "Flare / " + m + " and fuel", 2, "Spend the flare. Stay in sight");
+            Home("together", "Carry " + m + " together", 2, "Leave the fuel. Nobody is alone");
+            Home("ahead", c + " carries " + m, 3, !legacy && RiskToCarrier ? c + " risks injury. You drag fuel" : "You drag fuel. They'll be alone");
+            Home("carried", "You carry " + m, 3, !legacy && !CanHaul ? c + " may lose the drum" : c + " drags fuel out of sight");
+            Home("left", "Leave " + m + " for fuel", legacy ? 3 : 2, "He may die. Everyone will know");
         }
 
-        void GoHome(string how)
+        bool CanHaul => companion == Childs || Willingness(companion) >= 5;
+        bool RiskToCarrier => hunger[companion] > 0 || fatigue[companion] > 0;
+
+        void GoHome(string how, int cost)
         {
             string m = Names[missing], c = Names[companion];
             rescue = how;
             person = false;
             talking = -1;
-            bool frozen = warmth < (how == "together" ? 2 : 3);
-            Chill(how == "together" ? 2 : 3);
+            bool frozen = warmth < cost;
+            Chill(cost);
             switch (how)
             {
+                case "flare":
+                    built.Remove("flare");
+                    fuelHome = true;
+                    See("You lash the flare to the drum. In its red light you can see exactly where to put your feet. Two of you pull. Palmer holds the rope.");
+                    Trust(missing, 2);
+                    Trust(companion, 2);
+                    Note(-1, "Seen", "We spent the flare bringing Palmer and the drum in together.");
+                    break;
                 case "sled":
                     fuelHome = true;
                     See("It pulls to the left the whole way. You lean right and curse, and " + m + " apologises to you from under a blanket.");
@@ -332,13 +357,20 @@ namespace Rose.Simulation
                     See(c + " gets " + m + " up across the shoulders and goes. In ten steps you can't see them. In twenty you can't hear them.");
                     See("You drag the drum. Twice you think you hear them stop.");
                     Trust(missing, 2);
+                    if (!legacy && RiskToCarrier)
+                    {
+                        hurt[companion] = true;
+                        Trust(companion, -2);
+                        See("At the door " + c + " can't straighten up. You take the last few steps with a man on each arm.");
+                        Note(companion, "Seen", c + " was hurt carrying Palmer alone.");
+                    }
                     if (legacy && thing[missing] != thing[companion] && Chance(60))
                         Convert(thing[missing] ? missing : companion, thing[missing] ? companion : missing, "on the rope, coming home");
                     break;
                 case "carried":
                     See(m + " weighs what a person weighs. You feel every breath through your coat, and you count them.");
                     Trust(missing, 3);
-                    if (legacy ? Chance(thing[companion] ? 45 : trust[companion] >= 5 ? 90 : 60) : companion == Childs || Willingness(companion) >= 5)
+                    if (legacy ? Chance(thing[companion] ? 45 : trust[companion] >= 5 ? 90 : 60) : CanHaul)
                     {
                         fuelHome = true;
                         See(c + " comes in a long time after you, with the drum, and lies down on the floor beside it.");

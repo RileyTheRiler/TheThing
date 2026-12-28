@@ -214,7 +214,7 @@ namespace Rose.Shell
             // One column shows what each choice means. Two columns are for when that doesn't fit.
             stormGrid = false;
             float last = lines.Count == 0 ? 0 : StormMeasure(lines[lines.Count - 1], text.width, true);
-            stormGrid = storm.Choices.Count > 4 && storm.Choices.All(o => !o.Id.StartsWith("HOME:", StringComparison.Ordinal)) &&
+            stormGrid = storm.Choices.Count > 4 &&
                 (storm.Choices.Count > 6 || StormChoiceHeight(tall) + last + head > text.height);
             float room = text.height - StormChoiceHeight(tall);
             bool fits = StormPages(lines, text.width, room, head).Count == 1 && last + head <= room;
@@ -303,7 +303,8 @@ namespace Rose.Shell
                 width -= 34;
                 string unit = storm.View.Part == StormPart.Ice ? "-" + offer.Cost : offer.Cost + "h";
                 Box(r.xMax - 36, r.center.y - 11, 30, 22, Slate);
-                Label(new Rect(r.xMax - 36, r.center.y - 11, 30, 22), unit, 15, Gold, true);
+                bool danger = storm.View.Part == StormPart.Ice && offer.Cost > storm.View.Warmth;
+                Label(new Rect(r.xMax - 36, r.center.y - 11, 30, 22), danger ? unit + "!" : unit, 15, danger ? Red : Gold, true);
             }
             int size = stormGrid ? 14 : large ? 18 : 16;
             line.text = offer.Label;
