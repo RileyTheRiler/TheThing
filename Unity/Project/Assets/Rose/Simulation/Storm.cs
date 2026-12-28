@@ -148,7 +148,6 @@ namespace Rose.Simulation
 
         readonly bool[] thing = new bool[8], alive = Enumerable.Repeat(true, 8).ToArray();
         readonly bool[] hungry = new bool[8], tired = new bool[8], hurt = new bool[8], tied = new bool[8], fled = new bool[8];
-        readonly bool[] proven = new bool[8], cleared = new bool[8];
         // 0 to 10. The player sees a word for it.
         readonly int[] trust = { 10, 4, 5, 5, 6, 6, 6, 5 };
         readonly string[] place = new string[8];
@@ -168,7 +167,16 @@ namespace Rose.Simulation
             public string Key, Text, State = "Open";
         }
         readonly List<Promise> promises = new List<Promise>();
-        readonly List<(int who, string heading, string text)> notes = new List<(int, string, string)>();
+        // The casebook and the words available at the table are two views of the
+        // same observation. A witness needn't be the person the entry is filed under.
+        sealed class Entry
+        {
+            public int Who, Source;
+            public string Time, Heading, Text, Key;
+            public string Credit => Source > 0 ? Names[Source] : Heading;
+            public StormNote Visible() => new StormNote(Who < 0 ? null : Id[Who], Time + " / " + Credit, Text);
+        }
+        readonly List<Entry> notes = new List<Entry>();
         readonly List<StormLine> page = new List<StormLine>();
         readonly List<Perception> history = new List<Perception>();
         readonly List<(StormOffer offer, Action act)> offers = new List<(StormOffer, Action)>();
@@ -238,10 +246,19 @@ namespace Rose.Simulation
             history.Add(new Perception(history.Count + 1, moment, moment, who < 0 ? "MacReady" : Names[who],
                 text, "", "", new[] { "macready" }, who <= 0 ? new string[0] : new[] { Id[who] }));
         }
-        void Note(int who, string heading, string text)
+        void Note(int who, string heading, string text, string key = null, int source = -1)
         {
-            if (!notes.Any(n => n.who == who && n.text == text)) notes.Add((who, heading, text));
+            if (source < 0 && (heading == "Heard" || heading == "Says")) source = who;
+            if (notes.Any(n => n.Who == who && n.Source == source && n.Text == text)) return;
+            notes.Add(new Entry { Who = who, Source = source, Time = Clock(), Heading = heading, Text = text, Key = key });
         }
+
+        void Hold(int who, string key, string text, string heading = "Seen", int source = -1) =>
+            Note(who, heading, text, key, source);
+
+        // A confession settles the theft alone. Keep the original statements on file.
+        IEnumerable<Entry> Evidence(int who) => notes.Where(n => n.Who == who && n.Key != null &&
+            !(owned && who == thief && (n.Key == "wrapper" || n.Key.StartsWith("named.", StringComparison.Ordinal))));
 
         void Trust(int who, int change)
         {
@@ -295,7 +312,7 @@ namespace Rose.Simulation
                 i == 0 ? "" : Mood(trust[i]), Condition(i), i == 0 ? "" : Job(i), alive[i],
                 i > 0 && alive[i] && !fled[i] && place[i] == here)).ToArray();
             var book = promises.Select(p => new StormNote(Id[p.Who], "Promise / " + p.State, p.Text))
-                .Concat(notes.Select(n => new StormNote(n.who < 0 ? null : Id[n.who], n.heading, n.text))).ToArray();
+                .Concat(notes.Select(n => n.Visible())).ToArray();
             return new StormView(Part, Clock(), here, Goal(), talking < 0 ? null : Id[talking], !power || Part == StormPart.Ice,
                 hours, warmth, food, fuel, kits, parts, BagRoom, bag.Select(b => ItemNames[b]).ToArray(),
                 page.ToArray(), offers.Select(o => o.offer).ToArray(), crew, book);
@@ -329,8 +346,15 @@ namespace Rose.Simulation
                 case StormPart.Supper: return step < 0 ? "Get the dog in out of the wind" : "Decide how the food goes round";
                 case StormPart.Dark: return Names[missing] + " is missing. Give everyone a job";
                 case StormPart.Ice: return found ? "Get home before the cold wins" : "Find " + Names[missing];
-                case StormPart.Morning: return "A kit is gone. Find who took it";
-                case StormPart.Breakfast: return "The crew want an answer";
+                case StormPart.Morning:
+                    if (step == -1) return "Hear both sides";
+                    if (owned) return done.Contains("checked.hatch") ? "Compare the red gloves" : "Check the Rec Room door";
+                    if (done.Contains("wrapper")) return "Ask " + Names[thief] + " about the kit";
+                    return legacy ? "Find the missing kit" : "Check " + Poss(names[witness]) + " story";
+                case StormPart.Breakfast:
+                    if (step == 6) return "What will you put to " + Names[accused] + "?";
+                    if (step == 2) return "Treat, test or keep the kits";
+                    return "The crew want an answer";
                 case StormPart.Tonight: return "Choose who keeps the generator alive";
                 default: return "The storm has four days left";
             }

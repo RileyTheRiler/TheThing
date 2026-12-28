@@ -187,7 +187,7 @@ namespace Rose.Simulation
                 See(Names[companion] + " walks up out of the dark on the wrong side of you, holding the end of the rope.");
                 Speak(companion, "\"Knot slipped. I was right behind you.\"");
                 See("The knot hasn't slipped. It's been untied. Though you couldn't say your own fingers wouldn't do the same, in this.");
-                Note(companion, "Seen", Names[companion] + " came off the rope outside and came back from the wrong side. The knot had been undone.");
+                Note(companion, "Seen", Names[companion] + " came off the rope outside and came back from the wrong side. The knot had been undone.", legacy ? null : "rope");
             }
             else
             {
@@ -342,7 +342,7 @@ namespace Rose.Simulation
                     {
                         See(c + " comes in a long time after you, with nothing.");
                         Speak(companion, "\"It went through the crust. I had it, and then I didn't.\"");
-                        Note(companion, "Heard", c + " says the fuel drum went through the ice. Nobody else saw.");
+                        Note(companion, "Heard", c + " says the fuel drum went through the ice. Nobody else saw.", legacy ? null : "fuel");
                         if (legacy && thing[companion]) events.Add(c + " let the drum go on purpose.");
                     }
                     break;

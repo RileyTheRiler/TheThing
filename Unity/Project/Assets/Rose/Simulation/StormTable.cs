@@ -51,9 +51,9 @@ namespace Rose.Simulation
                     foreach (int i in Living)
                     {
                         int who = i;
-                        Offer("ACCUSE:" + Id[i], "Accuse " + Names[i], StormKind.Say, () => Accuse(who), 0, Id[i], Against(i));
+                        Offer("ACCUSE:" + Id[i], (legacy ? "Accuse " : "Question ") + Names[i], StormKind.Say, () => PickCharge(who), 0, Id[i], Against(i));
                     }
-                    if (owned && !thing[thief] && alive[thief])
+                    if (owned && alive[thief])
                         Offer("NAME", "\"" + Names[thief] + " took the kit, and I know why.\"", StormKind.Say, () =>
                         {
                             bool hush = Owed("thief");
@@ -72,20 +72,40 @@ namespace Rose.Simulation
                 case 2:
                     KitOffers();
                     break;
+                case 6:
+                    foreach (var entry in Evidence(accused))
+                    {
+                        var fact = entry;
+                        Offer("CITE:" + fact.Key, Caption(fact), StormKind.Say, () => PutCase(fact), 0, null, fact.Time + " / " + fact.Credit);
+                    }
+                    Offer("CITE:doubt", "Go on a feeling", StormKind.Say, () => PutCase(null), 0, null, "No evidence. You risk their trust");
+                    Offer("BACK", "Hear someone else", StormKind.Next, () =>
+                    {
+                        accused = -1;
+                        step = 1;
+                        See("You turn back to the table. There's still time to think.");
+                    });
+                    break;
                 case 3:
-                    if (bag.Contains("flare"))
-                        Offer("FIGHT:flare", "Use the flare", StormKind.Say, () => Fight("flare"));
-                    Offer("FIGHT:axe", "Take the fire axe to it", StormKind.Say, () => Fight("axe"), 0, null, Allies() >= 2 ? "Some of them will stand with you" : "You'd be alone");
-                    Offer("FIGHT:out", "Get everyone out and let it run", StormKind.Say, () => Fight("out"), 0, null, "Nobody gets hurt. Not today");
+                    if (!legacy)
+                    {
+                        if (done.Contains("notebook.given"))
+                            Offer("FIGHT:control", "Heat a drop of water beside it", StormKind.Say, () => Fight("control"), 0, null, "Use the notebook. No kit needed");
+                        Offer("FIGHT:hold", "Keep them apart", StormKind.Say, () => Fight("hold"), 0, null, Names[tested] + " loses the watch");
+                        if (built.Contains("flare"))
+                            Offer("FIGHT:flare", "Burn the spilled sample", StormKind.Say, () => Fight("flare"), 0, null, "Spend the flare to break up the fight");
+                    }
+                    Offer("FIGHT:axe", "Swing the fire axe", StormKind.Say, () => Fight("axe"), 0, null,
+                        legacy ? "Someone could die" : Allies() >= 2 ? "Two will help. This could kill " + Names[tested] : "You'd be alone");
+                    Offer("FIGHT:out", "Clear the room", StormKind.Say, () => Fight("out"), 0, null, Names[tested] + " could get away");
                     break;
                 case 5:
                     if (kits > 0)
                         Offer("SELF:test", "Hold out your own hand first", StormKind.Say, () =>
                         {
                             OpenKit();
-                            cleared[Mac] = true;
                             step = 1;
-                            See("You do it yourself, slowly, where they can all see. The wire hisses. It's only blood. You find you'd been holding your breath.");
+                            See("You do it yourself, slowly, where they can all see. The wire hisses. Someone puts the lid on the dish for you.");
                             foreach (int i in Living) Trust(i, 2);
                         }, 0, null, "1 kit. They'll listen to you again");
                     Offer("SELF:refuse", "\"We haven't got the kits to waste on me.\"", StormKind.Say, () =>
@@ -107,8 +127,8 @@ namespace Rose.Simulation
             foreach (int i in Living) hungry[i] = !full;
             hungry[Mac] = !full;
             See(full ? "They eat like people who've been told it's the last time." : "Four tins between you. It's gone before it's warm.");
-            int who = Handy(Childs) && !thing[Childs] ? Childs : Living.Where(Handy).DefaultIfEmpty(-1).First();
-            if (who > 0) Speak(who, "\"Somebody took that kit. And somebody on this station isn't somebody. Give us a name, Mac.\"");
+            int who = Living.Where(Handy).DefaultIfEmpty(-1).First();
+            if (who > 0) Speak(who, "\"Somebody shut that door. Nobody here will own up to it. Who are you worried about, Mac?\"");
             step = Living.Average(i => trust[i]) < 4.5 ? 5 : 1;
             if (step == 5)
             {
@@ -117,27 +137,87 @@ namespace Rose.Simulation
             }
         }
 
-        string Against(int who) => held[who].Count == 0 ? "Nothing noted" : held[who].Count + (held[who].Count == 1 ? " thing noted" : " things noted");
+        string Against(int who) => Evidence(who).Select(Caption).LastOrDefault() ?? "No evidence";
 
-        void Accuse(int who)
+        string Caption(Entry e)
+        {
+            switch (e.Key)
+            {
+                case "glove": return "Red wool on the glove";
+                case "wrapper": return "The kit under the mattress";
+                case "plate": return "The untouched plate";
+                case "hose": return "The cut hose";
+                case "memory": return "A different answer";
+                case "tell": return tell[e.Who] == 1 ? "The dry scarf" : tell[e.Who] == 2 ? "The hot pipe" : "The clean shirt";
+                case "rope": return "The untied rope";
+                case "fuel": return "The lost fuel drum";
+                default: return e.Key.StartsWith("named.", StringComparison.Ordinal) ? Poss(e.Source) + " account" : "Last night's story";
+            }
+        }
+
+        void PickCharge(int who)
         {
             accused = who;
+            if (!legacy)
+            {
+                step = 6;
+                See("You turn to " + Names[who] + ". You can still change your mind. Make a charge and the others may tie him up.");
+                foreach (var entry in Evidence(who)) See(entry.Credit + " / " + entry.Text);
+                return;
+            }
+            int count = Evidence(who).Select(e => e.Key).Distinct().Count();
+            double regard = Living.Where(i => i != who && Able(i)).Select(i => trust[i]).DefaultIfEmpty(5).Average();
+            See("You lay out what you know about " + Names[who] + ".");
+            ResolveCharge(count * 2 + regard >= 9);
+        }
+
+        void PutCase(Entry fact)
+        {
+            int who = accused;
+            if (fact == null) See("You say you don't like the way " + Names[who] + " looks at you. It sounded better in your head.");
+            else
+            {
+                See("You read from your book. " + fact.Credit + " / " + fact.Text);
+                string answer;
+                switch (fact.Key)
+                {
+                    case "glove": answer = "Any one of us could have borrowed those gloves. They're on the same hook."; break;
+                    case "plate": answer = "I saved it for the dog. I didn't know what we'd let in."; break;
+                    case "hose": answer = "You cut back a split end before you clamp it. Ask anybody who's fixed one."; break;
+                    case "wrapper": answer = "If I was hiding it, why put it right where you were going to look?"; break;
+                    case "tell": answer = Tells[tell[who]].reason.Trim('"'); break;
+                    case "memory": answer = "I haven't slept properly in days. Ask me which day it is. Go on."; break;
+                    case "rope": answer = "Pull a wet knot with mittens on and see what happens."; break;
+                    case "fuel": answer = "I let go when the ice went. You'd rather I'd gone in with it?"; break;
+                    default: answer = "It was two in the morning. Ask what the light was like."; break;
+                }
+                Speak(who, "\"" + answer + "\"");
+                Note(who, "Charge", "You raised " + Caption(fact).ToLowerInvariant() + ". " + Names[who] + " answered, \"" + answer + "\"");
+            }
+            bool backed = fact != null && (fact.Key == "wrapper" ||
+                fact.Key == "glove" && (done.Contains("checked.hatch") || done.Contains("tape")) ||
+                fact.Key.StartsWith("named.", StringComparison.Ordinal) && (done.Contains("wrapper") || done.Contains("look.cans") && cans == who));
+            var support = Living.Where(i => i != who && Able(i) && !hurt[i] &&
+                trust[i] + (fact == null ? -2 : backed ? 2 : i == fact.Source ? 1 : 0) >= 6).ToArray();
+            if (support.Length > 0) See(List(support) + (support.Length == 1 ? " stands" : " stand") + " with you.");
+            ResolveCharge(support.Length >= 2);
+        }
+
+        void ResolveCharge(bool supported)
+        {
+            int who = accused;
             step = 2;
-            var jury = Living.Where(i => i != who && Able(i)).ToArray();
-            double regard = jury.Length == 0 ? 5 : jury.Average(i => trust[i]);
-            See("You lay it out: " + (held[who].Count == 0 ? "a feeling, mostly." : held[who].Count == 1 ? "one thing, said twice." : held[who].Count + " things, in order."));
-            if (held[who].Count * 2 + regard >= 9)
+            Trust(who, -3);
+            if (supported)
             {
                 tied[who] = true;
-                Trust(who, -3);
-                See("Chairs go back. Nobody has to be told. " + Names[who] + " is tied to the pipe by the stove, and doesn't fight, which is worse.");
+                See("Chairs go back. Nobody has to be told. " + Names[who] + " holds still while they tie the knot.");
                 Speak(who, "\"When you find out you're wrong, I want you to be the one who unties me.\"");
                 Note(who, "Seen", "The crew tied up " + Names[who] + " on your word.");
             }
             else
             {
-                Trust(who, -3);
-                foreach (int i in jury) Trust(i, -1);
+                foreach (int i in Living.Where(i => i != who && Able(i))) Trust(i, -1);
                 See("They look at " + Names[who] + ". Then they look at you, for longer.");
                 Speak(who, "\"Is that it?\"");
             }
@@ -153,7 +233,7 @@ namespace Rose.Simulation
                     Speak(Copper, rescue != "left" && hurt[missing] && alive[missing] ? "\"There's a patient in there who can use it, and a question out here that needs it. I can't tell you which. But you asked.\"" :
                         "\"Spend it on the question. I'll live with the answer.\"");
                 }, 0, "copper", "You promised");
-            if (kits > 0 && alive[missing] && hurt[missing] && !treated)
+            if (kits > 0 && alive[missing] && (legacy || !fled[missing]) && hurt[missing] && !treated)
                 Offer("TREAT:" + Id[missing], "Treat " + Names[missing], StormKind.Work, () =>
                 {
                     OpenKit();
@@ -171,7 +251,7 @@ namespace Rose.Simulation
                     See("You keep the fingers. Everybody watches you keep them.");
                 }, 0, null, "1 kit");
             if (kits > 0 || testsLeft > 0)
-                foreach (int i in Living.Where(i => !cleared[i] && !proven[i]))
+                foreach (int i in Living.Where(i => !tests.Contains(i)))
                 {
                     int who = i;
                     Offer("TEST:" + Id[i], "Test " + Names[i], StormKind.Work, () => Test(who), 0, Id[i], testsLeft > 0 ? "Half a kit left" : "1 kit");
@@ -191,58 +271,80 @@ namespace Rose.Simulation
             else
             {
                 OpenKit();
-                if (done.Contains("notebook.given")) testsLeft = 1;
+                if (legacy && done.Contains("notebook.given")) testsLeft = 1;
             }
             tests.Add(who);
             tested = who;
             See(trust[who] >= 5 || tied[who] ? Names[who] + " holds out a hand and looks at the wall." : "It takes two people to hold " + Names[who] + " still.");
             See("Needle. A thumb of blood in a dish. The wire goes in the flame until it's the colour of the lamp.");
-            if (thing[who])
+            // On the first night both a dry scarf and cold hands have innocent parallels.
+            // Nothing about the sample, the next offers or the helpers reads the secret.
+            // Older commands still have to lead to their recorded decision point.
+            bool spat = legacy ? thing[who] : tell[who] == 1 || tell[who] == 2 && !power;
+            if (spat)
             {
-                proven[who] = true;
                 step = 3;
-                See("The blood screams.");
-                See("It goes up the wall of the dish and over the side. " + Names[who] + " watches it go, and then looks at you with great interest, and starts to come undone.");
-                Note(who, "Seen", Poss(who) + " blood ran from the wire. Not human.");
+                See("A bead jumps clear of the dish. A chair goes over. Hands close on " + Poss(who) + " throat.");
+                Speak(who, "\"The dish was wet. Look at the rim. Look at it!\"");
+                Note(who, "Test", "A drop spat clear of " + Poss(who) + " dish. There was moisture on the rim.");
             }
             else
             {
-                cleared[who] = true;
                 tied[who] = false;
                 Trust(who, -1);
                 foreach (int i in Living.Where(i => i != who)) Trust(i, 1);
-                See("The wire hisses. A little smoke. It's only blood.");
-                Voice(who, Cleared[who]);
-                Note(who, "Seen", Poss(who) + " blood only hissed. Human.");
+                See("A hiss. A thread of smoke. The wire has gone black already. Did you wait too long?");
+                Voice(who, QuietSample[who]);
+                Note(who, "Test", Poss(who) + " sample hissed. The wire was already cooling.");
             }
         }
 
-        static readonly string[] Cleared =
+        static readonly string[] QuietSample =
         {
             null, "\"I could've told you that for free.\"", "\"Oh.\"|\"I really wasn't sure.\"", "\"Thank you. Next, please.\"", "\"Put a plaster on it. No. We haven't got one now.\"",
-            "\"Ow. Human ow. Did everybody hear that?\"", "\"Well. That's a relief, isn't it? I found I was wondering.\"", "\"I'm me. I'm me. Sorry. I'm just going to say it for a while.\"",
+            "\"Ow. Can you put that on the record?\"", "\"Well. That's a relief, isn't it? I found I was wondering.\"", "\"I'm me. I'm me. Sorry. I'm just going to say it for a while.\"",
         };
 
-        int Allies() => Living.Count(i => i != tested && Able(i) && !hurt[i] && !thing[i] && trust[i] >= 6);
+        bool WillHelp(int i) => i != tested && Able(i) && !hurt[i] && trust[i] >= 6 && (!legacy || !thing[i]);
+        int Allies() => Living.Count(WillHelp);
 
         void Fight(string how)
         {
             step = 2;
             int who = tested;
             tied[who] = false;
-            if (how == "flare")
+            if (how == "hold")
             {
-                bag.Remove("flare");
-                alive[who] = false;
-                See("It lights the first time. The thing that was " + Names[who] + " burns like a wet coat, and it calls you by your first name until it can't.");
+                tied[who] = true;
+                Trust(who, -2);
+                See("You pry the fingers loose. You trade them for a length of clothesline. " + Names[who] + " lets you knot it.");
+                Note(who, "Seen", "You tied up " + Names[who] + " after the dish spat.");
+                return;
             }
-            else if (how == "axe" && Allies() >= 2)
+            if (how == "control" || how == "flare")
+            {
+                if (how == "flare")
+                {
+                    built.Remove("flare");
+                    See("You put the flare to the bead on the floor. White light fills the room. When you can see again the hands are gone.");
+                }
+                else
+                {
+                    See("You try the notebook's trick. A bead of water skips halfway across the table. Somebody starts to cry.");
+                    Note(who, "Test", "Plain water jumped too. Nobody could agree how far.");
+                }
+                Trust(who, 2);
+                Speak(who, "\"Give me a minute before you ask me for anything else.\"");
+                return;
+            }
+            if (how == "axe" && Allies() >= 2)
             {
                 alive[who] = false;
-                int brave = Living.First(i => i != who && Able(i) && !hurt[i] && !thing[i] && trust[i] >= 6);
+                int brave = Living.First(WillHelp);
                 hurt[brave] = true;
-                See(List(Living.Where(i => i != who && Able(i) && !thing[i] && trust[i] >= 6).Take(2)) + " don't wait to be asked. It takes all of you, and lamp oil, and a long time.");
+                See("Two more pairs of hands on the haft. You feel the full weight of " + Names[who] + " go slack. Someone covers the body.");
                 See(Names[brave] + " is bleeding when it's over.");
+                Note(who, "Seen", Names[who] + " died at the table. " + Names[brave] + " was hurt.");
             }
             else if (how == "axe")
             {
@@ -255,9 +357,9 @@ namespace Rose.Simulation
                 fled[who] = true;
                 See("You get them into the hall and put your back to the door. When the noise stops, the window is gone, and so is " + Names[who] + ".");
             }
-            foreach (int i in Living) Trust(i, 2);
+            foreach (int i in Living) Trust(i, legacy ? 2 : how == "axe" ? -2 : -1);
             place[who] = null;
-            See("Nobody asks how long it had been sitting with you at supper.");
+            See("The dish lies upside down on the floor. You leave it that way.");
         }
 
         void AfterKits()
@@ -272,13 +374,13 @@ namespace Rose.Simulation
                     Trust(i, -1);
                 }
             }
-            if (rescue != "left" && alive[missing] && hurt[missing] && !tied[missing] && !fled[missing])
+            if (rescue != "left" && alive[missing] && hurt[missing] && (!legacy || !tied[missing]) && !fled[missing])
             {
-                if (thing[missing])
+                if (legacy && thing[missing])
                 {
                     hurt[missing] = false;
-                    See("Around noon " + Names[missing] + " walks in and asks what's for lunch. On that leg.");
-                    Hold(missing, "walks", Names[missing] + " got up and walked on a broken leg, untreated.");
+                    See("At noon you find " + Names[missing] + " propped against the wall, using a broom as a crutch. That's a long way to go on a bad leg.");
+                    Hold(missing, "walks", Names[missing] + " made it to the hall using a broom for support.");
                 }
                 else if (stable && (legacy ? Chance(power ? 75 : 40) : power))
                     See("Around noon the fever breaks. You did that, with hot water and a shirt.");
@@ -309,7 +411,7 @@ namespace Rose.Simulation
             foreach (int i in Living.Where(i => Able(i) && !hurt[i]))
             {
                 int who = i;
-                Offer("KEEP:" + Id[i], Names[i] + " takes it", StormKind.Next, () => Finish(who), 0, Id[i], cleared[i] ? "Tested human" : Against(i));
+                Offer("KEEP:" + Id[i], Names[i] + " takes it", StormKind.Next, () => Finish(who), 0, Id[i], tests.Contains(i) ? "Sample taken" : Against(i));
             }
             Offer("KEEP:macready", "Take it yourself", StormKind.Next, () => Finish(Mac), 0, null, "You won't be watching anybody else");
         }
@@ -358,7 +460,7 @@ namespace Rose.Simulation
             }
             foreach (int i in Everyone)
                 Tell(i, Names[i] + (!thing[i] ? " was human." + (tied[i] ? " You had the wrong person tied up." : "") : turned[i] > 0 ? " was human until last night." : " wasn't human. Not even at supper.") +
-                    (cleared[i] ? " The wire told you so." : ""));
+                    (tests.Contains(i) ? " You tested this sample." : ""));
             Tell(-1, barrer < 0 ? "Nobody dropped the bar. " + Names[missing] + " made up the red glove to give you three innocent people to look at."
                 : Names[barrer] + " dropped the bar on " + Names[missing] + ", and sat back down in the dark.");
             foreach (string line in events) Tell(-1, line);

@@ -386,7 +386,7 @@ namespace Rose.Shell
                 if (PortraitButton(r)) { OpenStormBook(id); return; }
             }
             var body = new Rect(area.x + 12, area.y + 60, area.width - 24, area.height - StormFoot - 116);
-            string title = "The station", state = "What you've found that isn't about one person";
+            string title = "All notes", state = "Promises first, then the newest accounts";
             if (storm.Subject != null)
             {
                 var p = storm.Person(storm.Subject);

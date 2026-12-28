@@ -577,6 +577,7 @@ namespace Rose.Simulation
                 Offer("LOOK:" + id, label, StormKind.Look, () =>
                 {
                     done.Add("look." + id);
+                    if (Part == StormPart.Morning && id == "hatch") done.Add("checked.hatch");
                     See(words);
                     if (fact != null) Note(-1, "Seen", fact);
                 }, 0, id);

@@ -443,6 +443,38 @@ namespace Rose.Tests
             Do(handoff, "DOG:tin");
             Require(shift.View().Food == 23 && handoff.View().Food == 22 && shift.View().Place == "mess_hall");
 
+            static void PrivatePage(StormSession session)
+            {
+                string visible = Page(session.View()).ToLowerInvariant();
+                Require(session.Truth().Count == 0 && !visible.Contains("human") && !visible.Contains("was a copy"));
+            }
+            const string supper = "MEAL:full SKIP:quiet KEY:macready DOG:tell";
+            const string jobs = "ROTA:childs=2 ROTA:blair=3 ROTA:garry=1 ROTA:copper=4 ROTA:norris=4 ROTA:fuchs=4 GO_OUT";
+            const string rope = "ICE:rope ROPE:haul";
+            Do(shift, supper + " " + jobs + " " + rope + " ICE:hut SEARCH:hut TAKE:notebook ICE:back ICE:shed SAY:2 HOME:together");
+            Require(shift.View().Part == StormPart.Morning && shift.View().Offers.Any(o => o.Id == "COUNT:record"));
+            var hearing = StormSession.Resume(shift.Save());
+            Do(hearing, "COUNT:record BREAKFAST MEAL:full ACCUSE:childs");
+            Require(hearing.View().Offers.Any(o => o.Id == "CITE:named.2"));
+            Do(hearing, "BACK ACCUSE:childs CITE:named.2");
+            Require(hearing.View().Lines.Any(l => l.Text.Contains("infirmary passage")));
+            Do(shift, "COUNT:private GO:sleeping_quarters WORK:bunk.childs TALK:fuchs GIVE:notebook LEAVE GO:generator TALK:childs WRAPPER");
+            Require(shift.View().Goal.Contains("door"));
+            Do(shift, "SAY:1 LEAVE GO:rec_room LOOK:hatch");
+            Require(shift.View().Goal.Contains("gloves"));
+            Do(shift, "GO:generator TALK:childs LOOKOVER LEAVE BREAKFAST MEAL:full ACCUSE:childs");
+            Require(shift.View().Offers.Any(o => o.Id == "CITE:glove") && !shift.View().Offers.Any(o => o.Id == "CITE:wrapper" || o.Id.StartsWith("CITE:named.")));
+            Do(shift, "CITE:glove TREAT:palmer");
+            Require(shift.View().Kits == 1);
+            Do(shift, "TEST:garry");
+            PrivatePage(shift);
+            Do(shift, "FIGHT:control");
+            Require(shift.View().Kits == 0 && !shift.View().Offers.Any(o => o.Id.StartsWith("TEST:")));
+            Do(shift, "HOLD NIGHT");
+            PrivatePage(shift);
+            Do(shift, "KEEP:macready");
+            Require(shift.Ended && shift.Truth().Any(l => l.Text.Contains("was human")));
+
             for (uint seed = 1; seed <= 40; seed++)
             {
                 var pick = new Random((int)seed);
@@ -457,7 +489,7 @@ namespace Rose.Tests
                     parts.Add(view.Part);
                     Require(view.Offers.Count > 0 && view.Offers.Select(o => o.Id).Distinct().Count() == view.Offers.Count);
                     Require(view.Food >= 0 && view.Fuel >= 0 && view.Kits >= 0 && view.Parts >= 0 && view.BagRoom >= 0);
-                    Require(played.Truth().Count == 0);
+                    PrivatePage(played);
                     string saved = played.Save();
                     Require(!played.TrySubmit(new Command(played.Tick, played.NextSequence, "NOPE", null), out string refused) &&
                         !string.IsNullOrEmpty(refused) && played.Save() == saved && ReferenceEquals(view, played.View()));
@@ -486,6 +518,7 @@ namespace Rose.Tests
             void Reopen(string commands, uint stream, StormPart part, string offer)
             {
                 var old = StormSession.Resume("rose-storm/1|17|" + stream + "|" + commands);
+                PrivatePage(old);
                 Require(old.View().Part == part && old.View().Offers.Any(o => o.Id == offer));
                 var migrated = old.Save();
                 Require(migrated.StartsWith("rose-storm/2|legacy|", StringComparison.Ordinal));

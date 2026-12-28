@@ -143,7 +143,7 @@ namespace Rose.Shell
         // Newest first, with promises on top.
         public StormNote[] Notes(string subject)
         {
-            var about = View.Notes.Where(n => n.Subject == subject).ToArray();
+            var about = View.Notes.Where(n => subject == null || n.Subject == subject).ToArray();
             return about.Where(n => n.Heading.StartsWith("Promise", StringComparison.Ordinal))
                 .Concat(about.Where(n => !n.Heading.StartsWith("Promise", StringComparison.Ordinal)).Reverse()).ToArray();
         }

@@ -166,7 +166,7 @@ namespace Rose.Simulation
             step = 2;
             See(skipper == Norris ? "Norris serves everyone and hasn't filled a plate." :
                 Poss(skipper) + " plate goes round the table and comes back full.");
-            Note(skipper, "Seen", Names[skipper] + " didn't eat at supper.");
+            Note(skipper, "Seen", Names[skipper] + " didn't eat at supper.", legacy ? null : "plate");
         }
 
         static readonly string[] Thanks =
@@ -337,7 +337,7 @@ namespace Rose.Simulation
         // While he was out
 
         readonly string[] hourNames = { "midnight", "two", "four" };
-        int stolenAt;
+        int stolenAt, witness;
         bool forced, wrecked;
         readonly int[] turned = new int[8];
         readonly string[] accounts = new string[8];
@@ -390,7 +390,7 @@ namespace Rose.Simulation
             power = !wrecked && hands + (done.Contains("tuned") ? 2 : 0) >= 3;
             if (wrecked) events.Add("The loose fuel line split during the restart. The crew had to cut it back.");
 
-            int witness = home.Where(i => i != thief).OrderByDescending(i => job[i] == Hall)
+            witness = home.Where(i => i != thief).OrderByDescending(i => job[i] == Hall)
                 .ThenByDescending(i => job[i] == job[thief]).First();
             foreach (int i in home)
             {
@@ -403,7 +403,7 @@ namespace Rose.Simulation
                     string saw = job[i] == Hall ? "I saw " + Names[thief] + " turn down the infirmary passage. No lamp." :
                         job[i] == job[thief] ? Names[thief] + " was missing for ten minutes. I thought it was the john." :
                         "I heard the cabinet click. Then " + Names[thief] + " coughing through the vent. Or somebody with that cough.";
-                    accounts[i] = "\"" + Capital(post) + ". At two, " + saw + "\"";
+                    accounts[i] = "\"" + Capital(post) + ". Two in the morning. " + saw + "\"";
                 }
                 else if (job[i] == job[thief] && job[i] != Sleep)
                 {
