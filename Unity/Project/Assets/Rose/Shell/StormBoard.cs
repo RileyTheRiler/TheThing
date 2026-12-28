@@ -246,7 +246,8 @@ namespace Rose.Shell
         void StormHeading(Rect text, bool show)
         {
             if (!show || !storm.Opening) return;
-            var (title, rule) = StormTitle(storm.View.Part);
+            var (title, rule) = storm.View.Part == StormPart.Supper && storm.View.Place == "yard"
+                ? ("The service door", "You can look before you decide.") : StormTitle(storm.View.Part);
             Label(new Rect(text.x, text.y - 2, text.width, 28), title, 23, Gold);
             Label(new Rect(text.x, text.y + 24, text.width, 32), rule, 14, Mint);
         }
@@ -363,7 +364,7 @@ namespace Rose.Shell
                 return;
             }
             if (Key(new Rect(text.x, text.yMax - 98, text.width, 46), "See what really happened  [Enter]", selected: true)) StormTurn();
-            if (Key(new Rect(text.x, text.yMax - 46, text.width, 46), confirm ? "Yes, start a new storm  [R]" : "Play again with a new secret  [R]", warning: confirm)) StormAgain();
+            if (Key(new Rect(text.x, text.yMax - 46, text.width, 46), confirm ? "Yes, start over  [R]" : "Replay the first night  [R]", warning: confirm)) StormAgain();
         }
 
         // Casebook
@@ -440,7 +441,7 @@ namespace Rose.Shell
             Box(area.x, area.y, area.width, area.height, Panel);
             var inner = new Rect(area.x + 12, area.y + 10, area.width - 24, area.height - 20);
             Label(new Rect(inner.x, inner.y, inner.width, 30), confirm ? "Start a new storm?" : "Paused", 22, Gold);
-            string note = confirm ? "This one is lost. Different people will be human next time." :
+            string note = confirm ? "This run ends here. Start again before supper and try different choices." :
                 (storm.Guest ? "This storm isn't being saved. " : "Saved after every choice. ") + "Nothing happens while you think. Number keys choose, Tab moves, C opens the casebook.";
             Label(new Rect(inner.x, inner.y + 32, inner.width, 84), note, 16, Copy, wrap: true);
             if (confirm)

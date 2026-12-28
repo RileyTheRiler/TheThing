@@ -25,7 +25,8 @@ namespace Rose.Simulation
         public long NextSequence => accepted.Count;
         public bool Ended => game.Part == StormPart.End;
 
-        public StormSession(uint seed) : this(seed, true) { }
+        // New watches share a single story. The seed argument remains for existing launchers.
+        public StormSession(uint seed) : this(0, false) { }
 
         StormSession(uint seed, bool legacy)
         {
@@ -140,7 +141,7 @@ namespace Rose.Simulation
         static readonly string[] Names = { "MacReady", "Childs", "Blair", "Garry", "Copper", "Palmer", "Norris", "Fuchs" };
         static readonly int[] Everyone = { 1, 2, 3, 4, 5, 6, 7 };
 
-        // Two streams, so that what the player does cannot reshuffle who is human.
+        // Old watches must still reproduce both their original deal and dice sequence.
         readonly Stream32 deal, dice;
         public uint Stream => dice.State;
         public StormPart Part { get; private set; } = StormPart.Evening;
@@ -180,7 +181,8 @@ namespace Rose.Simulation
             this.legacy = legacy;
             deal = new Stream32(seed);
             dice = new Stream32(deal.Draw());
-            Deal();
+            if (legacy) Deal();
+            else FirstShift();
             Open();
             Build();
         }
@@ -324,7 +326,7 @@ namespace Rose.Simulation
             switch (Part)
             {
                 case StormPart.Evening: return hours > 0 ? "Get to know the crew before supper" : "Supper is on the table";
-                case StormPart.Supper: return "Decide how the food goes round";
+                case StormPart.Supper: return step < 0 ? "Get the dog in out of the wind" : "Decide how the food goes round";
                 case StormPart.Dark: return Names[missing] + " is missing. Give everyone a job";
                 case StormPart.Ice: return found ? "Get home before the cold wins" : "Find " + Names[missing];
                 case StormPart.Morning: return "A kit is gone. Find who took it";

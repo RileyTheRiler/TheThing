@@ -415,10 +415,34 @@ namespace Rose.Tests
         public static void StormChapter()
         {
             static string Page(StormView v) => string.Join("\n", v.Lines.Select(l => l.Speaker + l.Text)
-                .Concat(v.Offers.Select(o => o.Id + o.Label + o.Hint + o.Cost))
-                .Concat(v.Crew.Select(p => p.Id + p.Place + p.Mood + p.Condition + p.Job + p.Alive))
+                .Concat(v.Offers.Select(o => o.Id + o.Label + o.Hint + o.Cost + o.Kind + o.Target))
+                .Concat(v.Crew.Select(p => p.Id + p.Place + p.Mood + p.Condition + p.Job + p.Alive + p.Here))
                 .Concat(v.Notes.Select(n => n.Subject + n.Heading + n.Text))
+                .Concat(v.Bag).Concat(new[] { v.Talking + v.Dark + v.Hours + v.BagRoom })
                 .Concat(new[] { v.Part + v.Clock + v.Place + v.Goal + v.Food + v.Fuel + v.Kits + v.Parts + v.Warmth }));
+
+            static void Do(StormSession session, string commands)
+            {
+                foreach (string command in commands.Split(' '))
+                {
+                    Require(session.Truth().Count == 0);
+                    Require(session.TrySubmit(session.Prepare(command), out _));
+                }
+            }
+            var shift = new StormSession(1);
+            Require(shift.Save() == new StormSession(uint.MaxValue).Save());
+            Do(shift, "GO:lab TALK:blair ASK:dog SAY:1 LEAVE TALK:fuchs ASK:blair SAY:1 LEAVE LOOK:jars");
+            Require(shift.View().Hours == 4 && shift.View().Clock == "15:00");
+            Do(shift, "GO:mess_hall WORK:cook GO:radio_room TALK:garry ASK:food");
+            Require(shift.View().Food == 23 && shift.View().Notes.Any(n => n.Text.Contains("23 tins")));
+            Do(shift, "SAY:1 LEAVE GO:kennel WORK:gate SUPPER LOOK:strap");
+            Require(shift.View().Place == "yard" && !shift.View().Dark && shift.View().Offers.Count == 3);
+            var handoff = StormSession.Resume(shift.Save());
+            Require(Page(handoff.View()) == Page(shift.View()));
+            Do(shift, "DOG:gate");
+            Do(handoff, "DOG:tin");
+            Require(shift.View().Food == 23 && handoff.View().Food == 22 && shift.View().Place == "mess_hall");
+
             for (uint seed = 1; seed <= 40; seed++)
             {
                 var pick = new Random((int)seed);

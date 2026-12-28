@@ -35,7 +35,8 @@ namespace Rose.Simulation
             companion = Home.First(i => job[i] == Along);
             Part = StormPart.Ice;
             talking = -1;
-            warmth = 8 + (built.Contains("liners") ? 2 : 0) + (done.Contains("rested") ? 1 : 0) - (hungry[Mac] ? 1 : 0);
+            warmth = 8 + (built.Contains("liners") ? 2 : 0) + (done.Contains("rested") ? 1 : 0)
+                - (hungry[Mac] ? 1 : 0) - (done.Contains("dog.coat") ? 1 : 0);
             foreach (int i in Home.Where(p => p != companion)) place[i] = null;
             GoIce("yard");
             See("You and " + Names[companion] + " go out on one rope. The door shuts behind you, and the station is gone. Not dark. Gone.");
@@ -176,7 +177,7 @@ namespace Rose.Simulation
         void Slack(int choice)
         {
             slack = false;
-            bool odd = Chance(thing[companion] ? 70 : 25);
+            bool odd = legacy ? Chance(thing[companion] ? 70 : 25) : choice == 2 || trust[companion] <= 3;
             talking = companion;
             if (choice == 0) See("It comes in light, far too light, and then all at once there's a weight on it.");
             else if (choice == 1) See("The wind takes the name away. Something out there says it back.");
@@ -325,13 +326,13 @@ namespace Rose.Simulation
                     See(c + " gets " + m + " up across the shoulders and goes. In ten steps you can't see them. In twenty you can't hear them.");
                     See("You drag the drum. Twice you think you hear them stop.");
                     Trust(missing, 2);
-                    if (thing[missing] != thing[companion] && Chance(60))
+                    if (legacy && thing[missing] != thing[companion] && Chance(60))
                         Convert(thing[missing] ? missing : companion, thing[missing] ? companion : missing, "on the rope, coming home");
                     break;
                 case "carried":
                     See(m + " weighs what a person weighs. You feel every breath through your coat, and you count them.");
                     Trust(missing, 3);
-                    if (Chance(thing[companion] ? 45 : trust[companion] >= 5 ? 90 : 60))
+                    if (legacy ? Chance(thing[companion] ? 45 : trust[companion] >= 5 ? 90 : 60) : trust[companion] >= 5)
                     {
                         fuelHome = true;
                         See(c + " comes in a long time after you, with the drum, and lies down on the floor beside it.");
@@ -342,7 +343,7 @@ namespace Rose.Simulation
                         See(c + " comes in a long time after you, with nothing.");
                         Speak(companion, "\"It went through the crust. I had it, and then I didn't.\"");
                         Note(companion, "Heard", c + " says the fuel drum went through the ice. Nobody else saw.");
-                        if (thing[companion]) events.Add(c + " let the drum go on purpose.");
+                        if (legacy && thing[companion]) events.Add(c + " let the drum go on purpose.");
                     }
                     break;
                 default:

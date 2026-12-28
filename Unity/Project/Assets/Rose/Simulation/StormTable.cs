@@ -280,7 +280,7 @@ namespace Rose.Simulation
                     See("Around noon " + Names[missing] + " walks in and asks what's for lunch. On that leg.");
                     Hold(missing, "walks", Names[missing] + " got up and walked on a broken leg, untreated.");
                 }
-                else if (stable && Chance(power ? 75 : 40))
+                else if (stable && (legacy ? Chance(power ? 75 : 40) : power))
                     See("Around noon the fever breaks. You did that, with hot water and a shirt.");
                 else
                 {
@@ -344,6 +344,18 @@ namespace Rose.Simulation
         {
             var lines = new List<StormLine>();
             void Tell(int who, string text) => lines.Add(new StormLine(who < 0 ? null : Id[who], text));
+            if (!legacy)
+            {
+                Tell(-1, "All eight of you were still yourselves when the supper bell rang.");
+                Tell(Fuchs, "The dog took Fuchs during his turn in the kennel. He left a full plate because he no longer needed it.");
+                Tell(Norris, "Norris went for blankets during the blackout. Fuchs followed. The man who brought the blankets back was a copy.");
+                foreach (int i in Everyone.Where(i => !thing[i]))
+                    Tell(i, Names[i] + " was human." + (tied[i] ? " You had the wrong person tied up." : "") +
+                        (!alive[i] ? " He died." : hurt[i] ? " He is still hurt." : ""));
+                Tell(-1, "Fuchs dropped the bar on Palmer while the others were looking for lamps.");
+                foreach (string line in events) Tell(-1, line);
+                return lines.ToArray();
+            }
             foreach (int i in Everyone)
                 Tell(i, Names[i] + (!thing[i] ? " was human." + (tied[i] ? " You had the wrong person tied up." : "") : turned[i] > 0 ? " was human until last night." : " wasn't human. Not even at supper.") +
                     (cleared[i] ? " The wire told you so." : ""));

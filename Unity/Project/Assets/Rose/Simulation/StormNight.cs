@@ -14,6 +14,67 @@ namespace Rose.Simulation
         bool told;
         static string JobName(int j) => j == Along ? "With you" : j == Engine ? "Generator" : j == Hall ? "Keeping watch" : j == Sleep ? "Asleep" : "No job yet";
 
+        // The last call of the afternoon. Reading, or kneeling for a closer look, never
+        // starts the handoff. The work done in the kennel can save both food and warmth.
+        void ServiceDoor()
+        {
+            Part = StormPart.Supper;
+            step = -1;
+            hours = 0;
+            here = "yard";
+            place[Palmer] = here;
+            See("You ring the supper bell. Palmer catches your sleeve on the second swing.");
+            Speak(Palmer, "\"Mac. Look how fast he's going.\"");
+            See("A russet dog comes running up the line of flags. A blue strap trails behind him. He stops just short of the service door.");
+            if (done.Contains("topic.blair"))
+                See("You try those two low notes. One ear comes up. Palmer tries it too. The other ear stays down.");
+            else Speak(Palmer, "\"I think he wants us to ask him in.\"");
+        }
+
+        void DoorOffers()
+        {
+            if (!done.Contains("strap"))
+                Offer("LOOK:strap", "Kneel and read the tag", StormKind.Look, () =>
+                {
+                    done.Add("strap");
+                    See("A numbered brass disc. 06. Meteorology. A few threads of blue webbing still hold a buckle shut.");
+                    Speak(Palmer, "\"Weather boys used to send a dog down with the charts. Right down this line. Where's the pouch?\"");
+                    Note(-1, "Seen", "Weather station tag 06. The chart pouch is missing from the harness.");
+                }, 0, "strap");
+            Offer("DOG:tin", "Let Palmer open a tin", StormKind.Say, () => TakeIn("tin"), 0, "palmer", "1 tin. Palmer feeds him");
+            Offer("DOG:coat", "Wrap him in your coat", StormKind.Say, () => TakeIn("coat"), 0, null, "Wet lining costs 1 warmth outside");
+            if (done.Contains("gate"))
+                Offer("DOG:gate", "Leave the run open and back away", StormKind.Say, () => TakeIn("gate"), 0, null, "Trust the latch you mended");
+        }
+
+        void TakeIn(string how)
+        {
+            done.Add("dog." + how);
+            if (how == "tin")
+            {
+                food--;
+                Trust(Palmer, 2);
+                Trust(Garry, -1);
+                See("Palmer walks backwards with the tin. The dog walks forwards with his nose in it. At the gate they both sit down.");
+                Note(Palmer, "Seen", "Palmer fed the dog a tin. Garry crossed it off our count.");
+            }
+            else if (how == "coat")
+            {
+                Trust(Garry, 1);
+                Trust(Palmer, 1);
+                See("He comes in against your chest. Your lining soaks through. Palmer takes your coat to the dryer and hangs his own up wet.");
+                Note(-1, "Seen", "My coat is wet through. One less warmth on the ice.");
+            }
+            else
+            {
+                Trust(Palmer, 1);
+                See("He trots straight in. The latch clicks shut. Palmer looks at you as if you've just done a very good card trick.");
+            }
+            See("Garry puts up a check sheet. Three men take turns drying him off while the soup comes back to a boil. You set out the spoons.");
+            thing[Fuchs] = true;
+            BeginSupper();
+        }
+
         // Supper
 
         void BeginSupper()
@@ -40,6 +101,7 @@ namespace Rose.Simulation
         {
             switch (step)
             {
+                case -1: DoorOffers(); break;
                 case 0:
                     Offer("MEAL:full", "Full plates tonight", StormKind.Say, () => Serve(8), 0, null, "8 tins. Everyone sleeps fed");
                     Offer("MEAL:half", "Half plates for everyone", StormKind.Say, () => Serve(4), 0, null, "4 tins. Everyone stays hungry");
@@ -68,8 +130,8 @@ namespace Rose.Simulation
                     break;
                 default:
                     if (done.Contains("knows"))
-                        Offer("DOG:tell", "Tell them what was in the kennel", StormKind.Say, () => { TellDog(); LightsOut(); }, 0, null,
-                            "They'll be afraid, and watchful");
+                        Offer("DOG:tell", legacy ? "Tell them what was in the kennel" : "Tell everyone what Blair saw", StormKind.Say, () => { TellDog(); LightsOut(); }, 0, null,
+                            "Childs wants to know. Blair asked for quiet");
                     Offer("DOG:keep", done.Contains("knows") ? "Keep it to yourself" : "Finish your coffee", StormKind.Say, () =>
                     {
                         See(done.Contains("knows") ? "Blair looks at you across the beans. You look at your cup." : "For a minute it's only supper.");
@@ -144,13 +206,21 @@ namespace Rose.Simulation
             else if (who == Mac) { Trust(Copper, -1); Trust(Childs, 1); See("Copper drops the key into your hand from slightly too high."); }
             else { Trust(Copper, 1); Trust(Childs, -2); Speak(Childs, "\"Then don't come crying to me with your arm off.\""); }
             Note(-1, "Seen", who < 0 ? "The medical cabinet was left unlocked." : (who == Mac ? "You have" : Names[who] + " has") + " the only key to the medical cabinet.");
+            if (!legacy)
+            {
+                done.Add("knows");
+                See("Blair leans across you for the salt. His mouth is almost against your ear.");
+                Speak(Blair, "\"Keep this quiet. A drop off that harness crawled up the side of a warm slide. I put a light on it. It grew a hair, Mac. Then a second one.\"");
+                Note(Blair, "Heard", "Blair says a drop off the harness grew hairs under a lamp. He wants it kept quiet.");
+            }
         }
 
         void TellDog()
         {
             told = true;
-            See("You tell it plainly: the ribs, the paw, the blood on the slide. Nobody interrupts.");
-            Speak(Blair, "\"It would need one of us alone. A few minutes. Then it would come to supper.\"");
+            See(legacy ? "You tell it plainly: the ribs, the paw, the blood on the slide. Nobody interrupts." :
+                "You tell them about the slide. Palmer looks at the cook pot. A hair floats on the surface. He fishes it out with one finger.");
+            Speak(Blair, "\"If it can make a hair, what else can it make? Give it a few minutes alone with one of us. Then count us again.\"");
             See("Eight people look at seven other people.");
             Trust(Blair, -1);
             Trust(Childs, 1);
@@ -171,6 +241,12 @@ namespace Rose.Simulation
             Voice(missing, Errand[missing]);
             place[missing] = null;
             See("The bulb goes orange, then brown, then it isn't there.");
+            if (!legacy)
+            {
+                See("People go for lamps, blankets, the fuse box. A pan rolls in a slow circle on the floor. You wait for it to stop.");
+                thing[Norris] = true;
+                turned[Norris] = Fuchs;
+            }
             See("In the dark, chairs. Somebody swears. Then something hits the outer door. Twice, hard, low down. Then nothing.");
             See("Garry gets a lamp lit and counts heads out loud. The count stops at seven.");
             Note(missing, "Seen", Names[missing] + " left the table a minute before the lights went out.");
@@ -288,6 +364,60 @@ namespace Rose.Simulation
             var hall = home.Where(i => job[i] == Hall).ToArray();
             var beds = home.Where(i => job[i] == Sleep).ToArray();
 
+            if (legacy) OriginalNight(home, engine, hall, beds);
+            else StationNight(home, engine, hall);
+            if (power) fuel = Math.Max(0, fuel - 1);
+            if (power && fuel == 0) power = false;
+            if (built.Contains("alarm") && beds.Contains(thief)) cans = thief;
+            foreach (int i in home)
+            {
+                tired[i] = job[i] != Sleep;
+                place[i] = job[i] == Engine ? "generator" : job[i] == Hall ? "rec_room" : "sleeping_quarters";
+            }
+        }
+
+        // The theft is an act of desperation by someone left inside. It is a separate
+        // question from the hand on the hatch. Posts decide what each witness can know.
+        void StationNight(int[] home, int[] engine, int[] hall)
+        {
+            thief = companion == Childs ? Blair : Childs;
+            stolenAt = 1;
+            forced = keyholder >= 0 && keyholder != thief;
+            kits--;
+            events.Add(Names[thief] + " took the kit at two. " + Motive[thief].truth);
+            int hands = engine.Sum(i => (i == Childs ? 4 : 2) - (hungry[i] ? 1 : 0));
+            wrecked = engine.Length == 1 && !done.Contains("tuned") && engine[0] != Childs;
+            power = !wrecked && hands + (done.Contains("tuned") ? 2 : 0) >= 3;
+            if (wrecked) events.Add("The loose fuel line split during the restart. The crew had to cut it back.");
+
+            int witness = home.Where(i => i != thief).OrderByDescending(i => job[i] == Hall)
+                .ThenByDescending(i => job[i] == job[thief]).First();
+            foreach (int i in home)
+            {
+                string post = job[i] == Engine ? "at the generator" : job[i] == Hall ? "in the hall" : "in my bunk";
+                if (i == thief)
+                    accounts[i] = "\"I was " + post + " until you came in. Never went near the cabinet.\"";
+                else if (i == witness || hall.Contains(i) && told)
+                {
+                    names[i] = thief;
+                    string saw = job[i] == Hall ? "I saw " + Names[thief] + " turn down the infirmary passage. No lamp." :
+                        job[i] == job[thief] ? Names[thief] + " was missing for ten minutes. I thought it was the john." :
+                        "I heard the cabinet click. Then " + Names[thief] + " coughing through the vent. Or somebody with that cough.";
+                    accounts[i] = "\"" + Capital(post) + ". At two, " + saw + "\"";
+                }
+                else if (job[i] == job[thief] && job[i] != Sleep)
+                {
+                    names[i] = thief;
+                    accounts[i] = Seen(post, hourNames[stolenAt], i);
+                }
+                else accounts[i] = job[i] == Engine ? "\"I had both hands on that engine. Couldn't hear a blessed thing.\"" :
+                    job[i] == Hall ? "\"Someone went by without a lamp. I couldn't put a face to it.\"" :
+                    "\"I woke up at two. Somebody was trying to open a door very quietly. I let them.\"";
+            }
+        }
+
+        void OriginalNight(int[] home, int[] engine, int[] hall, int[] beds)
+        {
             // It needs one person, alone, for a few minutes.
             foreach (var pair in new[] { (engine, "at the generator"), (hall, "in the hall"), (beds, "in the Quarters") })
             {
@@ -310,16 +440,7 @@ namespace Rose.Simulation
             wrecked = engine.Any(i => thing[i]) && engine.Count(i => !thing[i]) == 0 && Chance(60);
             power = !wrecked && Chance(Math.Min(95, hands + 10));
             if (wrecked) events.Add(List(engine) + " could have fixed the generator. " + (engine.Length > 1 ? "They" : "It") + " cut a hose instead.");
-            if (power) fuel = Math.Max(0, fuel - 1);
-            if (power && fuel == 0) power = false;
-
-            foreach (int i in home) tired[i] = job[i] != Sleep;
-
             foreach (int i in home) Account(i, engine, hall, beds);
-            if (built.Contains("alarm") && beds.Contains(thief))
-                cans = thief;
-
-            foreach (int i in home) place[i] = job[i] == Engine ? "generator" : job[i] == Hall ? "rec_room" : "sleeping_quarters";
         }
 
         // What each person says about the night. Everyone gives one piece. Some of the pieces are lies.

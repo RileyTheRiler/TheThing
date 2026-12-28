@@ -14,7 +14,7 @@ namespace Rose.Shell
         Texture2D StormSheet(string key, int width, int height)
         {
             if (!stormSheets.TryGetValue(key, out var sheet))
-                stormSheets.Add(key, sheet = FieldArt.LoadSheet(key, width, height));
+                stormSheets.Add(key, sheet = FieldArt.LoadSheet(key, width, height, mips: key == "arrival"));
             return sheet;
         }
 
@@ -68,6 +68,7 @@ namespace Rose.Shell
                 case "bunks": return new Vector2(.22f, .2f);
                 case "cans": return new Vector2(.4f, .33f);
                 case "tracks": return new Vector2(.53f, .72f);
+                case "strap": return new Vector2(.51f, .43f);
                 default: return new Vector2(.5f, .3f);
             }
         }
@@ -81,6 +82,14 @@ namespace Rose.Shell
             var people = view.Crew.Where(p => p.Here).ToArray();
             float size = area.height * .34f;
             bool inside = view.Part != StormPart.Ice;
+            bool arrival = view.Place == "yard" && view.Part == StormPart.Supper;
+            if (arrival && Event.current.type == EventType.Repaint)
+            {
+                // The original cutout includes the shadow beneath the dog's paws.
+                float dog = area.height * (storm.Find("LOOK:strap") == null ? .31f : .24f);
+                GUI.DrawTextureWithTexCoords(new Rect(area.center.x - dog / 2, area.y + area.height * .76f - dog, dog, dog),
+                    StormSheet("arrival", 1254, 1254), new Rect(0, 0, 1, 1));
+            }
             bool Down(StormPerson p) => p.Condition.StartsWith("Hurt", StringComparison.Ordinal) && (p.Place == "infirmary" || p.Place == "shed");
             // Whoever is hurt has their own spot, and is drawn first.
             people = people.OrderBy(p => Down(p) ? 0 : 1).ToArray();
@@ -94,6 +103,7 @@ namespace Rose.Shell
                 if (standing > 3) foot -= .1f;
                 if (standing < 3) x = standing == 1 ? .68f : .3f + i * .4f;
                 if (!inside) { x = down ? .42f : .66f; foot = .93f; }
+                if (arrival) { x = .76f; foot = .86f; }
                 if (down && inside) { x = .325f; foot = .5f; }
                 var r = new Rect(area.x + area.width * x - size / 2, area.y + area.height * foot - size, size, size);
                 StormSprite(r, p.Id, false, down);
@@ -107,7 +117,7 @@ namespace Rose.Shell
                 if (open && storm.Find("TALK:" + p.Id) != null && PortraitButton(r)) { StormChoose("TALK:" + p.Id); return; }
             }
             if (view.Part != StormPart.End)
-                StormSprite(new Rect(area.x + area.width * (inside ? .5f : .3f) - size / 2, area.yMax - size - 2, size, size), "macready", true, false);
+                StormSprite(new Rect(area.x + area.width * (inside && !arrival ? .5f : .3f) - size / 2, area.yMax - size - 2, size, size), "macready", true, false);
             if (Event.current.type == EventType.Repaint && (view.Place == "rope" || view.Place == "snowcat") && !reduced && !Controls.Paused) StormSnow(area);
             if (!open) return;
             foreach (var offer in view.Offers.Where(o => o.Kind == StormKind.Look))
