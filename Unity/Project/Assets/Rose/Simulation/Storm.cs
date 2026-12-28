@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using Rose.Public;
 using Rose.Simulation.M17;
 
@@ -11,8 +13,9 @@ namespace Rose.Simulation
     // Time passes only when an offer says it does. Talking and looking are free.
     public sealed class StormSession : ISession
     {
-        const string Format = "rose-storm/1";
+        const string Original = "rose-storm/1", Format = "rose-storm/2";
         readonly uint seed;
+        readonly bool legacy;
         readonly List<string> accepted = new List<string>();
         Storm game;
         StormView view;
@@ -22,10 +25,13 @@ namespace Rose.Simulation
         public long NextSequence => accepted.Count;
         public bool Ended => game.Part == StormPart.End;
 
-        public StormSession(uint seed)
+        public StormSession(uint seed) : this(seed, true) { }
+
+        StormSession(uint seed, bool legacy)
         {
             this.seed = seed;
-            game = new Storm(seed);
+            this.legacy = legacy;
+            game = new Storm(seed, legacy);
             Observe();
         }
 
@@ -67,7 +73,7 @@ namespace Rose.Simulation
                 catch
                 {
                     // Put the last good moment back before passing the fault on.
-                    game = Replay(seed, accepted);
+                    game = Replay();
                     throw;
                 }
                 accepted.Add(action);
@@ -76,32 +82,48 @@ namespace Rose.Simulation
             return rejection == null;
         }
 
-        static Storm Replay(uint seed, IEnumerable<string> actions)
+        Storm Replay()
         {
-            var storm = new Storm(seed);
-            foreach (string action in actions)
+            var storm = new Storm(seed, legacy);
+            foreach (string action in accepted)
                 if (!storm.Choose(action)) throw new FormatException("Invalid chapter");
             return storm;
         }
 
-        // For storage only. The seed gives everything away, so never display or log this text.
-        public string Save() => string.Join("|", Format, seed.ToString(CultureInfo.InvariantCulture),
-            game.Stream.ToString(CultureInfo.InvariantCulture), string.Join(" ", accepted));
+        // A command can cost no dice. Stream equality alone cannot detect a lost final answer.
+        // This checksum detects damage, not tampering. Never display the payload or its seed.
+        static string Checksum(string payload)
+        {
+            using (var hash = SHA256.Create())
+                return Convert.ToBase64String(hash.ComputeHash(Encoding.UTF8.GetBytes(payload)));
+        }
+
+        public string Save()
+        {
+            string payload = string.Join("|", Format, legacy ? "legacy" : "arrival",
+                seed.ToString(CultureInfo.InvariantCulture), game.Stream.ToString(CultureInfo.InvariantCulture),
+                string.Join(" ", accepted));
+            return payload + "|" + Checksum(payload);
+        }
 
         // Replays the accepted commands. A damaged save, or one from different rules, throws FormatException.
         public static StormSession Resume(string saved)
         {
             var fields = (saved ?? "").Split('|');
-            if (fields.Length != 4 || fields[0] != Format) throw new FormatException("Incompatible chapter");
-            var session = new StormSession(Number(fields[1]));
-            if (fields[3].Length > 0)
+            bool original = fields.Length == 4 && fields[0] == Original;
+            if (!original && (fields.Length != 6 || fields[0] != Format ||
+                (fields[1] != "legacy" && fields[1] != "arrival") ||
+                fields[5] != Checksum(saved.Substring(0, saved.LastIndexOf('|')))))
+                throw new FormatException("Incompatible chapter");
+            int start = original ? 1 : 2;
+            var session = new StormSession(Number(fields[start]), original || fields[1] == "legacy");
+            if (fields[start + 2].Length > 0)
             {
-                var actions = fields[3].Split(' ');
-                session.game = Replay(session.seed, actions);
-                session.accepted.AddRange(actions);
+                session.accepted.AddRange(fields[start + 2].Split(' '));
+                session.game = session.Replay();
                 session.Observe();
             }
-            if (session.game.Stream != Number(fields[2])) throw new FormatException("Incompatible chapter");
+            if (session.game.Stream != Number(fields[start + 1])) throw new FormatException("Incompatible chapter");
             return session;
         }
 
@@ -151,8 +173,11 @@ namespace Rose.Simulation
         readonly List<(StormOffer offer, Action act)> offers = new List<(StormOffer, Action)>();
         long moment;
 
-        public Storm(uint seed)
+        readonly bool legacy;
+
+        public Storm(uint seed, bool legacy)
         {
+            this.legacy = legacy;
             deal = new Stream32(seed);
             dice = new Stream32(deal.Draw());
             Deal();

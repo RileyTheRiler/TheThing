@@ -450,8 +450,33 @@ namespace Rose.Tests
             }
             string fresh = new StormSession(7).Save();
             Require(StormSession.Resume(fresh).Save() == fresh);
-            foreach (string damaged in new[] { null, "", "rose-storm/1", "rose-storm/2" + fresh.Substring(12), fresh + "|more", fresh + "NOPE" })
+            foreach (string damaged in new[] { null, "", "rose-storm/1", "rose-storm/3" + fresh.Substring(12), fresh + "|more", fresh + "NOPE" })
                 Reject<FormatException>(() => StormSession.Resume(damaged));
+
+            // Checkpoints from the original PR, including a pending refusal and a rescue.
+            const string first = "TALK:childs ASK:generator";
+            const string objection = first + " SAY:1 LEAVE SUPPER MEAL:full SKIP:quiet KEY:macready DOG:keep" +
+                " ROTA:childs=2 ROTA:blair=2 ROTA:garry=3 ROTA:copper=4 ROTA:norris=1";
+            const string shed = objection + " INSIST ROTA:fuchs=4 GO_OUT ICE:rope ROPE:haul ICE:shed SAY:2";
+            const string fight = shed + " HOME:together BREAKFAST MEAL:half NOBODY TREAT:palmer TEST:fuchs";
+            void Reopen(string commands, uint stream, StormPart part, string offer)
+            {
+                var old = StormSession.Resume("rose-storm/1|17|" + stream + "|" + commands);
+                Require(old.View().Part == part && old.View().Offers.Any(o => o.Id == offer));
+                var migrated = old.Save();
+                Require(migrated.StartsWith("rose-storm/2|legacy|", StringComparison.Ordinal));
+                var next = StormSession.Resume(migrated);
+                Require(Page(old.View()) == Page(next.View()) && old.Tick == next.Tick);
+                Require(next.TrySubmit(next.Prepare(offer), out _));
+                Require(Page(next.View()) == Page(StormSession.Resume(next.Save()).View()));
+                Reject<FormatException>(() => StormSession.Resume(migrated.Replace("ASK:generator", "ASK:boat")));
+                Reject<FormatException>(() => StormSession.Resume(migrated.Substring(0, migrated.Length - 1)));
+            }
+            Reopen(first, 2908338376, StormPart.Evening, "SAY:1");
+            Reopen(objection, 2908338376, StormPart.Dark, "INSIST");
+            Reopen(shed, 444936893, StormPart.Ice, "HOME:together");
+            Reopen(shed + " HOME:together", 380995696, StormPart.Morning, "BREAKFAST");
+            Reopen(fight, 380995696, StormPart.Breakfast, "FIGHT:out");
         }
     }
 }

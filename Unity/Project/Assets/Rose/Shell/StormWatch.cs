@@ -13,6 +13,7 @@ namespace Rose.Shell
     {
         readonly StormSession session;
         string slot;
+        string lastWrite;
         IReadOnlyList<StormLine> truth;
 
         public StormView View { get; private set; }
@@ -31,19 +32,31 @@ namespace Rose.Shell
         public string Subject;
         public int Leaf;
 
-        StormWatch(StormSession session, string slot)
+        StormWatch(StormSession session, string slot, string lastWrite = null)
         {
             this.session = session;
             this.slot = slot;
+            this.lastWrite = lastWrite;
             Refresh();
         }
+
+        // The first release had no integrity check. Leave its only copy alone even on a
+        // successful import. A continued old story uses its original rules in the new slot.
+        static string Current(string slot) => slot + "-v2";
 
         public static StormWatch Open(string slot, uint seed)
         {
             if (slot == null) return new StormWatch(new StormSession(seed), null);
             try
             {
-                if (PlayerPrefs.HasKey(slot)) return new StormWatch(StormSession.Resume(PlayerPrefs.GetString(slot)), slot);
+                string key = Current(slot);
+                if (PlayerPrefs.HasKey(key))
+                {
+                    string saved = PlayerPrefs.GetString(key);
+                    return new StormWatch(StormSession.Resume(saved), slot, saved);
+                }
+                if (PlayerPrefs.HasKey(slot))
+                    return new StormWatch(StormSession.Resume(PlayerPrefs.GetString(slot)), slot);
             }
             catch (Exception e) when (e is FormatException || e is PlayerPrefsException)
             {
@@ -53,16 +66,28 @@ namespace Rose.Shell
             return Fresh(slot, seed);
         }
 
-        static StormWatch Fresh(string slot, uint seed)
+        static StormWatch Fresh(string slot, uint seed, string previous = null)
         {
-            var storm = new StormWatch(new StormSession(seed), slot);
+            var storm = new StormWatch(new StormSession(seed), slot, previous);
             storm.Store();
             return storm;
         }
 
-        public StormWatch Restart(uint seed) => Fresh(slot, seed);
+        public StormWatch Restart(uint seed) => Fresh(slot, seed, lastWrite);
 
-        void Store() => Write(() => PlayerPrefs.SetString(slot, session.Save()));
+        void Store() => Write(() =>
+        {
+            string key = Current(slot);
+            string actual = PlayerPrefs.HasKey(key) ? PlayerPrefs.GetString(key) : null;
+            if (actual != lastWrite)
+            {
+                // The slot changed after it was opened. Do not replace the other copy.
+                slot = null;
+                return;
+            }
+            lastWrite = session.Save();
+            PlayerPrefs.SetString(key, lastWrite);
+        });
 
         public void StorePreferences(bool large, bool reduced) => Write(() =>
         {
