@@ -419,7 +419,7 @@ namespace Rose.Tests
                 .Concat(v.Crew.Select(p => p.Id + p.Place + p.Mood + p.Condition + p.Job + p.Alive + p.Here))
                 .Concat(v.Notes.Select(n => n.Subject + n.Heading + n.Text))
                 .Concat(v.Bag).Concat(new[] { v.Talking + v.Dark + v.Hours + v.BagRoom })
-                .Concat(new[] { v.Part + v.Clock + v.Place + v.Goal + v.Food + v.Fuel + v.Kits + v.Parts + v.Warmth }));
+                .Concat(new[] { v.Part + v.Clock + v.Place + v.Goal + v.Food + v.Fuel + v.Kits + v.Parts + v.Warmth + "/" + v.Water }));
 
             static void Do(StormSession session, string commands)
             {
@@ -622,7 +622,7 @@ namespace Rose.Tests
             }
             string fresh = new StormSession(7).Save();
             Require(StormSession.Resume(fresh).Save() == fresh);
-            foreach (string damaged in new[] { null, "", "rose-storm/1", "rose-storm/3" + fresh.Substring(12), fresh + "|more", fresh + "NOPE" })
+            foreach (string damaged in new[] { null, "", "rose-storm/1", "rose-storm/4" + fresh.Substring(12), fresh + "|more", fresh + "NOPE" })
                 Reject<FormatException>(() => StormSession.Resume(damaged));
 
             // Checkpoints from the original PR, including a pending refusal and a rescue.

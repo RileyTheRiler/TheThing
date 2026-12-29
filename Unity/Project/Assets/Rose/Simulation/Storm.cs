@@ -9,11 +9,11 @@ using Rose.Simulation.M17;
 
 namespace Rose.Simulation
 {
-    // The opening chapter: one evening, one night and one morning with the station short of everything.
+    // The first night and The Frozen Line. Original watches finish on their original rules.
     // Time passes only when an offer says it does. Talking and looking are free.
     public sealed class StormSession : ISession
     {
-        const string Original = "rose-storm/1", Format = "rose-storm/2";
+        const string Original = "rose-storm/1", FirstNight = "rose-storm/2", Format = "rose-storm/3";
         readonly uint seed;
         readonly bool legacy;
         readonly List<string> accepted = new List<string>();
@@ -83,11 +83,15 @@ namespace Rose.Simulation
             return rejection == null;
         }
 
-        Storm Replay()
+        Storm Replay(bool firstNightOnly = false)
         {
             var storm = new Storm(seed, legacy);
             foreach (string action in accepted)
-                if (!storm.Choose(action)) throw new FormatException("Invalid chapter");
+            {
+                // A v2 arrival could end at the keeper's pledge, never beyond it.
+                if (firstNightOnly && storm.Part == StormPart.Thaw || !storm.Choose(action))
+                    throw new FormatException("Invalid chapter");
+            }
             return storm;
         }
 
@@ -101,7 +105,7 @@ namespace Rose.Simulation
 
         public string Save()
         {
-            string payload = string.Join("|", Format, legacy ? "legacy" : "arrival",
+            string payload = string.Join("|", legacy ? FirstNight : Format, legacy ? "legacy" : "arrival",
                 seed.ToString(CultureInfo.InvariantCulture), game.Stream.ToString(CultureInfo.InvariantCulture),
                 string.Join(" ", accepted));
             return payload + "|" + Checksum(payload);
@@ -112,8 +116,9 @@ namespace Rose.Simulation
         {
             var fields = (saved ?? "").Split('|');
             bool original = fields.Length == 4 && fields[0] == Original;
-            if (!original && (fields.Length != 6 || fields[0] != Format ||
-                (fields[1] != "legacy" && fields[1] != "arrival") ||
+            bool previous = fields.Length == 6 && fields[0] == FirstNight;
+            if (!original && (fields.Length != 6 || (!previous && fields[0] != Format) ||
+                (fields[1] != "arrival" && !(previous && fields[1] == "legacy")) ||
                 fields[5] != Checksum(saved.Substring(0, saved.LastIndexOf('|')))))
                 throw new FormatException("Incompatible chapter");
             int start = original ? 1 : 2;
@@ -121,7 +126,7 @@ namespace Rose.Simulation
             if (fields[start + 2].Length > 0)
             {
                 session.accepted.AddRange(fields[start + 2].Split(' '));
-                session.game = session.Replay();
+                session.game = session.Replay(previous && !session.legacy);
                 session.Observe();
             }
             if (session.game.Stream != Number(fields[start + 1])) throw new FormatException("Incompatible chapter");
