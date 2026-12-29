@@ -7,6 +7,9 @@ namespace Rose.Simulation
     internal sealed partial class Storm
     {
         int nextPartner = -1;
+        // Recreated by EXTRA on replay. The table remembers the choice, even
+        // after another meal changes hunger. It never guarantees a volunteer.
+        int supperTin = -1;
         int Mouths => Living.Count() + 1;
 
         void Gather()
@@ -99,7 +102,7 @@ namespace Rose.Simulation
                 if (!full && food > 0)
                 {
                     step = 4;
-                    See("One tin is still on the table. It could put one man back on his feet. That's what they're all waiting for.");
+                    See("One tin by your elbow. Enough to get somebody through a shift. Every eye follows your hand.");
                 }
                 else PassKey();
             }, hint: price);
@@ -107,18 +110,34 @@ namespace Rose.Simulation
 
         void LastTin(int who)
         {
+            supperTin = who;
             if (who >= 0)
             {
                 food--;
                 hunger[who] = 0;
                 Trust(who, 3);
                 foreach (int i in Living.Where(i => i != who)) Trust(i, -1);
-                See(who == Mac ? "You open it and eat standing up. Nobody looks away." :
-                    Names[who] + " eats very slowly, eyes down. Each scrape of the fork sounds louder than the last.");
+                See(TinAtSupper(who));
                 Note(who, "Supper", Names[who] + " got an extra tin while the others went hungry.");
             }
             else See("You put it back on the shelf yourself. The opener stays on the table.");
             PassKey();
+        }
+
+        string TinAtSupper(int who)
+        {
+            if (tied[who]) return "You feed " + Names[who] + " a forkful at a time. The cord stays on his wrists.";
+            switch (who)
+            {
+                case Mac: return "You eat standing up. Someone slides an empty plate in front of you to catch the drips.";
+                case Childs: return "Childs wipes the grease off his fingers before he shakes your hand.";
+                case Blair: return "Blair counts the mouthfuls. Halfway through he catches you counting too.";
+                case Garry: return "Garry writes his own name beside the tin in the book. He hands you the pencil to initial it.";
+                case Copper: return "Copper folds his napkin under the tin. It takes the sound out of the scraping.";
+                case Palmer: return "Palmer pushes the tin out like a bet. Nobody calls. He pulls it back and eats.";
+                case Norris: return "Norris sits down to eat. You can't remember the last time you saw your cook do that.";
+                default: return "Fuchs eats fast, one hand cupped round the tin. He leaves his chair close to yours.";
+            }
         }
 
         void PassKey()
@@ -175,22 +194,47 @@ namespace Rose.Simulation
             return Math.Max(5, 8 + prep - exposure);
         }
 
+        // Relief and the climb have different physical demands. Declining
+        // one job is not a blanket refusal to help with the other.
+        string ObjectionToWatch(int who, bool climb)
+        {
+            if (climb && who == Norris) return "\"Not with this chest. I'd get halfway up and you'd have to cut me loose.\"";
+            if (BrokeWord(who))
+            {
+                if (promises.Any(p => p.Who == who && p.Key == "bunks" && p.State == "Broken"))
+                    return "\"You said I could take my boots off. Find somebody else.\"";
+                if (promises.Any(p => p.Who == who && p.Key == "ward" && p.State == "Broken"))
+                    return "\"You promised me a warm infirmary. I'll be in there finding blankets.\"";
+                return "\"I took your word once, Mac. Ask somebody else.\"";
+            }
+            if (fatigue[who] == 2) return who == supperTin ? "\"I needed that tin, Mac. I still need sleep.\"" :
+                climb ? "\"I haven't slept. I'd take us both down.\"" : "\"I'd fall asleep on that switch. No.\"";
+            if (climb && hunger[who] == 2) return supperTin == Mac ? "\"I watched you eat, Mac. I can't climb on that.\"" :
+                "\"I can't do that climb on an empty stomach.\"";
+            if (Willingness(who) >= 4) return null;
+            if (who == accused) return "\"This morning you wanted them to believe I was dangerous. Let them.\"";
+            if (Pressed(who)) return "\"I said no last night. This time it sticks.\"";
+            if (supperTin == Mac) return climb ? "\"You kept the tin. Keep your rope.\"" : "\"You had the extra tin. You take the shift.\"";
+            if (supperTin > 0 && who != supperTin) return "\"You found a tin for " + Names[supperTin] + ". Find somebody else for this.\"";
+            return climb ? "\"No. I want to come home tonight. Ask somebody else.\"" :
+                "\"No. I can't take that switch for you. You'll have to ask somebody else.\"";
+        }
+
         void InviteOut(int who)
         {
-            if (who == Norris || fatigue[who] == 2 || hunger[who] == 2 || Willingness(who) < 4 || BrokeWord(who))
+            string refusal = ObjectionToWatch(who, true);
+            if (refusal != null)
             {
                 done.Add("rope.no." + who);
-                Speak(who, who == Norris ? "\"Not with this chest. I'd get halfway up and you'd have to cut me loose.\"" :
-                    fatigue[who] == 2 ? "\"I haven't slept. I'd take us both down.\"" :
-                    hunger[who] == 2 ? "\"I can't do that climb on an empty stomach.\"" :
-                    BrokeWord(who) ? "\"Trust you at the end of a rope? After you broke your word?\"" :
-                    "\"No. I want to come home tonight. Ask somebody else.\"");
+                Speak(who, refusal);
                 Note(who, "Refusal", Names[who] + " refused the trip to the weather station.");
                 return;
             }
             nextPartner = who;
             step = 3;
-            Speak(who, who == companion ? "\"Same ends of the rope as last night?\"" :
+            Speak(who, done.Contains("declined." + who) ? "\"I said no to the switch. Out there I can keep an eye on you.\"" :
+                who == supperTin ? "\"I ate. I walk. Let me tie my own knot.\"" :
+                who == companion ? "\"Same ends of the rope as last night?\"" :
                 who == Palmer ? "\"I owe you a walk back.\"" : "\"You and me, all the way back. All right.\"");
             See("You clip on beside " + Names[who] + ". " + Names[keeper] + " keeps the pump key. The others will have to manage until you're back.");
         }

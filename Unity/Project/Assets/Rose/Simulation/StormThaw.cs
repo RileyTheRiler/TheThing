@@ -250,16 +250,18 @@ namespace Rose.Simulation
 
         void AskRelief(int who)
         {
-            if (Willingness(who) < 4 || fatigue[who] == 2 || BrokeWord(who))
+            string refusal = ObjectionToWatch(who, false);
+            if (refusal != null)
             {
                 done.Add("declined." + who);
-                Speak(who, "\"No. I can't take that switch for you. You'll have to ask somebody else.\"");
+                Speak(who, refusal);
                 Note(who, "Refusal", Names[who] + " refused to relieve me on the engine.");
                 return;
             }
             keeper = who;
             Note(who, "Watch", Names[who] + " took over my watch. I'm free to go out.");
-            Speak(who, "\"Give me the key. You bring the line back in one piece.\"");
+            Speak(who, who == supperTin ? "\"I was hoping you'd ask. You fed me. I'll sit with the pump.\"" :
+                "\"Give me the key. You bring the line back in one piece.\"");
         }
     }
 }
