@@ -64,7 +64,7 @@ namespace Rose.Simulation
             "\"Oh, good, it's you. I mean, not good. I mean I'm glad it's you.\"",
         };
 
-        // Three things to talk about with each person. Every fact can be asked about again in the morning.
+        // Each person has one private memory you can come back to in the morning.
         static readonly Topic[][] Evening =
         {
             null,
@@ -124,12 +124,17 @@ namespace Rose.Simulation
             },
             new[]
             {
-                T("food", R("\"What's the number?\"",
-                    "\"Twenty-two tins. Eight of us. The forecast gave the storm four more days before the forecast stopped. You do it, I'm sick of doing it.\"",
-                    0, "Garry counts 22 tins for eight people and at least four more days.", next: new[]
+                T("food", R("\"What's the number?\"", null, then: s =>
+                    {
+                        s.Speak(Garry, "\"" + Count(s.food) + " tins. Eight mouths. Four more days, if the forecast holds. Go on, you do it. I'm sick of doing it.\"");
+                        s.Note(Garry, "Heard", "Garry counted " + s.food + " tins for eight people and at least four more days.");
+                    }, next: new[]
                     {
                         R("\"Then we go short from tonight.\"", "\"I hoped you'd say it. It sounds better from someone they like.\"", 1),
                         R("\"Let them have one good meal.\"", "\"I'd like that too. I'd like a lot of things that aren't in the tins.\"", 0),
+                        R("\"I'll save eight for tomorrow night.\"", "Garry draws a box around the last eight marks.|\"There. I can stop counting those.\"",
+                            vow: ("reserve", "Leave Garry eight tins for the next supper after breakfast."),
+                            when: s => !s.legacy, hint: "Promise to keep eight tins in reserve"),
                     })),
                 T("log", R("\"You've been staring at that radio all day.\"",
                     "\"There was a flight. The morning before. They asked if I wanted it, and I said we were fine.\"|Garry squares a stack of paper that was already square.|\"It's written down. The log's in the snowcat.\"",
@@ -170,7 +175,7 @@ namespace Rose.Simulation
                     0, "Copper says Norris gets out of breath and Fuchs isn't sleeping.", next: new[]
                     {
                         R("\"I'm fine.\"", "\"That's four for four, then.\"", 0),
-                        R("\"I keep hearing the dogs.\"", "\"There are no dogs, Mac.\"|\"I hear them too.\"", 2),
+                        R("\"I miss those lousy dogs.\"", "\"I still wake up at five to let them out. It's been two months.\"", 2),
                     })),
             },
             new[]
@@ -179,11 +184,11 @@ namespace Rose.Simulation
                     "\"Wind, mostly. It's for my kid. She turns six on Sunday and she wants a minute of Antarctica.\"|He turns the recorder so you can read the label. ONE MINUTE, DAD.",
                     1, "Palmer's daughter turns six on Sunday.", next: new[]
                     {
-                        R("\"Get me on it. I'll do a penguin.\"", "It is a terrible penguin. He plays it back three times.", 2),
+                        R("\"Get me on it. I'll do a penguin.\"", "It is a terrible penguin. He plays it back three times.", 2, then: s => s.done.Add("penguin")),
                         R("\"She'll like that.\"", "\"She'll say it's too short. She says that about everything I do.\"", 1),
                     })),
                 T("batteries", R("\"Is it still running?\"",
-                    "\"Batteries are flat. There's a lamp in the drill hut that takes the same ones. I'm not asking. I'm just telling you about a lamp.\"",
+                    "\"Batteries are going. There's a lamp in the drill hut that takes the same ones. I'm not asking. I'm just telling you about a lamp.\"",
                     0, "The lamp in the drill hut has batteries that fit Palmer's recorder.", next: new[]
                     {
                         R("\"I'll get your batteries.\"", "\"You're a prince. Don't tell Childs, he'll want a throne.\"", 1,
@@ -217,7 +222,7 @@ namespace Rose.Simulation
                         R("\"I'll split it with you.\"", "\"Ha. You'd have to find it first.\"", 1),
                     })),
                 T("supper", R("\"What's for supper?\"",
-                    "\"Beans, and an onion's worth of hope. Garry gave me eight tins and a look.\"",
+                    "\"Beans, and an onion's worth of hope. Garry gave me an opener and a look.\"",
                     0, null, next: new[]
                     {
                         R("Peel the potatoes nobody has.", "You stand beside Norris and do nothing useful, quietly. It seems to help.", 1),
@@ -252,6 +257,42 @@ namespace Rose.Simulation
             },
         };
 
+        // Only old saves have already had an incident when the evening begins.
+        static readonly Topic LabDuty = T("dog", R("\"How's the winter collection?\"",
+            "\"Fuchs keeps putting faces on the specimen jars. I keep washing them off. We haven't discussed it.\"",
+            next: new[]
+            {
+                R("\"Do you have a favourite?\"", "\"The little fellow in spectacles. Looks a bit like my father.\"", 1),
+                R("\"Leave him one.\"", "Blair slides one jar to the back of the shelf.", 1),
+                R("\"He could be working.\"", "\"We could both be working, MacReady.\"", -1),
+            }));
+        static readonly Topic Whistle = T("blair", R("\"What are you whistling?\"",
+            "\"Two low notes. Used to bring every dog on the base to the gate. I miss having someone that pleased to see me.\"",
+            0, "Two low notes used to call the station dogs in.", next: new[]
+            {
+                R("Try it.", "\"That's remarkably close. Try it without your fingers next time. They're filthy.\"", 1),
+                R("\"I'll come if there's food.\"", "\"So will Blair.\"", 1),
+            }));
+        static readonly Topic Notebook = T("notebook", R("\"What are you looking for?\"",
+            "\"Green notebook. I left it out in the drill hut. A year's figures on what heat does to a frozen sample. And some drawings I'd rather Blair didn't see.\"",
+            0, "Fuchs left a green notebook on heating samples in the drill hut.", next: new[]
+            {
+                R("\"I'll bring it back.\"", "\"Would you? Don't turn it sideways. That's when it looks like him.\"", 1,
+                    vow: ("notebook", "Bring Fuchs the green notebook from the drill hut.")),
+                R("\"You could start again.\"", "\"I could. It'd take another year.\"", 0),
+            }));
+
+        static Topic BeforeArrival(Topic original)
+        {
+            switch (original.Key)
+            {
+                case "dog": return LabDuty;
+                case "blair": return Whistle;
+                case "notebook": return Notebook;
+                default: return original;
+            }
+        }
+
         static readonly string[] Rooms =
             { "rec_room", "mess_hall", "infirmary", "lab", "radio_room", "storage", "generator", "hangar", "kennel", "sleeping_quarters" };
         static string RoomName(string id)
@@ -271,7 +312,22 @@ namespace Rose.Simulation
             }
         }
 
-        // The hidden deal
+        // One authored night. These are roles, NOT infections. Everyone starts the shift
+        // together. The only two changes happen at the handoff and the blackout.
+        void FirstShift()
+        {
+            missing = Palmer;
+            fatigue[Fuchs] = 1;
+            skipper = barrer = Fuchs;
+            trio = new[] { Garry, Childs, Fuchs };
+            tell[Garry] = tell[Fuchs] = 1;
+            tell[Blair] = tell[Norris] = 2;
+            tell[Copper] = tell[Childs] = 3;
+            tellTrue[Fuchs] = tellTrue[Blair] = tellTrue[Childs] = true;
+            slips[Childs] = slips[Norris] = true;
+        }
+
+        // The deal is retained only to replay older chapters.
         int missing, barrer, thief;
         int[] trio;
         // One small thing about each person that a Thing or a tired human might show.
@@ -314,12 +370,25 @@ namespace Rose.Simulation
             place[Copper] = "infirmary";
             place[Blair] = place[Fuchs] = "lab";
             place[Garry] = "radio_room";
-            See("Third day of the storm. The wind has found a note it likes and is holding it against the station.");
-            See("Childs and Palmer have the cards out. Supper is in four hours, and nobody has anywhere to be. It's almost nice.");
+            if (legacy)
+            {
+                See("Third day of the storm. The wind has found a note it likes and is holding it against the station.");
+                See("Childs and Palmer have the cards out. Supper is in four hours, and nobody has anywhere to be. It's almost nice.");
+                return;
+            }
+            See("The wind has found a note it likes. Childs shuffles. Palmer cuts. It's almost nice.");
+            See("Four hours till supper. Help Norris cook, try the Hangar bench or let Palmer take your money.");
         }
 
         string Job(int i)
         {
+            if (!legacy && keeper >= 0)
+            {
+                if (!alive[i] || fled[i]) return "";
+                if (tied[i]) return "Tied up";
+                if (i == keeper) return "Keeper";
+                return Part == StormPart.Ice && i == companion ? "With you" : "";
+            }
             if (Part == StormPart.Ice || Part == StormPart.Dark)
                 return i == missing ? found ? "Hurt" : "Missing" : JobName(job[i]);
             if (tied[i]) return "Tied up";
@@ -371,8 +440,9 @@ namespace Rose.Simulation
         {
             if (talking > 0)
             {
-                foreach (var topic in Evening[talking])
+                foreach (var original in Evening[talking])
                 {
+                    var topic = legacy ? original : BeforeArrival(original);
                     string key = "topic." + topic.Key;
                     if (done.Contains(key)) continue;
                     Offer("ASK:" + topic.Key, topic.Lead.Prompt, StormKind.Say, () => { done.Add(key); Answer(topic.Lead); },
@@ -386,8 +456,9 @@ namespace Rose.Simulation
             LookOffers();
             if (hours > 0) WorkOffers();
             TravelOffers();
-            Offer("SUPPER", hours > 0 ? "Go to supper early" : "Sit down to supper", StormKind.Next, BeginSupper, 0, null,
-                hours > 0 ? "Ends the free evening" : null);
+            Offer("SUPPER", hours > 0 ? "Call everyone to supper early" : "Call everyone to supper", StormKind.Next,
+                () => { if (legacy) BeginSupper(); else ServiceDoor(); }, 0, null,
+                hours > 0 ? "Skip " + hours + (hours == 1 ? " hour" : " hours") + " of work" : null);
         }
 
         void Work(string id, string label, string hint, Action act, int cost = 1)
@@ -424,7 +495,7 @@ namespace Rose.Simulation
                     {
                         food++;
                         Trust(Norris, 1);
-                        See("Norris shows you how to make eight tins look like nine. You put the ninth back on the shelf.");
+                        See("Norris finds a sack of split peas. By the time the pot thickens you've saved a tin. He taps your spoon with his.");
                     });
                     break;
                 case "infirmary":
@@ -460,6 +531,16 @@ namespace Rose.Simulation
                     });
                     break;
                 case "kennel":
+                    if (!legacy)
+                    {
+                        Work("gate", "Mend the kennel gate", "Palmer owes Childs a working latch", () =>
+                        {
+                            Trust(Palmer, 1);
+                            See("You straighten the pin Palmer bent. Let go of the gate and it swings back on its own. Click. Satisfying.");
+                            Note(-1, "Seen", "The kennel latch catches by itself now.");
+                        });
+                        break;
+                    }
                     Work("run", "Dig through the burned run", "You'll wish you hadn't", () =>
                     {
                         done.Add("knows");
@@ -469,10 +550,15 @@ namespace Rose.Simulation
                     });
                     break;
                 case "sleeping_quarters":
-                    Work("nap", "Lie down for an hour", "You'll last longer in the cold", () =>
+                    Work("nap", "Lie down for an hour", legacy ? "You'll last longer in the cold" : "Ask Fuchs to wake you. +1 warmth", () =>
                     {
                         done.Add("rested");
                         See("You sleep like a dropped coat. When you wake, the wind is still on the same note.");
+                        if (!legacy)
+                        {
+                            Trust(Fuchs, -1);
+                            Speak(Fuchs, "\"An hour to the minute. One of these days I'd like a turn.\"");
+                        }
                     });
                     break;
                 case "hangar":
@@ -485,6 +571,7 @@ namespace Rose.Simulation
         {
             void Make(string id, string name, int cost, string hint, string text)
             {
+                if (!legacy && Part == StormPart.Morning && id != "flare") return;
                 if (hours < 1 || parts < cost || built.Contains(id)) return;
                 Offer("BUILD:" + id, "Build " + name, StormKind.Work, () =>
                 {
@@ -492,14 +579,23 @@ namespace Rose.Simulation
                     built.Add(id);
                     Spend(1);
                     See(text);
+                    if (!legacy)
+                    {
+                        if (id == "sled") Trust(Palmer, 1);
+                        if (id == "alarm") Trust(Garry, 1);
+                        if (id == "liners") Trust(Childs, -1);
+                        if (id == "flare") Trust(Garry, -1);
+                        Note(-1, "Built", "Made " + name + ". " + hint);
+                    }
                     if (hours == 0 && Part == StormPart.Evening) See("Norris bangs a pan. Supper.");
                     if (hours == 0 && Part == StormPart.Morning) See("Somewhere behind you Garry rings the bell for breakfast.");
                 }, 1, null, cost + " parts. " + hint);
             }
-            Make("sled", "a sled", 3, "Drags a heavy load home", "Two ski blades and a door nobody was using. It pulls to the left. It pulls.");
-            Make("alarm", "a tin-can alarm", 2, "Shows who left their bunk", "Six cans and a length of fishing line, low across the Quarters door. You tell no one.");
-            Make("liners", "boot liners", 2, "Two more warmth outside", "Felt from the dead billiard table. Nobody will miss it more than your toes would.");
-            Make("flare", "a flare torch", 2, "Fire, once", "A road flare, a pipe and a trigger. You test everything but the part that matters.");
+            Make("sled", "a sled", 3, "Bring a heavy load home", "You follow Palmer's sketch. Two ski blades and a door nobody was using. It pulls to the left. It pulls.");
+            Make("alarm", "a tin-can alarm", 2, "Check for movement at the bunks", "Six cans on a line across the Quarters door. Only Garry knows to step over it.");
+            Make("liners", "boot liners", 2, "Childs' pool table felt. +2 warmth", "You slice into the last good corner of felt. Childs put that table together himself.");
+            Make("flare", "a flare torch", 2, Part == StormPart.Morning ? "Stop a fight over a test" : "Light a rescue or stop a fight",
+                "One of Garry's last road flares, a pipe and a trigger. You hear him ask who signed it out.");
         }
 
         void LookOffers()
@@ -511,6 +607,7 @@ namespace Rose.Simulation
                 Offer("LOOK:" + id, label, StormKind.Look, () =>
                 {
                     done.Add("look." + id);
+                    if (Part == StormPart.Morning && id == "hatch") done.Add("checked.hatch");
                     See(words);
                     if (fact != null) Note(-1, "Seen", fact);
                 }, 0, id);
@@ -519,6 +616,7 @@ namespace Rose.Simulation
 
         string Look(string room)
         {
+            if (Part == StormPart.Thaw) return AfternoonRoom(room);
             bool dark = !power;
             switch (room)
             {
@@ -530,7 +628,10 @@ namespace Rose.Simulation
                 case "storage": return "Storage. You could count the shelves from the door, and people do.";
                 case "generator": return dark ? "The generator sits there ticking as it cools." : "The generator fills the room. You feel it in your teeth.";
                 case "hangar": return "The Hangar. The helicopter is a red shape under frost, with nowhere to go.";
-                case "kennel": return "The Kennel is swept, and quiet, and nobody has taken the bowls away.";
+                case "kennel":
+                    if (!legacy && Part == StormPart.Evening)
+                        return "The last team flew out in October. " + (done.Contains("gate") ? "The new latch holds." : "Palmer still hasn't fixed the gate.");
+                    return "The Kennel is swept, and quiet, and nobody has taken the bowls away.";
                 default: return "Sleeping Quarters. Eight bunks, and eight ways of pretending there's a wall between them.";
             }
         }
@@ -551,7 +652,7 @@ namespace Rose.Simulation
                 case "infirmary": return new (string, string, string, string)[]
                     { ("cabinet", "Look at the cabinet", "Three kits, side by side, like teeth. Needles, spirit, morphine, thread, copper wire.", null) };
                 case "lab": return new (string, string, string, string)[]
-                    { ("jars", "Look at the jars", "One jar is labelled DOG. Under that, in another pen: NOT DOG.", null) };
+                    { ("jars", "Look at the jars", "A shelf of tiny things in alcohol. On the last jar Fuchs has drawn a pair of spectacles.", null) };
                 case "radio_room": return new (string, string, string, string)[]
                     { ("radio", "Listen to the static", "It isn't a voice. You listen for a while to be sure it isn't.", null) };
                 case "storage": return new (string, string, string, string)[]
@@ -561,7 +662,7 @@ namespace Rose.Simulation
                 case "hangar": return new (string, string, string, string)[]
                     { ("bench", "Look at the workbench", "A vice, a drawer of parts, and a sign in Palmer's writing: PUT IT BACK, PALMER.", null) };
                 case "kennel": return new (string, string, string, string)[]
-                    { ("bowls", "Look at the bowls", "Four bowls. The names are painted on. One bowl is licked much cleaner than the others.", null) };
+                    { ("bowls", "Look at the bowls", "Four bowls nested together. Rust, Mabel, George and, in a child's handwriting, Dad.", null) };
                 default: return new (string, string, string, string)[]
                     { ("bunks", "Look at the bunks", "Photographs, socks, a rosary, a fishing reel. You know whose is whose without trying.", null) };
             }
