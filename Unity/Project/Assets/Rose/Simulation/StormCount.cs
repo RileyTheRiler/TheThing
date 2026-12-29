@@ -259,7 +259,7 @@ namespace Rose.Simulation
                             fedHand = other;
                             hunger[other] = 0;
                             See(other == Copper && supperTin == Copper ?
-                                "Copper holds his pocket open. You wrap the tin in last night's napkin and drop it in." :
+                                "You wrap Copper's tin in last night's napkin. He nods." :
                                 "You slip a tin into " + Poss(other) + " pocket. One less place to set at the table.");
                             Note(other, "Breakfast", "One tin for the long shift at the far wheel.");
                         }

@@ -73,8 +73,8 @@ namespace Rose.Simulation
                 case 4:
                     foreach (int i in Living.Prepend(Mac))
                         Offer("EXTRA:" + Id[i], i == Mac ? "Eat it yourself" : "Feed " + Names[i], StormKind.Say,
-                            () => LastTin(i), 0, Id[i], "1 tin. " + Condition(i));
-                    Offer("EXTRA:none", "Leave it sealed", StormKind.Next, () => LastTin(-1), hint: "Save it for morning");
+                            () => LastTin(i), 0, Id[i], "1 tin");
+                    Offer("EXTRA:none", "Leave it sealed", StormKind.Next, () => LastTin(-1), hint: "For morning");
                     break;
             }
         }

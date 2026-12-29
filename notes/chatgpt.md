@@ -33,7 +33,7 @@ The moving reels, fabric, light, snow, station badge, panel and sound are genera
 - Version 4 preserves the length of an imported command history. Never extend that boundary. Only recorded outcomes need old rules. An interrupted original test resumes with an inconclusive dish so reopening cannot identify anyone.
 - A splint saves Palmer and leaves him able to draw a map. It cannot heal a fracture overnight. Use the same duty checks for the climb and both wheels. Compare both voices before handing over the key. Charge the far worker's breakfast once and distinguish saved pots from a working tap.
 - Use actual exposure at the bypass so insulation and bedside care count. Let the pot go round before the pump questions. Fuchs can lose heat after a kept promise, and only comments on the boots if he had a bunk. Reading the exchange spends nothing.
-- A supper tin buys no promises. Let the volunteer recall it so players see the cost of favouring one person. Respect each refusal by job. A man who cannot climb may still turn a wheel. Save the keeper's urgency for real risk to crew or water.
+- Show the price on every supper card and the full condition on focus so a long injury list never hides the cost. The volunteer remembers the tin, but it buys no promises. A man who cannot climb may still turn a wheel. Save urgency for real risk to crew or water.
 - Keep abstention at breakfast and the sealed tin at supper on the first page so declining never looks impossible. Reserve the last exchange for replies and track lines through reflow. Resolve pagination before room markers and keep Tab in charge of the hint until the pointer moves. A wrong cost can throw away a whole afternoon.
 
 ## HTML reference · 1982 CRT & overhead UI (`index.html`, `src/ui/`)

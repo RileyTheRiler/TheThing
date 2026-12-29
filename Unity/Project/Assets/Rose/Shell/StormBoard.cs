@@ -333,6 +333,15 @@ namespace Rose.Shell
             return Style(14, false, wrap: true).CalcSize(line).x <= width;
         }
 
+        string StormFocusHint(StormOffer offer, bool inline)
+        {
+            // Compare prices on the cards. A longer condition belongs in the shared line.
+            if (offer.Target == null || !offer.Id.StartsWith("EXTRA:", StringComparison.Ordinal))
+                return inline ? null : offer.Hint;
+            string person = CrewName(offer.Target) + " / " + storm.Person(offer.Target).Condition;
+            return inline ? person : offer.Hint + " / " + person;
+        }
+
         float StormHintHeight(bool tall)
         {
             // Reserve room once for all choices. Focus changes must never move them.
@@ -340,8 +349,9 @@ namespace Rose.Shell
             float cardWidth = stormGrid ? (width - 6) / 2 : width;
             foreach (var offer in storm.Choices)
             {
-                if (string.IsNullOrEmpty(offer.Hint) || StormInlineHint(offer, cardWidth)) continue;
-                line.text = offer.Hint;
+                string hint = StormFocusHint(offer, StormInlineHint(offer, cardWidth));
+                if (string.IsNullOrEmpty(hint)) continue;
+                line.text = hint;
                 h = Mathf.Max(h, Style(14, false, wrap: true).CalcHeight(line, width) + 5);
             }
             return h;
@@ -372,7 +382,7 @@ namespace Rose.Shell
                 bool selected = stormFocus == first + i;
                 bool hot = StormHover(r);
                 bool inline = StormInlineHint(offer, r.width);
-                if ((selected || hot) && !inline) hint = offer.Hint;
+                if (selected || hot) hint = StormFocusHint(offer, inline);
                 if (StormCard(r, offer, (i + 1).ToString(), selected, hot, inline)) { StormChoose(offer.Id); return; }
             }
             if (storm.Choices.Count > shown)

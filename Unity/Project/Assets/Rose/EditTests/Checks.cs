@@ -669,6 +669,7 @@ namespace Rose.Tests
             const string onWatch = "STAY WATCH:guard KNOCK:hold ACCOUNT:keeper ACCOUNT:bunks";
             var atSupper = new StormSession(1);
             Do(atSupper, night + " KEEP:childs WORK:melt SERVE DISH:save");
+            Require(atSupper.View().Offers.Where(o => o.Target != null).All(o => o.Hint == "1 tin"));
             var cook = StormSession.Resume(atSupper.Save());
             Do(cook, "EXTRA:norris HEAT:bunks INVITE:norris");
             Require(Said(cook, "norris", "chest") && !cook.Read().Actions.Contains("INVITE:norris"));
