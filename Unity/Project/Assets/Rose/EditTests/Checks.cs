@@ -634,7 +634,22 @@ namespace Rose.Tests
             Require(lastPot.View().Water == 0 && lastPot.View().Food == 5 && !lastPot.Read().Actions.Contains("BREAK:share"));
             Require(lastPot.View().Offers.Single(o => o.Id == "KEY:pair").Target == "garry");
             Do(lastPot, "KEY:pair");
-            Require(lastPot.Ended && lastPot.View().Water == 1);
+            Require(lastPot.Ended && lastPot.View().Water == 1 && lastPot.View().Food == 5);
+
+            var frost = new StormSession(1);
+            Do(frost, "SUPPER DOG:tin MEAL:half SKIP:quiet KEY:macready DOG:keep " + jobs + " " + back +
+                " COUNT:private WORK:sit BREAKFAST MEAL:half NOBODY TEST:garry FIGHT:axe TREAT:palmer HOLD NIGHT" +
+                " KEEP:macready WORK:melt SERVE DISH:cold HEAT:bunks STAY WATCH:guard KNOCK:hold");
+            Require(frost.View().Lines.Any(l => l.Text.Contains("can't close your fingers")));
+            frost = StormSession.Resume(frost.Save());
+            Do(frost, "ACCOUNT:bunks ACCOUNT:keeper");
+            Require(!frost.Read().Actions.Contains("KEY:alone"));
+            Require(frost.View().Offers.Single(o => o.Id == "KEY:pair").Hint.Contains("1 tin"));
+            int beforeShift = frost.View().Food;
+            Do(frost, "KEY:pair");
+            Require(frost.View().Food == beforeShift - 1);
+            string workers = frost.View().Lines.Single(l => l.Text.Contains("near wheel")).Text;
+            Require(workers.Contains("Copper") && workers.Contains("Norris") && !workers.Contains("MacReady") && !workers.Contains("Palmer"));
 
             // Stored pots and food do not mean the pipe works or anyone ate.
             var hoard = new StormSession(1);
@@ -653,6 +668,7 @@ namespace Rose.Tests
             var spareFuel = StormSession.Resume(oldEnd);
             Do(spareFuel, "SERVE DISH:half EXTRA:none HEAT:off STAY WATCH:guard");
             Require(spareFuel.View().Fuel == 1 && spareFuel.View().Water == 0);
+            Require(spareFuel.View().Offers.Single(o => o.Id == "KNOCK:burn").Hint.Contains("Wake"));
             Do(spareFuel, "KNOCK:burn");
             Require(spareFuel.View().Fuel == 0 && spareFuel.View().Water == 0);
             PrivatePage(spareFuel);
@@ -698,7 +714,18 @@ namespace Rose.Tests
                     Require(cover.View().Crew.Single(c => c.Id == "copper").Condition == "Well");
                     PrivatePage(cover);
                 }
+                if (action == "KNOCK:hold" || action == "ACCOUNT:keeper")
+                    Require(!v.Offers.Any(o => o.Id.StartsWith("KEY:")));
+                if (action == "ACCOUNT:bunks" || action == "READ:pouch")
+                {
+                    var alone = StormSession.Resume(line.Save());
+                    int pots = v.Water;
+                    Do(alone, "KEY:alone");
+                    Require(alone.View().Water == pots + (action == "READ:pouch" ? 2 : 1));
+                    Require(alone.View().Food == v.Food);
+                }
             }
+            Require(line.View().Food == 3 && line.View().Water == 7);
             Require(line.Ended && line.Truth().Take(3).Select(l => l.Text).SequenceEqual(timeline));
             Require(line.View().Notes.Count(n => n.Heading == "Promise / Kept") >= 2);
 

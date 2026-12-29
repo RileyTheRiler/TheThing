@@ -6,19 +6,23 @@ namespace Rose.Simulation
 {
     internal sealed partial class Storm
     {
-        int listener;
+        int listener, fedHand;
 
         void BeginCount()
         {
             Part = StormPart.Count;
-            Gather();
-            listener = Living.Where(i => i != keeper).OrderByDescending(i => i == nextPartner)
+            // Choose the witness before the men leave their posts for the table.
+            listener = Living.Where(i => i != keeper && place[i] == "sleeping_quarters").OrderByDescending(i => i == nextPartner)
                 .ThenByDescending(i => job[i] == Hall).FirstOrDefault();
+            Gather();
             See("Five ten. The cook pot goes down the table, upside down. Everybody taps it once. " + Mouths + " knocks.");
             See(food + (food == 1 ? " tin. " : " tins. ") + water + " water. " + fuel + " fuel. " + kits + (kits == 1 ? " kit. " : " kits. ") +
                 (warmBeds ? "The sleepers have their colour back." : "Nobody from the bunks looks rested."));
             if (water == 0) See("The cups are dry. You can hear every swallow.");
-            See("The pump key lies on the table. Someone has to bleed the feed at the far end, out of sight. Or you can let the line drain.");
+            See("The pump key lies on the table. One wheel here, one through two closed doors. Someone has to bleed the far end or we lose the line.");
+            if (!KeeperCanTurn)
+                See(keeper == Mac ? "You can't grip either wheel. You'll have to ask two men to take over." :
+                    "Palmer can't stand at the wheel on that leg. Two other men will have to turn it.");
             if (listener > 0)
                 Speak(listener, "\"Before you give anybody that key, ask which end of the pipe the knocking started at.\"");
             Note(-1, "Count", Mouths + " present. Water " + water + ", tins " + food + ", fuel " + fuel + ", kits " + kits + ".");
@@ -29,14 +33,30 @@ namespace Rose.Simulation
             done.Contains("pipe.belt") && done.Contains("pipe.sink") || nextPartner > 0 && !done.Contains("weather.split");
 
         int SupportNeeded => Corroborated ? 4 : 6;
+        bool KeeperCanTurn => keeper == Mac ? !done.Contains("numb") : FitForDuty(keeper);
+        bool NeedsRelief => !Restoring && !KeeperCanTurn;
+        bool CanBrace => done.Contains("read.pouch") || done.Contains("pipe.belt") && done.Contains("pipe.sink");
+        bool HasJoint => built.Contains("main") || built.Contains("coupling");
         bool CanBeAsked(int i) => FitForDuty(i) && i != keeper && !BrokeWord(i) && !done.Contains("declined." + i);
 
-        int SecondHand() => Living.Where(i => CanBeAsked(i) && fatigue[i] < 2 && hunger[i] < 2 && Willingness(i) >= SupportNeeded)
-            .OrderByDescending(i => KeptWord(i)).ThenByDescending(Willingness).FirstOrDefault();
+        bool Ready(int i) => CanBeAsked(i) && fatigue[i] < 2 && hunger[i] < 2 && Willingness(i) >= SupportNeeded;
+        int[] Hands() => Living.Where(Ready).OrderByDescending(i => !Restoring && i == fedHand)
+            .ThenByDescending(KeptWord).ThenByDescending(Willingness).ToArray();
+
+        // The far worker misses breakfast. A man you kept faith with will
+        // volunteer on an empty shelf. Never charge twice for a meal already given.
+        int SecondHand()
+        {
+            var hands = Hands();
+            if (hands.Length < (NeedsRelief ? 2 : 1)) return 0;
+            int far = hands[0];
+            return Restoring || food > 0 || far == fedHand || KeptWord(far) ? far : 0;
+        }
 
         // A warm meal can get one willing pair of hands back. It cannot buy out a refusal.
-        int BreakfastVolunteer() => food == 0 || water == 0 || done.Contains("last.breakfast") ? 0 :
-            Living.Where(i => CanBeAsked(i) && (hunger[i] > 0 || fatigue[i] > 0) && trust[i] >= SupportNeeded)
+        int BreakfastVolunteer() => food == 0 || water == 0 || fedHand != 0 || NeedsRelief && !Living.Any(Ready) ? 0 :
+            Living.Where(i => CanBeAsked(i) && (!NeedsRelief || !Ready(i)) &&
+                (hunger[i] > 0 || fatigue[i] > 0) && trust[i] >= SupportNeeded)
                 .OrderByDescending(i => trust[i]).FirstOrDefault();
 
         void CountOffers()
@@ -53,26 +73,33 @@ namespace Rose.Simulation
                     int before = SecondHand();
                     done.Add("read.pouch");
                     See("A maintenance card, nearly dry. TWO KNOCKS ON THE RETURN. BLEED AT THE FAR END. In pencil below it, KEEP A MAN ON EACH WHEEL.");
+                    See("A sketch in the margin. Two turns of copper wire to hold the near wheel if a man has to work alone.");
                     if (done.Contains("chart.drum")) See("No date. The drum up the hill ran twice over the same paper. You can't put either knock on that chart.");
                     See("Old instructions. Somebody could have followed them. Somebody could have counted on you following them.");
-                    Note(-1, "Pouch 06", "The pump can knock twice. The card calls for a man at each end." +
+                    Note(-1, "Pouch 06", "Two knocks can mean the pump. Two men, or wire the near wheel and send one." +
                         (done.Contains("pipe.sink") ? " The note in the infirmary left that part out." : ""));
                     if (ReadBoth && SecondHand() != before) CallForHands();
-                }, 0, "pouch", "Compare the pump instructions");
+                }, 0, "pouch", "Check the pump instructions");
 
+            if (!ReadBoth && !Restoring) return;
             if (ReadBoth)
             {
                 int other = SecondHand();
                 if (other > 0)
-                    Offer("KEY:pair", "Ask " + Names[other] + " to help", StormKind.Next, () => EndLine(other),
-                        0, Id[other], "Two wheels. Both lose sleep");
+                {
+                    int near = NeedsRelief ? Hands().First(i => i != other) : keeper;
+                    string meal = fedHand == other ? "Already fed" : food > 0 ? "1 tin" : Names[other] + " goes hungry";
+                    Offer("KEY:pair", near == Mac ? "Work with " + Names[other] : "Ask " + Names[near] + " and " + Names[other],
+                        StormKind.Next, () => EndLine(other, near),
+                        0, Id[other], meal + (HasJoint ? ". Both wheels. +2 water" : ". Both wheels. +1 water"));
+                }
                 else
                 {
                     int tired = BreakfastVolunteer();
                     if (tired > 0)
                         Offer("BREAK:share", "Feed " + Names[tired], StormKind.Say, () =>
                         {
-                            done.Add("last.breakfast");
+                            fedHand = tired;
                             food--;
                             water--;
                             hunger[tired] = 0;
@@ -84,11 +111,12 @@ namespace Rose.Simulation
                         }, 0, Id[tired], "1 tin and 1 water for a second hand");
                 }
             }
-            if (keeper != Mac || !done.Contains("numb"))
+            if (KeeperCanTurn)
                 Offer("KEY:alone", keeper == Mac ? "Go down alone" : "Back " + Names[keeper], StormKind.Next,
-                    () => EndLine(0), 0, Id[keeper], "Send the keeper alone. Risk the line");
+                    () => EndLine(0, keeper), 0, Id[keeper], HasJoint && CanBrace ?
+                        "Brace it. Risk the line for 2 water" : "Alone. Risk the line for 1 water");
             Offer("KEY:drain", "Pocket the key", StormKind.Next, () => EndLine(-1),
-                hint: "Drain the pipe. No fresh water");
+                hint: "Keep everyone here. No fresh water");
         }
 
         void KeeperAccount()
@@ -120,26 +148,33 @@ namespace Rose.Simulation
         void CallForHands()
         {
             if (done.Contains("pipe.sink") && done.Contains("pipe.belt"))
-                See("You put the wet note by the piece of copper wire. Somebody knew the trick with the red wheel before last night.");
+                See("You put the wet note beside the wire. Two knocks to open red. Two turns to hold it while one man walks the length of the pipe.");
+            if (HasJoint && !CanBrace)
+                See("The joint will hold. But leave the near wheel loose and it shuts after one pot.");
             if (built.Contains("alarm")) See("The cans rang after the knocks. Whoever moved in the hall may have been answering them.");
             int who = SecondHand();
             if (who == 0)
             {
                 int tired = BreakfastVolunteer();
                 if (tired > 0) Speak(tired, "\"Get something hot into me and I'll take the other wheel. I can't do it like this.\"");
+                else if (NeedsRelief && Hands().Length < 2) See("You need two men to take over. Nobody else can stand a shift.");
+                else if (food == 0 && Living.Any(Ready)) See("The far man will miss breakfast. With the shelf empty, nobody owes you that much.");
                 else See("Nobody offers to take the far wheel. A man needs a reason to trust you and enough strength left to turn it.");
             }
-            else Speak(who, KeptWord(who) ? "\"You kept your end of the deal. I'll take the other wheel.\"" :
-                "\"Two ends, two men. I'll go if you'll keep the door open.\"");
+            else if (who != fedHand)
+                Speak(who, food == 0 ? "\"You kept your word. I'll go without. Keep that door open, Mac.\"" :
+                    KeptWord(who) ? "\"You kept your word. Pack my breakfast in my coat. I'll take the far end.\"" :
+                    "\"Leave the door open. And give me a tin to take down there. I'll miss breakfast.\"");
         }
 
         // The only second-day decision allowed to depend on the private timeline is
         // the outcome, after all player-facing investigation and voting have closed.
-        void EndLine(int other)
+        void EndLine(int other, int near = -1)
         {
             Part = StormPart.End;
             bool paired = other > 0, drained = other < 0;
             bool cut = !paired && !drained && thing[keeper];
+            bool running = !drained && !cut && HasJoint && (paired || CanBrace || Restoring);
             if (drained)
             {
                 Trust(keeper, -2);
@@ -147,15 +182,37 @@ namespace Rose.Simulation
             }
             else
             {
-                fatigue[keeper] = 2;
+                fatigue[near] = 2;
                 if (paired)
                 {
+                    if (!Restoring && other != fedHand)
+                    {
+                        if (food > 0)
+                        {
+                            food--;
+                            fedHand = other;
+                            hunger[other] = 0;
+                            See("You slip a tin into " + Poss(other) + " pocket. One less place to set at the table.");
+                            Note(other, "Breakfast", "One tin for the long shift at the far wheel.");
+                        }
+                        else
+                        {
+                            hunger[other]++;
+                            See(Names[other] + " puts the opener down. You owe him a breakfast.");
+                            Note(other, "Breakfast", Names[other] + " went hungry to take the far wheel.");
+                        }
+                    }
                     fatigue[other] = 2;
                     Trust(other, 2);
-                    See(Names[keeper] + " takes the near wheel. " + Names[other] + " calls down the pipe. They turn together on three.");
+                    See((near == Mac ? "You take" : Names[near] + " takes") + " the near wheel. " + Names[other] +
+                        " calls down the pipe. " + (near == Mac ? "You" : "They") + " turn together on three.");
                 }
-                else See(keeper == Mac ? "You walk the length of the line alone. Nobody calls after you." :
-                    Names[keeper] + " takes the key. You can hear each footstep until the last door closes.");
+                else
+                {
+                    if (HasJoint && CanBrace) See("You bind the near wheel open with two turns of wire.");
+                    See(keeper == Mac ? "You walk the length of the line alone. Nobody calls after you." :
+                        Names[keeper] + " takes the key. You can hear each footstep until the last door closes.");
+                }
                 if (cut)
                 {
                     water = Math.Max(0, water - 1);
@@ -164,9 +221,10 @@ namespace Rose.Simulation
                 else
                 {
                     if (built.Remove("coupling")) built.Add("main");
-                    int fresh = built.Contains("main") ? 2 : 1;
+                    int fresh = running ? 2 : 1;
                     water += fresh;
                     See(fresh == 2 ? "The brass joint holds. Two more pots, then a steady stream. For a moment nobody can think what to put under it." :
+                        HasJoint ? "One pot. The near wheel spins shut before anybody can reach it. The joint is sound, but the flow has stopped." :
                         "You catch one pot before the split opens up again. It will get you through breakfast.");
                 }
             }
@@ -182,7 +240,7 @@ namespace Rose.Simulation
             else See("Under the table you find the three of clubs. Nobody has the heart to put it back.");
             See(Mouths + " still here. " + water + " water, " + food + (food == 1 ? " tin, " : " tins, ") + fuel + " fuel and " +
                 kits + (kits == 1 ? " kit." : " kits."));
-            CountAftermath(!drained && !cut && built.Contains("main"));
+            CountAftermath(running);
         }
 
         void CountAftermath(bool running)
@@ -204,7 +262,7 @@ namespace Rose.Simulation
             else if (!power || fuel == 0)
                 See(power ? "The last drum is empty. You sit with your hands round your cup until it goes cold." :
                     "A skin of frost has grown on the inside of the windows. You can still see the palm prints in it.");
-            else if (food < Mouths)
+            else if (food < Mouths - (fedHand == 0 ? 0 : 1))
                 See("You set out a tin at each place until you run out. You move yours to the other end of the table.");
             else if (crew.Count(i => fatigue[i] == 2) * 2 >= Mouths)
                 See("A spoon hits the floor. Half the table wakes up.");

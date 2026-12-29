@@ -60,7 +60,7 @@ namespace Rose.Simulation
                         water++;
                         See("You run the burner flat out under a kettle of snow. A whole drum for one pot in a hurry.");
                         Dawn(true);
-                    }, hint: "1 fuel. Melt a pot to heat the sickbeds");
+                    }, hint: "1 fuel. Save the sickbeds. Wake the bunks");
                 string risk = Exposed.Any(i => i != Mac) ? "Risk losing " + List(Exposed.Where(i => i != Mac)) :
                     Exposed.Contains(Mac) ? "Frostbite. Lose the use of your hand" :
                     PotWillFreeze ? "Lose 1 water to ice. Keep the heat set" : "Keep the water and the heat as they are";
@@ -132,7 +132,7 @@ namespace Rose.Simulation
         {
             step = 1;
             here = "generator";
-            foreach (int i in Living) place[i] = i == keeper ? here : hurt[i] ? "infirmary" : "sleeping_quarters";
+            foreach (int i in Living) place[i] = i == keeper ? here : hurt[i] || Splinted(i) ? "infirmary" : "sleeping_quarters";
             See("Two ten. Two knocks. You remember what Palmer said about the shed. This time they come up through your feet.");
             if (keeper != Mac) Speak(keeper, "\"Red wheel. Now. If that pump locks up we're done.\"");
             else See("Your own pencil marks on the wheel have moved half an inch. Nobody else is in here.");
