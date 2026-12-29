@@ -687,6 +687,8 @@ namespace Rose.Tests
             Require(fedDoctor.Read().Actions.Contains("DEPART") && Said(fedDoctor, "copper", "knot"));
             Do(fedDoctor, "RETHINK " + onWatch);
             Require(Said(fedDoctor, "copper", "napkin") && fedDoctor.View().Offers.Single(o => o.Id == "KEY:pair").Target == "copper");
+            Do(fedDoctor, "KEY:pair");
+            Require(Said(fedDoctor, null, "last night's napkin") && fedDoctor.View().Food == cook.View().Food);
 
             var fedMac = StormSession.Resume(atSupper.Save());
             Do(fedMac, "EXTRA:macready HEAT:bunks INVITE:copper");

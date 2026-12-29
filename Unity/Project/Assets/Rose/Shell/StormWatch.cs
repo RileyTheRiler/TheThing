@@ -120,8 +120,8 @@ namespace Rose.Shell
             Rota = View.Offers.Where(o => o.Kind == StormKind.Rota).ToArray();
             bool outside = View.Part == StormPart.Ice;
             Choices = View.Offers.Where(o => o.Kind != StormKind.Rota && (outside || o.Kind != StormKind.Go))
-                // Nobody should have to page past a row of suspects to abstain.
-                .OrderBy(o => o.Id == "NOBODY" || o.Id == "VOUCH" ? -1 : Order(o.Kind)).ToArray();
+                // A row of faces must not hide the choice to abstain or save the tin.
+                .OrderBy(o => o.Id == "NOBODY" || o.Id == "VOUCH" || o.Id == "EXTRA:none" ? -1 : Order(o.Kind)).ToArray();
             Read = Sheet = 0;
         }
 
