@@ -19,7 +19,7 @@ namespace Rose.Simulation
             step = 0;
             here = "mess_hall";
             foreach (int i in Living)
-                place[i] = hurt[i] ? "infirmary" : tied[i] ? "rec_room" : AfternoonPosts[i];
+                place[i] = hurt[i] || (Splinted(i) && !Restoring) ? "infirmary" : tied[i] ? "rec_room" : AfternoonPosts[i];
             if (bag.Count != 0)
             {
                 Note(-1, "Storage", "Emptied the bag into Storage. " + string.Join(", ", bag.Select(b => ItemNames[b])) + ".");
@@ -27,7 +27,7 @@ namespace Rose.Simulation
                 bag.Clear();
             }
             if (treated && alive[Palmer] && !fled[Palmer] && !hurt[Palmer])
-                Note(Palmer, "Care", "I used a kit on Palmer's leg at breakfast. He's walking again.");
+                Note(Palmer, "Care", "I splinted Palmer's leg at breakfast. He can't climb. Ask him about the chart rack.");
             See(keeper == Mac ? "You put the pump key in your pocket. If you're going out tonight, ask someone to relieve you before supper." :
                 Names[keeper] + " takes the key for tonight. You make a point of saying thank you.");
             Note(keeper, "Watch", Names[keeper] + " took the pump key for the second night.");
@@ -35,7 +35,7 @@ namespace Rose.Simulation
             if (hurt[Palmer] && alive[Palmer] && !fled[Palmer])
                 See("Palmer is alive. He still needs that leg seen to. A warm infirmary or insulated sickbeds will get him through tonight.");
             else if (Able(Palmer) && treated)
-                See("Palmer passes the door on his way to the Rec Room. He takes a few steps backwards for your benefit. No crutch.");
+                See("Palmer sends a message from the " + RoomName(place[Palmer]) + ". He can't climb on that leg, but he can draw you a map.");
             else if (!alive[Palmer]) See("There's a mark on the sink where Palmer used to knock the grounds out of his coffee pot.");
             if (Able(Norris)) Speak(Norris, "\"You want soup, bring me two pots. One to drink and one to put the end of yesterday's stew in.\"");
         }
@@ -53,6 +53,7 @@ namespace Rose.Simulation
                     Able(Childs) && !done.Contains("no.childs") ? "Two hours to sleeve the pipe. A hand from Childs would cut that in half." :
                     "The split is just behind the bench. Two hours' work on your own.";
                 case "infirmary": return AnyoneHurt ? "The blankets are cold underneath. Without heat or insulation the injured are in danger." :
+                    place[Palmer] == room && Splinted(Palmer) ? "Palmer has a pencil and the back of a cigarette packet. His splint sticks out from under the blankets." :
                     "Somebody's made the beds. The man in the mirror could use one.";
                 case "lab": return done.Contains("distil") ? "The still is empty. The lab smells of bleach." :
                     "A glass still and a block of clean ice. Blair's cultures have the best seat in the house.";
@@ -84,7 +85,7 @@ namespace Rose.Simulation
                 ShelterWork();
                 if (here == "infirmary" && kits > 0)
                     foreach (int i in Living.Prepend(Mac).Where(i => hurt[i]))
-                        Work("dress." + Id[i], "Treat " + Names[i], "1 kit. Fit for work", () => DressWound(i));
+                        Work("dress." + Id[i], "Treat " + Names[i], i == Palmer ? "1 kit. Splint the leg. No climbing" : "1 kit. Fit for work", () => DressWound(i));
                 if (here == "sleeping_quarters")
                     Work("sleep", "Take a bunk", done.Contains("aid.fuchs") ? "Fuchs keeps watch. Full rest" : "Rest, alone. The crew will notice", () =>
                     {
@@ -108,6 +109,13 @@ namespace Rose.Simulation
             kits--;
             hurt[i] = false;
             Trust(i, 3);
+            if (i == Palmer)
+            {
+                treated = true;
+                See("You tie off the last bandage. Palmer tries to sit up. The leg stays right where you put it.");
+                Note(i, "Care", "The kit will get Palmer through the cold. The leg still won't take his weight.");
+                return;
+            }
             See(i == Mac ? "You peel back the dressing. You can feel all five fingers now. The last one hurts like hell." :
                 Names[i] + " tests the bandage, then takes your hand to get up.");
             Note(i, "Care", "One kit used to treat " + Names[i] + ".");
@@ -162,7 +170,7 @@ namespace Rose.Simulation
                     Speak(who, "\"You did it yourself. That's what I asked.\"");
                     Note(who, "Released", "I cut " + Poss(who) + " bonds. The others saw.");
                     Speak(who, Worry[who]);
-                }, hint: "He can work. The others object");
+                }, hint: hurt[who] || Splinted(who) ? "Free him. He still needs rest" : "He can work. The others object");
                 return;
             }
             if (who == Copper && !Owed("ward"))
@@ -172,14 +180,14 @@ namespace Rose.Simulation
             if (who == Palmer && !Owed("pouch"))
                 Pledge(who, "pouch", "Promise to fetch the pouch", "Bring back the dog's chart pouch.");
 
-            if (hours > 0 && fatigue[who] > 0 && !hurt[who])
+            if (hours > 0 && fatigue[who] > 0 && FitForDuty(who))
                 Work("cover." + Id[who], "Cover his hour", "He rests. Helps him take a job", () =>
                 {
                     fatigue[who] = 0;
                     Trust(who, 1);
                     Speak(who, "\"You did the whole hour? I just put my head down.\"");
                 });
-            if (keeper == Mac && !hurt[who] && !done.Contains("declined." + who))
+            if (keeper == Mac && FitForDuty(who) && !done.Contains("declined." + who))
                 Offer("RELIEVE", "Ask him to take the key", StormKind.Say, () => AskRelief(who),
                     hint: "Free yourself for the weather trip");
             if (hours == 0 || done.Contains("aid." + Id[who]) || done.Contains("no." + Id[who])) return;
@@ -235,6 +243,8 @@ namespace Rose.Simulation
                 done.Add("aid." + Id[who]);
                 Speak(who, who == Palmer ? "\"Sixth rack. Under the little wooden house on legs. Count from the left.\"" :
                     who == Garry ? "\"All right. You and I will sign for it together.\"" : "\"Okay, Mac. You've got me.\"");
+                if (who == Palmer)
+                    Note(Palmer, "Map", "Palmer drew me the sixth rack from the left. His directions save one warmth on the climb.");
             }, hint: hint);
         }
 

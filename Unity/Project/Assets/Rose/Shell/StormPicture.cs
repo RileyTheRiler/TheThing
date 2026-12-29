@@ -91,7 +91,8 @@ namespace Rose.Shell
                 GUI.DrawTextureWithTexCoords(new Rect(area.center.x - dog / 2, area.y + area.height * .76f - dog, dog, dog),
                     StormSheet("arrival", 1254, 1254), new Rect(0, 0, 1, 1));
             }
-            bool Down(StormPerson p) => p.Condition.StartsWith("Hurt", StringComparison.Ordinal) && (p.Place == "infirmary" || p.Place == "shed");
+            bool Down(StormPerson p) => (p.Place == "infirmary" || p.Place == "shed") &&
+                (p.Condition.StartsWith("Hurt", StringComparison.Ordinal) || p.Condition.StartsWith("Splinted", StringComparison.Ordinal));
             // Keep sickbeds apart and leave room for MacReady below the name tags.
             people = people.OrderBy(p => Down(p) ? 0 : 1).ToArray();
             int beds = people.Count(Down), standing = people.Length - beds;

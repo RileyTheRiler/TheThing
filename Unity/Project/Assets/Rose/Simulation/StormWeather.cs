@@ -23,6 +23,8 @@ namespace Rose.Simulation
             See("Food, fuel and medicine in the hut. Pipe fittings by the recorder. You need two warmth to get home.");
             if (done.Contains("strap"))
                 See("There. The same 06 you read on the dog's tag. You know which rack to dig out.");
+            else if (done.Contains("aid.palmer"))
+                See("Sixth from the left. You unfold Palmer's drawing and hold it up against the drift. Even the lean is right.");
             if (who == Childs) Speak(who, "\"Fill the bag. I'll take the weight on the walk back.\"");
         }
 

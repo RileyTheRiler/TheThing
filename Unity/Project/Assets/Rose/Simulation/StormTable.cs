@@ -341,7 +341,7 @@ namespace Rose.Simulation
                     Trust(Copper, 1);
                     See(legacy || Able(Copper) ? "You hold the leg steady until Copper ties the last knot. " + Names[missing] + " is asleep. One less box in the cabinet." :
                         "You tie the last knot yourself. Palmer goes to sleep with a fistful of your sleeve.");
-                }, 0, Id[missing], legacy ? "1 kit" : NeedsKit ? "1 kit. He needs it before noon" : "1 kit. Stable without it, still hurt");
+                }, 0, Id[missing], legacy ? "1 kit" : NeedsKit ? "1 kit before noon. No climbing" : "1 kit. Stable without it, still hurt");
             if (!legacy && kits > 0)
                 foreach (int i in Living.Where(i => hurt[i] && (i != missing || treated)))
                 {
@@ -440,7 +440,7 @@ namespace Rose.Simulation
             "\"Ow. Can you put that on the record?\"", "\"Well. That's a relief, isn't it? I found I was wondering.\"", "\"I'm me. I'm me. Sorry. I'm just going to say it for a while.\"",
         };
 
-        bool WillHelp(int i) => i != tested && Able(i) && !hurt[i] && Willingness(i) >= 6 &&
+        bool WillHelp(int i) => i != tested && FitForDuty(i) && Willingness(i) >= 6 &&
             (!legacy || !Restoring || !thing[i]);
         int Allies() => Living.Count(WillHelp);
 
@@ -551,7 +551,7 @@ namespace Rose.Simulation
             here = "generator";
             if (!legacy)
             {
-                foreach (int i in Living.Where(i => Able(i) && !hurt[i])) place[i] = here;
+                foreach (int i in Living.Where(FitForDuty)) place[i] = here;
                 See("A spanner drops. From under the floor two more knocks answer it. The generator needs a keeper for tonight.");
                 See("The keeper stays inside. Take it yourself and you'll need relief to go up to the weather station.");
                 if (fuel == 1) See("One drum. The rest is still out on the ice.");
@@ -563,7 +563,7 @@ namespace Rose.Simulation
 
         void TonightOffers()
         {
-            foreach (int i in Living.Where(i => Able(i) && !hurt[i] && !done.Contains("declined." + i)))
+            foreach (int i in Living.Where(i => FitForDuty(i) && !done.Contains("declined." + i)))
             {
                 int who = i;
                 Offer("KEEP:" + Id[i], "Ask " + Names[i], StormKind.Next, () => AskKeeper(who), 0, Id[i],
@@ -629,7 +629,7 @@ namespace Rose.Simulation
                 Tell(Norris, "Norris went for blankets during the blackout. Fuchs followed. The man who brought the blankets back was a copy.");
                 foreach (int i in Everyone.Where(i => !thing[i]))
                     Tell(i, Names[i] + " was human." + (tied[i] ? " You had the wrong person tied up." : "") +
-                        (!alive[i] ? " He died." : hurt[i] ? " He is still hurt." : ""));
+                        (!alive[i] ? " He died." : hurt[i] ? " He is still hurt." : Splinted(i) ? " His leg is still in a splint." : ""));
                 Tell(-1, "Fuchs dropped the bar on Palmer while the others were looking for lamps.");
                 foreach (string line in events) Tell(-1, line);
                 foreach (int i in tests)

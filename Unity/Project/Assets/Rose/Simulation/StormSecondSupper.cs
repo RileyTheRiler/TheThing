@@ -50,13 +50,17 @@ namespace Rose.Simulation
                 case 1: HeatOffers(LeaveTable); break;
                 case 2: RopeOffers(); break;
                 case 3:
-                    Offer("DEPART", "Go to the weather station", StormKind.Next, () =>
-                    {
-                        int heat = OutsideHeat(nextPartner);
-                        done.Add("uphill");
-                        BeginWeather(nextPartner, heat);
-                    }, hint: OutsideHeat(nextPartner) + " warmth. Save 2 to get home");
-                    Offer("RETHINK", "Go back to the table", StormKind.Say, () =>
+                    // A v3 checkpoint may already have him clipped in. Let him
+                    // back out before departure, or return safely if already out.
+                    bool canClimb = FitForDuty(nextPartner);
+                    if (canClimb)
+                        Offer("DEPART", "Go to the weather station", StormKind.Next, () =>
+                        {
+                            int heat = OutsideHeat(nextPartner);
+                            done.Add("uphill");
+                            BeginWeather(nextPartner, heat);
+                        }, hint: OutsideHeat(nextPartner) + " warmth. Save 2 to get home");
+                    Offer("RETHINK", canClimb ? "Go back to the table" : "Unclip Palmer. His leg won't hold", StormKind.Say, () =>
                     {
                         nextPartner = -1;
                         step = 2;
@@ -145,7 +149,7 @@ namespace Rose.Simulation
 
         void RopeOffers()
         {
-            foreach (int who in Living.Where(i => Able(i) && !hurt[i] && i != keeper))
+            foreach (int who in Living.Where(i => FitForDuty(i) && i != keeper))
             {
                 if (keeper == Mac)
                 {

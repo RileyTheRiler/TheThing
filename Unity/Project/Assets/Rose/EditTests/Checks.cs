@@ -657,14 +657,19 @@ namespace Rose.Tests
             Require(spareFuel.View().Fuel == 0 && spareFuel.View().Water == 0);
             PrivatePage(spareFuel);
 
-            // A day-one patient can come on the rope after treatment and sleep.
+            // Treating the break saves a guide, not a second climber. His map
+            // still speeds up the search when someone else takes the rope.
             // Compare every visible page on both sides of every new decision.
             var line = new StormSession(2);
-            Do(line, night + " KEEP:childs");
+            Do(line, night);
+            Require(!line.Read().Actions.Contains("KEEP:palmer"));
+            Do(line, "KEEP:childs");
+            var patient = line.View().Crew.Single(c => c.Id == "palmer");
+            Require(patient.Condition.StartsWith("Splinted") && patient.Place == "infirmary");
             const string climb = "TALK:norris AID LEAVE WORK:melt GO:generator LOOK:belt TALK:childs AID LEAVE" +
                 " GO:hangar WORK:sleeve GO:sleeping_quarters TALK:fuchs AID PROMISE:bunks LEAVE WORK:sleep" +
-                " GO:rec_room TALK:palmer PROMISE:pouch AID WORK:cover.palmer LEAVE SERVE DISH:stew HEAT:bunks" +
-                " INVITE:garry INVITE:palmer DEPART LOOK:recorder SPLIT:ask SPLIT:go TAKE:coupling TAKE:tins" +
+                " GO:infirmary TALK:palmer PROMISE:pouch AID LEAVE SERVE DISH:stew HEAT:bunks" +
+                " INVITE:garry INVITE:copper DEPART LOOK:recorder SPLIT:ask SPLIT:go TAKE:coupling TAKE:tins" +
                 " TAKE:pouch WEATHER:home WATCH:fit KNOCK:hold ACCOUNT:keeper ACCOUNT:bunks READ:pouch KEY:pair";
             foreach (string action in climb.Split(' '))
             {
@@ -678,14 +683,19 @@ namespace Rose.Tests
                 if (action == "WORK:sleeve") Require(v.Hours == 2 && v.Parts == 2 && v.Water == 5);
                 if (action == "DISH:stew") Require(v.Food == 0 && v.Water == 3);
                 if (action == "INVITE:garry") Require(v.Offers.All(o => o.Id != action));
-                if (action == "DEPART") Require(v.Place == "weather" && v.Crew.Single(c => c.Here).Id == "palmer");
+                if (action == "HEAT:bunks") Require(!line.Read().Actions.Contains("INVITE:palmer"));
+                if (action == "DEPART")
+                {
+                    Require(v.Place == "weather" && v.Crew.Single(c => c.Here).Id == "copper");
+                    Require(v.Offers.Single(o => o.Id == "SEARCH:rack").Cost == 2);
+                }
                 if (action == "TAKE:pouch") Require(v.BagRoom == 0 && !v.Offers.Any(o => o.Id == "TAKE:kit"));
                 if (action == "WEATHER:home")
                 {
                     Require(v.Food == 4 && v.Fuel == 0 && v.BagRoom == 4 && !line.Read().Actions.Contains("WATCH:guard"));
                     var cover = StormSession.Resume(line.Save());
                     Do(cover, "WATCH:cover KNOCK:hold");
-                    Require(cover.View().Crew.Single(c => c.Id == "palmer").Condition == "Well");
+                    Require(cover.View().Crew.Single(c => c.Id == "copper").Condition == "Well");
                     PrivatePage(cover);
                 }
             }

@@ -322,6 +322,9 @@ namespace Rose.Simulation
         }
         static string Poss(int i) => Names[i] + (i == Childs ? "'" : "'s");
         bool Able(int i) => alive[i] && !tied[i] && !fled[i];
+        // A kit stops the bleeding. A splint doesn't make a broken leg bear weight.
+        bool Splinted(int i) => !legacy && i == Palmer && treated;
+        bool FitForDuty(int i) => Able(i) && !hurt[i] && (Restoring || !Splinted(i));
         IEnumerable<int> Living => Everyone.Where(i => alive[i] && !fled[i]);
         int Willingness(int i) => trust[i] - (legacy ? 0 : (hunger[i] + fatigue[i] + 1) / 2);
 
@@ -334,6 +337,7 @@ namespace Rose.Simulation
             if (fled[i]) return "Gone";
             var words = new List<string>();
             if (hurt[i]) words.Add("hurt");
+            else if (Splinted(i)) words.Add("splinted");
             if (hunger[i] > 0) words.Add(hunger[i] == 2 ? "famished" : "hungry");
             if (fatigue[i] > 0) words.Add(fatigue[i] == 2 ? "exhausted" : "tired");
             string text = string.Join(", ", words);

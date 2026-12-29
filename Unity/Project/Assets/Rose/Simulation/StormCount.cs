@@ -29,7 +29,7 @@ namespace Rose.Simulation
             done.Contains("pipe.belt") && done.Contains("pipe.sink") || nextPartner > 0 && !done.Contains("weather.split");
 
         int SupportNeeded => Corroborated ? 4 : 6;
-        bool CanBeAsked(int i) => Able(i) && i != keeper && !hurt[i] && !BrokeWord(i) && !done.Contains("declined." + i);
+        bool CanBeAsked(int i) => FitForDuty(i) && i != keeper && !BrokeWord(i) && !done.Contains("declined." + i);
 
         int SecondHand() => Living.Where(i => CanBeAsked(i) && fatigue[i] < 2 && hunger[i] < 2 && Willingness(i) >= SupportNeeded)
             .OrderByDescending(i => KeptWord(i)).ThenByDescending(Willingness).FirstOrDefault();
