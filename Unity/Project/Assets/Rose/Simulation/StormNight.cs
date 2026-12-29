@@ -90,6 +90,8 @@ namespace Rose.Simulation
             foreach (int i in Everyone) place[i] = here;
             See("Eight of you around a table for ten. Norris serves. Garry stands, which means a number is coming.");
             Speak(Garry, "\"" + Count(food) + " tins. Eight mouths. Four days, if the last forecast was honest. MacReady, how do you want it to go round?\"");
+            if (Owed("reserve"))
+                See("Garry has his thumb over eight marks on the page. You promised him those for tomorrow night.");
         }
 
         static string Count(int n)

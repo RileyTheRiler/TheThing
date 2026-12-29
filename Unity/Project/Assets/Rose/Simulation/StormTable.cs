@@ -48,13 +48,23 @@ namespace Rose.Simulation
 
         bool Handy(int i) => Able(i) && place[i] == here;
 
+        string BreakfastCost(int cost)
+        {
+            int left = food - cost;
+            string price = cost + " tins";
+            if (legacy) return price;
+            if (Owed("reserve")) return price + ". " + left + " left. " + (left < 8 ? "Breaks" : "Keeps") + " your word to Garry";
+            int shortfall = Living.Count() + 1 - left;
+            return price + ". " + left + " left" + (shortfall > 0 ? ". " + shortfall + " short at supper" : " for supper");
+        }
+
         void BreakfastOffers()
         {
             switch (step)
             {
                 case 0:
-                    if (food >= 8) Offer("MEAL:full", "Full plates", StormKind.Say, () => Feed(true), 0, null, "8 tins");
-                    Offer("MEAL:half", "Half plates", StormKind.Say, () => Feed(false), 0, null, Math.Min(4, food) + " tins");
+                    if (food >= 8) Offer("MEAL:full", "Full plates", StormKind.Say, () => Feed(true), 0, null, BreakfastCost(8));
+                    Offer("MEAL:half", "Half plates", StormKind.Say, () => Feed(false), 0, null, BreakfastCost(Math.Min(4, food)));
                     break;
                 case 1:
                     foreach (int i in Living)
@@ -149,6 +159,21 @@ namespace Rose.Simulation
             foreach (int i in Living.Concat(new[] { Mac }))
                 hunger[i] = full ? 0 : legacy ? 1 : Math.Min(2, hunger[i] + 1);
             See(full ? "They eat like people who've been told it's the last time." : "Four tins between you. It's gone before it's warm.");
+            if (Owed("reserve"))
+            {
+                bool kept = food >= 8;
+                Settle("reserve", kept);
+                if (kept)
+                {
+                    See("Garry counts eight tins into a box under the sink. For once the pencil stays in his pocket.");
+                    Speak(Garry, "\"You can tell them I made you do it, if you like.\"");
+                }
+                else
+                {
+                    See("Garry rubs out " + (8 - food) + " of the marks inside his little box. The paper tears.");
+                    Speak(Garry, "\"Which of us do I tell to skip supper, Mac?\"");
+                }
+            }
             int who = Living.Where(Handy).DefaultIfEmpty(-1).First();
             if (who > 0) Speak(who, "\"Somebody shut that door. Nobody here will own up to it. Who are you worried about, Mac?\"");
             step = Living.Average(i => trust[i]) < 4.5 ? 5 : 1;

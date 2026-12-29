@@ -132,6 +132,9 @@ namespace Rose.Simulation
                     {
                         R("\"Then we go short from tonight.\"", "\"I hoped you'd say it. It sounds better from someone they like.\"", 1),
                         R("\"Let them have one good meal.\"", "\"I'd like that too. I'd like a lot of things that aren't in the tins.\"", 0),
+                        R("\"I'll save eight for tomorrow night.\"", "Garry draws a box around the last eight marks.|\"There. I can stop counting those.\"",
+                            vow: ("reserve", "Leave Garry eight tins for the next supper after breakfast."),
+                            when: s => !s.legacy, hint: "Promise to keep eight tins in reserve"),
                     })),
                 T("log", R("\"You've been staring at that radio all day.\"",
                     "\"There was a flight. The morning before. They asked if I wanted it, and I said we were fine.\"|Garry squares a stack of paper that was already square.|\"It's written down. The log's in the snowcat.\"",

@@ -451,6 +451,51 @@ namespace Rose.Tests
             const string supper = "MEAL:full SKIP:quiet KEY:macready DOG:tell";
             const string jobs = "ROTA:childs=2 ROTA:blair=3 ROTA:garry=1 ROTA:copper=4 ROTA:norris=4 ROTA:fuchs=4 GO_OUT";
             const string rope = "ICE:rope ROPE:haul";
+            // The spare supper has already been paid for. Follow it through the count
+            // and the hearing, including a save between the two private accounts.
+            const string plates = "SUPPER DOG:tin MEAL:mine PLATE:fuchs SKIP:private";
+            const string leave = " KEY:copper DOG:tell " + jobs;
+            const string back = " " + rope + " ICE:shed SAY:1 HOME:together COUNT:private";
+            var mug = new StormSession(44);
+            Do(mug, plates);
+            Require(mug.View().Food == 17 && mug.View().Offers.Count == 3);
+            var reclaimed = StormSession.Resume(mug.Save());
+            Do(reclaimed, "MUG:macready" + leave);
+            Require(reclaimed.View().Warmth == 8 && reclaimed.View().Food == 17);
+            Do(mug, "MUG:norris" + leave);
+            Require(mug.View().Warmth == 6 && mug.View().Food == 17);
+            Do(mug, back.TrimStart() + " GO:sleeping_quarters TALK:norris MUG");
+            Require(mug.View().Hours == 4 && !mug.Read().Actions.Contains("MUG"));
+            var oneStory = StormSession.Resume(mug.Save());
+            Do(oneStory, "LEAVE BREAKFAST MEAL:full ACCUSE:fuchs");
+            Require(!oneStory.Read().Actions.Contains("CITE:mug") && !oneStory.Read().Actions.Contains("CITE:plate"));
+            Do(mug, "LEAVE TALK:fuchs MUG LEAVE");
+            Require(mug.View().Hours == 4 && mug.View().Notes.Count(n => n.Heading.Contains("Compared")) == 1);
+            Do(mug, "BREAKFAST MEAL:full ACCUSE:fuchs");
+            var protect = StormSession.Resume(mug.Save());
+            Require(Page(mug.View()) == Page(protect.View()));
+            Require(mug.View().Offers.Single(o => o.Id == "CITE:mug").Hint.Contains("Break"));
+            Do(protect, "BACK VOUCH");
+            Do(mug, "CITE:mug");
+            Require(protect.View().Notes.Any(n => n.Subject == "fuchs" && n.Heading == "Promise / Kept"));
+            Require(mug.View().Notes.Any(n => n.Subject == "fuchs" && n.Heading == "Promise / Broken"));
+            PrivatePage(mug);
+            PrivatePage(protect);
+
+            var reserve = new StormSession(19);
+            Do(reserve, "GO:radio_room TALK:garry ASK:food SAY:3 LEAVE SUPPER DOG:coat MEAL:full SKIP:private");
+            Require(!reserve.Read().Actions.Contains("MUG:macready"));
+            Do(reserve, "MUG:watch" + leave.Replace("ROTA:norris=4", "ROTA:norris=3") + back);
+            Require(reserve.View().Crew.Single(p => p.Id == "blair").Condition == "Tired" &&
+                reserve.View().Crew.Single(p => p.Id == "norris").Condition == "Exhausted");
+            Do(reserve, "BREAKFAST");
+            var ration = StormSession.Resume(reserve.Save());
+            Require(reserve.View().Offers.Single(o => o.Id == "MEAL:full").Hint.Contains("Breaks"));
+            Do(reserve, "MEAL:full");
+            Do(ration, "MEAL:half");
+            Require(reserve.View().Food == 6 && reserve.View().Notes.Any(n => n.Subject == "garry" && n.Heading == "Promise / Broken"));
+            Require(ration.View().Food == 10 && ration.View().Notes.Any(n => n.Subject == "garry" && n.Heading == "Promise / Kept"));
+
             var negotiation = new StormSession(23);
             Do(negotiation, "SUPPER DOG:coat " + supper + " ROTA:garry=1 ROTA:norris=1");
             Require(negotiation.View().Offers.All(o => o.Id != "INSIST"));
