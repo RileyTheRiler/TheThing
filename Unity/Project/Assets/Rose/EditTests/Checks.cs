@@ -455,7 +455,7 @@ namespace Rose.Tests
             // and the hearing, including a save between the two private accounts.
             const string plates = "SUPPER DOG:tin MEAL:mine PLATE:fuchs SKIP:private";
             const string leave = " KEY:copper DOG:tell " + jobs;
-            const string back = " " + rope + " ICE:shed SAY:1 HOME:together COUNT:private";
+            const string back = rope + " ICE:shed SAY:1 HOME:together";
             var mug = new StormSession(44);
             Do(mug, plates);
             Require(mug.View().Food == 17 && mug.View().Offers.Count == 3);
@@ -464,7 +464,7 @@ namespace Rose.Tests
             Require(reclaimed.View().Warmth == 8 && reclaimed.View().Food == 17);
             Do(mug, "MUG:norris" + leave);
             Require(mug.View().Warmth == 6 && mug.View().Food == 17);
-            Do(mug, back.TrimStart() + " GO:sleeping_quarters TALK:norris MUG");
+            Do(mug, back + " COUNT:private GO:sleeping_quarters TALK:norris MUG");
             Require(mug.View().Hours == 4 && !mug.Read().Actions.Contains("MUG"));
             var oneStory = StormSession.Resume(mug.Save());
             Do(oneStory, "LEAVE BREAKFAST MEAL:full ACCUSE:fuchs");
@@ -485,7 +485,7 @@ namespace Rose.Tests
             var reserve = new StormSession(19);
             Do(reserve, "GO:radio_room TALK:garry ASK:food SAY:3 LEAVE SUPPER DOG:coat MEAL:full SKIP:private");
             Require(!reserve.Read().Actions.Contains("MUG:macready"));
-            Do(reserve, "MUG:watch" + leave.Replace("ROTA:norris=4", "ROTA:norris=3") + back);
+            Do(reserve, "MUG:watch" + leave.Replace("ROTA:norris=4", "ROTA:norris=3") + " " + back + " COUNT:private");
             Require(reserve.View().Crew.Single(p => p.Id == "blair").Condition == "Tired" &&
                 reserve.View().Crew.Single(p => p.Id == "norris").Condition == "Exhausted");
             Do(reserve, "BREAKFAST");
@@ -495,6 +495,40 @@ namespace Rose.Tests
             Do(ration, "MEAL:half");
             Require(reserve.View().Food == 6 && reserve.View().Notes.Any(n => n.Subject == "garry" && n.Heading == "Promise / Broken"));
             Require(ration.View().Food == 10 && ration.View().Notes.Any(n => n.Subject == "garry" && n.Heading == "Promise / Kept"));
+
+            // Same last box. The player can treat either casualty or spend it on a test.
+            const string morning = "SUPPER DOG:coat " + supper + " " + jobs + " " + back;
+            const string table = "BREAKFAST MEAL:full NOBODY";
+            var injury = new StormSession(82);
+            Do(injury, morning + " COUNT:record " + table + " TEST:garry FIGHT:axe");
+            PrivatePage(injury);
+            Require(injury.View().Kits == 1 && injury.View().Goal.Contains("Palmer"));
+            Require(injury.View().Offers.Single(o => o.Id == "TEST:childs").Hint.Contains("Last kit"));
+            Require(injury.Read().Actions.Contains("TREAT:copper") && !injury.Read().Actions.Contains("TREAT:garry"));
+            var doctor = StormSession.Resume(injury.Save());
+            var sample = StormSession.Resume(injury.Save());
+            Do(injury, "TREAT:palmer HOLD");
+            Do(doctor, "TREAT:copper HOLD");
+            Do(sample, "TEST:childs HOLD");
+            Require(injury.View().Kits == 0 && doctor.View().Kits == 0 && sample.View().Kits == 0);
+            Require(injury.View().Crew.Single(p => p.Id == "palmer").Alive && !doctor.View().Crew.Single(p => p.Id == "palmer").Alive);
+            Require(!doctor.View().Crew.Single(p => p.Id == "copper").Condition.StartsWith("Hurt"));
+            Require(!sample.View().Crew.Single(p => p.Id == "palmer").Alive &&
+                sample.View().Crew.Single(p => p.Id == "copper").Condition.StartsWith("Hurt"));
+            Require(!sample.View().Lines.Any(l => l.Text.Contains("Garry puts")));
+
+            var warm = new StormSession(82);
+            Do(warm, morning + " COUNT:private WORK:sit " + table + " TEST:childs");
+            Require(!warm.View().Goal.Contains("Palmer") && warm.View().Offers.Single(o => o.Id == "TREAT:palmer").Hint.Contains("Stable"));
+            Do(warm, "HOLD");
+            Require(warm.View().Crew.Single(p => p.Id == "palmer").Alive);
+            var emptyPlace = new StormSession(28);
+            Do(emptyPlace, morning.Replace("HOME:together", "HOME:left") + " COUNT:record BREAKFAST");
+            var eighth = StormSession.Resume(emptyPlace.Save());
+            Do(emptyPlace, "MEAL:seven");
+            Do(eighth, "MEAL:full");
+            Require(emptyPlace.View().Food == 7 && eighth.View().Food == 6);
+            Require(!emptyPlace.View().Crew.Single(p => p.Id == "palmer").Alive);
 
             var negotiation = new StormSession(23);
             Do(negotiation, "SUPPER DOG:coat " + supper + " ROTA:garry=1 ROTA:norris=1");

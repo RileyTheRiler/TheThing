@@ -29,6 +29,11 @@ namespace Rose.Simulation
                 }
             if (!legacy && alive[missing] && hurt[missing])
                 See("Two men bring Palmer in on a door and rest it across three chairs. He asks if he's too late for coffee.");
+            else if (!legacy && !alive[Palmer])
+            {
+                See("Norris counts out eight spoons. He counts them again, slower.");
+                Speak(Norris, "\"I know, Mac. I know how many came back.\"");
+            }
             else See("Everybody who can walk is at the table. Nobody sits next to anybody.");
             if (done.Contains("log.given") && Able(Garry))
             {
@@ -43,7 +48,14 @@ namespace Rose.Simulation
                 Speak(Garry, "\"Fuchs sent his plate back. Someone finished it. Whose name goes in the book?\"");
             }
             if (!legacy)
+            {
                 Speak(Copper, "\"We can try a hot wire in a dish of blood. If it moves, we talk before anybody swings. Every test costs a kit I can't use on a patient.\"");
+                if (NeedsKit)
+                    Speak(Copper, stable ? "\"He's still cold. Without heat the leg won't hold. Leave me one box for Palmer.\"" :
+                        "\"If you want Palmer to see noon, leave me one box for his leg.\"");
+                else if (alive[Palmer] && hurt[Palmer])
+                    Speak(Copper, "\"Palmer's warm and the leg's clean. He can get through today without a kit. He'll still be laid up.\"");
+            }
         }
 
         bool Handy(int i) => Able(i) && place[i] == here;
@@ -63,8 +75,12 @@ namespace Rose.Simulation
             switch (step)
             {
                 case 0:
-                    if (food >= 8) Offer("MEAL:full", "Full plates", StormKind.Say, () => Feed(true), 0, null, BreakfastCost(8));
-                    Offer("MEAL:half", "Half plates", StormKind.Say, () => Feed(false), 0, null, BreakfastCost(Math.Min(4, food)));
+                    bool emptyPlace = !legacy && !alive[Palmer];
+                    if (food >= 8) Offer("MEAL:full", emptyPlace ? "Set a full plate for Palmer too" : "Full plates",
+                        StormKind.Say, () => Feed(8), 0, null, BreakfastCost(8));
+                    if (emptyPlace && food >= 7)
+                        Offer("MEAL:seven", "Feed the seven at the table", StormKind.Say, () => Feed(7), 0, null, BreakfastCost(7));
+                    Offer("MEAL:half", "Half plates", StormKind.Say, () => Feed(4), 0, null, BreakfastCost(Math.Min(4, food)));
                     break;
                 case 1:
                     foreach (int i in Living)
@@ -82,7 +98,7 @@ namespace Rose.Simulation
                             step = 2;
                         }, 0, Id[thief], Owed("thief") ? "Breaks your promise" : null);
                     if (Owed("mug"))
-                        Offer("VOUCH", "\"Put it under my name, Garry.\"", StormKind.Say, () =>
+                        Offer("VOUCH", "\"Put the mug under my name.\"", StormKind.Say, () =>
                         {
                             Settle("mug", true);
                             Trust(Norris, 2);
@@ -153,12 +169,21 @@ namespace Rose.Simulation
             }
         }
 
-        void Feed(bool full)
+        void Feed(int tins)
         {
-            food = Math.Max(0, food - (full ? 8 : 4));
+            food = Math.Max(0, food - tins);
+            bool full = tins >= 7;
             foreach (int i in Living.Concat(new[] { Mac }))
                 hunger[i] = full ? 0 : legacy ? 1 : Math.Min(2, hunger[i] + 1);
-            See(full ? "They eat like people who've been told it's the last time." : "Four tins between you. It's gone before it's warm.");
+            if (tins == 7)
+            {
+                Trust(Garry, 1);
+                Trust(Norris, -1);
+                See("Garry slips the eighth tin back onto the shelf. Norris puts the spare spoon in his pocket.");
+            }
+            else if (full && !legacy && !alive[Palmer])
+                See("Norris picks the little burnt bits out of Palmer's beans, the way he always does. Nobody touches the plate.");
+            else See(full ? "They eat like people who've been told it's the last time." : "Four tins between you. It's gone before it's warm.");
             if (Owed("reserve"))
             {
                 bool kept = food >= 8;
@@ -166,12 +191,14 @@ namespace Rose.Simulation
                 if (kept)
                 {
                     See("Garry counts eight tins into a box under the sink. For once the pencil stays in his pocket.");
-                    Speak(Garry, "\"You can tell them I made you do it, if you like.\"");
+                    Speak(Garry, full ? "\"Fed everybody and kept your word. I owe you a pencil.\"" :
+                        "\"You can tell them I made you do it, if you like.\"");
                 }
                 else
                 {
                     See("Garry rubs out " + (8 - food) + " of the marks inside his little box. The paper tears.");
-                    Speak(Garry, "\"Which of us do I tell to skip supper, Mac?\"");
+                    Speak(Garry, food < Living.Count() + 1 ? "\"Which of us do I tell to skip supper, Mac?\"" :
+                        "\"You said eight. I wish we still needed eight.\"");
                 }
             }
             int who = Living.Where(Handy).DefaultIfEmpty(-1).First();
@@ -290,9 +317,13 @@ namespace Rose.Simulation
                 }, 0, "copper", "You promised");
         }
 
+        // Make the same risk visible before spending a box that is resolved at noon.
+        bool NeedsKit => !legacy && alive[Palmer] && !fled[Palmer] && hurt[Palmer] && !(stable && power);
+
         void KitOffers()
         {
             AskBeforeOpening();
+            string cost = kits == 1 && NeedsKit ? "Last kit. None left for Palmer" : "1 kit";
             if (kits > 0 && alive[missing] && (legacy || !fled[missing]) && hurt[missing] && !treated)
                 Offer("TREAT:" + Id[missing], "Treat " + Names[missing], StormKind.Work, () =>
                 {
@@ -301,30 +332,39 @@ namespace Rose.Simulation
                     hurt[missing] = false;
                     Trust(missing, 3);
                     Trust(Copper, 1);
-                    See("You hold the leg steady until Copper ties the last knot. " + Names[missing] + " is asleep. One less box in the cabinet.");
-                }, 0, Id[missing], "1 kit");
-            if (!legacy && kits > 0 && hurt[companion] && alive[companion] && !fled[companion])
-                Offer("TREAT:" + Id[companion], "Treat " + Names[companion], StormKind.Work, () =>
+                    See(legacy || Able(Copper) ? "You hold the leg steady until Copper ties the last knot. " + Names[missing] + " is asleep. One less box in the cabinet." :
+                        "You tie the last knot yourself. Palmer goes to sleep with a fistful of your sleeve.");
+                }, 0, Id[missing], legacy ? "1 kit" : NeedsKit ? "1 kit. He needs it before noon" : "1 kit. Stable without it, still hurt");
+            if (!legacy && kits > 0)
+                foreach (int i in Living.Where(i => hurt[i] && (i != missing || treated)))
                 {
-                    OpenKit();
-                    hurt[companion] = false;
-                    Trust(companion, 3);
-                    Speak(companion, "\"I thought you'd forgotten I was out there too.\"");
-                }, 0, Id[companion], "1 kit");
+                    int patient = i;
+                    Offer("TREAT:" + Id[i], "Treat " + Names[i], StormKind.Work, () =>
+                    {
+                        OpenKit();
+                        hurt[patient] = false;
+                        Trust(patient, 3);
+                        if (patient == companion) Speak(patient, "\"I thought you'd forgotten I was out there too.\"");
+                        else See("You wind the gauze tight. " + Names[patient] + " watches the red spot on it get bigger. Then it stops.");
+                    }, 0, Id[i], i == missing ? "1 kit" : cost);
+                }
             if (kits > 0 && hurt[Mac])
                 Offer("TREAT:macready", "Treat your own hand", StormKind.Work, () =>
                 {
                     OpenKit();
                     hurt[Mac] = false;
                     See("You keep the fingers. Everybody watches you keep them.");
-                }, 0, null, "1 kit");
+                }, 0, null, cost);
             if (kits > 0 || testsLeft > 0)
                 foreach (int i in Living.Where(i => !tests.Contains(i)))
                 {
                     int who = i;
-                    Offer("TEST:" + Id[i], "Test " + Names[i], StormKind.Work, () => Test(who), 0, Id[i], testsLeft > 0 ? "Half a kit left" : "1 kit");
+                    Offer("TEST:" + Id[i], "Test " + Names[i], StormKind.Work, () => Test(who), 0, Id[i], testsLeft > 0 ? "Half a kit left" : cost);
                 }
-            Offer("HOLD", kits > 0 ? "Keep what's left" : "Get up from the table", StormKind.Next, AfterKits, 0, null, kits > 0 ? Count(kits) + (kits == 1 ? " kit" : " kits") + " for whatever comes next" : null);
+            string leave = kits == 0 ? "Get up from the table" : NeedsKit ? "Leave Palmer untreated" : "Keep what's left";
+            string hint = NeedsKit ? "Without care, Palmer may not see noon" :
+                kits > 0 ? Count(kits) + (kits == 1 ? " kit" : " kits") + " for whatever comes next" : null;
+            Offer("HOLD", leave, StormKind.Next, AfterKits, 0, null, hint);
         }
 
         void OpenKit()
@@ -457,14 +497,16 @@ namespace Rose.Simulation
                     See("At noon you find " + Names[missing] + " propped against the wall, using a broom as a crutch. That's a long way to go on a bad leg.");
                     Hold(missing, "walks", Names[missing] + " made it to the hall using a broom for support.");
                 }
-                else if (stable && (legacy ? Chance(power ? 75 : 40) : power))
+                else if (legacy ? stable && Chance(power ? 75 : 40) : !NeedsKit)
                     See("Around noon the fever breaks. You did that, with hot water and a shirt.");
                 else
                 {
                     alive[missing] = false;
                     place[missing] = null;
                     See("Around noon " + Names[missing] + " asks whether the storm has stopped. You say yes.");
-                    See("There are kits for the living now. That's how Garry writes it down.");
+                    if (!legacy && !Able(Garry)) See("You look for Garry's pencil. Somebody has to write it down.");
+                    else See(kits > 0 || legacy ? "There are kits for the living now. That's how Garry writes it down." :
+                        "Garry puts the last empty box in the stove. He has to light it twice.");
                     Note(missing, "Seen", Names[missing] + " died of the injury.");
                 }
             }

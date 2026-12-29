@@ -205,6 +205,9 @@ namespace Rose.Simulation
             page.Clear();
             moment++;
             act();
+            if (Part == StormPart.Breakfast && step == 2 && kits == 1 && NeedsKit && done.Add("last.kit"))
+                Speak(Palmer, done.Contains("topic.girl") ? "\"One box, Mac. I want to be here on Sunday.\"" :
+                    "\"I'd like to know who's sitting next to me, too. But that's the last box.\"");
             Build();
             return true;
         }
@@ -373,7 +376,12 @@ namespace Rose.Simulation
                     if (step == 5) return "They want your blood first";
                     if (step == 4) return "The next watch is due";
                     if (step == 3) return "Stop the fight";
-                    if (step == 2) return "Treat, test or keep the kits";
+                    if (step == 2)
+                    {
+                        if (NeedsKit && kits == 1) return "Last kit. Palmer still needs it";
+                        if (NeedsKit && kits == 0) return "No kits left for Palmer";
+                        return "Treat, test or keep the kits";
+                    }
                     if (step == 0) return "Feed the crew";
                     return "The crew want an answer";
                 case StormPart.Tonight: return "Choose who keeps the generator alive";
