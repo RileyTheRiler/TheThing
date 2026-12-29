@@ -47,7 +47,7 @@ namespace Rose.Simulation
             }
 
             if (bag.Count > 0)
-                Note(-1, "Bag", "Hand these over before breakfast. " + string.Join(", ", bag.Select(b => ItemNames[b] + " for " + Names[Gifts.First(g => g.item == b).who])) + ".");
+                Note(-1, "Bag", "Brought back " + string.Join(", ", bag.Select(b => Article(b) + " for " + Names[Gifts.First(g => g.item == b).who])) + ".");
             step = -1;
             foreach (int i in Living) place[i] = here;
             Speak(Garry, "\"" + Count(Living.Count() + 1) + " of us back. " + Count(food) + " tins. Fuel for " +
@@ -82,6 +82,7 @@ namespace Rose.Simulation
             if (privateWord) Speak(thief, "\"Come find me, then. Just you.\"");
             else Speak(witness, "\"Put my name by it. I know what time it was.\"");
             See("Chairs scrape. " + Names[thief] + " heads for the " + RoomName(place[thief]) + ". You have four hours before breakfast.");
+            if (bag.Count > 0) See("Hand out what you brought back before the bell. The list is in your casebook.");
             Note(witness, "Count", privateWord ? "You cut the argument short and asked for a private word." : "You backed " + Poss(witness) + " account in front of the others.");
         }
 
@@ -175,7 +176,7 @@ namespace Rose.Simulation
 
             foreach (var gift in Gifts.Where(g => g.who == who && bag.Contains(g.item)))
                 Ask("GIVE:" + gift.item, "Hand over " + Article(gift.item), () => Give(gift.item));
-            if (accounts[who] != null && Fresh("WHERE"))
+            if (accounts[who] != null && Fresh("WHERE") && (legacy || !owned || who != thief))
                 Ask("WHERE", "\"Where were you last night?\"", () => Statement(who));
             if (!legacy && who == thief && !owned && done.Contains("wrapper"))
                 Ask("WRAPPER", "\"I found the kit in your bunk.\"", Confess);
@@ -240,6 +241,7 @@ namespace Rose.Simulation
             var gift = Gifts.First(g => g.item == item);
             if (Owed(gift.vow)) Settle(gift.vow, true);
             else Trust(gift.who, 2);
+            if (!legacy) Note(gift.who, "Given", "You handed " + Names[gift.who] + " " + Article(item) + ".");
             switch (item)
             {
                 case "belt":
@@ -273,8 +275,8 @@ namespace Rose.Simulation
                         int clear = trio.First(i => i != barrer);
                         See("The tape hisses. The hatch opens and closes. Boots come up the hall. The bar goes down like a gate, and somebody breathes out.");
                         Speak(Palmer, clear == Palmer ? "\"That's not me. I was at the table, you can hear me. I'm the one laughing.\"" :
-                            "\"That's not " + Names[clear] + ". You can hear " + Names[clear] + " at the table, look. There. Asking for the salt.\"");
-                        Note(clear, "Heard", "Palmer's tape puts " + Names[clear] + " at the table when the bar dropped.");
+                            "\"Wait. Hear that? That's " + Names[clear] + " back at the table. I think. Run it again.\"");
+                        Note(clear, "Heard", "Palmer thinks he can hear " + Names[clear] + " at the table when the bar dropped.", source: Palmer);
                         Note(-1, "Heard", "Palmer's tape caught the bar being dropped from inside, just after the lights went out.");
                     }
                     break;
@@ -338,7 +340,7 @@ namespace Rose.Simulation
             int who = thief;
             talking = who;
             Speak(who, Motive[who].confess);
-            Note(who, "Heard", Names[who] + " admits taking the kit.");
+            Note(who, "Heard", Names[who] + " admits taking the kit. " + Motive[who].confess);
             Settle("confess", true);
             if ((who == Blair || who == Garry || who == Copper) && !returned)
             {

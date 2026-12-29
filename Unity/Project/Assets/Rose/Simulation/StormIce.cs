@@ -103,7 +103,7 @@ namespace Rose.Simulation
                         {
                             done.Add("tracks");
                             See("One set of boots, going away from the door. After ten yards there are knees as well. The trail follows the rope towards the fuel shed.");
-                            Note(missing, "Seen", "One trail leads from the outer door to the fuel shed. Nobody else came this way.");
+                            Note(missing, "Seen", "One trail still visible between the door and the fuel shed. The snow is filling it in.");
                         }, 0, "tracks");
                     March("rope", "Follow the rope out", "rope", 1, "You go hand over hand. The snow comes sideways, and then it comes from below.", () =>
                     {
@@ -115,7 +115,7 @@ namespace Rose.Simulation
                     if (!done.Contains("snowcat") && Spare(2))
                         March("snowcat", "Snowcat / belt, log, medical kit", "snowcat", 1, "The snowcat is a hump with an aerial. You dig out the door with your forearms.", () => done.Add("snowcat"), Detour("snowcat"));
                     if (!done.Contains("hut") && Spare(2))
-                        March("hut", "Drill hut / case, tape cells, book, tins", "hut", 1, "The drill hut's door is open. It has been open a while. Snow has come in and sat down.", () => done.Add("hut"), Detour("hut"));
+                        March("hut", "Hut / case, batteries, book, tins", "hut", 1, "The drill hut's door is open. It has been open a while. Snow has come in and sat down.", () => done.Add("hut"), Detour("hut"));
                     March("shed", "Go on to the fuel shed", "shed", 1, "The shed is a corner of something, then a wall, then a door with a light under it.", FindMissing,
                         "1 there + 2 or 3 home. No more stops");
                     break;
@@ -337,7 +337,7 @@ namespace Rose.Simulation
                 case "flare":
                     built.Remove("flare");
                     fuelHome = true;
-                    See("You lash the flare to the drum. In its red light you can see exactly where to put your feet. Two of you pull. Palmer holds the rope.");
+                    See("You lash the flare to the drum. By its red light " + c + " can follow in your tracks, Palmer on his back. You pull the drum all the way home.");
                     Trust(missing, 2);
                     Trust(companion, 2);
                     Note(-1, "Seen", "We spent the flare bringing Palmer and the drum in together.");

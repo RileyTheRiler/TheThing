@@ -20,14 +20,16 @@ namespace Rose.Simulation
             hours = 0;
             step = 0;
             here = "mess_hall";
-            foreach (int i in Living) if (i != missing || !hurt[i]) place[i] = here;
+            foreach (int i in Living) if (!legacy || i != missing || !hurt[i]) place[i] = here;
             foreach (var gift in Gifts)
                 if (Owed(gift.vow))
                 {
                     promises.First(p => p.Key == gift.vow).State = "Broken";
                     Trust(gift.who, bag.Contains(gift.item) ? -3 : -1);
                 }
-            See("Everybody who can walk is at the table. Nobody sits next to anybody.");
+            if (!legacy && alive[missing] && hurt[missing])
+                See("Two men bring Palmer in on a door and rest it across three chairs. He asks if he's too late for coffee.");
+            else See("Everybody who can walk is at the table. Nobody sits next to anybody.");
             if (done.Contains("log.given") && Able(Garry))
             {
                 Speak(Garry, "\"Before we eat. There was a flight on Monday. I turned it down. It's written here, and I'd like you to hear it from me.\"");
@@ -35,6 +37,8 @@ namespace Rose.Simulation
                 foreach (int i in Living) Trust(i, 1);
             }
             See(Count(food) + " tins on the shelf.");
+            if (!legacy)
+                Speak(Copper, "\"We can try a hot wire in a dish of blood. If it moves, we talk before anybody swings. Every test costs a kit I can't use on a patient.\"");
         }
 
         bool Handy(int i) => Able(i) && place[i] == here;
@@ -100,6 +104,7 @@ namespace Rose.Simulation
                     Offer("FIGHT:out", "Clear the room", StormKind.Say, () => Fight("out"), 0, null, Names[tested] + " could get away");
                     break;
                 case 5:
+                    if (!legacy) AskBeforeOpening();
                     if (kits > 0)
                         Offer("SELF:test", "Hold out your own hand first", StormKind.Say, () =>
                         {
@@ -107,7 +112,7 @@ namespace Rose.Simulation
                             step = 1;
                             See("You do it yourself, slowly, where they can all see. The wire hisses. Someone puts the lid on the dish for you.");
                             foreach (int i in Living) Trust(i, 2);
-                        }, 0, null, "1 kit. They'll listen to you again");
+                        }, 0, null, Owed("ask") ? "1 kit. You promised to ask Copper" : "1 kit. They'll listen to you again");
                     Offer("SELF:refuse", "\"We haven't got the kits to waste on me.\"", StormKind.Say, () =>
                     {
                         step = 1;
@@ -223,7 +228,7 @@ namespace Rose.Simulation
             }
         }
 
-        void KitOffers()
+        void AskBeforeOpening()
         {
             if (Owed("ask") && Able(Copper) && (kits > 0 || testsLeft > 0) && !askedCopper)
                 Offer("ASKFIRST", "Ask Copper before you open a kit", StormKind.Say, () =>
@@ -233,6 +238,11 @@ namespace Rose.Simulation
                     Speak(Copper, rescue != "left" && hurt[missing] && alive[missing] ? "\"There's a patient in there who can use it, and a question out here that needs it. I can't tell you which. But you asked.\"" :
                         "\"Spend it on the question. I'll live with the answer.\"");
                 }, 0, "copper", "You promised");
+        }
+
+        void KitOffers()
+        {
+            AskBeforeOpening();
             if (kits > 0 && alive[missing] && (legacy || !fled[missing]) && hurt[missing] && !treated)
                 Offer("TREAT:" + Id[missing], "Treat " + Names[missing], StormKind.Work, () =>
                 {
@@ -241,7 +251,7 @@ namespace Rose.Simulation
                     hurt[missing] = false;
                     Trust(missing, 3);
                     Trust(Copper, 1);
-                    See("It takes an hour. When it's over the leg is straight, and " + Names[missing] + " is asleep, and there's one less box in the cabinet.");
+                    See("You hold the leg steady until Copper ties the last knot. " + Names[missing] + " is asleep. One less box in the cabinet.");
                 }, 0, Id[missing], "1 kit");
             if (!legacy && kits > 0 && hurt[companion] && alive[companion] && !fled[companion])
                 Offer("TREAT:" + Id[companion], "Treat " + Names[companion], StormKind.Work, () =>

@@ -493,7 +493,10 @@ namespace Rose.Tests
             Require(shift.View().Goal.Contains("door"));
             Do(shift, "SAY:1 LEAVE GO:rec_room LOOK:hatch");
             Require(shift.View().Goal.Contains("gloves"));
-            Do(shift, "GO:generator TALK:childs LOOKOVER LEAVE BREAKFAST MEAL:full ACCUSE:childs");
+            Do(shift, "GO:generator TALK:childs LOOKOVER");
+            Require(shift.View().Offers.All(o => o.Id != "WHERE"));
+            Do(shift, "LEAVE BREAKFAST MEAL:full ACCUSE:childs");
+            Require(shift.View().Crew.Single(p => p.Id == "palmer").Here);
             Require(shift.View().Offers.Any(o => o.Id == "CITE:glove") && !shift.View().Offers.Any(o => o.Id == "CITE:wrapper" || o.Id.StartsWith("CITE:named.")));
             Do(shift, "CITE:glove TREAT:palmer");
             Require(shift.View().Kits == 1);
@@ -505,6 +508,7 @@ namespace Rose.Tests
             PrivatePage(shift);
             Do(shift, "KEEP:macready");
             Require(shift.Ended && shift.Truth().Any(l => l.Text.Contains("was human")));
+            var timeline = shift.Truth().Take(3).Select(l => l.Text).ToArray();
 
             for (uint seed = 1; seed <= 40; seed++)
             {
@@ -534,6 +538,8 @@ namespace Rose.Tests
                 foreach (var part in new[] { StormPart.Evening, StormPart.Supper, StormPart.Dark, StormPart.Ice, StormPart.Morning, StormPart.Breakfast })
                     Require(parts.Contains(part));
                 Require(played.Truth().Count > 0);
+                Require(played.Truth().Take(3).Select(l => l.Text).SequenceEqual(timeline));
+                Require(played.View().Notes.All(n => n.Heading != "Promise / Open"));
             }
             string fresh = new StormSession(7).Save();
             Require(StormSession.Resume(fresh).Save() == fresh);

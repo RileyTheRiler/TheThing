@@ -70,7 +70,7 @@ namespace Rose.Simulation
                 Trust(Palmer, 1);
                 See("He trots straight in. The latch clicks shut. Palmer looks at you as if you've just done a very good card trick.");
             }
-            See("Garry puts up a check sheet. Three men take turns drying him off while the soup comes back to a boil. You set out the spoons.");
+            See("Garry pencils up a kennel watch. A fresh towel every ten minutes, one man at a time. You put the soup back on and set out the spoons.");
             thing[Fuchs] = true;
             BeginSupper();
         }
@@ -192,9 +192,10 @@ namespace Rose.Simulation
         void KeyRow()
         {
             step = 3;
-            Speak(Childs, "\"Those medical kits ought to be under lock. One key. I'm not saying why.\"");
-            Speak(Copper, "\"Say why.\"");
-            See("Nobody says why. They look at you.");
+            See("Childs folds his napkin around one hand. Under the cloth you hear a teaspoon rattling against his ring.");
+            Speak(Childs, "\"Lock up those medical kits. One key. Last winter the morphine ran out in a week.\"");
+            Speak(Copper, "\"And if a man needs it while the key's asleep?\"");
+            See("Copper holds the key over the table. They look at you.");
         }
 
         void GiveKey(int who)
@@ -224,7 +225,7 @@ namespace Rose.Simulation
             See("Eight people look at seven other people.");
             Trust(Blair, -1);
             Trust(Childs, 1);
-            Note(Blair, "Heard", "Blair told everyone: it needs one person alone for a few minutes.");
+            Note(Blair, "Heard", "Blair thinks it might only need a few minutes alone with somebody.");
         }
 
         static readonly string[] Errand =

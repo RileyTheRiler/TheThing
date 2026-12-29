@@ -346,7 +346,12 @@ namespace Rose.Simulation
             switch (Part)
             {
                 case StormPart.Evening: return hours > 0 ? "Get to know the crew before supper" : "Supper is on the table";
-                case StormPart.Supper: return step < 0 ? "Get the dog in out of the wind" : "Decide how the food goes round";
+                case StormPart.Supper:
+                    if (step < 0) return "Get the dog in out of the wind";
+                    if (step == 2) return "One plate came back full";
+                    if (step == 3) return "Who keeps the key?";
+                    if (step == 4) return "What do you tell the table?";
+                    return "Decide how the food goes round";
                 case StormPart.Dark:
                     if (asked > 0) return "Hear " + Names[asked] + " out";
                     if (!Home.Any(i => job[i] == Along)) return Names[missing] + " missing. Ask for a partner";
@@ -361,10 +366,14 @@ namespace Rose.Simulation
                     return legacy ? "Find the missing kit" : "Check " + Poss(names[witness]) + " story";
                 case StormPart.Breakfast:
                     if (step == 6) return "What will you put to " + Names[accused] + "?";
+                    if (step == 5) return "They want your blood first";
+                    if (step == 4) return "The next watch is due";
+                    if (step == 3) return "Stop the fight";
                     if (step == 2) return "Treat, test or keep the kits";
+                    if (step == 0) return "Feed the crew";
                     return "The crew want an answer";
                 case StormPart.Tonight: return "Choose who keeps the generator alive";
-                default: return "The storm has four days left";
+                default: return "The first night is over";
             }
         }
     }
