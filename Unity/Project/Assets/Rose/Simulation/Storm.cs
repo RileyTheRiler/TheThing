@@ -9,14 +9,16 @@ using Rose.Simulation.M17;
 
 namespace Rose.Simulation
 {
-    // The first night and The Frozen Line. Original watches finish on their original rules.
+    // The first night and The Frozen Line. Original watches still finish on the first night.
     // Time passes only when an offer says it does. Talking and looking are free.
     public sealed class StormSession : ISession
     {
-        const string Original = "rose-storm/1", FirstNight = "rose-storm/2", Format = "rose-storm/3";
+        const string Original = "rose-storm/1", FirstNight = "rose-storm/2", Frozen = "rose-storm/3", Format = "rose-storm/4";
         readonly uint seed;
         readonly bool legacy;
         readonly List<string> accepted = new List<string>();
+        // Only this prefix was played on an earlier build. Never extend it when saving.
+        int imported;
         Storm game;
         StormView view;
         Frame frame;
@@ -85,7 +87,7 @@ namespace Rose.Simulation
 
         Storm Replay(bool firstNightOnly = false)
         {
-            var storm = new Storm(seed, legacy);
+            var storm = new Storm(seed, legacy, imported);
             foreach (string action in accepted)
             {
                 // A v2 arrival could end at the keeper's pledge, never beyond it.
@@ -105,9 +107,9 @@ namespace Rose.Simulation
 
         public string Save()
         {
-            string payload = string.Join("|", legacy ? FirstNight : Format, legacy ? "legacy" : "arrival",
+            string payload = string.Join("|", Format, legacy ? "legacy" : "arrival",
                 seed.ToString(CultureInfo.InvariantCulture), game.Stream.ToString(CultureInfo.InvariantCulture),
-                string.Join(" ", accepted));
+                string.Join(" ", accepted), imported.ToString(CultureInfo.InvariantCulture));
             return payload + "|" + Checksum(payload);
         }
 
@@ -117,15 +119,21 @@ namespace Rose.Simulation
             var fields = (saved ?? "").Split('|');
             bool original = fields.Length == 4 && fields[0] == Original;
             bool previous = fields.Length == 6 && fields[0] == FirstNight;
-            if (!original && (fields.Length != 6 || (!previous && fields[0] != Format) ||
-                (fields[1] != "arrival" && !(previous && fields[1] == "legacy")) ||
-                fields[5] != Checksum(saved.Substring(0, saved.LastIndexOf('|')))))
+            bool frozen = fields.Length == 6 && fields[0] == Frozen;
+            bool current = fields.Length == 7 && fields[0] == Format;
+            if (!original && ((!previous && !frozen && !current) ||
+                (fields[1] != "arrival" && !((previous || current) && fields[1] == "legacy")) ||
+                fields[fields.Length - 1] != Checksum(saved.Substring(0, saved.LastIndexOf('|')))))
                 throw new FormatException("Incompatible chapter");
             int start = original ? 1 : 2;
             var session = new StormSession(Number(fields[start]), original || fields[1] == "legacy");
             if (fields[start + 2].Length > 0)
-            {
                 session.accepted.AddRange(fields[start + 2].Split(' '));
+            uint prefix = current ? Number(fields[5]) : (uint)session.accepted.Count;
+            if (prefix > session.accepted.Count) throw new FormatException("Invalid checkpoint");
+            session.imported = (int)prefix;
+            if (session.accepted.Count > 0)
+            {
                 session.game = session.Replay(previous && !session.legacy);
                 session.Observe();
             }
@@ -191,9 +199,15 @@ namespace Rose.Simulation
 
         readonly bool legacy;
 
-        public Storm(uint seed, bool legacy)
+        // During replay, apply historical consequences only to recorded commands.
+        // The offers at the checkpoint itself always belong to the live rules.
+        int priorSteps;
+        bool Restoring => priorSteps > 0;
+
+        public Storm(uint seed, bool legacy, int priorSteps = 0)
         {
             this.legacy = legacy;
+            this.priorSteps = priorSteps;
             deal = new Stream32(seed);
             dice = new Stream32(deal.Draw());
             if (legacy) Deal();
@@ -210,6 +224,7 @@ namespace Rose.Simulation
             page.Clear();
             moment++;
             act();
+            if (Restoring) priorSteps--;
             if (Part == StormPart.Breakfast && step == 2 && kits == 1 && NeedsKit && done.Add("last.kit"))
                 Speak(Palmer, done.Contains("topic.girl") ? "\"One box, Mac. I want to be here on Sunday.\"" :
                     "\"I'd like to know who's sitting next to me, too. But that's the last box.\"");

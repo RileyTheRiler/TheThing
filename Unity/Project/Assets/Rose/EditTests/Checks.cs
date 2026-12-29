@@ -609,7 +609,7 @@ namespace Rose.Tests
             Require(shift.Ended && shift.Truth().Any(l => l.Text.Contains("was human")));
             var timeline = shift.Truth().Take(3).Select(l => l.Text).ToArray();
 
-            // A completed v2 arrival is a pledge in v3. The second drum was never
+            // A completed v2 arrival continues at the pledge. The second drum was never
             // burned, and nothing private carries over from the old ending.
             const string night = "SUPPER DOG:coat " + supper + " " + jobs + " " + back +
                 " COUNT:record BREAKFAST MEAL:full NOBODY TREAT:palmer HOLD NIGHT";
@@ -617,7 +617,7 @@ namespace Rose.Tests
                 " KEEP:macready|gnelRPNVUeaFdkVSISVzrfdjr2REj/3AL6T2nZUT91I=";
             var imported = StormSession.Resume(oldEnd);
             Require(imported.View().Part == StormPart.Thaw && imported.View().Fuel == 1 && imported.View().Water == 1);
-            Require(imported.Save().StartsWith("rose-storm/3|arrival|", StringComparison.Ordinal));
+            Require(imported.Save().StartsWith("rose-storm/4|arrival|", StringComparison.Ordinal));
             PrivatePage(imported);
             Reject<FormatException>(() => StormSession.Resume(oldEnd.Replace("KEEP:macready", "KEEP:copper")));
             Do(imported, "TALK:norris AID LEAVE");
@@ -726,22 +726,31 @@ namespace Rose.Tests
             }
             string fresh = new StormSession(7).Save();
             Require(StormSession.Resume(fresh).Save() == fresh);
-            foreach (string damaged in new[] { null, "", "rose-storm/1", "rose-storm/4" + fresh.Substring(12), fresh + "|more", fresh + "NOPE" })
+            foreach (string damaged in new[] { null, "", "rose-storm/1", "rose-storm/5" + fresh.Substring(12), fresh + "|more", fresh + "NOPE" })
                 Reject<FormatException>(() => StormSession.Resume(damaged));
+
+            // A completed v3 count could end before either interview.
+            const string earlyEnd = "rose-storm/3|arrival|0|1416247|" + night +
+                " KEEP:macready SERVE DISH:save EXTRA:none HEAT:off STAY WATCH:guard KNOCK:hold KEY:drain" +
+                "|tiNlZoUdVC22fHGsVrQiImYopLZeraQtM8x5G+1Zw54=";
+            var finished = StormSession.Resume(earlyEnd);
+            Require(finished.Ended && Page(finished.View()) == Page(StormSession.Resume(finished.Save()).View()));
+            Reject<FormatException>(() => StormSession.Resume(earlyEnd.Replace("KEY:drain", "KEY:alone")));
 
             // Checkpoints from the original PR, including a pending refusal and a rescue.
             const string first = "TALK:childs ASK:generator";
             const string objection = first + " SAY:1 LEAVE SUPPER MEAL:full SKIP:quiet KEY:macready DOG:keep" +
                 " ROTA:childs=2 ROTA:blair=2 ROTA:garry=3 ROTA:copper=4 ROTA:norris=1";
             const string shed = objection + " INSIST ROTA:fuchs=4 GO_OUT ICE:rope ROPE:haul ICE:shed SAY:2";
-            const string fight = shed + " HOME:together BREAKFAST MEAL:half NOBODY TREAT:palmer TEST:fuchs";
+            const string beforeTest = shed + " HOME:together BREAKFAST MEAL:half NOBODY TREAT:palmer";
+            const string fight = beforeTest + " TEST:fuchs";
             void Reopen(string commands, uint stream, StormPart part, string offer)
             {
                 var old = StormSession.Resume("rose-storm/1|17|" + stream + "|" + commands);
                 PrivatePage(old);
                 Require(old.View().Part == part && old.View().Offers.Any(o => o.Id == offer));
                 var migrated = old.Save();
-                Require(migrated.StartsWith("rose-storm/2|legacy|", StringComparison.Ordinal));
+                Require(migrated.StartsWith("rose-storm/4|legacy|", StringComparison.Ordinal));
                 var next = StormSession.Resume(migrated);
                 Require(Page(old.View()) == Page(next.View()) && old.Tick == next.Tick);
                 Require(next.TrySubmit(next.Prepare(offer), out _));
@@ -754,6 +763,31 @@ namespace Rose.Tests
             Reopen(shed, 444936893, StormPart.Ice, "HOME:together");
             Reopen(shed + " HOME:together", 380995696, StormPart.Morning, "BREAKFAST");
             Reopen(fight, 380995696, StormPart.Breakfast, "FIGHT:out");
+            Reopen(beforeTest + " TEST:blair", 380995696, StormPart.Breakfast, "FIGHT:calm");
+
+            // On this v1 seed the old dish always jumped for Fuchs and never
+            // for Blair. Future tests use clues, even after a second reload.
+            const string oldTable = "rose-storm/1|17|380995696|" + beforeTest;
+            var interrupted = StormSession.Resume(oldTable + " TEST:fuchs");
+            var quiet = StormSession.Resume(oldTable + " TEST:blair");
+            Require(interrupted.Read().Actions.SequenceEqual(quiet.Read().Actions));
+            foreach (var scene in new[] { interrupted, quiet })
+            {
+                PrivatePage(scene);
+                Do(scene, "FIGHT:calm");
+                Require(scene.View().Kits == 0 && scene.Read().Actions.Contains("HOLD"));
+                Require(Page(scene.View()) == Page(StormSession.Resume(scene.Save()).View()));
+            }
+            var drop = StormSession.Resume(oldTable);
+            var hiss = StormSession.Resume(drop.Save());
+            Do(drop, "TEST:blair");
+            Do(hiss, "TEST:fuchs");
+            Require(drop.Read().Actions.Contains("FIGHT:out") && !hiss.Read().Actions.Contains("FIGHT:out"));
+            foreach (var scene in new[] { drop, hiss })
+            {
+                PrivatePage(scene);
+                Require(Page(scene.View()) == Page(StormSession.Resume(scene.Save()).View()));
+            }
         }
     }
 }

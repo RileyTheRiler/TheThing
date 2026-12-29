@@ -134,6 +134,13 @@ namespace Rose.Simulation
                     });
                     break;
                 case 3:
+                    if (done.Contains("unreadable.sample"))
+                        Offer("FIGHT:calm", "Set the dish aside", StormKind.Say, () =>
+                        {
+                            done.Remove("unreadable.sample");
+                            step = 2;
+                            See("You cover the dish. Slowly the chairs slide back under the table.");
+                        }, hint: "Keep everyone here. No more kits spent");
                     if (!legacy)
                     {
                         if (done.Contains("notebook.given"))
@@ -385,10 +392,25 @@ namespace Rose.Simulation
             tested = who;
             See(trust[who] >= 5 || tied[who] ? Names[who] + " holds out a hand and looks at the wall." : "It takes two people to hold " + Names[who] + " still.");
             See("Needle. A thumb of blood in a dish. The wire goes in the flame until it's the colour of the lamp.");
-            // On the first night both a dry scarf and cold hands have innocent parallels.
-            // Nothing about the sample, the next offers or the helpers reads the secret.
-            // Older commands still have to lead to their recorded decision point.
-            bool spat = legacy ? thing[who] : tell[who] == 1 || tell[who] == 2 && !power;
+            if (legacy && Restoring)
+            {
+                // Old samples were conclusive. Keep the recorded decisions, never
+                // reprint the reaction. Both kinds of interrupted test resume at
+                // the same table with a safe way to put the dish aside.
+                See("Nobody wrote down how hot the wire was. People are talking over one another.");
+                Note(who, "Test", "I tested " + Names[who] + ". The temperature of the wire is in dispute.");
+                if (priorSteps == 1)
+                {
+                    done.Add("unreadable.sample");
+                    step = 3;
+                }
+                else if (thing[who]) step = 3;
+                else ReleaseSample(who);
+                return;
+            }
+            // Both a dry scarf and cold hands have innocent parallels. New tests
+            // on imported watches use the same observations as a fresh game.
+            bool spat = tell[who] == 1 || tell[who] == 2 && !power;
             if (spat)
             {
                 step = 3;
@@ -398,13 +420,18 @@ namespace Rose.Simulation
             }
             else
             {
-                tied[who] = false;
-                Trust(who, -1);
-                foreach (int i in Living.Where(i => i != who)) Trust(i, 1);
+                ReleaseSample(who);
                 See("A hiss. A thread of smoke. The wire has gone black already. Did you wait too long?");
                 Voice(who, QuietSample[who]);
                 Note(who, "Test", Poss(who) + " sample hissed. The wire was already cooling.");
             }
+        }
+
+        void ReleaseSample(int who)
+        {
+            tied[who] = false;
+            Trust(who, -1);
+            foreach (int i in Living.Where(i => i != who)) Trust(i, 1);
         }
 
         static readonly string[] QuietSample =
@@ -413,11 +440,13 @@ namespace Rose.Simulation
             "\"Ow. Can you put that on the record?\"", "\"Well. That's a relief, isn't it? I found I was wondering.\"", "\"I'm me. I'm me. Sorry. I'm just going to say it for a while.\"",
         };
 
-        bool WillHelp(int i) => i != tested && Able(i) && !hurt[i] && Willingness(i) >= 6 && (!legacy || !thing[i]);
+        bool WillHelp(int i) => i != tested && Able(i) && !hurt[i] && Willingness(i) >= 6 &&
+            (!legacy || !Restoring || !thing[i]);
         int Allies() => Living.Count(WillHelp);
 
         void Fight(string how)
         {
+            done.Remove("unreadable.sample");
             step = 2;
             int who = tested;
             tied[who] = false;

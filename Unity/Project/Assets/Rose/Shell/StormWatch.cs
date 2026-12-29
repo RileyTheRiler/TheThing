@@ -40,9 +40,9 @@ namespace Rose.Shell
             Refresh();
         }
 
-        // Import without touching either source. A damaged newer watch must never
+        // Import without touching the source. A damaged newer watch must never
         // silently fall through to an older one and get replaced on the next choice.
-        static string Current(string slot) => slot + "-v3";
+        static string Current(string slot) => slot + "-v4";
 
         public static StormWatch Open(string slot, uint seed)
         {
@@ -55,10 +55,9 @@ namespace Rose.Shell
                     string saved = PlayerPrefs.GetString(key);
                     return new StormWatch(StormSession.Resume(saved), slot, saved);
                 }
-                string previous = slot + "-v2";
-                string source = PlayerPrefs.HasKey(previous) ? previous : slot;
-                if (PlayerPrefs.HasKey(source))
-                    return new StormWatch(StormSession.Resume(PlayerPrefs.GetString(source)), slot);
+                foreach (string source in new[] { slot + "-v3", slot + "-v2", slot })
+                    if (PlayerPrefs.HasKey(source))
+                        return new StormWatch(StormSession.Resume(PlayerPrefs.GetString(source)), slot);
             }
             catch (Exception e) when (e is FormatException || e is PlayerPrefsException)
             {
