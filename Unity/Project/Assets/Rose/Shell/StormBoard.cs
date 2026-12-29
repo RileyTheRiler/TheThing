@@ -178,8 +178,19 @@ namespace Rose.Shell
 
         // Text
 
-        bool AtMorningTable => storm.View.Part == StormPart.Count &&
-            storm.View.Lines.Skip(storm.Read + 1).Any(l => l.StartsExchange);
+        int MorningCountEnd
+        {
+            get
+            {
+                var view = storm.View;
+                if (view.Part == StormPart.Count)
+                    for (int i = storm.Read + 1; i < view.Lines.Count; i++)
+                        if (view.Lines[i].StartsExchange) return i;
+                return 0;
+            }
+        }
+
+        bool AtMorningTable => MorningCountEnd > 0;
 
         float StormSpeech => large ? 21 : 17;
         float StormMeasure(StormLine value, float width, bool named)
@@ -268,6 +279,16 @@ namespace Rose.Shell
             var exchange = new Rect(text.x, text.y + head, text.width, room - head);
             if (stormUnread > 0)
             {
+                // If only the reply or count spills over, keep the gesture
+                // with it. Never add a page just to keep the lines together.
+                int end = MorningCountEnd;
+                if (stormUnread > storm.Read + 1 && stormUnread < end)
+                {
+                    int join = stormUnread - 1;
+                    if (lines[join].Speaker != null && join > storm.Read + 1) join--;
+                    if (StormPageEnd(lines, join, end, text.width, text.height - 54) == end)
+                        stormUnread = join;
+                }
                 StormText(exchange, lines, storm.Read, stormUnread);
                 if (Key(new Rect(text.x, text.yMax - 46, text.width, 46), "Continue  [Enter]", selected: true)) StormTurn();
                 return;

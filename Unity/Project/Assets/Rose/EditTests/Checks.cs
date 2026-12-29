@@ -519,6 +519,7 @@ namespace Rose.Tests
 
             // The same wounds, no kits, one drum. A cold ward costs Copper his life
             // unless we spent a part lining the beds. Garry never returns to work.
+            var unwatched = StormSession.Resume(injury.Save());
             Do(injury, "NIGHT KEEP:macready GO:infirmary");
             Require(injury.View().Crew.Single(c => c.Id == "copper").Here);
             Require(!injury.View().Crew.Single(c => c.Id == "garry").Alive);
@@ -558,6 +559,19 @@ namespace Rose.Tests
             Require(!Hint(lined, "KNOCK:open").Contains("Save") && !Hint(lined, "KNOCK:hold").Contains("Copper"));
             Do(lined, "KNOCK:hold");
             Require(CountScene(lined).Contains("in his socks"));
+
+            Do(unwatched, "NIGHT KEEP:childs WORK:melt SERVE DISH:half EXTRA:none HEAT:bunks STAY WATCH:rest");
+            string warning = Hint(unwatched, "KNOCK:hold");
+            Require(warning.Contains("Copper") && warning.Contains("1 pot freezes"));
+            Do(unwatched, "KNOCK:hold");
+            Require(unwatched.View().Water == 0 && CountScene(unwatched).Contains("Copper's place"));
+
+            var onDuty = new StormSession(1);
+            Do(onDuty, morning + " COUNT:record " + table + " TREAT:palmer HOLD NIGHT KEEP:macready WORK:melt " +
+                heatPromise + "TALK:fuchs RELIEVE LEAVE " + coldWard + " KNOCK:hold");
+            Require(onDuty.View().Offers.Single(o => o.Id == "ACCOUNT:keeper").Target == "fuchs");
+            Require(!CountScene(onDuty).Contains("Fuchs"));
+
             Do(injury, coldWard);
             Require(injury.Read().Actions.SequenceEqual(new[] { "KNOCK:hold" }) && Hint(injury, "KNOCK:hold").Contains("Copper"));
             Do(injury, "KNOCK:hold");
