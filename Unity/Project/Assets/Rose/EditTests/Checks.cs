@@ -636,6 +636,20 @@ namespace Rose.Tests
             Do(lastPot, "KEY:pair");
             Require(lastPot.Ended && lastPot.View().Water == 1);
 
+            // Stored pots and food do not mean the pipe works or anyone ate.
+            var hoard = new StormSession(1);
+            Do(hoard, night.Replace("MEAL:full", "MEAL:half") + " KEEP:macready WORK:melt SERVE DISH:save EXTRA:none" +
+                " HEAT:off STAY WATCH:guard KNOCK:hold ACCOUNT:keeper ACCOUNT:bunks");
+            var split = StormSession.Resume(hoard.Save());
+            Do(hoard, "KEY:drain");
+            Do(split, "KEY:alone");
+            Require(hoard.View().Water == 1 && split.View().Water == 2 && hoard.View().Food == 14);
+            Require(hoard.View().Lines.Any(l => l.Text.Contains("One pot between you")));
+            Require(split.View().Lines.Any(l => l.Text.Contains("split opens")));
+            foreach (var dry in new[] { hoard, split })
+                Require(dry.View().Lines.Any(l => l.Text.Contains("Nobody ate")) &&
+                    !dry.View().Lines.Any(l => l.Text.Contains("tap running")));
+
             var spareFuel = StormSession.Resume(oldEnd);
             Do(spareFuel, "SERVE DISH:half EXTRA:none HEAT:off STAY WATCH:guard");
             Require(spareFuel.View().Fuel == 1 && spareFuel.View().Water == 0);

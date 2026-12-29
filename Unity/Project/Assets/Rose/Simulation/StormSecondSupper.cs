@@ -79,6 +79,7 @@ namespace Rose.Simulation
             {
                 food -= tins;
                 water -= pots;
+                if (tins == 0) done.Add("no.supper");
                 foreach (int i in Living.Prepend(Mac))
                 {
                     hunger[i] = full ? 0 : Math.Min(2, hunger[i] + (tins == 0 ? 2 : 1));

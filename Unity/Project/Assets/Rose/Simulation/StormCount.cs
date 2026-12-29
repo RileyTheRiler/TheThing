@@ -182,9 +182,34 @@ namespace Rose.Simulation
             else See("Under the table you find the three of clubs. Nobody has the heart to put it back.");
             See(Mouths + " still here. " + water + " water, " + food + (food == 1 ? " tin, " : " tins, ") + fuel + " fuel and " +
                 kits + (kits == 1 ? " kit." : " kits."));
-            See(water == 0 ? "At first light you put a bucket outside. The snow is already coming in sideways." :
-                food < Mouths || fuel == 0 ? "Everybody gets a drink. Then they look at you to see what you're going to do about tomorrow." :
-                "For the first time in two days the men are arguing about who left the tap running.");
+            CountAftermath(!drained && !cut && built.Contains("main"));
+        }
+
+        void CountAftermath(bool running)
+        {
+            // A pot saved at supper is drinking water, even with a dry pipe.
+            if (!running)
+                See(water == 0 ? "At first light you put a bucket outside. The snow is already coming in sideways." :
+                    water == 1 ? "One pot between you. You put a saucer over it, as if that would stop anybody." :
+                    "You mark the level on each pot with a pencil. The tap has nothing left to give you.");
+
+            var crew = Living.Prepend(Mac);
+            int hungry = crew.Count(i => hunger[i] == 2);
+            if (food == 0)
+                See("The last tin is empty. Somebody scrapes it out again anyway.");
+            else if (hungry > 0)
+                See(hungry == Mouths && done.Contains("no.supper") ?
+                    "Nobody ate last night. The opener goes round the table until it comes to you." :
+                    "The tins are right there on the shelf. You feel every eye follow your hand to the opener.");
+            else if (!power || fuel == 0)
+                See(power ? "The last drum is empty. You sit with your hands round your cup until it goes cold." :
+                    "A skin of frost has grown on the inside of the windows. You can still see the palm prints in it.");
+            else if (food < Mouths)
+                See("You set out a tin at each place until you run out. You move yours to the other end of the table.");
+            else if (crew.Count(i => fatigue[i] == 2) * 2 >= Mouths)
+                See("A spoon hits the floor. Half the table wakes up.");
+            else if (running)
+                See("For the first time in two days the men are arguing about who left the tap running.");
         }
     }
 }
