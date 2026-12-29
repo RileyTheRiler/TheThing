@@ -100,7 +100,7 @@ namespace Rose.Shell
                 for (int i = 0; i < 4; i++) Box(x + i * 14, 12, 11, 13, i < view.Hours ? Gold : Edge);
                 x += 62;
             }
-            Label(new Rect(x, 0, (tall ? bar.width : 500) - x - 4, 38), view.Goal, tall ? 15 : 16, Copy);
+            Label(new Rect(x, 0, (tall ? bar.width : 500) - x - 4, 38), AtMorningTable ? "The morning count" : view.Goal, tall ? 15 : 16, Copy);
             var stock = new Rect(tall ? 8 : 506, tall ? 38 : 0, tall ? 374 : 386, tall ? 32 : 38);
             if (view.Part == StormPart.Ice)
             {
@@ -178,6 +178,9 @@ namespace Rose.Shell
 
         // Text
 
+        bool AtMorningTable => storm.View.Part == StormPart.Count &&
+            storm.View.Lines.Skip(storm.Read + 1).Any(l => l.StartsExchange);
+
         float StormSpeech => large ? 21 : 17;
         float StormMeasure(StormLine value, float width, bool named)
         {
@@ -190,6 +193,7 @@ namespace Rose.Shell
         {
             for (int i = from; i < end; i++)
             {
+                if (i > from && lines[i].StartsExchange) return i;
                 height -= StormMeasure(lines[i], width, i == from || lines[i].Speaker != lines[i - 1].Speaker);
                 if (i > from && height < 0) return i;
             }
@@ -221,6 +225,7 @@ namespace Rose.Shell
                 room -= StormMeasure(lines[i], width, named);
                 if (room < (i == 0 ? head : 0)) break;
                 start = i;
+                if (lines[i].StartsExchange) break;
             }
             return start;
         }
@@ -277,6 +282,9 @@ namespace Rose.Shell
 
         float StormHeading(Rect text)
         {
+            // The count finishes before the key comes out. Give the witnesses
+            // and their choices the next page, even if both exchanges would fit.
+            if (AtMorningTable) return 0;
             var (title, rule) = storm.View.Part == StormPart.Supper && storm.View.Place == "yard"
                 ? ("The service door", "You can look before you decide.") : StormTitle(storm.View.Part);
             Label(new Rect(text.x, text.y - 2, text.width, 28), title, 23, Gold);

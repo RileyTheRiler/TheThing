@@ -271,10 +271,10 @@ namespace Rose.Simulation
             offers.Add((new StormOffer(id, label, kind, cost, target, hint), act));
 
         // Lines
-        void See(string text) => Speak(-1, text);
-        void Speak(int who, string text)
+        void See(string text, bool startsExchange = false) => Speak(-1, text, startsExchange);
+        void Speak(int who, string text, bool startsExchange = false)
         {
-            page.Add(new StormLine(who < 0 ? null : Id[who], text));
+            page.Add(new StormLine(who < 0 ? null : Id[who], text, startsExchange));
             history.Add(new Perception(history.Count + 1, moment, moment, who < 0 ? "MacReady" : Names[who],
                 text, "", "", new[] { "macready" }, who <= 0 ? new string[0] : new[] { Id[who] }));
         }

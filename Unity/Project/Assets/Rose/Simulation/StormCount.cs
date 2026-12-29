@@ -17,10 +17,10 @@ namespace Rose.Simulation
             bool fuchsInBunks = Able(Fuchs) && place[Fuchs] == "sleeping_quarters" &&
                 (Fuchs != nextPartner || done.Contains("covered.partner"));
             Gather();
-            See("Five ten. The cook pot goes round upside down. One tap each.");
+            See("Five ten. You turn the cook pot upside down and pass it along. One tap each.");
             AtThePot(cold, fuchsInBunks);
             See(Mouths + " knocks." + (water == 0 ? " Dry cups. You can hear every swallow." : ""));
-            See("The pump key's on the table. One wheel here, one through two closed doors. Bleed the far end or lose the line.");
+            See("The pump key's on the table. One wheel here, one through two closed doors. Bleed the far end or lose the line.", startsExchange: true);
             if (!KeeperCanTurn)
                 See(keeper == Mac ? "You can't grip either wheel. You'll have to ask two men to take over." :
                     "Palmer can't stand at the wheel on that leg. Two other men will have to turn it.");

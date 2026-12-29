@@ -43,7 +43,7 @@ static class StormSweep
         a.Hours == b.Hours && a.Warmth == b.Warmth && a.Water == b.Water && a.Food == b.Food &&
         a.Kits == b.Kits && a.Parts == b.Parts && a.Fuel == b.Fuel && a.Bag.SequenceEqual(b.Bag) &&
         Same(a.Offers, b.Offers, o => (o.Id, o.Kind, o.Label, o.Target, o.Cost, o.Hint)) &&
-        Same(a.Lines, b.Lines, l => (l.Speaker, l.Text)) &&
+        Same(a.Lines, b.Lines, l => (l.Speaker, l.Text, l.StartsExchange)) &&
         Same(a.Notes, b.Notes, n => (n.Subject, n.Heading, n.Text)) &&
         Same(a.Crew, b.Crew, c => (c.Id, c.Place, c.Condition, c.Job, c.Mood, c.Alive, c.Here));
 

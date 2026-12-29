@@ -32,6 +32,7 @@ The moving reels, fabric, light, snow, station badge, panel and sound are genera
 - Keep the two sickbeds clear of the radiator target, and names clear of MacReady on both canvases. Old arrival saves continue at the pledge in a separate slot so opening the chapter cannot erase the original or show the ending early.
 - Version 4 preserves the length of an imported command history. Never extend that boundary. Only recorded outcomes need old rules. An interrupted original test resumes with an inconclusive dish so reopening cannot identify anyone.
 - A splint saves Palmer and leaves him able to draw a map. It cannot heal a fracture overnight. Use the same duty checks for the climb and both wheels. Compare both voices before handing over the key. Charge the far worker's breakfast once and distinguish saved pots from a working tap.
+- Use actual exposure at the bypass so insulation and bedside care count. Let the pot go round before the pump questions. Fuchs can lose heat after a kept promise, and only comments on the boots if he had a bunk. Reading the exchange spends nothing.
 - Keep abstention visible at breakfast. Reserve the last exchange for replies and track lines read through reflow so nobody has to read them twice. Resolve pagination before room markers and keep Tab in charge of the hint until the pointer moves. A wrong cost can throw away a whole afternoon.
 
 ## HTML reference · 1982 CRT & overhead UI (`index.html`, `src/ui/`)

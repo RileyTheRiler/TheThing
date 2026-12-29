@@ -144,7 +144,7 @@ namespace Rose.Simulation
                 "No water to prime the pump. No fuel to melt snow." :
                 PotWillFreeze ? "The pot by the tap will freeze unless you use it now." :
                 cold.Length > 0 ? "One pot through the red pipe will bring the heat back." :
-                "A pot through the bypass would take the strain off the pump.";
+                "You can prime the pump, if you're willing to part with a pot.";
             See(ward + prime);
         }
 
@@ -155,25 +155,28 @@ namespace Rose.Simulation
             bool hand = cold.Contains(Mac);
             int beds = cold.Length - (hand ? 1 : 0);
             string protect = cold.Length == 0 ? "" : cold.Length > 1 ? "Heat ward. " :
-                hand ? "Keep grip. " : "Save " + Names[cold[0]] + ". ";
+                hand ? "Warm hand. " : "Save " + Names[cold[0]] + ". ";
             string cost = protect + (warmBeds ? "Bunks go cold" : "Wake the bunks");
             if (water > 0)
                 Offer("KNOCK:open", "Open the red bypass", StormKind.Say, () => Dawn(true, cold),
-                    hint: (water == 1 ? "Last pot. " : "1 water. ") + cost);
+                    hint: (water == 1 ? "Last pot. " : "1 pot. ") + cost);
             else if (fuel > 0)
                 Offer("KNOCK:burn", "Fire the spare burner", StormKind.Say, () =>
                 {
                     fuel--;
                     water++;
-                    See("The burner roars under a kettle of snow. You pour the first boil straight into the pump.");
+                    See("The burner roars. One kettle of melted snow goes straight into the pump.");
                     Dawn(true, cold);
                 }, hint: "1 fuel. " + cost);
 
-            string risk = hand ? beds > 0 ? "Death and frostbite" : "Frostbite. Lose grip" :
+            string risk = hand ? beds > 0 ? "Death and frostbite" : "Frostbite. No grip" :
                 beds > 1 ? "Risk " + beds + " lives" : beds == 1 ? "Risk losing " + Names[cold[0]] : "";
             if (PotWillFreeze) risk += (risk.Length > 0 ? ". " : "") + "1 pot freezes";
-            if (risk.Length == 0) risk = water > 0 ? "Keep the water and heat as set" :
-                fuel > 0 ? "Keep the fuel" : "The pump stays dry";
+            if (risk.Length == 0)
+            {
+                risk = water > 0 ? "Keep the water" : fuel > 0 ? "Keep the fuel" : "The pump stays dry";
+                if (warmBeds) risk += ". Bunks stay warm";
+            }
             Offer("KNOCK:hold", "Keep the wheel shut", StormKind.Say, () => Dawn(false, cold), hint: risk);
         }
 

@@ -14,11 +14,14 @@ namespace Rose.Public
     public sealed class StormLine
     {
         public readonly string Speaker, Text;
-        public StormLine(string speaker, string text)
+        // The previous exchange is complete. Reading on costs no action.
+        public readonly bool StartsExchange;
+        public StormLine(string speaker, string text, bool startsExchange = false)
         {
             if (string.IsNullOrWhiteSpace(text)) throw new ArgumentException("Empty line");
             Speaker = speaker;
             Text = text;
+            StartsExchange = startsExchange;
         }
     }
 

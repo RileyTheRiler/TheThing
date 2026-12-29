@@ -414,7 +414,7 @@ namespace Rose.Tests
 
         public static void StormChapter()
         {
-            static string Page(StormView v) => string.Join("\n", v.Lines.Select(l => l.Speaker + l.Text)
+            static string Page(StormView v) => string.Join("\n", v.Lines.Select(l => l.Speaker + l.Text + l.StartsExchange)
                 .Concat(v.Offers.Select(o => o.Id + o.Label + o.Hint + o.Cost + o.Kind + o.Target))
                 .Concat(v.Crew.Select(p => p.Id + p.Place + p.Mood + p.Condition + p.Job + p.Alive + p.Here))
                 .Concat(v.Notes.Select(n => n.Subject + n.Heading + n.Text))
@@ -525,9 +525,43 @@ namespace Rose.Tests
             var insulated = StormSession.Resume(injury.Save());
             Do(insulated, "WORK:wrap");
             Require(insulated.View().Parts == injury.View().Parts - 1);
-            const string coldWard = "SERVE DISH:half EXTRA:none HEAT:bunks STAY WATCH:guard KNOCK:hold";
+            const string coldWard = "SERVE DISH:half EXTRA:none HEAT:bunks STAY WATCH:guard";
+            const string heatPromise = "GO:sleeping_quarters TALK:fuchs PROMISE:bunks LEAVE ";
+            static string Hint(StormSession s, string id) => s.View().Offers.Single(o => o.Id == id).Hint;
+            static string CountScene(StormSession s)
+            {
+                PrivatePage(s);
+                var v = s.View();
+                Require(v.Part == StormPart.Count && v.Clock == "05:10" && v.Lines.Count(l => l.StartsExchange) == 1);
+                Require(v.Offers.All(o => !o.Id.StartsWith("KEY:")) && Page(v) == Page(StormSession.Resume(s.Save()).View()));
+                return string.Join(" ", v.Lines.TakeWhile(l => !l.StartsExchange).Select(l => l.Text));
+            }
+
+            // Branch at the wheel. The man saved and the man who lost his heat
+            // belong to the same morning. A death takes priority over the boots.
+            var rescue = StormSession.Resume(injury.Save());
+            Do(rescue, "GO:mess_hall WORK:melt " + heatPromise + coldWard);
+            Require(Hint(rescue, "KNOCK:open").Contains("Last pot") && Hint(rescue, "KNOCK:open").Contains("Copper"));
+            Require(Hint(rescue, "KNOCK:hold").Contains("Copper"));
+            var kept = StormSession.Resume(rescue.Save());
+            Require(Page(kept.View()) == Page(rescue.View()));
+            Do(rescue, "KNOCK:open");
+            Do(kept, "KNOCK:hold");
+            Require(rescue.View().Water == 0 && kept.View().Water == 1);
+            string opened = CountScene(rescue), shut = CountScene(kept);
+            Require(opened.Contains("Copper taps") && opened.Contains("got 'em off"));
+            Require(shut.Contains("Copper's place") && !shut.Contains("socks"));
+            Require(rescue.View().Notes.Any(n => n.Subject == "fuchs" && n.Heading == "Promise / Kept"));
+
+            var lined = StormSession.Resume(insulated.Save());
+            Do(lined, "GO:mess_hall WORK:melt " + heatPromise + coldWard);
+            Require(!Hint(lined, "KNOCK:open").Contains("Save") && !Hint(lined, "KNOCK:hold").Contains("Copper"));
+            Do(lined, "KNOCK:hold");
+            Require(CountScene(lined).Contains("in his socks"));
             Do(injury, coldWard);
-            Do(insulated, coldWard);
+            Require(injury.Read().Actions.SequenceEqual(new[] { "KNOCK:hold" }) && Hint(injury, "KNOCK:hold").Contains("Copper"));
+            Do(injury, "KNOCK:hold");
+            Do(insulated, coldWard + " KNOCK:hold");
             Require(!injury.View().Crew.Single(c => c.Id == "copper").Alive);
             Require(insulated.View().Crew.Single(c => c.Id == "copper").Alive);
             Require(!insulated.View().Crew.Single(c => c.Id == "garry").Here);
@@ -639,7 +673,10 @@ namespace Rose.Tests
             var frost = new StormSession(1);
             Do(frost, "SUPPER DOG:tin MEAL:half SKIP:quiet KEY:macready DOG:keep " + jobs + " " + back +
                 " COUNT:private WORK:sit BREAKFAST MEAL:half NOBODY TEST:garry FIGHT:axe TREAT:palmer HOLD NIGHT" +
-                " KEEP:macready WORK:melt SERVE DISH:cold HEAT:bunks STAY WATCH:guard KNOCK:hold");
+                " KEEP:macready WORK:melt SERVE DISH:cold HEAT:bunks STAY WATCH:guard");
+            Require(Hint(frost, "KNOCK:hold").Contains("Frostbite") && Hint(frost, "KNOCK:open").Contains("hand"));
+            Do(frost, "KNOCK:hold");
+            Require(CountScene(frost).Contains("good hand"));
             Require(frost.View().Lines.Any(l => l.Text.Contains("can't close your fingers")));
             frost = StormSession.Resume(frost.Save());
             Do(frost, "ACCOUNT:bunks ACCOUNT:keeper");
