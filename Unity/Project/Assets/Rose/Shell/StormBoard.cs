@@ -42,6 +42,10 @@ namespace Rose.Shell
                 case StormPart.Morning: return ("The count", "Ask everyone where they were. Then check what you can.");
                 case StormPart.Breakfast: return ("Breakfast", "One kit treats one person or tests one person. Not both.");
                 case StormPart.Tonight: return ("Tonight", "Whoever you pick is alone all night.");
+                case StormPart.Thaw: return ("The Frozen Line", "One pot to drink. One for soup. Keep a third for dawn.");
+                case StormPart.SecondSupper: return ("The second supper", "Decide who eats, who gets heat and who goes out.");
+                case StormPart.Rounds: return ("The night watch", "What you have left must last until morning.");
+                case StormPart.Count: return ("The morning count", "Hear both accounts before you hand over the key.");
                 default: return ("Day two", "");
             }
         }
@@ -74,7 +78,7 @@ namespace Rose.Shell
             Box(bar.x, bar.y, bar.width, bar.height, Panel);
             Label(new Rect(10, 0, 82, 36), view.Clock, view.Clock.Length > 6 ? 18 : 20, Gold);
             float x = 92;
-            if (view.Part == StormPart.Evening || view.Part == StormPart.Morning)
+            if (view.Part == StormPart.Evening || view.Part == StormPart.Morning || view.Part == StormPart.Thaw)
             {
                 // One lit square for each hour that is left
                 for (int i = 0; i < 4; i++) Box(x + i * 14, 12, 11, 13, i < view.Hours ? Gold : Edge);
@@ -92,16 +96,19 @@ namespace Rose.Shell
                 for (int i = 0; i < 4; i++) Box(stock.xMax - 72 + i * 18, stock.y + 9, 14, 16, i < 4 - view.BagRoom ? Gold : Edge);
                 return;
             }
-            float cell = stock.width / 4;
+            bool pots = view.Part == StormPart.Thaw || view.Part == StormPart.SecondSupper ||
+                view.Part == StormPart.Rounds || view.Part == StormPart.Count;
+            float cell = stock.width / (pots ? 5 : 4);
             void Stock(int i, string name, int count, bool low)
             {
-                Label(new Rect(stock.x + i * cell, stock.y, cell - 28, stock.height), name, 16, Muted);
-                Label(new Rect(stock.x + (i + 1) * cell - 40, stock.y, 30, stock.height), count.ToString(), 20, low ? Red : Copy, true);
+                Label(new Rect(stock.x + i * cell, stock.y, cell - 28, stock.height), name, pots ? 15 : 16, Muted);
+                Label(new Rect(stock.x + (i + 1) * cell - (pots ? 32 : 40), stock.y, 30, stock.height), count.ToString(), 20, low ? Red : Copy, true);
             }
             Stock(0, "Tins", view.Food, view.Food < 8);
             Stock(1, "Fuel", view.Fuel, view.Fuel < 2);
             Stock(2, "Kits", view.Kits, view.Kits < 2);
             Stock(3, "Parts", view.Parts, false);
+            if (pots) Stock(4, "Water", view.Water, view.Water < 1);
         }
 
         // Ten rooms while there is time to walk, and the crew at every other moment.
