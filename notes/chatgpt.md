@@ -113,3 +113,11 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 ## Overhead ambience
 - Use the colder public temperature for frost, including exactly -15 C. Keep the rim inside the canvas in plain mode and storm drift on the turn clock.
 - Register ambient hooks once in createReceiver. Its shared gain and cue priority prevent duplicate shutdown sounds. Only user controls may start or resume audio.
+
+## UI and visual development discipline
+
+1. **Before editing**, state measurable visual, accessibility and privacy criteria. Pick a target frame for new scenes. Flag ambiguity and scope creep. No extra features, panels, invented clues or simulation RNG in effects.
+2. **Fix one visible fault per pass.** For the CRT, Unity and any future cutaway, number each pass and fix the worst defect first. Compare the same scene and size so regressions have one likely cause. For motion, inspect a one-second burst of Playwright or player frames. Run the full Playwright suite for substantial browser changes. Keep tiny checks light.
+3. **Review adversarially.** Start fresh from the brief, code and captures before reading a verdict. Check hidden state in UI, DOM and ARIA, keyboard focus, panel overlap, mobile overflow, reduced motion and contrast. Stop after three fix and recheck rounds total. Escalate serious failures with exact frames.
+4. **Preserve intent.** Record each design rule and its rationale here. Respect these decisions across sessions.
+5. **Keep notes concise and current.** Close each task or session with a Handoff Summary under ten lines covering changes, visual and test evidence, rationale and unresolved issues.
