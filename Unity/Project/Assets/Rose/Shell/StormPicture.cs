@@ -62,6 +62,7 @@ namespace Rose.Shell
                 case "radio": return new Vector2(.35f, .18f);
                 case "drum": return storm.View.Place == "shed" ? new Vector2(.78f, .5f) : new Vector2(.36f, .14f);
                 case "belt": return new Vector2(.62f, .2f);
+                case "recorder": return new Vector2(.855f, .415f);
                 case "line": return new Vector2(.1f, .2f);
                 case "bench": return new Vector2(.28f, .22f);
                 case "bowls": return new Vector2(.92f, .3f);
@@ -143,6 +144,13 @@ namespace Rose.Shell
 
         void StormScene(Rect area, StormView view)
         {
+            if (view.Place == "weather")
+            {
+                // Keep the top of the mast and line up the recorder with the inspection point.
+                float fraction = area.height / area.width;
+                GUI.DrawTextureWithTexCoords(area, StormSheet("weather", 1254, 1254), new Rect(0, .96f - fraction, 1, fraction));
+                return;
+            }
             var (key, column, row) = StormCell(view.Place);
             int columns = key == "quarters" || key == "plant" ? 3 : 2;
             var sheet = StormSheet(key, columns == 3 || key == "cut-loose" ? 1536 : 1024, 1024);

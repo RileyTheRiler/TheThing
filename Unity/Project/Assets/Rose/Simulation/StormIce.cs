@@ -11,10 +11,12 @@ namespace Rose.Simulation
         const int BagSize = 4;
         static readonly Dictionary<string, string> ItemNames = new Dictionary<string, string>
         {
+            ["coupling"] = "Brass coupling", ["diesel"] = "Fuel can", ["pouch"] = "Chart pouch",
             ["belt"] = "Spare belt", ["log"] = "Station log", ["kit"] = "Medical kit", ["case"] = "Steel case", ["batteries"] = "Batteries",
             ["notebook"] = "Green notebook", ["tins"] = "Four tins", ["flare"] = "Flare",
         };
-        int Size(string item) => item == "case" && (legacy || companion != Blair) ? 2 : 1;
+        int Size(string item) => item == "coupling" || item == "diesel" ||
+            item == "case" && (legacy || companion != Blair) ? 2 : 1;
         readonly List<string> bag = new List<string>();
         readonly Dictionary<string, List<string>> left = new Dictionary<string, List<string>>
         {
