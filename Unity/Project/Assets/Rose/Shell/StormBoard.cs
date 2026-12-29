@@ -72,7 +72,8 @@ namespace Rose.Shell
         {
             var view = storm.View;
             Box(bar.x, bar.y, bar.width, bar.height, Panel);
-            Label(new Rect(10, 0, 82, 36), view.Clock, view.Clock.Length > 6 ? 18 : 20, Gold);
+            Label(new Rect(10, 0, 82, storm.Guest ? 21 : 36), view.Clock, storm.Guest ? 16 : view.Clock.Length > 6 ? 18 : 20, Gold);
+            if (storm.Guest) Label(new Rect(10, 20, 82, 17), "Unsaved", 13, Red);
             float x = 92;
             if (view.Part == StormPart.Evening || view.Part == StormPart.Morning)
             {
@@ -256,24 +257,41 @@ namespace Rose.Shell
 
         int StormRows(bool tall) => tall ? 3 : 4;
         int StormShown(bool tall) => stormGrid ? storm.Choices.Count > StormRows(tall) * 2 ? StormRows(tall) * 2 - 1 : StormRows(tall) * 2 : 8;
+        // In two columns a question beside a portrait can wrap to three lines.
+        float StormPitch => stormGrid ? 60 : 52;
+        float StormHintHeight(bool tall)
+        {
+            float h = 22;
+            foreach (var offer in storm.Choices)
+            {
+                if (string.IsNullOrEmpty(offer.Hint)) continue;
+                line.text = offer.Hint;
+                h = Mathf.Max(h, Style(14, false, wrap: true).CalcHeight(line, tall ? 350 : 376) + 2);
+            }
+            return h;
+        }
+
         float StormChoiceHeight(bool tall)
         {
             if (storm.Ended) return 104;
             if (storm.Rota.Count > 0) return 26 + 6 * (tall ? 34 : 38) + 50;
             int rows = stormGrid ? Math.Min(StormRows(tall), (storm.Choices.Count + 1) / 2) : storm.Choices.Count;
-            return rows * 52 + 22;
+            return rows * StormPitch + StormHintHeight(tall);
         }
 
         void StormChoices(Rect area, bool tall)
         {
-            int shown = StormShown(tall), first = storm.Sheet * shown;
+            int shown = StormShown(tall);
+            // Rotating or changing text size can change the number of sheets.
+            storm.Sheet = Mathf.Clamp(storm.Sheet, 0, Mathf.Max(0, (storm.Choices.Count - 1) / shown));
+            int first = storm.Sheet * shown;
             int columns = stormGrid ? 2 : 1;
-            float w = (area.width + 6) / columns;
+            float w = (area.width + 6) / columns, pitch = StormPitch;
             string hint = null;
             for (int i = 0; i < shown && first + i < storm.Choices.Count; i++)
             {
                 var offer = storm.Choices[first + i];
-                var r = new Rect(area.x + i % columns * w, area.y + i / columns * 52, w - 6, 47);
+                var r = new Rect(area.x + i % columns * w, area.y + i / columns * pitch, w - 6, pitch - 5);
                 bool selected = stormFocus == first + i;
                 if (selected || r.Contains(Event.current.mousePosition)) hint = offer.Hint;
                 if (StormCard(r, offer, (i + 1).ToString(), selected)) { StormChoose(offer.Id); return; }
@@ -281,10 +299,11 @@ namespace Rose.Shell
             if (storm.Choices.Count > shown)
             {
                 int sheets = (storm.Choices.Count + shown - 1) / shown;
-                var r = new Rect(area.x + w, area.y + (StormRows(tall) - 1) * 52, w - 6, 47);
+                var r = new Rect(area.x + w, area.y + (StormRows(tall) - 1) * pitch, w - 6, pitch - 5);
                 if (Key(r, $"More  {storm.Sheet + 1}/{sheets}  [N]")) StormMore();
             }
-            Label(new Rect(area.x, area.yMax - 22, area.width, 22), hint ?? "", 14, Mint);
+            float footer = StormHintHeight(tall);
+            Label(new Rect(area.x, area.yMax - footer, area.width, footer), hint ?? "", 14, Mint, wrap: true);
         }
 
         bool StormCard(Rect r, StormOffer offer, string number, bool selected)
@@ -295,7 +314,11 @@ namespace Rose.Shell
             Box(r.x, r.y, r.width, r.height, hot || selected ? accent : Edge);
             Box(r.x + 1.5f, r.y + 1.5f, r.width - 3, r.height - 3, hot || selected ? Slate : Ink);
             bool face = stormGrid && offer.Target != null && StormCrew.Contains(offer.Target);
-            if (face) CrewPortrait(new Rect(r.x + 4, r.y + 4, 39, 39), offer.Target);
+            if (face)
+            {
+                CrewPortrait(new Rect(r.x + 5, r.y + 3, 36, 36), offer.Target);
+                Label(new Rect(r.x + 5, r.yMax - 18, 36, 17), number, 13, accent, true);
+            }
             else Label(new Rect(r.x + 4, r.y, 22, r.height), number, 15, accent, true);
             float x = r.x + (face ? 48 : 28), width = r.xMax - x - 6;
             if (offer.Cost > 0)
@@ -398,7 +421,9 @@ namespace Rose.Shell
                 state = !p.Alive ? "Dead" : string.Join(" / ", new[] { StormMood(p.Mood), p.Condition, p.Job, p.Place == null ? null : StormWhere(p.Place) }.Where(s => !string.IsNullOrEmpty(s)));
             }
             Label(new Rect(body.x, body.y, body.width, 26), title, 21, Gold);
-            Label(new Rect(body.x, body.y + 25, body.width, 22), state, 14, Mint);
+            line.text = state;
+            float header = Mathf.Max(54, Style(14, false, wrap: true).CalcHeight(line, body.width) + 31);
+            Label(new Rect(body.x, body.y + 25, body.width, header - 27), state, 14, Mint);
             var notes = storm.Notes(storm.Subject);
             int size = large ? 19 : 16;
             float Need(StormNote n)
@@ -411,7 +436,7 @@ namespace Rose.Shell
             for (int i = 0; i < notes.Length; i++)
             {
                 float need = Need(notes[i]);
-                if (used > 0 && used + need > body.height - 54)
+                if (used > 0 && used + need > body.height - header)
                 {
                     starts.Add(i);
                     used = 0;
@@ -421,7 +446,7 @@ namespace Rose.Shell
             stormLeaves = starts.Count;
             storm.Leaf = Mathf.Min(storm.Leaf, stormLeaves - 1);
             int from = starts[storm.Leaf], to = storm.Leaf + 1 < stormLeaves ? starts[storm.Leaf + 1] : notes.Length;
-            float y = body.y + 54;
+            float y = body.y + header;
             if (notes.Length == 0) Label(new Rect(body.x, y, body.width, 26), "Nothing yet.", size, Muted);
             for (int i = from; i < to; i++)
             {
@@ -446,7 +471,7 @@ namespace Rose.Shell
             var inner = new Rect(area.x + 12, area.y + 10, area.width - 24, area.height - 20);
             Label(new Rect(inner.x, inner.y, inner.width, 30), confirm ? "Start a new storm?" : "Paused", 22, Gold);
             string note = confirm ? "This run ends here. Start again before supper and try different choices." :
-                (storm.Guest ? "This storm isn't being saved. " : "Saved after every choice. ") + "Nothing happens while you think. Number keys choose, Tab moves, C opens the casebook.";
+                (storm.Guest ? "Playing without saves. Existing saves are untouched. " : "Saved after every choice. ") + "Time waits. Numbers choose, Tab moves, C opens the casebook.";
             Label(new Rect(inner.x, inner.y + 32, inner.width, 84), note, 16, Copy, wrap: true);
             if (confirm)
             {
