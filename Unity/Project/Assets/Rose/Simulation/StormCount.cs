@@ -8,24 +8,62 @@ namespace Rose.Simulation
     {
         int listener, fedHand;
 
-        void BeginCount()
+        void BeginCount(int[] cold)
         {
             Part = StormPart.Count;
             // Choose the witness before the men leave their posts for the table.
             listener = Living.Where(i => i != keeper && place[i] == "sleeping_quarters").OrderByDescending(i => i == nextPartner)
                 .ThenByDescending(i => job[i] == Hall).FirstOrDefault();
+            bool fuchsInBunks = Able(Fuchs) && place[Fuchs] == "sleeping_quarters" &&
+                (Fuchs != nextPartner || done.Contains("covered.partner"));
             Gather();
-            See("Five ten. The cook pot goes down the table, upside down. Everybody taps it once. " + Mouths + " knocks.");
-            See(food + (food == 1 ? " tin. " : " tins. ") + water + " water. " + fuel + " fuel. " + kits + (kits == 1 ? " kit. " : " kits. ") +
-                (warmBeds ? "The sleepers have their colour back." : "Nobody from the bunks looks rested."));
-            if (water == 0) See("The cups are dry. You can hear every swallow.");
-            See("The pump key lies on the table. One wheel here, one through two closed doors. Someone has to bleed the far end or we lose the line.");
+            See("Five ten. The cook pot goes round upside down. One tap each.");
+            AtThePot(cold, fuchsInBunks);
+            See(Mouths + " knocks." + (water == 0 ? " Dry cups. You can hear every swallow." : ""));
+            See("The pump key's on the table. One wheel here, one through two closed doors. Bleed the far end or lose the line.");
             if (!KeeperCanTurn)
                 See(keeper == Mac ? "You can't grip either wheel. You'll have to ask two men to take over." :
                     "Palmer can't stand at the wheel on that leg. Two other men will have to turn it.");
             if (listener > 0)
-                Speak(listener, "\"Before you give anybody that key, ask which end of the pipe the knocking started at.\"");
+                Speak(listener, "\"Ask which end the knocking started at, Mac.\"");
             Note(-1, "Count", Mouths + " present. Water " + water + ", tins " + food + ", fuel " + fuel + ", kits " + kits + ".");
+        }
+
+        void AtThePot(int[] cold, bool fuchsInBunks)
+        {
+            // Only this watch's losses leave a new place empty. The count and
+            // store totals stay in the casebook and on the bar while we sit here.
+            int lost = cold.FirstOrDefault(i => !alive[i]);
+            if (lost > 0)
+            {
+                See("The pot stops at " + Poss(lost) + " place. After a while you reach across and slide it on.");
+                return;
+            }
+            if (done.Contains("numb"))
+            {
+                See("You drop your spoon twice. Someone slides the pot over to your good hand.");
+                return;
+            }
+
+            int patient = cold.FirstOrDefault(i => i != Mac);
+            if (patient > 0) See(Names[patient] + " taps the pot. You'd been holding your breath.");
+            var pledge = promises.FirstOrDefault(p => p.Key == "bunks");
+            if (fuchsInBunks && pledge != null)
+            {
+                if (pledge.State == "Broken")
+                    See("Fuchs rubs his ankle through the leather. He slept in his boots again.");
+                else if (warmBeds)
+                    See("Fuchs comes to breakfast in his socks. He hooks a foot round a chair leg and pulls it out for you.");
+                else
+                {
+                    See("Fuchs is still lacing his boots.");
+                    Speak(Fuchs, "\"I got 'em off, Mac. I'll give you that.\"");
+                }
+            }
+            else if (patient == 0)
+                See(cold.Contains(Mac) ? "You turn the spoon over in your hand. You can feel the little dent in the handle." :
+                    warmBeds ? "Somebody yawns. It gets to the end of the table ahead of the pot." :
+                    "Halfway round, a man nods off with the spoon in his hand. You wait for him.");
         }
 
         bool ReadBoth => done.Contains("heard.keeper") && done.Contains("heard.bunks");

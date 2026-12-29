@@ -41,7 +41,8 @@ namespace Rose.Simulation
             if (AnyoneHurt && !SafeBeds)
                 See("Ice on the sickbeds. The injured need a kit, a body beside them or hot water in the radiator.");
             See(nextPartner > 0 ? "You've missed the start of the watch. One job before the wind turns." :
-                "There's time to stand watch at the valve. The pot beside the tap is already icing over.");
+                PotWillFreeze ? "The pot beside the tap is icing over. You can stand watch at the valve." :
+                "There's time for one job before the wind turns. You can stand watch at the valve.");
         }
 
         int[] Exposed => SafeBeds ? Array.Empty<int>() : Living.Prepend(Mac).Where(i => hurt[i] && !done.Contains("warm." + i)).ToArray();
@@ -50,21 +51,7 @@ namespace Rose.Simulation
         {
             if (step == 1)
             {
-                if (water > 0)
-                    Offer("KNOCK:open", "Open the red bypass", StormKind.Say, () => Dawn(true),
-                        hint: "1 water. Save the sickbeds. Wake the bunks");
-                else if (fuel > 0)
-                    Offer("KNOCK:burn", "Fire the spare burner", StormKind.Say, () =>
-                    {
-                        fuel--;
-                        water++;
-                        See("You run the burner flat out under a kettle of snow. A whole drum for one pot in a hurry.");
-                        Dawn(true);
-                    }, hint: "1 fuel. Save the sickbeds. Wake the bunks");
-                string risk = Exposed.Any(i => i != Mac) ? "Risk losing " + List(Exposed.Where(i => i != Mac)) :
-                    Exposed.Contains(Mac) ? "Frostbite. Lose the use of your hand" :
-                    PotWillFreeze ? "Lose 1 water to ice. Keep the heat set" : "Keep the water and the heat as they are";
-                Offer("KNOCK:hold", "Keep the wheel shut", StormKind.Say, () => Dawn(false), hint: risk);
+                BypassOffers();
                 return;
             }
 
@@ -100,11 +87,12 @@ namespace Rose.Simulation
                     });
             }
             if (nextPartner < 0)
-                Watch("guard", "Keep the valve in sight", "Save the water. Witness the knocks", () =>
+                Watch("guard", "Keep the valve in sight", PotWillFreeze ? "Save the water. Witness the knocks" : "Watch the door. Lose sleep", () =>
                 {
                     done.Add("watched");
                     fatigue[Mac] = 2;
-                    See("You move the pot away from the tap and stretch sewing thread across the door. Nobody crosses it. At two the thread starts singing.");
+                    See((water > 0 ? "You move the pot away from the tap and stretch" : "You stretch") +
+                        " sewing thread across the door. Nobody crosses it. At two the thread starts singing.");
                 });
             else
                 Watch("cover", "Stand in for " + Names[nextPartner], "He gets to sleep. You stay up", () =>
@@ -143,16 +131,53 @@ namespace Rose.Simulation
             }
             if (done.Contains("watched"))
                 Note(-1, "Watch", "I saw the closed door. Nobody went through. The noise came up the line.");
-            if (Exposed.Length > 0)
-                See("Cold at the beds. " + List(Exposed) + (water > 0 ? " at risk. One pot can save them." :
-                    fuel > 0 ? " at risk. The spare burner can melt a pot of snow." : " at risk. No water to circulate."));
-            else if (PotWillFreeze) See("A skin of ice on the last pot by the tap. Use it to relieve the pump now or lose it to the cold.");
-            else if (water > 0) See("A pot through the red pipe would take the strain off the feed. If you leave it shut, you keep the water.");
-            else See(fuel > 0 ? "You could melt one last pot, at the cost of a night of heat." :
-                "There's nothing left to prime the pump. You can only hold on.");
+            var cold = Exposed;
+            string patients = List(cold.Where(i => i != Mac));
+            string ward = patients.Length > 0 ? patients + " could freeze to death. " : "";
+            if (cold.Contains(Mac)) ward += "Your fingers are going numb. ";
+            if (cold.Length == 0)
+                ward = warmWard ? "The radiator is already hot. " :
+                    done.Contains("wrap") ? "The lining under the beds is holding. " :
+                    done.Contains("warm." + Mac) ? "You can still feel your fingers. " :
+                    AnyoneHurt ? "Your body heat was enough. " : "The sickbeds are safe for tonight. ";
+            string prime = water == 0 ? fuel > 0 ? "The spare burner could melt enough snow to prime the pump." :
+                "No water to prime the pump. No fuel to melt snow." :
+                PotWillFreeze ? "The pot by the tap will freeze unless you use it now." :
+                cold.Length > 0 ? "One pot through the red pipe will bring the heat back." :
+                "A pot through the bypass would take the strain off the pump.";
+            See(ward + prime);
         }
 
-        void Dawn(bool opened)
+        void BypassOffers()
+        {
+            // Keep the forecast through dawn. Opening the valve clears Exposed.
+            var cold = Exposed;
+            bool hand = cold.Contains(Mac);
+            int beds = cold.Length - (hand ? 1 : 0);
+            string protect = cold.Length == 0 ? "" : cold.Length > 1 ? "Heat ward. " :
+                hand ? "Keep grip. " : "Save " + Names[cold[0]] + ". ";
+            string cost = protect + (warmBeds ? "Bunks go cold" : "Wake the bunks");
+            if (water > 0)
+                Offer("KNOCK:open", "Open the red bypass", StormKind.Say, () => Dawn(true, cold),
+                    hint: (water == 1 ? "Last pot. " : "1 water. ") + cost);
+            else if (fuel > 0)
+                Offer("KNOCK:burn", "Fire the spare burner", StormKind.Say, () =>
+                {
+                    fuel--;
+                    water++;
+                    See("The burner roars under a kettle of snow. You pour the first boil straight into the pump.");
+                    Dawn(true, cold);
+                }, hint: "1 fuel. " + cost);
+
+            string risk = hand ? beds > 0 ? "Death and frostbite" : "Frostbite. Lose grip" :
+                beds > 1 ? "Risk " + beds + " lives" : beds == 1 ? "Risk losing " + Names[cold[0]] : "";
+            if (PotWillFreeze) risk += (risk.Length > 0 ? ". " : "") + "1 pot freezes";
+            if (risk.Length == 0) risk = water > 0 ? "Keep the water and heat as set" :
+                fuel > 0 ? "Keep the fuel" : "The pump stays dry";
+            Offer("KNOCK:hold", "Keep the wheel shut", StormKind.Say, () => Dawn(false, cold), hint: risk);
+        }
+
+        void Dawn(bool opened, int[] cold)
         {
             if (opened)
             {
@@ -160,7 +185,7 @@ namespace Rose.Simulation
                 warmWard = true;
                 warmBeds = false;
                 done.Add("bypass");
-                See("You prime the pump with a pot of hot water. The sickbay pipe starts ticking. The men in the bunks sit up, wide awake.");
+                See("The sickbay pipe ticks. Down the hall, bedsprings creak.");
             }
             else
             {
@@ -170,22 +195,7 @@ namespace Rose.Simulation
                     water--;
                     See("The pot beside the tap freezes solid before you think to move it. One less for morning.");
                 }
-            }
-
-            foreach (int i in Exposed)
-            {
-                if (i == Mac)
-                {
-                    fatigue[Mac] = 2;
-                    done.Add("numb");
-                    See("You can't close your fingers around the wheel any more.");
-                    continue;
-                }
-                alive[i] = false;
-                place[i] = null;
-                See("Before dawn you find " + Names[i] + " cold under three blankets. You can't find a pulse.");
-                Note(i, "Loss", Names[i] + " died in the cold without heat or care.");
-                events.Add(Names[i] + " died on the second night. The sickbed froze.");
+                foreach (int i in cold) Freeze(i);
             }
             foreach (int i in Living.Prepend(Mac))
             {
@@ -199,7 +209,23 @@ namespace Rose.Simulation
                     fatigue[i] = Math.Min(2, fatigue[i] + 1);
                 }
             }
-            BeginCount();
+            BeginCount(cold);
+        }
+
+        void Freeze(int i)
+        {
+            if (i == Mac)
+            {
+                fatigue[Mac] = 2;
+                done.Add("numb");
+                See("You can't close your fingers around the wheel any more.");
+                return;
+            }
+            alive[i] = false;
+            place[i] = null;
+            See("Before dawn you find " + Names[i] + " cold under three blankets. You can't find a pulse.");
+            Note(i, "Loss", Names[i] + " died in the cold without heat or care.");
+            events.Add(Names[i] + " died on the second night. The sickbed froze.");
         }
     }
 }
