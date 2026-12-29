@@ -13,5 +13,6 @@ public static class Standalone
             check();
             Console.WriteLine("PASS " + check.Method.Name);
         }
+        StormSweep.Run();
     }
 }

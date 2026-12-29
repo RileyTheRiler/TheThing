@@ -6,6 +6,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $assets = "$root/Project/Assets/Rose"
+$checks = "$assets/EditTests/Checks.cs", "$PSScriptRoot/Standalone.cs", "$PSScriptRoot/StormSweep.cs"
 
 # PowerShell 7 can run the same checks in memory without an Editor or a license.
 # Verify.ps1 still uses Unity's Mono compiler and separate assemblies on Windows.
@@ -13,7 +14,7 @@ if ($Portable) {
     $sources = foreach ($name in 'Public','Simulation','Presentation','Persistence') {
         (Get-ChildItem "$assets/$name" -Filter *.cs -Recurse).FullName
     }
-    $sources += "$assets/EditTests/Checks.cs", "$PSScriptRoot/Standalone.cs"
+    $sources += $checks
     if ($ExploreRoom) { $sources += "$PSScriptRoot/ExploreRoom.cs" }
     Add-Type -Path $sources -CompilerOptions '/langversion:8','/warnaserror','/optimize+'
     [Standalone]::Main()
@@ -39,7 +40,7 @@ Compile-Rose Simulation @('Public')
 Compile-Rose Presentation @('Public')
 Compile-Rose Persistence @('Simulation')
 $refs = Get-ChildItem $work -Filter *.dll | ForEach-Object { "/reference:$($_.FullName)" }
-Invoke-MonoTool "$mono/lib/mono/4.5/csc.exe" /nologo /langversion:8 /warnaserror "/out:$work/Checks.exe" @refs "$assets/EditTests/Checks.cs" "$PSScriptRoot/Standalone.cs"
+Invoke-MonoTool "$mono/lib/mono/4.5/csc.exe" /nologo /langversion:8 /warnaserror "/out:$work/Checks.exe" @refs @checks
 Invoke-MonoTool "$work/Checks.exe"
 if ($ExploreRoom) {
     Invoke-MonoTool "$mono/lib/mono/4.5/csc.exe" /nologo /langversion:8 /warnaserror /optimize+ "/out:$work/ExploreRoom.exe" @refs "$PSScriptRoot/ExploreRoom.cs"
