@@ -33,7 +33,7 @@ namespace Rose.Simulation
             if (hurt[Palmer] && alive[Palmer] && !fled[Palmer])
                 See("Palmer is alive. He still needs that leg seen to. A warm infirmary or insulated sickbeds will get him through tonight.");
             else if (Able(Palmer) && treated)
-                Speak(Palmer, "\"I'll get the bucket. Hey, Mac. You see that? I'm walking.\"");
+                See("Palmer passes the door on his way to the Rec Room. He takes a few steps backwards for your benefit. No crutch.");
             else if (!alive[Palmer]) See("There's a mark on the sink where Palmer used to knock the grounds out of his coffee pot.");
             if (Able(Norris)) Speak(Norris, "\"You want soup, bring me two pots. One to drink and one to put the end of yesterday's stew in.\"");
         }
@@ -47,16 +47,20 @@ namespace Rose.Simulation
                 case "generator": return "There are two red wheels. The one down by the belt is furred with frost.";
                 case "hangar": return done.Contains("sleeve") ? "The temporary sleeve bulges each time the pump turns." :
                     parts == 0 ? "No parts left for a sleeve. Check Storage or the stove in the Mess." :
-                    "The feed pipe split behind the tool bench. Childs could help fit a sleeve before supper.";
+                    QuickSleeve ? "The feed pipe split behind the tool bench. You can fit a sleeve in an hour." :
+                    Able(Childs) && !done.Contains("no.childs") ? "Two hours to sleeve the pipe. A hand from Childs would cut that in half." :
+                    "The split is just behind the bench. Two hours' work on your own.";
                 case "infirmary": return AnyoneHurt ? "The blankets are cold underneath. Without heat or insulation the injured are in danger." :
                     "Somebody's made the beds. The man in the mirror could use one.";
-                case "lab": return "A glass still and a block of clean ice. Blair's cultures have the best seat in the house.";
+                case "lab": return done.Contains("distil") ? "The still is empty. The lab smells of bleach." :
+                    "A glass still and a block of clean ice. Blair's cultures have the best seat in the house.";
                 case "radio_room": return "The set runs on batteries. A survey chart under the set shows the wire up to the weather station.";
                 case "storage": return done.Contains("shelves") ? "The rings in the dust are the exact size of two tins of peaches." :
                     "Behind the paint tins, a box with LAST DAY written on it.";
                 case "kennel": return done.Contains("gate") ? "The latch you fixed still holds. The run is empty." :
                     "The empty run smells of wet wool. The gate swings in the draft.";
-                case "sleeping_quarters": return "Four pairs of boots under eight bunks. You can get an hour's sleep here, if you dare.";
+                case "sleeping_quarters": return done.Contains("sleep") || hours == 0 ? "The beds are still in their morning tangle." :
+                    "Four pairs of boots under eight bunks. You can get an hour's sleep here, if you dare.";
                 default: return done.Contains("cards") ? "Three of clubs under the table. That's how he did it." :
                     "The couch has a split down the middle. Somebody's stitched it up with the red cord from a parachute.";
             }
@@ -193,7 +197,9 @@ namespace Rose.Simulation
                     if (AnyoneHurt && !done.Contains("wrap") && !done.Contains("bandage"))
                         AskAid(who, "Ask for dressings", "Line the beds without a part");
                     break;
-                case Palmer: AskAid(who, "Ask where the charts are", "Find the rack for 2 warmth"); break;
+                case Palmer:
+                    if (!done.Contains("strap")) AskAid(who, "Ask where the charts are", "Find the rack for 2 warmth");
+                    break;
                 case Norris:
                     if (!done.Contains("melt")) AskAid(who, "Share the stove", "Melt two pots in one hour");
                     break;

@@ -64,6 +64,8 @@ namespace Rose.Simulation
             }
         }
 
+        bool QuickSleeve => done.Contains("aid.childs") || done.Contains("belt.fitted") || done.Contains("tuned");
+
         void ShelterWork()
         {
             switch (here)
@@ -80,7 +82,7 @@ namespace Rose.Simulation
                     break;
                 case "hangar":
                     if (parts == 0) break;
-                    bool quick = done.Contains("aid.childs") || done.Contains("belt.fitted") || done.Contains("tuned");
+                    bool quick = QuickSleeve;
                     Work("sleeve", "Sleeve the pipe", "1 part. +2 water. Temporary", () =>
                     {
                         parts--;

@@ -355,7 +355,7 @@ namespace Rose.Simulation
                 case StormPart.Tonight: return legacy ? "19:00" : "12:00";
                 case StormPart.Thaw: return (16 - hours) + ":00";
                 case StormPart.SecondSupper: return "16:00";
-                case StormPart.Rounds: return step == 0 ? "20:00" : "02:10";
+                case StormPart.Rounds: return step == 0 ? nextPartner > 0 ? "23:00" : "20:00" : "02:10";
                 case StormPart.Count: return "05:10";
                 default: return legacy ? "Day two" : "Day 3";
             }

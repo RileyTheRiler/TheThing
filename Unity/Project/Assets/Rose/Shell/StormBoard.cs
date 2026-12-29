@@ -26,6 +26,7 @@ namespace Rose.Shell
                 case "generator": return "Generator";
                 case "hangar": return "Hangar";
                 case "kennel": return "Kennel";
+                case "weather": return "Weather station";
                 default: return "Quarters";
             }
         }
@@ -41,8 +42,8 @@ namespace Rose.Shell
                 case StormPart.Ice: return ("Outside", "Watch your warmth. Your bag has four spaces.");
                 case StormPart.Morning: return ("The count", "Ask everyone where they were. Then check what you can.");
                 case StormPart.Breakfast: return ("Breakfast", "One kit treats one person or tests one person. Not both.");
-                case StormPart.Tonight: return ("Tonight", "Whoever you pick is alone all night.");
-                case StormPart.Thaw: return ("The Frozen Line", "One pot to drink. One for soup. Keep a third for dawn.");
+                case StormPart.Tonight: return ("The keeper", "Whoever takes the key stays inside tonight.");
+                case StormPart.Thaw: return ("The Frozen Line", "One pot to drink, one for soup, one for dawn.");
                 case StormPart.SecondSupper: return ("The second supper", "Decide who eats, who gets heat and who goes out.");
                 case StormPart.Rounds: return ("The night watch", "What you have left must last until morning.");
                 case StormPart.Count: return ("The morning count", "Hear both accounts before you hand over the key.");
@@ -132,7 +133,8 @@ namespace Rose.Shell
                 Label(new Rect(r.x + 1, r.y, r.width - 2, people.Length > 0 ? r.height - 15 : r.height), StormRoomName(id), area.width < 400 ? 12 : 14, lit ? Gold : Copy, true);
                 float face = Mathf.Min(15, (r.width - 2) / Mathf.Max(1, people.Length)), start = r.center.x - people.Length * face / 2;
                 for (int k = 0; k < people.Length; k++) CrewPortrait(new Rect(start + k * face, r.yMax - face - 1, face - 1, face - 1), people[k].Id);
-                if (!Controls.Paused && !storm.Book && PortraitButton(r) && !here) { StormChoose("GO:" + id); return true; }
+                if (!Controls.Paused && !storm.Book && stormUnread <= 0 && PortraitButton(r) && !here)
+                { StormChoose("GO:" + id); return true; }
             }
             return false;
         }
@@ -290,6 +292,7 @@ namespace Rose.Shell
         {
             int shown = StormShown(tall);
             // Rotating or changing text size can change the number of sheets.
+            if (stormFocus >= 0 && stormFocus < storm.Choices.Count) storm.Sheet = stormFocus / shown;
             storm.Sheet = Mathf.Clamp(storm.Sheet, 0, Mathf.Max(0, (storm.Choices.Count - 1) / shown));
             int first = storm.Sheet * shown;
             int columns = stormGrid ? 2 : 1;

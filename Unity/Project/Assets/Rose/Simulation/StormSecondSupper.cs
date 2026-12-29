@@ -122,8 +122,9 @@ namespace Rose.Simulation
             See("A match flares. Somebody draws the two heating pipes in the grease on the table. One drum to each branch.");
             if (AnyoneHurt && !done.Contains("wrap"))
             {
-                string patients = List(Living.Prepend(Mac).Where(i => hurt[i]));
-                See("No insulation under the sickbeds. Without infirmary heat, " + patients + " could die before dawn.");
+                string patients = List(Living.Where(i => hurt[i]));
+                if (patients.Length > 0) See("No insulation under the sickbeds. Without heat or care, " + patients + " could die before dawn.");
+                if (hurt[Mac]) See("Your hand is going white. You'll lose the use of it if it stays cold.");
             }
             else if (done.Contains("wrap")) See("The sickbeds are lined. They'll hold even if the infirmary goes cold.");
             See("The infirmary line keeps the tap clear. Warm bunks let the others sleep. " +
@@ -137,7 +138,7 @@ namespace Rose.Simulation
             step = 2;
             if (keeper == Mac) See("The key digs into your thigh. Ask someone to relieve you or stay here and guard the pipe.");
             else Speak(keeper, "\"I'll stay with the pump. You going up the wire?\"");
-            See("The weather station has a brass coupling, food, fuel and a kit. Four spaces in the bag. Take one partner or stay to watch the line.");
+            See("Uphill there's a coupling, food, fuel and a kit. Take one partner and a four-space bag. Stay here and you can keep the tap from freezing.");
             if (Owed("pouch")) Speak(Palmer, "\"Don't forget the pouch. The one the dog lost.\"");
         }
 
@@ -159,7 +160,7 @@ namespace Rose.Simulation
                     skill + ". " + OutsideHeat(who) + " warmth");
             }
             Offer("STAY", "Stay and keep watch", StormKind.Next, StayInside,
-                hint: Owed("pouch") ? "Break your word to Palmer" : "Guard the line. No supplies from outside");
+                hint: Owed("pouch") ? "Break your word to Palmer" : "Protect the water. No new supplies");
         }
 
         int OutsideHeat(int who)

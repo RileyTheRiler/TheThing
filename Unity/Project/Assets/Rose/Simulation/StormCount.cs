@@ -15,22 +15,29 @@ namespace Rose.Simulation
             listener = Living.Where(i => i != keeper).OrderByDescending(i => i == nextPartner)
                 .ThenByDescending(i => job[i] == Hall).FirstOrDefault();
             See("Five ten. The cook pot goes down the table, upside down. Everybody taps it once. " + Mouths + " knocks.");
-            See(food + " tins. " + water + " water. " + fuel + " fuel. " + kits + " kits. " +
+            See(food + (food == 1 ? " tin. " : " tins. ") + water + " water. " + fuel + " fuel. " + kits + (kits == 1 ? " kit. " : " kits. ") +
                 (warmBeds ? "The sleepers have their colour back." : "Nobody from the bunks looks rested."));
             if (water == 0) See("The cups are dry. You can hear every swallow.");
             See("The pump key lies on the table. Someone has to bleed the feed at the far end, out of sight. Or you can let the line drain.");
             if (listener > 0)
                 Speak(listener, "\"Before you give anybody that key, ask which end of the pipe the knocking started at.\"");
-            Note(-1, "Count", Mouths + " present. " + water + " pots, " + food + " tins, " + fuel + " fuel, " + kits + " kits.");
+            Note(-1, "Count", Mouths + " present. Water " + water + ", tins " + food + ", fuel " + fuel + ", kits " + kits + ".");
         }
 
         bool ReadBoth => done.Contains("heard.keeper") && done.Contains("heard.bunks");
         bool Corroborated => done.Contains("read.pouch") || done.Contains("watched") || built.Contains("alarm") ||
             done.Contains("pipe.belt") && done.Contains("pipe.sink") || nextPartner > 0 && !done.Contains("weather.split");
 
-        int SecondHand() => Living.Where(i => Able(i) && i != keeper && !hurt[i] && !BrokeWord(i) &&
-                Willingness(i) >= (Corroborated ? 4 : 6) && !done.Contains("declined." + i))
+        int SupportNeeded => Corroborated ? 4 : 6;
+        bool CanBeAsked(int i) => Able(i) && i != keeper && !hurt[i] && !BrokeWord(i) && !done.Contains("declined." + i);
+
+        int SecondHand() => Living.Where(i => CanBeAsked(i) && fatigue[i] < 2 && hunger[i] < 2 && Willingness(i) >= SupportNeeded)
             .OrderByDescending(i => KeptWord(i)).ThenByDescending(Willingness).FirstOrDefault();
+
+        // A warm meal can get one willing pair of hands back. It cannot buy out a refusal.
+        int BreakfastVolunteer() => food == 0 || water == 0 || done.Contains("last.breakfast") ? 0 :
+            Living.Where(i => CanBeAsked(i) && (hunger[i] > 0 || fatigue[i] > 0) && trust[i] >= SupportNeeded)
+                .OrderByDescending(i => trust[i]).FirstOrDefault();
 
         void CountOffers()
         {
@@ -43,13 +50,14 @@ namespace Rose.Simulation
             if (done.Contains("chart.pouch") && !done.Contains("read.pouch"))
                 Offer("READ:pouch", "Open pouch 06", StormKind.Say, () =>
                 {
+                    int before = SecondHand();
                     done.Add("read.pouch");
                     See("A maintenance card, nearly dry. TWO KNOCKS ON THE RETURN. BLEED AT THE FAR END. In pencil below it, KEEP A MAN ON EACH WHEEL.");
                     if (done.Contains("chart.drum")) See("No date. The drum up the hill ran twice over the same paper. You can't put either knock on that chart.");
                     See("Old instructions. Somebody could have followed them. Somebody could have counted on you following them.");
                     Note(-1, "Pouch 06", "The pump can knock twice. The card calls for a man at each end." +
                         (done.Contains("pipe.sink") ? " The note in the infirmary left that part out." : ""));
-                    if (ReadBoth) CallForHands();
+                    if (ReadBoth && SecondHand() != before) CallForHands();
                 }, 0, "pouch", "Compare the pump instructions");
 
             if (ReadBoth)
@@ -58,6 +66,23 @@ namespace Rose.Simulation
                 if (other > 0)
                     Offer("KEY:pair", "Ask " + Names[other] + " to help", StormKind.Next, () => EndLine(other),
                         0, Id[other], "Two wheels. Both lose sleep");
+                else
+                {
+                    int tired = BreakfastVolunteer();
+                    if (tired > 0)
+                        Offer("BREAK:share", "Feed " + Names[tired], StormKind.Say, () =>
+                        {
+                            done.Add("last.breakfast");
+                            food--;
+                            water--;
+                            hunger[tired] = 0;
+                            fatigue[tired] = Math.Min(1, fatigue[tired]);
+                            Trust(tired, 1);
+                            See("You pour hot water over the beans. " + Names[tired] + " eats them with the handle of a spoon.");
+                            Note(tired, "Breakfast", "One tin and a pot of water got " + Names[tired] + " back on his feet.");
+                            Speak(tired, "\"All right. I'll take the second wheel.\"");
+                        }, 0, Id[tired], "1 tin and 1 water for a second hand");
+                }
             }
             if (keeper != Mac || !done.Contains("numb"))
                 Offer("KEY:alone", keeper == Mac ? "Go down alone" : "Back " + Names[keeper], StormKind.Next,
@@ -99,7 +124,11 @@ namespace Rose.Simulation
             if (built.Contains("alarm")) See("The cans rang after the knocks. Whoever moved in the hall may have been answering them.");
             int who = SecondHand();
             if (who == 0)
-                See("Nobody offers to take the far wheel. A man needs a reason to trust you and enough strength left to turn it.");
+            {
+                int tired = BreakfastVolunteer();
+                if (tired > 0) Speak(tired, "\"Get something hot into me and I'll go with him. I can't do it like this.\"");
+                else See("Nobody offers to take the far wheel. A man needs a reason to trust you and enough strength left to turn it.");
+            }
             else Speak(who, KeptWord(who) ? "\"You kept your end of the deal. I'll take the other wheel.\"" :
                 "\"Two ends, two men. I'll go if you'll keep the door open.\"");
         }
@@ -151,7 +180,8 @@ namespace Rose.Simulation
                 See(done.Contains("tape") && done.Contains("penguin") ? "From the next room your own terrible penguin call. Palmer rewinds it. You hear it twice more." :
                     "Palmer whistles two low notes into the pipe. For a second it sounds as if he's got an answer.");
             else See("Under the table you find the three of clubs. Nobody has the heart to put it back.");
-            See(Mouths + " still here. " + water + " water, " + food + " tins, " + fuel + " fuel and " + kits + " kits.");
+            See(Mouths + " still here. " + water + " water, " + food + (food == 1 ? " tin, " : " tins, ") + fuel + " fuel and " +
+                kits + (kits == 1 ? " kit." : " kits."));
             See(water == 0 ? "At first light you put a bucket outside. The snow is already coming in sideways." :
                 food < Mouths || fuel == 0 ? "Everybody gets a drink. Then they look at you to see what you're going to do about tomorrow." :
                 "For the first time in two days the men are arguing about who left the tap running.");

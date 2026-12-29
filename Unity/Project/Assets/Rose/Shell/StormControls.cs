@@ -23,8 +23,8 @@ namespace Rose.Shell
         {
             if (text) large = !large;
             else reduced = !reduced;
-            // Different text needs different pages.
-            storm.Read = 0;
+            // Only text size changes pagination. A motion preference keeps the current page.
+            if (text) storm.Read = 0;
             storm.StorePreferences(large, reduced);
         }
 
@@ -122,7 +122,8 @@ namespace Rose.Shell
             }
             bool rota = storm.Rota.Count > 0;
             int step = rota ? 4 : stormGrid ? 2 : 1;
-            int rooms = !rota && storm.View.Part != StormPart.Ice && storm.Find("GO:rec_room") != null || storm.Find("GO:mess_hall") != null ? 10 : 0;
+            int rooms = !rota && storm.View.Part != StormPart.Ice &&
+                (storm.Find("GO:rec_room") != null || storm.Find("GO:mess_hall") != null) ? StormRooms.Length : 0;
             int count = rota ? 24 : storm.Choices.Count + rooms;
             int move = Hit(KeyCode.Tab) || right ? 1 : left ? -1 : down ? step : up ? -step : 0;
             if (move != 0)

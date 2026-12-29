@@ -92,7 +92,7 @@ namespace Rose.Shell
                     StormSheet("arrival", 1254, 1254), new Rect(0, 0, 1, 1));
             }
             bool Down(StormPerson p) => p.Condition.StartsWith("Hurt", StringComparison.Ordinal) && (p.Place == "infirmary" || p.Place == "shed");
-            // Whoever is hurt has their own spot, and is drawn first.
+            // Keep sickbeds apart and leave room for MacReady below the name tags.
             people = people.OrderBy(p => Down(p) ? 0 : 1).ToArray();
             int beds = people.Count(Down), standing = people.Length - beds;
             for (int n = 0; n < people.Length; n++)
@@ -100,22 +100,25 @@ namespace Rose.Shell
                 var p = people[n];
                 bool down = Down(p);
                 int i = Math.Max(0, n - beds);
-                float x = (i + .5f) / standing, foot = i % 2 == 0 ? .72f : .8f;
-                if (standing > 3) foot -= .1f;
-                if (standing < 3) x = standing == 1 ? .68f : .3f + i * .4f;
+                float x = (i + .5f) / Math.Max(1, standing), foot = i % 2 == 0 ? .72f : .8f;
+                if (standing >= 3) foot -= .2f;
+                if (standing < 3) x = standing == 1 ? .73f : .24f + i * .52f;
                 if (!inside) { x = down ? .42f : .66f; foot = .93f; }
                 if (arrival) { x = .76f; foot = .86f; }
-                if (down && inside) { x = .325f; foot = .5f; }
+                if (down && inside) { x = beds == 1 ? .325f : (n + .5f) / beds; foot = .5f; }
                 var r = new Rect(area.x + area.width * x - size / 2, area.y + area.height * foot - size, size, size);
                 StormSprite(r, p.Id, false, down);
                 if (Event.current.type == EventType.Repaint)
                 {
                     bool talking = view.Talking == p.Id;
-                    var tag = new Rect(r.center.x - 34, down ? r.y + r.height * .62f : r.yMax - 14, 68, 19);
+                    var tag = new Rect(Mathf.Clamp(r.center.x - 34, area.x, area.xMax - 68),
+                        down ? r.y + r.height * .62f : r.yMax - 14, 68, 19);
                     Box(tag.x, tag.y, tag.width, tag.height, talking ? Gold : Ink);
                     Label(tag, CrewName(p.Id), 14, talking ? Ink : Copy, true);
                 }
-                if (open && storm.Find("TALK:" + p.Id) != null && PortraitButton(r)) { StormChoose("TALK:" + p.Id); return; }
+                float hit = inside && !down ? Mathf.Min(size, area.width / Math.Max(1, standing)) : size;
+                var target = new Rect(r.center.x - hit / 2, r.y, hit, down ? size * .62f + 19 : size);
+                if (open && storm.Find("TALK:" + p.Id) != null && PortraitButton(target)) { StormChoose("TALK:" + p.Id); return; }
             }
             if (view.Part != StormPart.End)
                 StormSprite(new Rect(area.x + area.width * (inside && !arrival ? .5f : .3f) - size / 2, area.yMax - size - 2, size, size), "macready", true, false);
