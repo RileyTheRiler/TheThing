@@ -1,0 +1,176 @@
+using System;
+using System.Linq;
+using Rose.Public;
+
+namespace Rose.Simulation
+{
+    internal sealed partial class Storm
+    {
+        void StayInside()
+        {
+            See("You take your coat off. Outside, the flags on the weather wire disappear one by one.");
+            ReturnToStation();
+        }
+
+        void ReturnToStation()
+        {
+            Part = StormPart.Rounds;
+            step = 0;
+            Gather();
+            if (nextPartner > 0)
+            {
+                fatigue[Mac] = fatigue[nextPartner] = 2;
+                if (!done.Contains("weather.split"))
+                {
+                    Trust(nextPartner, 1);
+                    Note(nextPartner, "Together", "We stayed on one rope. We can both account for the whole trip.");
+                }
+                if (done.Contains("chart.pouch"))
+                {
+                    See("The blue pouch leaves a wet rectangle on the table. You stand the papers on edge to dry. The top one is a pump diagram.");
+                    Note(-1, "Pouch 06", "The papers will be dry enough to read at the morning count.");
+                }
+            }
+            if (Owed("pouch"))
+            {
+                bool kept = done.Contains("chart.pouch");
+                Settle("pouch", kept);
+                Speak(Palmer, kept ? "\"There's the tear. Let me get the thread and I'll show you how it fits.\"" :
+                    "\"I let myself think you'd bring it. My mistake.\"");
+            }
+            if (AnyoneHurt && !SafeBeds)
+                See("Ice on the sickbeds. The injured need a kit, a body beside them or hot water in the radiator.");
+            See("One job before the long watch. There's a rattle under the floor by the pump. It's getting closer to the beds.");
+        }
+
+        int[] Exposed => SafeBeds ? Array.Empty<int>() : Living.Prepend(Mac).Where(i => hurt[i] && !done.Contains("warm." + i)).ToArray();
+
+        void RoundsOffers()
+        {
+            if (step == 1)
+            {
+                if (water > 0)
+                    Offer("KNOCK:open", "Open the red bypass", StormKind.Say, () => Dawn(true),
+                        hint: "1 water. Save the sickbeds. Wake the bunks");
+                string risk = Exposed.Length > 0 ? "Cold could kill " + List(Exposed) : "Keep water. The feed may freeze";
+                Offer("KNOCK:hold", "Keep the wheel shut", StormKind.Say, () => Dawn(false), hint: risk);
+                return;
+            }
+
+            void Watch(string id, string label, string hint, Action job)
+            {
+                Offer("WATCH:" + id, label, StormKind.Work, () =>
+                {
+                    job();
+                    Knocks();
+                }, hint: hint);
+            }
+
+            if (built.Contains("coupling"))
+                Watch("fit", "Fit the brass coupling", "Restore the main. +2 water", () =>
+                {
+                    built.Remove("coupling");
+                    built.Add("main");
+                    water += 2;
+                    See("The threads catch on the second try. Two pots before you can get the tap shut. You put your ear to the pipe.");
+                });
+            foreach (int i in Living.Prepend(Mac).Where(i => hurt[i]))
+            {
+                if (kits > 0)
+                    Watch("treat." + Id[i], "Treat " + Names[i], "1 kit. Close the wound", () => DressWound(i));
+                if (!SafeBeds)
+                    Watch("warm." + Id[i], i == Mac ? "Wrap your hand" : "Sit with " + Names[i], "Keep one patient warm. Lose sleep", () =>
+                    {
+                        done.Add("warm." + i);
+                        fatigue[Mac] = 2;
+                        Trust(i, 2);
+                        See(i == Mac ? "You spend the watch with your hand under your shirt." :
+                            Names[i] + " falls asleep against your shoulder. Everything you came to ask can wait.");
+                    });
+            }
+            Watch("guard", "Keep the valve in sight", "A witness. Lose sleep", () =>
+            {
+                done.Add("watched");
+                fatigue[Mac] = 2;
+                See("You stretch sewing thread across the door and sit in the dark. Nobody crosses it. When you look again, the thread is singing.");
+            });
+            if (keeper != Mac)
+                Watch("rest", "Give the keeper the room", "Rest. Nobody checks the valve", () =>
+                {
+                    done.Add("off.duty");
+                    fatigue[Mac] = Math.Max(0, fatigue[Mac] - (warmBeds ? 2 : 1));
+                    Trust(keeper, 1);
+                    See("You leave " + Names[keeper] + " the lamp. The first time you close your eyes it's still there, a green circle.");
+                });
+        }
+
+        void Knocks()
+        {
+            step = 1;
+            here = "generator";
+            foreach (int i in Living) place[i] = i == keeper ? here : hurt[i] ? "infirmary" : "sleeping_quarters";
+            See("Two ten. Two knocks. The same space between them as last night at the shed. This time they come up through your feet.");
+            if (keeper != Mac) Speak(keeper, "\"Red wheel. Now. If that pump locks up we're done.\"");
+            else See("Your own pencil marks on the wheel have moved half an inch. Nobody else is in here.");
+            if (built.Contains("alarm"))
+            {
+                See("A single tin rings in the hall. Then another. The string is still swinging when you look.");
+                Note(-1, "Hall", "The alarm cans rang after the knocks. A man passing, or the pump shaking the wall?");
+            }
+            if (done.Contains("watched"))
+                Note(-1, "Watch", "I saw the closed door. Nobody went through. The noise came up the line.");
+            if (Exposed.Length > 0)
+                See("Cold at the beds. " + List(Exposed) + (water > 0 ? " at risk. One pot through the bypass will warm them." : " at risk. No water to circulate."));
+            else See("A pot through the red pipe would take the strain off the feed. If you leave it shut, you keep the water.");
+        }
+
+        void Dawn(bool opened)
+        {
+            if (opened)
+            {
+                water--;
+                warmWard = true;
+                warmBeds = false;
+                done.Add("bypass");
+                See("You prime the pump with a pot of hot water. The sickbay pipe starts ticking. The men in the bunks sit up, wide awake.");
+            }
+            else
+            {
+                See("You hold the wheel still. A shudder runs down the line. Somewhere a glass breaks.");
+                if (!warmWard && !built.Contains("main") && water > 0)
+                {
+                    water--;
+                    See("The pot beside the tap freezes solid before you think to move it. One less for morning.");
+                }
+            }
+
+            foreach (int i in Exposed)
+            {
+                if (i == Mac)
+                {
+                    fatigue[Mac] = 2;
+                    done.Add("numb");
+                    See("You can't close your fingers around the wheel any more.");
+                    continue;
+                }
+                alive[i] = false;
+                place[i] = null;
+                See("Before dawn you find " + Names[i] + " cold under three blankets. You can't find a pulse.");
+                Note(i, "Loss", Names[i] + " died in the cold without heat or care.");
+                events.Add(Names[i] + " died on the second night. The sickbed froze.");
+            }
+            foreach (int i in Living.Prepend(Mac))
+            {
+                bool working = i == keeper || i == nextPartner;
+                if (working) fatigue[i] = 2;
+                else if (i != Mac) fatigue[i] = warmBeds && !tied[i] ? 0 : Math.Min(2, fatigue[i] + 1);
+                if (water == 0)
+                {
+                    Trust(i, -1);
+                    fatigue[i] = Math.Min(2, fatigue[i] + 1);
+                }
+            }
+            BeginCount();
+        }
+    }
+}

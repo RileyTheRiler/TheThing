@@ -378,6 +378,13 @@ namespace Rose.Simulation
 
         string Job(int i)
         {
+            if (!legacy && keeper >= 0)
+            {
+                if (!alive[i] || fled[i]) return "";
+                if (tied[i]) return "Tied up";
+                if (i == keeper) return "Keeper";
+                return Part == StormPart.Ice && i == companion ? "With you" : "";
+            }
             if (Part == StormPart.Ice || Part == StormPart.Dark)
                 return i == missing ? found ? "Hurt" : "Missing" : JobName(job[i]);
             if (tied[i]) return "Tied up";
@@ -605,6 +612,7 @@ namespace Rose.Simulation
 
         string Look(string room)
         {
+            if (Part == StormPart.Thaw) return AfternoonRoom(room);
             bool dark = !power;
             switch (room)
             {

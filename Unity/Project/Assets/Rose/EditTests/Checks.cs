@@ -586,8 +586,56 @@ namespace Rose.Tests
             Do(shift, "HOLD NIGHT");
             PrivatePage(shift);
             Do(shift, "KEEP:macready");
+            Require(shift.View().Part == StormPart.Thaw && shift.View().Hours == 4);
+            PrivatePage(shift);
+            Do(shift, "SERVE DISH:half EXTRA:none HEAT:bunks STAY WATCH:guard KNOCK:hold ACCOUNT:keeper ACCOUNT:bunks KEY:drain");
             Require(shift.Ended && shift.Truth().Any(l => l.Text.Contains("was human")));
             var timeline = shift.Truth().Take(3).Select(l => l.Text).ToArray();
+
+            // A completed v2 arrival is a pledge in v3. The second drum was never
+            // burned, and nothing private carries over from the old ending.
+            const string night = "SUPPER DOG:coat " + supper + " " + jobs + " " + back +
+                " COUNT:record BREAKFAST MEAL:full NOBODY TREAT:palmer HOLD NIGHT";
+            const string oldEnd = "rose-storm/2|arrival|0|1416247|" + night +
+                " KEEP:macready|gnelRPNVUeaFdkVSISVzrfdjr2REj/3AL6T2nZUT91I=";
+            var imported = StormSession.Resume(oldEnd);
+            Require(imported.View().Part == StormPart.Thaw && imported.View().Fuel == 1 && imported.View().Water == 1);
+            Require(imported.Save().StartsWith("rose-storm/3|arrival|", StringComparison.Ordinal));
+            PrivatePage(imported);
+            Reject<FormatException>(() => StormSession.Resume(oldEnd.Replace("KEEP:macready", "KEEP:copper")));
+            Do(imported, "TALK:norris AID LEAVE");
+            Require(imported.View().Hours == 4 && imported.View().Water == 1);
+            Do(imported, "WORK:melt");
+            Require(imported.View().Hours == 3 && imported.View().Water == 3);
+            Require(!imported.View().Offers.Any(o => o.Id == "WORK:melt"));
+
+            // A day-one patient can come on the rope after treatment and sleep.
+            // Compare every visible page on both sides of every new decision.
+            var line = new StormSession(2);
+            Do(line, night + " KEEP:childs");
+            const string climb = "TALK:norris AID LEAVE WORK:melt GO:generator LOOK:belt TALK:childs AID LEAVE" +
+                " GO:hangar WORK:sleeve GO:sleeping_quarters TALK:fuchs AID PROMISE:bunks LEAVE WORK:sleep" +
+                " GO:rec_room TALK:palmer PROMISE:pouch AID WORK:cover.palmer LEAVE SERVE DISH:stew HEAT:bunks" +
+                " INVITE:garry INVITE:palmer DEPART LOOK:recorder SPLIT:ask SPLIT:go TAKE:coupling TAKE:tins" +
+                " TAKE:pouch WEATHER:home WATCH:fit KNOCK:hold ACCOUNT:keeper ACCOUNT:bunks READ:pouch KEY:pair";
+            foreach (string action in climb.Split(' '))
+            {
+                PrivatePage(line);
+                var resume = StormSession.Resume(line.Save());
+                Require(Page(line.View()) == Page(resume.View()));
+                Do(line, action);
+                Do(resume, action);
+                var v = line.View();
+                Require(line.Save() == resume.Save() && Page(v) == Page(resume.View()));
+                if (action == "WORK:sleeve") Require(v.Hours == 2 && v.Parts == 2 && v.Water == 5);
+                if (action == "DISH:stew") Require(v.Food == 0 && v.Water == 3);
+                if (action == "INVITE:garry") Require(v.Offers.All(o => o.Id != action));
+                if (action == "DEPART") Require(v.Place == "weather" && v.Crew.Single(c => c.Here).Id == "palmer");
+                if (action == "TAKE:pouch") Require(v.BagRoom == 0 && !v.Offers.Any(o => o.Id == "TAKE:kit"));
+                if (action == "WEATHER:home") Require(v.Food == 4 && v.Fuel == 0 && v.BagRoom == 4);
+            }
+            Require(line.Ended && line.Truth().Take(3).Select(l => l.Text).SequenceEqual(timeline));
+            Require(line.View().Notes.Count(n => n.Heading == "Promise / Kept") >= 2);
 
             for (uint seed = 1; seed <= 40; seed++)
             {
@@ -602,7 +650,7 @@ namespace Rose.Tests
                     var view = played.View();
                     parts.Add(view.Part);
                     Require(view.Offers.Count > 0 && view.Offers.Select(o => o.Id).Distinct().Count() == view.Offers.Count);
-                    Require(view.Food >= 0 && view.Fuel >= 0 && view.Kits >= 0 && view.Parts >= 0 && view.BagRoom >= 0);
+                    Require(view.Food >= 0 && view.Fuel >= 0 && view.Kits >= 0 && view.Parts >= 0 && view.BagRoom >= 0 && view.Water >= 0);
                     PrivatePage(played);
                     string saved = played.Save();
                     Require(!played.TrySubmit(new Command(played.Tick, played.NextSequence, "NOPE", null), out string refused) &&
@@ -614,7 +662,8 @@ namespace Rose.Tests
                     Require(reopened.TrySubmit(reopened.Prepare(choice), out _));
                     Require(reopened.Save() == played.Save() && Page(reopened.View()) == Page(played.View()));
                 }
-                foreach (var part in new[] { StormPart.Evening, StormPart.Supper, StormPart.Dark, StormPart.Ice, StormPart.Morning, StormPart.Breakfast })
+                foreach (var part in new[] { StormPart.Evening, StormPart.Supper, StormPart.Dark, StormPart.Ice, StormPart.Morning,
+                    StormPart.Breakfast, StormPart.Tonight, StormPart.Thaw, StormPart.SecondSupper, StormPart.Rounds, StormPart.Count })
                     Require(parts.Contains(part));
                 Require(played.Truth().Count > 0);
                 Require(played.Truth().Take(3).Select(l => l.Text).SequenceEqual(timeline));

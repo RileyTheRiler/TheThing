@@ -26,7 +26,7 @@ namespace Rose.Simulation
             if (who == Childs) Speak(who, "\"Fill the bag. I'll take the weight on the walk back.\"");
         }
 
-        int RackCost => done.Contains("strap") || companion == Palmer ? 2 : 3;
+        int RackCost => done.Contains("strap") || done.Contains("aid.palmer") || companion == Palmer ? 2 : 3;
         int LockerCost => companion == Garry ? 2 : 3;
         int ReturnCost(int space) => WalkHome + (space == 0 && companion != Childs ? 1 : 0);
         string WeatherGoal => "Weather station  /  Home costs " + ReturnCost(BagRoom);

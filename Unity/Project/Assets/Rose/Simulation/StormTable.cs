@@ -164,7 +164,7 @@ namespace Rose.Simulation
                     }, 0, null, "They'll be slower to believe you");
                     break;
                 default:
-                    Offer("NIGHT", "Meet the next watch", StormKind.Next, BeginTonight);
+                    Offer("NIGHT", legacy ? "Meet the next watch" : "Plan the second watch", StormKind.Next, BeginTonight);
                     break;
             }
         }
@@ -482,7 +482,8 @@ namespace Rose.Simulation
             }
             if (!power)
             {
-                See("The generator stays quiet all day. People wear their blankets and get in each other's way at the stove.");
+                See(legacy ? "The generator stays quiet all day. People wear their blankets and get in each other's way at the stove." :
+                    "The generator is still quiet at noon. The men huddle at the stove in their blankets. Nobody has slept.");
                 foreach (int i in Living)
                 {
                     fatigue[i] = legacy ? 1 : Math.Min(2, fatigue[i] + 1);
@@ -510,20 +511,25 @@ namespace Rose.Simulation
                     Note(missing, "Seen", Names[missing] + " died of the injury.");
                 }
             }
-            else See("The day goes by in small jobs. Nobody does one alone if they can help it.");
+            else See(legacy ? "The day goes by in small jobs. Nobody does one alone if they can help it." :
+                "By noon you've scrubbed the table twice. The dark ring from the dish won't come out.");
         }
 
-        // The last decision, and the first minutes of a night that isn't written yet.
+        // Reserve the keeper before spending the afternoon. Old watches end here.
         void BeginTonight()
         {
             Part = StormPart.Tonight;
             here = "generator";
             if (!legacy)
+            {
                 foreach (int i in Living.Where(i => Able(i) && !hurt[i])) place[i] = here;
+                See("A spanner drops. From under the floor two more knocks answer it. The generator needs a keeper for tonight.");
+                See("The keeper stays inside. Take it yourself and you'll need relief to go up to the weather station.");
+                if (fuel == 1) See("One drum. The rest is still out on the ice.");
+                return;
+            }
             See("Seven in the evening again. The forecast comes through for eleven seconds. Four more days.");
-            if (!legacy && !power) See("By dusk the crew have spliced the line. It'll run if somebody stands over it.");
             See("The generator needs one person all night, awake, with the door shut. Two would be better. You haven't got two you'd leave together.");
-            if (!legacy && fuel == 1) See("This is the last drum. You can still hear the one you left behind rolling in its cradle.");
         }
 
         void TonightOffers()
@@ -534,7 +540,8 @@ namespace Rose.Simulation
                 Offer("KEEP:" + Id[i], "Ask " + Names[i], StormKind.Next, () => AskKeeper(who), 0, Id[i],
                     fatigue[i] == 2 ? Condition(i) : tests.Contains(i) ? "Sample taken" : Against(i));
             }
-            Offer("KEEP:macready", "Take it yourself", StormKind.Next, () => Finish(Mac), 0, null, "You won't be watching anybody else");
+            Offer("KEEP:macready", "Take it yourself", StormKind.Next, () => Finish(Mac), 0, null,
+                legacy ? "You won't be watching anybody else" : "Stay in unless someone relieves you");
         }
 
         void AskKeeper(int who)
@@ -554,15 +561,14 @@ namespace Rose.Simulation
         void Finish(int who)
         {
             keeper = who;
-            Part = StormPart.End;
             talking = -1;
-            here = "generator";
             if (!legacy)
             {
-                power = fuel > 0;
-                fuel = Math.Max(0, fuel - 1);
-                fatigue[who] = 2;
+                BeginFrozenLine();
+                return;
             }
+            Part = StormPart.End;
+            here = "generator";
             if (who == Mac)
                 See("You sit with your back against the housing and feel it run through your ribs. Around two you hear the door to the Quarters open and close. You can't leave the engine to see who it was.");
             else if (thing[who])
@@ -581,16 +587,6 @@ namespace Rose.Simulation
             else if (rescue == "left" && !alive[missing]) See("Out at the end of the rope, in the fuel shed, a lamp comes on.");
             else if (Living.Any(i => thing[i])) See("Down the hall, somebody who isn't asleep turns over so that you'll think they are.");
             else See("For the first time in days, everyone you can hear breathing is somebody. You don't know that. You won't be sure for a long while.");
-            if (!legacy)
-            {
-                if (alive[Palmer] && !fled[Palmer] && !tied[Palmer])
-                    See(done.Contains("tape") && done.Contains("penguin") ? "From the next room your own terrible penguin call. Palmer rewinds it. You hear it twice more." :
-                        done.Contains("dog.tin") ? "Palmer has washed out the dog's tin and stood it beside his bed." :
-                        "From the next room Palmer whistles two low notes. You wait with him for an answer.");
-                else See("Under the card table you find the three of clubs. Nobody has the heart to put it back.");
-                See((Living.Count() + 1) + " still here. " + food + " tins, " + kits + (kits == 1 ? " kit" : " kits") + " and " +
-                    (fuel == 0 ? "no fuel left after tonight." : "fuel for " + fuel + (fuel == 1 ? " more night." : " more nights.")));
-            }
         }
 
         public StormLine[] Truth()
@@ -609,7 +605,7 @@ namespace Rose.Simulation
                 foreach (string line in events) Tell(-1, line);
                 foreach (int i in tests)
                     Tell(i, Poss(i) + " sample came from " + (thing[i] ? "a copy." : "a human being.") +
-                        (fled[i] ? " He got away." : !alive[i] ? " He died at the table." : ""));
+                        (fled[i] ? " He got away." : !alive[i] ? " He died." : ""));
                 if (promises.Count > 0)
                     Tell(-1, "Promises kept " + promises.Count(p => p.State == "Kept") + ". Broken " + promises.Count(p => p.State == "Broken") + ".");
                 return lines.ToArray();

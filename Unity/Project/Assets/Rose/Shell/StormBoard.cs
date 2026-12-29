@@ -398,7 +398,7 @@ namespace Rose.Shell
                 return;
             }
             if (Key(new Rect(text.x, text.yMax - 98, text.width, 46), "See what really happened  [Enter]", selected: true)) StormTurn();
-            if (Key(new Rect(text.x, text.yMax - 46, text.width, 46), confirm ? "Yes, start over  [R]" : "Replay the first night  [R]", warning: confirm)) StormAgain();
+            if (Key(new Rect(text.x, text.yMax - 46, text.width, 46), confirm ? "Yes, start over  [R]" : "Start a new watch  [R]", warning: confirm)) StormAgain();
         }
 
         // Casebook

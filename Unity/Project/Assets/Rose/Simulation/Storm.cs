@@ -237,10 +237,17 @@ namespace Rose.Simulation
                 case StormPart.Evening: EveningOffers(); break;
                 case StormPart.Supper: SupperOffers(); break;
                 case StormPart.Dark: RotaOffers(); break;
-                case StormPart.Ice: IceOffers(); break;
+                case StormPart.Ice:
+                    if (here == "weather") WeatherOffers(Willingness(companion), ReturnToStation);
+                    else IceOffers();
+                    break;
                 case StormPart.Morning: MorningOffers(); break;
                 case StormPart.Breakfast: BreakfastOffers(); break;
                 case StormPart.Tonight: TonightOffers(); break;
+                case StormPart.Thaw: ThawOffers(); break;
+                case StormPart.SecondSupper: SecondSupperOffers(); break;
+                case StormPart.Rounds: RoundsOffers(); break;
+                case StormPart.Count: CountOffers(); break;
             }
             if (offers.Count == 0 && Part != StormPart.End) throw new InvalidOperationException("Nothing to do in " + Part);
         }
@@ -342,11 +349,15 @@ namespace Rose.Simulation
                 case StormPart.Evening: return (19 - Math.Min(4, hours)) + ":00";
                 case StormPart.Supper: return "19:00";
                 case StormPart.Dark: return "20:10";
-                case StormPart.Ice: return "Night";
+                case StormPart.Ice: return here == "weather" ? "Night 2" : "Night";
                 case StormPart.Morning: return "0" + (8 - Math.Min(4, hours)) + ":00";
                 case StormPart.Breakfast: return "08:00";
-                case StormPart.Tonight: return "19:00";
-                default: return "Day two";
+                case StormPart.Tonight: return legacy ? "19:00" : "12:00";
+                case StormPart.Thaw: return (16 - hours) + ":00";
+                case StormPart.SecondSupper: return "16:00";
+                case StormPart.Rounds: return step == 0 ? "20:00" : "02:10";
+                case StormPart.Count: return "05:10";
+                default: return legacy ? "Day two" : "Day 3";
             }
         }
 
@@ -370,7 +381,7 @@ namespace Rose.Simulation
                     if (open == 0 && mug == SupperMug.Watch)
                         return MugGuard == 0 ? "No hall watch. The mug goes cold" : Names[MugGuard] + " gets the mug on watch";
                     return open == 0 ? "Follow the rope to " + Names[missing] : "Still to ask (" + open + " of 6)";
-                case StormPart.Ice: return found ? "Get home before the cold wins" : "Find " + Names[missing];
+                case StormPart.Ice: return here == "weather" ? WeatherGoal : found ? "Get home before the cold wins" : "Find " + Names[missing];
                 case StormPart.Morning:
                     if (step == -1) return "Hear both sides";
                     if (owned) return done.Contains("checked.hatch") ? "Compare the red gloves" : "Check the Rec Room door";
@@ -389,8 +400,16 @@ namespace Rose.Simulation
                     }
                     if (step == 0) return "Feed the crew";
                     return "The crew want an answer";
-                case StormPart.Tonight: return "Choose who keeps the generator alive";
-                default: return "The first night is over";
+                case StormPart.Tonight: return legacy ? "Choose who keeps the generator alive" : "Who stays with the engine?";
+                case StormPart.Thaw: return hours == 0 ? "Call the crew to supper" : water < 2 ? "Water in Mess or Hangar" : "Save a pot for morning";
+                case StormPart.SecondSupper:
+                    if (step == 0) return "Share supper and water";
+                    if (step == 4) return "Who gets the extra tin?";
+                    if (step == 1) return "Where does the heat go?";
+                    return keeper == Mac ? "Ask for relief or stay" : "Go out or keep watch";
+                case StormPart.Rounds: return step == 0 ? "Get through the night" : "Two knocks under the floor";
+                case StormPart.Count: return "Who keeps the pump key?";
+                default: return legacy ? "The first night is over" : "The Frozen Line";
             }
         }
     }

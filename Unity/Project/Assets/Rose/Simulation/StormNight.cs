@@ -438,6 +438,7 @@ namespace Rose.Simulation
                 talking = asked = who;
                 askedFor = to;
                 Voice(who, no);
+                if (!legacy && to == Along && Firm(who, to)) done.Add("rope.no." + who);
                 if (!legacy)
                     Note(who, "Refusal", Names[who] + (to == Along ? " balked at going out on the ice." :
                         to == Hall ? " refused to take the hall alone." : " objected to the sleeping rota."));
