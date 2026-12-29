@@ -370,10 +370,14 @@ namespace Rose.Simulation
             place[Copper] = "infirmary";
             place[Blair] = place[Fuchs] = "lab";
             place[Garry] = "radio_room";
-            See("Third day of the storm. The wind has found a note it likes and is holding it against the station.");
-            See("Childs and Palmer have the cards out. Supper is in four hours, and nobody has anywhere to be. It's almost nice.");
-            if (!legacy)
-                See("Norris could use a hand in the Mess. There's a bench in the Hangar. Or sit down and let Palmer take your money.");
+            if (legacy)
+            {
+                See("Third day of the storm. The wind has found a note it likes and is holding it against the station.");
+                See("Childs and Palmer have the cards out. Supper is in four hours, and nobody has anywhere to be. It's almost nice.");
+                return;
+            }
+            See("The wind has found a note it likes. Childs shuffles. Palmer cuts. It's almost nice.");
+            See("Four hours till supper. Help Norris cook, try the Hangar bench or let Palmer take your money.");
         }
 
         string Job(int i)

@@ -136,7 +136,7 @@ namespace Rose.Shell
                 var spot = StormSpot(offer.Id.Substring(5));
                 var c = new Vector2(area.x + spot.x * area.width, area.y + spot.y * area.width);
                 var r = new Rect(c.x - 15, c.y - 15, 30, 30);
-                bool hot = !smoke && r.Contains(Event.current.mousePosition);
+                bool hot = StormHover(r);
                 Box(c.x - 11, c.y - 11, 22, 22, Ink);
                 Box(c.x - 9, c.y - 9, 18, 18, hot ? Copy : Gold);
                 Label(new Rect(c.x - 11, c.y - 12, 22, 22), "?", 17, Ink, true, true);

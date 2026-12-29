@@ -26,7 +26,7 @@ namespace Rose.Shell
         public IReadOnlyList<StormOffer> Rota { get; private set; }
         // True on the first page of each part, for its title and its one rule.
         public bool Opening { get; private set; } = true;
-        // Pages of text already read, and pages of choices turned.
+        // Lines already read, and pages of choices turned.
         public int Read, Sheet;
         public bool Book, Truth;
         public string Subject;
@@ -120,7 +120,8 @@ namespace Rose.Shell
             Rota = View.Offers.Where(o => o.Kind == StormKind.Rota).ToArray();
             bool outside = View.Part == StormPart.Ice;
             Choices = View.Offers.Where(o => o.Kind != StormKind.Rota && (outside || o.Kind != StormKind.Go))
-                .OrderBy(o => Order(o.Kind)).ToArray();
+                // Nobody should have to page past a row of suspects to abstain.
+                .OrderBy(o => o.Id == "NOBODY" || o.Id == "VOUCH" ? -1 : Order(o.Kind)).ToArray();
             Read = Sheet = 0;
         }
 

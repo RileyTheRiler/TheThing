@@ -30,6 +30,9 @@ The moving reels, fabric, light, snow, station badge, panel and sound are genera
 - In The Frozen Line, the first keeper accepts a job at noon. Charge fuel when the player routes heat at supper, so a drum hauled home on the first night can protect both rooms. Keep water beside the other public stores.
 - Reserve the cost of the walk home before offering a load. Splitting the rope saves warmth but loses a witness. Attribute the rack account to the partner when MacReady was in the hut.
 - Keep the two sickbeds clear of the radiator target, and names clear of MacReady on both canvases. Old arrival saves continue at the pledge in a separate slot so opening the chapter cannot erase the original or show the ending early.
+- Version 4 preserves the length of an imported command history. Never extend that boundary. Only recorded outcomes need old rules. An interrupted original test resumes with an inconclusive dish so reopening cannot identify anyone.
+- A splint saves Palmer and leaves him able to draw a map. It cannot heal a fracture overnight. Use the same duty checks for the climb and both wheels. Compare both voices before handing over the key. Charge the far worker's breakfast once and distinguish saved pots from a working tap.
+- Keep abstention visible at breakfast. Reserve the last exchange for replies and track lines read through reflow so nobody has to read them twice. Resolve pagination before room markers and keep Tab in charge of the hint until the pointer moves. A wrong cost can throw away a whole afternoon.
 
 ## HTML reference · 1982 CRT & overhead UI (`index.html`, `src/ui/`)
 
@@ -121,3 +124,11 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 ## Overhead ambience
 - Use the colder public temperature for frost, including exactly -15 C. Keep the rim inside the canvas in plain mode and storm drift on the turn clock.
 - Register ambient hooks once in createReceiver. Its shared gain and cue priority prevent duplicate shutdown sounds. Only user controls may start or resume audio.
+
+## UI and visual development discipline
+
+1. **Before editing**, state measurable visual, accessibility and privacy criteria. Flag ambiguities and scope creep. Never add unrequested features or panels. Effects must never consume simulation RNG or invent clues.
+2. **Inspect motion.** For dynamic changes, compare a one-second burst of Playwright screenshots or Unity player frames. Run the full Playwright suite for substantial browser UI or shader changes. Keep minor checks lightweight.
+3. **Review adversarially.** Compare original requirements with actual code and captures. Check UI text, DOM and ARIA labels for hidden-state leaks. Test keyboard navigation and focus, mobile overflow, reduced motion, contrast and legibility. Limit fixes and rechecks to three rounds. Report serious remaining failures with exact frames and stop.
+4. **Preserve intent.** Record each design rule and its rationale here. Respect these decisions across sessions.
+5. **Keep notes concise and current.** Close each task or session with a Handoff Summary under ten lines covering changes, visual and test evidence, rationale and unresolved issues.

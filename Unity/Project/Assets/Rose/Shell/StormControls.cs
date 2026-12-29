@@ -8,8 +8,9 @@ namespace Rose.Shell
     {
         const string StormSlot = "storm-chapter";
         StormWatch storm;
-        bool stormGrid;
+        bool stormGrid, stormKeyboard;
         int stormFocus = -1, stormUnread, stormLeaves = 1;
+        Vector2 stormPointer, stormKeyOrigin;
 
         void OpenStorm()
         {
@@ -23,8 +24,7 @@ namespace Rose.Shell
         {
             if (text) large = !large;
             else reduced = !reduced;
-            // Only text size changes pagination. A motion preference keeps the current page.
-            if (text) storm.Read = 0;
+            // Read tracks lines, so reflow can keep the reader's place.
             storm.StorePreferences(large, reduced);
         }
 
@@ -59,10 +59,10 @@ namespace Rose.Shell
             if (storm.Truth)
             {
                 var text = Portrait ? new Vector2(350, 330) : new Vector2(376, 406);
-                if (storm.Leaf < StormPages(storm.Lines, text.x, text.y - 90, 0).Count - 1) storm.Leaf++;
+                if (storm.Leaf < StormPages(storm.Lines, text.x, text.y - 90).Count - 1) storm.Leaf++;
                 else storm.Truth = false;
             }
-            else if (stormUnread > 0) storm.Read++;
+            else if (stormUnread > 0) storm.Read = stormUnread;
             else if (storm.Ended)
             {
                 storm.Truth = true;
@@ -128,6 +128,8 @@ namespace Rose.Shell
             int move = Hit(KeyCode.Tab) || right ? 1 : left ? -1 : down ? step : up ? -step : 0;
             if (move != 0)
             {
+                stormKeyboard = true;
+                stormKeyOrigin = stormPointer;
                 stormFocus = stormFocus < 0 ? 0 : (stormFocus + move + count) % count;
                 if (!rota && stormFocus < storm.Choices.Count) storm.Sheet = stormFocus / StormShown(Portrait);
                 return;

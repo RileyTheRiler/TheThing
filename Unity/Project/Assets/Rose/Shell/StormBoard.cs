@@ -36,7 +36,7 @@ namespace Rose.Shell
         {
             switch (part)
             {
-                case StormPart.Evening: return ("Before supper", "Talking and looking are free. Work takes an hour.");
+                case StormPart.Evening: return ("Before supper", "Talk and look for free. Work takes an hour.");
                 case StormPart.Supper: return ("Supper", "Food, fuel and medicine don't come back.");
                 case StormPart.Dark: return ("Lights out", "Ask one to join you and one to tend the engine.");
                 case StormPart.Ice: return ("Outside", "Watch your warmth. Your bag has four spaces.");
@@ -53,11 +53,26 @@ namespace Rose.Shell
 
         void StormBoard(float w, float h, bool tall)
         {
-            var view = storm.View;
+            // A parked pointer cannot overrule Tab. Use the same canvas units
+            // as the buttons and ignore tiny movements while pressing a key.
+            if (Event.current.type == EventType.Repaint)
+            {
+                stormPointer = Event.current.mousePosition;
+                if (Controls.Paused || storm.Book) stormKeyOrigin = stormPointer;
+                float dx = stormPointer.x - stormKeyOrigin.x, dy = stormPointer.y - stormKeyOrigin.y;
+                if (dx * dx + dy * dy > 9)
+                {
+                    stormFocus = -1;
+                    stormKeyboard = false;
+                }
+            }
             StormTop(new Rect(0, 0, w, tall ? 72 : 40), tall);
             var picture = tall ? new Rect(8, 76, 374, 290) : new Rect(8, 44, 476, 386);
             var strip = tall ? new Rect(8, 370, 374, 78) : new Rect(8, 434, 476, 72);
             var panel = tall ? new Rect(8, 452, 374, 386) : new Rect(492, 44, 400, 462);
+            // Pagination decides whether the room is interactive on this frame.
+            if (!Controls.Paused && !storm.Book)
+                StormPanel(new Rect(panel.x, panel.y, panel.width, panel.height - StormFoot), tall);
             StormPicture(picture);
             if (StormStrip(strip)) return;
             if (Controls.Paused)
@@ -70,7 +85,6 @@ namespace Rose.Shell
             float half = (panel.width - 8) / 2;
             if (Key(new Rect(panel.x, panel.yMax - StormFoot + 4, half, StormFoot - 4), "Casebook  [C]")) { OpenStormBook(null); return; }
             if (Key(new Rect(panel.x + half + 8, panel.yMax - StormFoot + 4, half, StormFoot - 4), "Pause  [Esc]")) { Pause(); return; }
-            StormPanel(new Rect(panel.x, panel.y, panel.width, panel.height - StormFoot), tall);
         }
 
         void StormTop(Rect bar, bool tall)
@@ -126,7 +140,7 @@ namespace Rose.Shell
                 var r = new Rect(area.x + i % 5 * w, area.y + i / 5 * h, w - 3, h - 3);
                 bool here = view.Place == id;
                 bool lit = here || stormFocus == storm.Choices.Count + i;
-                bool hot = !smoke && !Controls.Paused && r.Contains(Event.current.mousePosition);
+                bool hot = !Controls.Paused && !storm.Book && StormHover(r);
                 Box(r.x, r.y, r.width, r.height, lit ? Gold : hot ? Mint : Edge);
                 Box(r.x + 1.5f, r.y + 1.5f, r.width - 3, r.height - 3, lit || hot ? Slate : Panel);
                 var people = view.Crew.Skip(1).Where(p => p.Alive && p.Place == id).ToArray();
@@ -172,26 +186,43 @@ namespace Rose.Shell
                 (value.Speaker == null ? 10 : named ? 28 : 8);
         }
 
-        // Splits the lines into pages. Each page is a start and an end index.
-        List<(int from, int to)> StormPages(IReadOnlyList<StormLine> lines, float width, float height, float first)
+        int StormPageEnd(IReadOnlyList<StormLine> lines, int from, int end, float width, float height)
+        {
+            for (int i = from; i < end; i++)
+            {
+                height -= StormMeasure(lines[i], width, i == from || lines[i].Speaker != lines[i - 1].Speaker);
+                if (i > from && height < 0) return i;
+            }
+            return end;
+        }
+
+        List<(int from, int to)> StormPages(IReadOnlyList<StormLine> lines, float width, float height)
         {
             var pages = new List<(int, int)>();
-            int from = 0;
-            float used = first;
-            for (int i = 0; i < lines.Count; i++)
+            for (int from = 0; from < lines.Count;)
             {
-                float need = StormMeasure(lines[i], width, i == from || lines[i].Speaker != lines[i - 1].Speaker);
-                if (i > from && used + need > height)
-                {
-                    pages.Add((from, i));
-                    from = i;
-                    used = 0;
-                    need = StormMeasure(lines[i], width, true);
-                }
-                used += need;
+                int to = StormPageEnd(lines, from, lines.Count, width, height);
+                pages.Add((from, to));
+                from = to;
             }
-            pages.Add((from, lines.Count));
             return pages;
+        }
+
+        // Reserve the last exchange for the replies. Only paginate the part
+        // before it, so each line is read once and the heading stays with line 1.
+        int StormReplyStart(IReadOnlyList<StormLine> lines, float width, float room, float head)
+        {
+            int start = lines.Count;
+            while (start > storm.Read)
+            {
+                int i = start - 1;
+                // One name per consecutive run, measured from the end.
+                bool named = start == lines.Count || lines[i].Speaker != lines[start].Speaker;
+                room -= StormMeasure(lines[i], width, named);
+                if (room < (i == 0 ? head : 0)) break;
+                start = i;
+            }
+            return start;
         }
 
         void StormText(Rect area, IReadOnlyList<StormLine> lines, int from, int to)
@@ -220,46 +251,39 @@ namespace Rose.Shell
             var text = new Rect(area.x + 12, area.y + 8, area.width - 24, area.height - 16);
             if (storm.Truth) { StormEnd(text, true); return; }
             var lines = storm.View.Lines;
-            float head = storm.Opening ? 62 : 0;
+            float head = storm.Opening && storm.Read == 0 ? StormHeading(text) : 0;
             // One column shows what each choice means. Two columns are for when that doesn't fit.
             stormGrid = false;
             float last = lines.Count == 0 ? 0 : StormMeasure(lines[lines.Count - 1], text.width, true);
             stormGrid = storm.Choices.Count > 4 &&
                 (storm.Choices.Count > 6 || StormChoiceHeight(tall) + last + head > text.height);
             float room = text.height - StormChoiceHeight(tall);
-            bool fits = StormPages(lines, text.width, room, head).Count == 1 && last + head <= room;
-            var pages = StormPages(lines, text.width, text.height - 54, head);
-            stormUnread = fits ? 0 : pages.Count - storm.Read;
+            int start = StormReplyStart(lines, text.width, room, head);
+            stormUnread = storm.Read < start ? StormPageEnd(lines, storm.Read, start, text.width, text.height - 54 - head) : 0;
+            var exchange = new Rect(text.x, text.y + head, text.width, room - head);
             if (stormUnread > 0)
             {
-                StormHeading(text, storm.Read == 0);
-                var page = pages[storm.Read];
-                StormText(new Rect(text.x, text.y + (storm.Read == 0 ? head : 0), text.width, text.height), lines, page.from, page.to);
+                StormText(exchange, lines, storm.Read, stormUnread);
                 if (Key(new Rect(text.x, text.yMax - 46, text.width, 46), "Continue  [Enter]", selected: true)) StormTurn();
                 return;
             }
-            // Keep as much of the last exchange in sight as there is room for.
-            int start = 0;
-            if (!fits && last > room) start = lines.Count;
-            else if (!fits)
-                for (start = lines.Count - 1; start > 0; start--)
-                    if (StormPages(lines.Skip(start - 1).ToArray(), text.width, room, 0).Count > 1) break;
-            StormHeading(text, fits);
-            StormText(new Rect(text.x, text.y + (fits ? head : 0), text.width, room), lines, start, lines.Count);
-            if (start == lines.Count && room > 40) Label(new Rect(text.x, text.y, text.width, room), storm.View.Goal, 18, Gold, wrap: true);
+            StormText(exchange, lines, start, lines.Count);
+            if (start == lines.Count && exchange.height > 40) Label(exchange, storm.View.Goal, 18, Gold, wrap: true);
             var below = new Rect(text.x, text.y + room, text.width, text.height - room);
             if (storm.Ended) StormEnd(text, false);
             else if (storm.Rota.Count > 0) StormJobs(below, tall ? 34 : 38);
             else StormChoices(below, tall);
         }
 
-        void StormHeading(Rect text, bool show)
+        float StormHeading(Rect text)
         {
-            if (!show || !storm.Opening) return;
             var (title, rule) = storm.View.Part == StormPart.Supper && storm.View.Place == "yard"
                 ? ("The service door", "You can look before you decide.") : StormTitle(storm.View.Part);
             Label(new Rect(text.x, text.y - 2, text.width, 28), title, 23, Gold);
-            Label(new Rect(text.x, text.y + 24, text.width, 32), rule, 14, Mint);
+            line.text = rule;
+            float height = Style(14, false, wrap: true).CalcHeight(line, text.width);
+            Label(new Rect(text.x, text.y + 26, text.width, height), rule, 14, Mint, wrap: true);
+            return height + 32;
         }
 
         // Choices
@@ -268,14 +292,28 @@ namespace Rose.Shell
         int StormShown(bool tall) => stormGrid ? storm.Choices.Count > StormRows(tall) * 2 ? StormRows(tall) * 2 - 1 : StormRows(tall) * 2 : 8;
         // In two columns a question beside a portrait can wrap to three lines.
         float StormPitch => stormGrid ? 60 : 52;
+        int StormChoiceSize => stormGrid ? 14 : large ? 18 : 16;
+        bool StormHasFace(StormOffer offer) => stormGrid && offer.Target != null && StormCrew.Contains(offer.Target);
+        bool StormInlineHint(StormOffer offer, float cardWidth)
+        {
+            if (string.IsNullOrEmpty(offer.Hint)) return false;
+            float width = cardWidth - (StormHasFace(offer) ? 48 : 28) - 6 - (offer.Cost > 0 ? 34 : 0);
+            line.text = offer.Label;
+            if (Style(StormChoiceSize, false, wrap: true).CalcSize(line).x > width) return false;
+            line.text = offer.Hint;
+            return Style(14, false, wrap: true).CalcSize(line).x <= width;
+        }
+
         float StormHintHeight(bool tall)
         {
-            float h = 22;
+            // Reserve room once for all choices. Focus changes must never move them.
+            float h = 0, width = tall ? 350 : 376;
+            float cardWidth = stormGrid ? (width - 6) / 2 : width;
             foreach (var offer in storm.Choices)
             {
-                if (string.IsNullOrEmpty(offer.Hint)) continue;
+                if (string.IsNullOrEmpty(offer.Hint) || StormInlineHint(offer, cardWidth)) continue;
                 line.text = offer.Hint;
-                h = Mathf.Max(h, Style(14, false, wrap: true).CalcHeight(line, tall ? 350 : 376) + 2);
+                h = Mathf.Max(h, Style(14, false, wrap: true).CalcHeight(line, width) + 5);
             }
             return h;
         }
@@ -303,8 +341,10 @@ namespace Rose.Shell
                 var offer = storm.Choices[first + i];
                 var r = new Rect(area.x + i % columns * w, area.y + i / columns * pitch, w - 6, pitch - 5);
                 bool selected = stormFocus == first + i;
-                if (selected || r.Contains(Event.current.mousePosition)) hint = offer.Hint;
-                if (StormCard(r, offer, (i + 1).ToString(), selected)) { StormChoose(offer.Id); return; }
+                bool hot = StormHover(r);
+                bool inline = StormInlineHint(offer, r.width);
+                if ((selected || hot) && !inline) hint = offer.Hint;
+                if (StormCard(r, offer, (i + 1).ToString(), selected, hot, inline)) { StormChoose(offer.Id); return; }
             }
             if (storm.Choices.Count > shown)
             {
@@ -313,17 +353,18 @@ namespace Rose.Shell
                 if (Key(r, $"More  {storm.Sheet + 1}/{sheets}  [N]")) StormMore();
             }
             float footer = StormHintHeight(tall);
-            Label(new Rect(area.x, area.yMax - footer, area.width, footer), hint ?? "", 14, Mint, wrap: true);
+            if (hint != null) Label(new Rect(area.x, area.yMax - footer, area.width, footer), hint, 14, Mint, wrap: true);
         }
 
-        bool StormCard(Rect r, StormOffer offer, string number, bool selected)
+        bool StormHover(Rect r) => !stormKeyboard && !smoke && r.Contains(Event.current.mousePosition);
+
+        bool StormCard(Rect r, StormOffer offer, string number, bool selected, bool hot, bool inline)
         {
-            bool hot = !smoke && r.Contains(Event.current.mousePosition);
             bool leave = offer.Kind == StormKind.Next;
             Color accent = selected || leave ? Gold : Mint;
             Box(r.x, r.y, r.width, r.height, hot || selected ? accent : Edge);
             Box(r.x + 1.5f, r.y + 1.5f, r.width - 3, r.height - 3, hot || selected ? Slate : Ink);
-            bool face = stormGrid && offer.Target != null && StormCrew.Contains(offer.Target);
+            bool face = StormHasFace(offer);
             if (face)
             {
                 CrewPortrait(new Rect(r.x + 5, r.y + 3, 36, 36), offer.Target);
@@ -339,14 +380,11 @@ namespace Rose.Shell
                 bool danger = storm.View.Part == StormPart.Ice && offer.Cost > storm.View.Warmth;
                 Label(new Rect(r.xMax - 36, r.center.y - 11, 30, 22), danger ? unit + "!" : unit, 15, danger ? Red : Gold, true);
             }
-            int size = stormGrid ? 14 : large ? 18 : 16;
+            int size = StormChoiceSize;
             line.text = offer.Label;
             while (size > 13 && Style(size, false, wrap: true).CalcHeight(line, width) > r.height - 4) size--;
-            bool two = offer.Hint != null && Style(size, false, wrap: true).CalcSize(line).x <= width;
-            line.text = offer.Hint ?? "";
-            two &= Style(14, false, wrap: true).CalcSize(line).x <= width;
-            Label(new Rect(x, r.y + (two ? 2 : 0), width, two ? 24 : r.height), offer.Label, size, hot || selected ? accent : Copy, wrap: true);
-            if (two) Label(new Rect(x, r.y + 24, width, 20), offer.Hint, 14, Muted);
+            Label(new Rect(x, r.y + (inline ? 2 : 0), width, inline ? 24 : r.height), offer.Label, size, hot || selected ? accent : Copy, wrap: true);
+            if (inline) Label(new Rect(x, r.y + 24, width, 20), offer.Hint, 14, Muted);
             return !storm.Book && PortraitButton(r);
         }
 
@@ -373,7 +411,7 @@ namespace Rose.Shell
                 {
                     var r = new Rect(area.x + name + j * w + 2, y, w - 4, pitch - 4);
                     bool set = p.Job == StormJob[j], focused = stormFocus == row * 4 + j;
-                    bool hot = !smoke && r.Contains(Event.current.mousePosition);
+                    bool hot = StormHover(r);
                     string action = "ROTA:" + id + "=" + (j + 1);
                     if (focused || hot) detail = set ? CrewName(id) + " / " + p.Job : storm.Find(action)?.Hint;
                     Box(r.x, r.y, r.width, r.height, focused ? Copy : set ? Gold : hot ? Mint : Edge);
@@ -393,7 +431,7 @@ namespace Rose.Shell
             if (truth)
             {
                 Label(new Rect(text.x, text.y, text.width, 28), "What really happened", 21, Gold);
-                var pages = StormPages(storm.Lines, text.width, text.height - 90, 0);
+                var pages = StormPages(storm.Lines, text.width, text.height - 90);
                 int at = Mathf.Min(storm.Leaf, pages.Count - 1);
                 StormText(new Rect(text.x, text.y + 34, text.width, text.height), storm.Lines, pages[at].from, pages[at].to);
                 bool last = at == pages.Count - 1;
