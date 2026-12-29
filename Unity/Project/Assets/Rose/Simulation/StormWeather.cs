@@ -53,7 +53,7 @@ namespace Rose.Simulation
             bool rack = done.Contains("weather.rack"), hut = done.Contains("weather.hut");
             if (!rack && warmth >= RackCost + ReturnCost(BagRoom))
                 Offer("SEARCH:rack", "Dig out the rack", StormKind.Work, () => SearchWeather(true, false, RackCost), RackCost,
-                    hint: "Coupling and chart pouch");
+                    hint: "Spare coupling. Check the charts");
             if (!hut && warmth >= LockerCost + ReturnCost(BagRoom))
                 Offer("SEARCH:locker", "Open the hut", StormKind.Work, () => SearchWeather(false, true, LockerCost), LockerCost,
                     hint: "Fuel, four tins and a kit");
@@ -108,7 +108,14 @@ namespace Rose.Simulation
                 done.Add("weather.hut");
                 See("The emergency stove is stone cold. Under the bench, a full can of diesel, four tins and a sealed kit.");
             }
-            if (rack)
+            if (rack && done.Contains("weather.split"))
+            {
+                done.Add("weather.rack");
+                Speak(companion, "\"Coupling's good. This pouch was frozen to it. See the blue threads? I had to cut it free.\"");
+                See("06 on the flap. The cut is clean. You didn't see who made it.");
+                Note(companion, "Heard", Names[companion] + " says he cut pouch 06 free of the rack. I was inside the hut.");
+            }
+            else if (rack)
             {
                 done.Add("weather.rack");
                 See("A brass coupling the right size for the break. A blue pouch frozen to it, still buckled shut. 06.");

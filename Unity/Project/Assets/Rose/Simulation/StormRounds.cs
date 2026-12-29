@@ -53,6 +53,14 @@ namespace Rose.Simulation
                 if (water > 0)
                     Offer("KNOCK:open", "Open the red bypass", StormKind.Say, () => Dawn(true),
                         hint: "1 water. Save the sickbeds. Wake the bunks");
+                else if (fuel > 0)
+                    Offer("KNOCK:burn", "Fire the spare burner", StormKind.Say, () =>
+                    {
+                        fuel--;
+                        water++;
+                        See("You run the burner flat out under a kettle of snow. A whole drum for one pot in a hurry.");
+                        Dawn(true);
+                    }, hint: "1 fuel. Melt a pot to heat the sickbeds");
                 string risk = Exposed.Any(i => i != Mac) ? "Risk losing " + List(Exposed.Where(i => i != Mac)) :
                     Exposed.Contains(Mac) ? "Frostbite. Lose the use of your hand" :
                     PotWillFreeze ? "Lose 1 water to ice. Keep the heat set" : "Keep the water and the heat as they are";
@@ -98,6 +106,16 @@ namespace Rose.Simulation
                     fatigue[Mac] = 2;
                     See("You move the pot away from the tap and stretch sewing thread across the door. Nobody crosses it. At two the thread starts singing.");
                 });
+            else
+                Watch("cover", "Stand in for " + Names[nextPartner], "He gets to sleep. You stay up", () =>
+                {
+                    done.Add("covered.partner");
+                    fatigue[Mac] = 2;
+                    Trust(nextPartner, 2);
+                    Speak(nextPartner, "\"You're going to hang up all that wet rope by yourself?\"");
+                    See("You nod. Halfway through the first coil you can hear him snoring.");
+                    Note(nextPartner, "Rest", "I took over the work after the climb so " + Names[nextPartner] + " could sleep.");
+                });
             if (keeper != Mac)
                 Watch("rest", "Give the keeper the room", "Rest. Nobody checks the valve", () =>
                 {
@@ -126,10 +144,12 @@ namespace Rose.Simulation
             if (done.Contains("watched"))
                 Note(-1, "Watch", "I saw the closed door. Nobody went through. The noise came up the line.");
             if (Exposed.Length > 0)
-                See("Cold at the beds. " + List(Exposed) + (water > 0 ? " at risk. One pot through the bypass will warm them." : " at risk. No water to circulate."));
+                See("Cold at the beds. " + List(Exposed) + (water > 0 ? " at risk. One pot can save them." :
+                    fuel > 0 ? " at risk. The spare burner can melt a pot of snow." : " at risk. No water to circulate."));
             else if (PotWillFreeze) See("A skin of ice on the last pot by the tap. Use it to relieve the pump now or lose it to the cold.");
             else if (water > 0) See("A pot through the red pipe would take the strain off the feed. If you leave it shut, you keep the water.");
-            else See("There's nothing left to prime the pump. You can only hold on.");
+            else See(fuel > 0 ? "You could melt one last pot, at the cost of a night of heat." :
+                "There's nothing left to prime the pump. You can only hold on.");
         }
 
         void Dawn(bool opened)
@@ -169,8 +189,9 @@ namespace Rose.Simulation
             }
             foreach (int i in Living.Prepend(Mac))
             {
-                bool working = i == keeper || i == nextPartner;
-                if (working) fatigue[i] = 2;
+                if (i == keeper) fatigue[i] = 2;
+                else if (i == nextPartner)
+                    fatigue[i] = !done.Contains("covered.partner") ? 2 : warmBeds ? 0 : 1;
                 else if (i != Mac) fatigue[i] = warmBeds && !tied[i] ? 0 : Math.Min(2, fatigue[i] + 1);
                 if (water == 0)
                 {

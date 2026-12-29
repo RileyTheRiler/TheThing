@@ -517,6 +517,23 @@ namespace Rose.Tests
                 sample.View().Crew.Single(p => p.Id == "copper").Condition.StartsWith("Hurt"));
             Require(!sample.View().Lines.Any(l => l.Text.Contains("Garry puts")));
 
+            // The same wounds, no kits, one drum. A cold ward costs Copper his life
+            // unless we spent a part lining the beds. Garry never returns to work.
+            Do(injury, "NIGHT KEEP:macready GO:infirmary");
+            Require(injury.View().Crew.Single(c => c.Id == "copper").Here);
+            Require(!injury.View().Crew.Single(c => c.Id == "garry").Alive);
+            var insulated = StormSession.Resume(injury.Save());
+            Do(insulated, "WORK:wrap");
+            Require(insulated.View().Parts == injury.View().Parts - 1);
+            const string coldWard = "SERVE DISH:half EXTRA:none HEAT:bunks STAY WATCH:guard KNOCK:hold";
+            Do(injury, coldWard);
+            Do(insulated, coldWard);
+            Require(!injury.View().Crew.Single(c => c.Id == "copper").Alive);
+            Require(insulated.View().Crew.Single(c => c.Id == "copper").Alive);
+            Require(!insulated.View().Crew.Single(c => c.Id == "garry").Here);
+            PrivatePage(injury);
+            PrivatePage(insulated);
+
             var warm = new StormSession(82);
             Do(warm, morning + " COUNT:private WORK:sit " + table + " TEST:childs");
             Require(!warm.View().Goal.Contains("Palmer") && warm.View().Offers.Single(o => o.Id == "TREAT:palmer").Hint.Contains("Stable"));
@@ -609,6 +626,23 @@ namespace Rose.Tests
             Require(imported.View().Hours == 3 && imported.View().Water == 3);
             Require(!imported.View().Offers.Any(o => o.Id == "WORK:melt"));
 
+            var lastPot = StormSession.Resume(oldEnd);
+            Do(lastPot, "WORK:melt SERVE DISH:save EXTRA:none HEAT:ward STAY WATCH:guard KNOCK:hold ACCOUNT:keeper ACCOUNT:bunks");
+            Require(lastPot.View().Water == 1 && lastPot.View().Food == 6);
+            Require(!lastPot.Read().Actions.Contains("KEY:pair"));
+            Do(lastPot, "BREAK:share");
+            Require(lastPot.View().Water == 0 && lastPot.View().Food == 5 && !lastPot.Read().Actions.Contains("BREAK:share"));
+            Require(lastPot.View().Offers.Single(o => o.Id == "KEY:pair").Target == "garry");
+            Do(lastPot, "KEY:pair");
+            Require(lastPot.Ended && lastPot.View().Water == 1);
+
+            var spareFuel = StormSession.Resume(oldEnd);
+            Do(spareFuel, "SERVE DISH:half EXTRA:none HEAT:off STAY WATCH:guard");
+            Require(spareFuel.View().Fuel == 1 && spareFuel.View().Water == 0);
+            Do(spareFuel, "KNOCK:burn");
+            Require(spareFuel.View().Fuel == 0 && spareFuel.View().Water == 0);
+            PrivatePage(spareFuel);
+
             // A day-one patient can come on the rope after treatment and sleep.
             // Compare every visible page on both sides of every new decision.
             var line = new StormSession(2);
@@ -632,7 +666,14 @@ namespace Rose.Tests
                 if (action == "INVITE:garry") Require(v.Offers.All(o => o.Id != action));
                 if (action == "DEPART") Require(v.Place == "weather" && v.Crew.Single(c => c.Here).Id == "palmer");
                 if (action == "TAKE:pouch") Require(v.BagRoom == 0 && !v.Offers.Any(o => o.Id == "TAKE:kit"));
-                if (action == "WEATHER:home") Require(v.Food == 4 && v.Fuel == 0 && v.BagRoom == 4);
+                if (action == "WEATHER:home")
+                {
+                    Require(v.Food == 4 && v.Fuel == 0 && v.BagRoom == 4 && !line.Read().Actions.Contains("WATCH:guard"));
+                    var cover = StormSession.Resume(line.Save());
+                    Do(cover, "WATCH:cover KNOCK:hold");
+                    Require(cover.View().Crew.Single(c => c.Id == "palmer").Condition == "Well");
+                    PrivatePage(cover);
+                }
             }
             Require(line.Ended && line.Truth().Take(3).Select(l => l.Text).SequenceEqual(timeline));
             Require(line.View().Notes.Count(n => n.Heading == "Promise / Kept") >= 2);

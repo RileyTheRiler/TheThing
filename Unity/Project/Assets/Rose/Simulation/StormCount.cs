@@ -126,7 +126,7 @@ namespace Rose.Simulation
             if (who == 0)
             {
                 int tired = BreakfastVolunteer();
-                if (tired > 0) Speak(tired, "\"Get something hot into me and I'll go with him. I can't do it like this.\"");
+                if (tired > 0) Speak(tired, "\"Get something hot into me and I'll take the other wheel. I can't do it like this.\"");
                 else See("Nobody offers to take the far wheel. A man needs a reason to trust you and enough strength left to turn it.");
             }
             else Speak(who, KeptWord(who) ? "\"You kept your end of the deal. I'll take the other wheel.\"" :

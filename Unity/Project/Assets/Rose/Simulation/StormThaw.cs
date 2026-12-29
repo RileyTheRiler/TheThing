@@ -26,6 +26,8 @@ namespace Rose.Simulation
                 foreach (string item in bag) done.Add("stored." + item);
                 bag.Clear();
             }
+            if (treated && alive[Palmer] && !fled[Palmer] && !hurt[Palmer])
+                Note(Palmer, "Care", "I used a kit on Palmer's leg at breakfast. He's walking again.");
             See(keeper == Mac ? "You put the pump key in your pocket. If you're going out tonight, ask someone to relieve you before supper." :
                 Names[keeper] + " takes the key for tonight. You make a point of saying thank you.");
             Note(keeper, "Watch", Names[keeper] + " took the pump key for the second night.");

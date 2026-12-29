@@ -5,7 +5,7 @@ using Rose.Public;
 
 namespace Rose.Simulation
 {
-    // Breakfast, the last kits, and the night nobody has seen yet.
+    // Breakfast, the last kits and the keeper's pledge.
     internal sealed partial class Storm
     {
         int accused = -1, tested = -1, keeper = -1, testsLeft;

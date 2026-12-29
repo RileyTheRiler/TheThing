@@ -27,6 +27,9 @@ The moving reels, fabric, light, snow, station badge, panel and sound are genera
 
 - Keep the returned supper in the count once. Preserve the observation in the casebook, but require both interviews before offering the mug as a contradiction. MacReady helped move the food, so its disappearance alone proves nothing.
 - Show the cost of spending the last kit while the player can still choose. Use the same wound and heating conditions for the warning and the outcome so a player who prepared can trust the advice.
+- In The Frozen Line, the first keeper accepts a job at noon. Charge fuel when the player routes heat at supper, so a drum hauled home on the first night can protect both rooms. Keep water beside the other public stores.
+- Reserve the cost of the walk home before offering a load. Splitting the rope saves warmth but loses a witness. Attribute the rack account to the partner when MacReady was in the hut.
+- Keep the two sickbeds clear of the radiator target, and names clear of MacReady on both canvases. Old arrival saves continue at the pledge in a separate slot so opening the chapter cannot erase the original or show the ending early.
 
 ## HTML reference · 1982 CRT & overhead UI (`index.html`, `src/ui/`)
 

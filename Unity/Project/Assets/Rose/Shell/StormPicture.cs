@@ -105,7 +105,12 @@ namespace Rose.Shell
                 if (standing < 3) x = standing == 1 ? .73f : .24f + i * .52f;
                 if (!inside) { x = down ? .42f : .66f; foot = .93f; }
                 if (arrival) { x = .76f; foot = .86f; }
-                if (down && inside) { x = beds == 1 ? .325f : (n + .5f) / beds; foot = .5f; }
+                if (down && inside)
+                {
+                    // Two painted beds, with the radiator inspection point to their right.
+                    x = beds <= 2 ? .32f + n * .22f : .14f + n * .48f / (beds - 1);
+                    foot = .5f;
+                }
                 var r = new Rect(area.x + area.width * x - size / 2, area.y + area.height * foot - size, size, size);
                 StormSprite(r, p.Id, false, down);
                 if (Event.current.type == EventType.Repaint)
@@ -117,6 +122,7 @@ namespace Rose.Shell
                     Label(tag, CrewName(p.Id), 14, talking ? Ink : Copy, true);
                 }
                 float hit = inside && !down ? Mathf.Min(size, area.width / Math.Max(1, standing)) : size;
+                if (down && inside) hit = Mathf.Min(hit, area.width * .22f);
                 var target = new Rect(r.center.x - hit / 2, r.y, hit, down ? size * .62f + 19 : size);
                 if (open && storm.Find("TALK:" + p.Id) != null && PortraitButton(target)) { StormChoose("TALK:" + p.Id); return; }
             }
