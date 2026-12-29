@@ -37,6 +37,11 @@ namespace Rose.Simulation
                 foreach (int i in Living) Trust(i, 1);
             }
             See(Count(food) + " tins on the shelf.");
+            if (Owed("mug"))
+            {
+                See("Garry turns a blue mug over. He taps the chip with the end of his pencil.");
+                Speak(Garry, "\"Fuchs sent his plate back. Someone finished it. Whose name goes in the book?\"");
+            }
             if (!legacy)
                 Speak(Copper, "\"We can try a hot wire in a dish of blood. If it moves, we talk before anybody swings. Every test costs a kit I can't use on a patient.\"");
         }
@@ -66,6 +71,17 @@ namespace Rose.Simulation
                             foreach (int i in Living) Trust(i, i == thief ? hush ? 0 : 1 : 1);
                             step = 2;
                         }, 0, Id[thief], Owed("thief") ? "Breaks your promise" : null);
+                    if (Owed("mug"))
+                        Offer("VOUCH", "\"Put it under my name, Garry.\"", StormKind.Say, () =>
+                        {
+                            Settle("mug", true);
+                            Trust(Norris, 2);
+                            Trust(Garry, -2);
+                            Speak(Garry, "\"I asked who ate it. That's a different question.\"");
+                            See("He writes your name anyway. Under the table Norris puts a hand on your knee. Just for a second.");
+                            Note(Fuchs, "Table", "I took responsibility for the mug. Garry knows I held something back.");
+                            step = 2;
+                        }, 0, null, "Protect Norris. Garry loses trust. No charge");
                     Offer("NOBODY", "\"I don't know yet. And I won't guess.\"", StormKind.Say, () =>
                     {
                         See(Living.Count(i => trust[i] >= 6) >= 3 ? "It isn't what they wanted. But they take it from you." : "Somebody laughs. It isn't a nice one.");
@@ -80,7 +96,8 @@ namespace Rose.Simulation
                     foreach (var entry in Evidence(accused))
                     {
                         var fact = entry;
-                        Offer("CITE:" + fact.Key, Caption(fact), StormKind.Say, () => PutCase(fact), 0, null, fact.Time + " / " + fact.Credit);
+                        Offer("CITE:" + fact.Key, Caption(fact), StormKind.Say, () => PutCase(fact), 0, null,
+                            fact.Key == "mug" ? "Name Norris. Break your promise to Fuchs" : fact.Time + " / " + fact.Credit);
                     }
                     Offer("CITE:doubt", "Go on a feeling", StormKind.Say, () => PutCase(null), 0, null, "No evidence. You risk their trust");
                     Offer("BACK", "Hear someone else", StormKind.Next, () =>
@@ -151,6 +168,7 @@ namespace Rose.Simulation
                 case "glove": return "Red wool on the glove";
                 case "wrapper": return "The kit under the mattress";
                 case "plate": return "The untouched plate";
+                case "mug": return "Two stories about the blue mug";
                 case "hose": return "The cut hose";
                 case "memory": return "A different answer";
                 case "tell": return tell[e.Who] == 1 ? "The dry scarf" : tell[e.Who] == 2 ? "The hot pipe" : "The clean shirt";
@@ -188,6 +206,13 @@ namespace Rose.Simulation
                 {
                     case "glove": answer = "Any one of us could have borrowed those gloves. They're on the same hook."; break;
                     case "plate": answer = "I saved it for the dog. I didn't know what we'd let in."; break;
+                    case "mug":
+                        Settle("mug", false);
+                        Trust(Norris, -2);
+                        Speak(Norris, "\"You want to know how bad it is, Mac? Here.\"");
+                        See("Norris holds out a spoon. It ticks against the edge of Garry's cup.");
+                        answer = "He wanted to hold his own cup in front of you. I thought I could give him that much.";
+                        break;
                     case "hose": answer = "You cut back a split end before you clamp it. Ask anybody who's fixed one."; break;
                     case "wrapper": answer = "If I was hiding it, why put it right where you were going to look?"; break;
                     case "tell": answer = Tells[tell[who]].reason.Trim('"'); break;
@@ -202,7 +227,7 @@ namespace Rose.Simulation
             bool backed = fact != null && (fact.Key == "wrapper" ||
                 fact.Key == "glove" && (done.Contains("checked.hatch") || done.Contains("tape")) ||
                 fact.Key.StartsWith("named.", StringComparison.Ordinal) && (done.Contains("wrapper") || done.Contains("look.cans") && cans == who));
-            var support = Living.Where(i => i != who && Able(i) && !hurt[i] &&
+            var support = Living.Where(i => i != who && Able(i) && !hurt[i] && !(fact?.Key == "mug" && i == Norris) &&
                 Willingness(i) + (fact == null ? -2 : backed ? 2 : i == fact.Source ? 1 : 0) >= 6).ToArray();
             if (support.Length > 0) See(List(support) + (support.Length == 1 ? " stands" : " stand") + " with you.");
             ResolveCharge(support.Length >= 2);
@@ -388,6 +413,7 @@ namespace Rose.Simulation
                 Settle("chest", true);
                 Settle("thief", true);
                 Settle("ask", true);
+                Settle("mug", true);
             }
             if (!power)
             {

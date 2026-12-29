@@ -260,6 +260,7 @@ namespace Rose.Simulation
 
         // A confession settles the theft alone. Keep the original statements on file.
         IEnumerable<Entry> Evidence(int who) => notes.Where(n => n.Who == who && n.Key != null &&
+            !(n.Key == "plate" && mug != SupperMug.None) &&
             !(owned && who == thief && (n.Key == "wrapper" || n.Key.StartsWith("named.", StringComparison.Ordinal))));
 
         void Trust(int who, int change)
@@ -348,6 +349,7 @@ namespace Rose.Simulation
                 case StormPart.Evening: return hours > 0 ? "Get to know the crew before supper" : "Supper is on the table";
                 case StormPart.Supper:
                     if (step < 0) return "Get the dog in out of the wind";
+                    if (step == 5) return "Who gets the supper in the mug?";
                     if (step == 2) return "One plate came back full";
                     if (step == 3) return "Who keeps the key?";
                     if (step == 4) return "What do you tell the table?";
@@ -357,6 +359,8 @@ namespace Rose.Simulation
                     if (!Home.Any(i => job[i] == Along)) return Names[missing] + " missing. Ask for a partner";
                     if (!Home.Any(i => job[i] == Engine)) return "Ask someone to take the engine";
                     int open = Home.Count(i => job[i] == None);
+                    if (open == 0 && mug == SupperMug.Watch)
+                        return MugGuard == 0 ? "No hall watch. The mug goes cold" : Names[MugGuard] + " gets the mug on watch";
                     return open == 0 ? "Follow the rope to " + Names[missing] : "Still to ask (" + open + " of 6)";
                 case StormPart.Ice: return found ? "Get home before the cold wins" : "Find " + Names[missing];
                 case StormPart.Morning:

@@ -54,6 +54,20 @@ namespace Rose.Simulation
                 fuel + (fuel == 1 ? " night." : " nights.") + "\"");
             Speak(Copper, "\"Three kits when we sat down. Two on the shelf." + (spare ? " The spare Mac brought makes three again." : "") + "\"");
             See(how);
+            if (mug == SupperMug.Norris)
+            {
+                See("Norris sets the blue mug on the sill. It's empty. Fuchs watches him do it.");
+                Note(Norris, "Count", "Norris brought the empty mug back. I can ask him and Fuchs separately.");
+            }
+            else if (mug == SupperMug.Watch)
+            {
+                if (MugGuard == 0) See("The blue mug is still by the lamp. The spoon is frozen in it.");
+                else
+                {
+                    Speak(MugGuard, "\"Thanks for the supper, Mac. I kept my hands round that mug till two.\"");
+                    Note(MugGuard, "Count", Names[MugGuard] + " had the hot supper on watch. Tired, but still on his feet.");
+                }
+            }
             Statement(thief);
             Statement(witness);
         }
@@ -176,6 +190,8 @@ namespace Rose.Simulation
 
             foreach (var gift in Gifts.Where(g => g.who == who && bag.Contains(g.item)))
                 Ask("GIVE:" + gift.item, "Hand over " + Article(gift.item), () => Give(gift.item));
+            if (mug == SupperMug.Norris && (who == Fuchs || who == Norris) && Fresh("MUG"))
+                Ask("MUG", who == Fuchs ? "\"Where did you leave the mug?\"" : "\"How were the beans?\"", () => MugAccount(who));
             if (accounts[who] != null && Fresh("WHERE") && (legacy || !owned || who != thief))
                 Ask("WHERE", "\"Where were you last night?\"", () => Statement(who));
             if (!legacy && who == thief && !owned && done.Contains("wrapper"))
@@ -228,6 +244,23 @@ namespace Rose.Simulation
                     Speak(who, "\"It shut. The bar dropped. I saw the glove. I've told it right, haven't I?\"");
                     See("Word for word what you were told in the shed.");
                 });
+        }
+
+        void MugAccount(int who)
+        {
+            if (who == Fuchs)
+            {
+                Speak(Fuchs, "\"On the draining board. I didn't see him. You said you'd keep him out of this, Mac.\"");
+                Note(Fuchs, "Says", "Fuchs says he left the mug by the sink and didn't see Norris.");
+            }
+            else
+            {
+                Speak(Norris, "\"Cold. Fuchs found me getting blankets. Held the mug steady while I ate. Stood there looking the other way.\"");
+                Note(Norris, "Says", "Norris says Fuchs held the mug for him by the blanket cupboard.");
+            }
+            if (!done.Contains("MUG." + Fuchs) || !done.Contains("MUG." + Norris)) return;
+            See("You can put both accounts to the table. You'd have to give them the name you promised to leave out.");
+            Hold(Fuchs, "mug", "Fuchs says he never saw Norris. Norris says Fuchs held the mug while he ate.", "Compared");
         }
 
         static readonly (int who, string item, string vow)[] Gifts =

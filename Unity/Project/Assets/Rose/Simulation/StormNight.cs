@@ -12,6 +12,9 @@ namespace Rose.Simulation
         readonly int[] job = new int[8];
         int step, keyholder = -1;
         bool told;
+        enum SupperMug { None, Norris, Watch, Mac }
+        SupperMug mug;
+        int spareHalves;
         static string JobName(int j) => j == Along ? "With you" : j == Engine ? "Generator" : j == Hall ? "Keeping watch" : j == Sleep ? "Asleep" : "No job yet";
 
         // The last call of the afternoon. Reading, or kneeling for a closer look, never
@@ -103,10 +106,12 @@ namespace Rose.Simulation
             {
                 case -1: DoorOffers(); break;
                 case 0:
-                    Offer("MEAL:full", "Full plates tonight", StormKind.Say, () => Serve(8), 0, null, "8 tins. Everyone sleeps fed");
-                    Offer("MEAL:half", "Half plates for everyone", StormKind.Say, () => Serve(4), 0, null, "4 tins. Everyone stays hungry");
+                    Offer("MEAL:full", "Full plates tonight", StormKind.Say, () => Serve(8), 0, null,
+                        legacy ? "8 tins. Everyone sleeps fed" : "8 tins. " + (food - 8) + " left on the shelf");
+                    Offer("MEAL:half", "Half plates for everyone", StormKind.Say, () => Serve(4), 0, null,
+                        legacy ? "4 tins. Everyone stays hungry" : "4 tins. Hungry. Lose 1 warmth outside");
                     Offer("MEAL:mine", "Half plates, and give mine away", StormKind.Say, () => { step = 1; See("You push your plate into the middle of the table. It goes quiet."); }, 0, null,
-                        "4 tins. One person eats, you don't");
+                        legacy ? "4 tins. One person eats, you don't" : "4 tins. Go without. Lose 2 warmth");
                     break;
                 case 1:
                     foreach (int i in Everyone)
@@ -121,7 +126,10 @@ namespace Rose.Simulation
                 case 2:
                     Offer("SKIP:ask", "\"Not hungry, " + Names[skipper] + "?\"", StormKind.Say, () => { AskSkipper(); KeyRow(); }, 0, Id[skipper]);
                     Offer("SKIP:quiet", "Notice it, and say nothing", StormKind.Say, () => { KeyRow(); });
+                    if (!legacy)
+                        Offer("SKIP:private", "Help Fuchs clear the plates", StormKind.Say, ClearPlates, 0, Id[Fuchs], "A word away from the table");
                     break;
+                case 5: MugOffers(); break;
                 case 3:
                     Offer("KEY:copper", "\"Copper keeps the key.\"", StormKind.Say, () => GiveKey(Copper), 0, "copper");
                     Offer("KEY:garry", "\"Garry keeps the key.\"", StormKind.Say, () => GiveKey(Garry), 0, "garry");
@@ -159,14 +167,66 @@ namespace Rose.Simulation
                 else
                 {
                     Trust(extra, 3);
-                    Voice(extra, Thanks[extra]);
+                    if (!legacy && extra == skipper)
+                        Speak(extra, "\"Both halves? Mac, you haven't had a mouthful.\"");
+                    else Voice(extra, Thanks[extra]);
                 }
             }
+            spareHalves = tins == 8 || extra == skipper ? 2 : 1;
             hunger[skipper] = legacy ? 1 : 2;
             step = 2;
-            See(skipper == Norris ? "Norris serves everyone and hasn't filled a plate." :
+            See(!legacy && extra == skipper ? "When the plates come back, both helpings are still there. Even the skin on the beans is whole." :
+                skipper == Norris ? "Norris serves everyone and hasn't filled a plate." :
                 Poss(skipper) + " plate goes round the table and comes back full.");
             Note(skipper, "Seen", Names[skipper] + " didn't eat at supper.", legacy ? null : "plate");
+        }
+
+        void ClearPlates()
+        {
+            step = 5;
+            talking = Fuchs;
+            See("At the serving hatch Fuchs scrapes his supper into a blue enamel mug. He tests a chip in the rim with his thumb.");
+            Speak(Fuchs, "\"Norris used to bring me soup in this when I was sick. Sat on the floor with his back to me so I could get it down.\"");
+            Speak(Fuchs, "\"Look at his hands. I thought I'd leave it for him. Could we keep his name out of it?\"");
+            See(done.Contains("cook") ? "Norris tries to tap your spoon again. This time he misses." :
+                "Across the room Norris is trying to fit the lid on a tin. Both hands.");
+            Note(Fuchs, "Heard", "Fuchs wanted to leave his supper for Norris. He said Norris used to do the same for him.");
+        }
+
+        void MugOffers()
+        {
+            Offer("MUG:norris", "\"Leave it for him. I'll keep quiet.\"", StormKind.Say, () => PassMug(SupperMug.Norris),
+                0, Id[Fuchs], "Norris gets the food. A promise to Fuchs");
+            Offer("MUG:watch", "Put it by the hall lamp", StormKind.Say, () => PassMug(SupperMug.Watch),
+                0, null, "A hall guard will be less tired");
+            if (hunger[Mac] > 0)
+                Offer("MUG:macready", "Eat it yourself", StormKind.Say, () => PassMug(SupperMug.Mac),
+                    0, null, "Regain " + spareHalves + " warmth. Fuchs is watching");
+        }
+
+        // The tins were paid for when Norris served. A mug can reach just one person.
+        void PassMug(SupperMug recipient)
+        {
+            mug = recipient;
+            talking = -1;
+            if (mug == SupperMug.Norris)
+            {
+                Vow(Fuchs, "mug", "Keep Norris's name out of the story about Fuchs's supper.");
+                See("Fuchs puts a saucer over the mug to keep the heat in. He waits for you to go first.");
+            }
+            else if (mug == SupperMug.Watch)
+            {
+                Speak(Fuchs, "\"You'll see he gets something, though? He never asks.\"");
+                See("You wrap the mug in a towel. Garry writes on the cloth. FIRST NAME ON HALL WATCH.");
+            }
+            else
+            {
+                hunger[Mac] = Math.Max(0, hunger[Mac] - spareHalves);
+                Trust(Fuchs, -2);
+                See("You eat standing up. Fuchs stays right where he is until you finish.");
+                Note(Fuchs, "Supper", "I ate the food Fuchs put aside for Norris.");
+            }
+            KeyRow();
         }
 
         static readonly string[] Thanks =
@@ -254,6 +314,7 @@ namespace Rose.Simulation
             {
                 Speak(Childs, "\"I can turn that engine over alone. Anyone else, send a second pair of hands. Somebody ought to watch the hall too.\"");
                 See("One goes outside with you. The others can work or rest. Whoever takes the hall will miss the whole night's sleep.");
+                if (mug == SupperMug.Watch) See("The blue mug is by the lamp. Nobody in the hall and it goes cold.");
             }
             Note(missing, "Seen", Names[missing] + " left the table a minute before the lights went out.");
             foreach (int i in Everyone) place[i] = i == missing ? null : "rec_room";
@@ -263,6 +324,7 @@ namespace Rose.Simulation
         // The rota
 
         IEnumerable<int> Home => Everyone.Where(i => i != missing && Able(i));
+        int MugGuard => Home.FirstOrDefault(i => job[i] == Hall);
 
         static readonly string[] Volunteer =
         {
@@ -359,7 +421,11 @@ namespace Rose.Simulation
                         to == Hall ? "A witness, but no sleep." : "Rest restores energy.");
                 }
             if (Home.All(i => job[i] != None) && Home.Count(i => job[i] == Along) == 1 && Home.Any(i => job[i] == Engine))
-                Offer("GO_OUT", "Open the outer door", StormKind.Next, BeginIce, 0, null, "Everyone goes to their jobs");
+            {
+                string hint = mug != SupperMug.Watch ? "Everyone goes to their jobs" :
+                    MugGuard == 0 ? "No hall watch. The mug goes cold." : Names[MugGuard] + " gets the hot supper.";
+                Offer("GO_OUT", "Open the outer door", StormKind.Next, BeginIce, 0, null, hint);
+            }
         }
 
         void Assign(int who, int to)
@@ -414,6 +480,12 @@ namespace Rose.Simulation
             var hall = home.Where(i => job[i] == Hall).ToArray();
             var beds = home.Where(i => job[i] == Sleep).ToArray();
 
+            int fed = mug == SupperMug.Norris ? Norris : mug == SupperMug.Watch ? MugGuard : 0;
+            if (fed > 0)
+            {
+                hunger[fed] = Math.Max(0, hunger[fed] - spareHalves);
+                Trust(fed, 1);
+            }
             if (legacy) OriginalNight(home, engine, hall, beds);
             else StationNight(home, engine, hall);
             if (power) fuel = Math.Max(0, fuel - 1);
@@ -422,6 +494,7 @@ namespace Rose.Simulation
             foreach (int i in home)
             {
                 fatigue[i] = job[i] == Sleep ? 0 : legacy ? 1 : Math.Min(2, fatigue[i] + (job[i] == Hall ? 2 : 1));
+                if (i == fed && job[i] == Hall) fatigue[i]--;
                 place[i] = job[i] == Engine ? "generator" : job[i] == Hall ? "rec_room" : "sleeping_quarters";
             }
         }
