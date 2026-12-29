@@ -121,8 +121,15 @@ namespace Rose.Simulation
             step = 1;
             here = "generator";
             foreach (int i in Living) place[i] = i == keeper ? here : hurt[i] || Splinted(i) ? "infirmary" : "sleeping_quarters";
-            See("Two ten. Two knocks. You remember what Palmer said about the shed. This time they come up through your feet.");
-            if (keeper != Mac) Speak(keeper, "\"Red wheel. Now. If that pump locks up we're done.\"");
+            var cold = Exposed;
+            bool urgent = cold.Length > 0 || PotWillFreeze;
+            See(urgent ? "Two ten. Two knocks. You remember what Palmer said about the shed. This time they come up through your feet." :
+                "Two knocks come up through your boots.");
+            if (keeper != Mac)
+                Speak(keeper, water == 0 && fuel == 0 ? "\"Nothing left to prime it with, Mac.\"" :
+                    urgent ? "\"Red wheel. Now. If that pump locks up we're done.\"" :
+                    keeper == supperTin ? "\"That supper got me through the watch. Take a minute.\"" :
+                    "\"Easy, Mac. I'll hold the light.\"");
             else See("Your own pencil marks on the wheel have moved half an inch. Nobody else is in here.");
             if (built.Contains("alarm"))
             {
@@ -131,7 +138,6 @@ namespace Rose.Simulation
             }
             if (done.Contains("watched"))
                 Note(-1, "Watch", "I saw the closed door. Nobody went through. The noise came up the line.");
-            var cold = Exposed;
             string patients = List(cold.Where(i => i != Mac));
             string ward = patients.Length > 0 ? patients + " could freeze to death. " : "";
             if (cold.Contains(Mac)) ward += "Your fingers are going numb. ";
@@ -144,7 +150,7 @@ namespace Rose.Simulation
                 "No water to prime the pump. No fuel to melt snow." :
                 PotWillFreeze ? "The pot by the tap will freeze unless you use it now." :
                 cold.Length > 0 ? "One pot through the red pipe will bring the heat back." :
-                "You can prime the pump, if you're willing to part with a pot.";
+                "One pot would prime the pump.";
             See(ward + prime);
         }
 

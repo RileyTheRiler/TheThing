@@ -145,7 +145,9 @@ namespace Rose.Simulation
                             Trust(tired, 1);
                             See("You pour hot water over the beans. " + Names[tired] + " eats them with the handle of a spoon.");
                             Note(tired, "Breakfast", "One tin and a pot of water got " + Names[tired] + " back on his feet.");
-                            Speak(tired, "\"All right. I'll take the second wheel.\"");
+                            Speak(tired, done.Contains("rope.no." + tired) ?
+                                "\"I said no to that hill. I can manage a wheel.\"" :
+                                "\"All right. I'll take the second wheel.\"");
                         }, 0, Id[tired], "1 tin and 1 water for a second hand");
                 }
             }
@@ -194,15 +196,41 @@ namespace Rose.Simulation
             if (who == 0)
             {
                 int tired = BreakfastVolunteer();
-                if (tired > 0) Speak(tired, "\"Get something hot into me and I'll take the other wheel. I can't do it like this.\"");
+                if (tired > 0) Speak(tired, supperTin == Mac ?
+                    "\"My turn to eat. Hot, Mac. Then you get your second man.\"" :
+                    "\"Get something hot into me and I'll take the other wheel. I can't do it like this.\"");
                 else if (NeedsRelief && Hands().Length < 2) See("You need two men to take over. Nobody else can stand a shift.");
                 else if (food == 0 && Living.Any(Ready)) See("The far man will miss breakfast. With the shelf empty, nobody owes you that much.");
                 else See("Nobody offers to take the far wheel. A man needs a reason to trust you and enough strength left to turn it.");
             }
-            else if (who != fedHand)
-                Speak(who, food == 0 ? "\"You kept your word. I'll go without. Keep that door open, Mac.\"" :
-                    KeptWord(who) ? "\"You kept your word. Pack my breakfast in my coat. I'll take the far end.\"" :
-                    "\"Leave the door open. And give me a tin to take down there. I'll miss breakfast.\"");
+            else if (who != fedHand) Speak(who, FarWheelOffer(who));
+        }
+
+        // Speak for the volunteer selected by the work rules. The tin at
+        // supper and the breakfast he needs to take with him are separate.
+        string FarWheelOffer(int who)
+        {
+            if (food == 0) return "\"You kept your word. I'll go without. Keep that door open, Mac.\"";
+            if (done.Contains("rope.no." + who))
+                return "\"I said no to the climb, Mac. I can turn a wheel. Put my breakfast in my coat.\"";
+            if (who == supperTin)
+            {
+                switch (who)
+                {
+                    case Childs: return "\"You looked after me. My turn. Pack me a tin and get out of my way.\"";
+                    case Blair: return "\"I worked it out. I owe you a shift. Put breakfast in my pocket.\"";
+                    case Garry: return "\"One tin for breakfast. Put me down for the far end. Here, use my pencil.\"";
+                    case Copper: return "\"Still got that napkin? Wrap my breakfast in it. I'll take the far end.\"";
+                    case Norris: return "\"You pack my breakfast for a change. I'll take the wheel.\"";
+                    case Fuchs: return "\"I'll take my tin down there. Save my seat, Mac. The one next to yours.\"";
+                }
+            }
+            if (KeptWord(who)) return "\"You kept your word. Pack my breakfast in my coat. I'll take the far end.\"";
+            if (who == accused || Pressed(who)) return "\"I'm doing it for them, Mac. Hand me my tin.\"";
+            if (supperTin == Mac) return "\"This time I get the tin. Put it in my hand and I'll go.\"";
+            if (done.Contains("cover." + Id[who]) || who == nextPartner && done.Contains("covered.partner"))
+                return "\"You let me sleep. I'll take this one. Just pack me something to eat.\"";
+            return "\"Leave the door open. And give me a tin to take down there. I'll miss breakfast.\"";
         }
 
         // The only second-day decision allowed to depend on the private timeline is

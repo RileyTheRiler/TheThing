@@ -661,6 +661,47 @@ namespace Rose.Tests
             // burned, and nothing private carries over from the old ending.
             const string night = "SUPPER DOG:coat " + supper + " " + jobs + " " + back +
                 " COUNT:record BREAKFAST MEAL:full NOBODY TREAT:palmer HOLD NIGHT";
+
+            // One table, three ways to pass the tin. The same people remember
+            // after reload. A refusal to climb is different from refusing the pump.
+            static bool Said(StormSession s, string id, string words) =>
+                s.View().Lines.Any(l => l.Speaker == id && l.Text.Contains(words));
+            const string onWatch = "STAY WATCH:guard KNOCK:hold ACCOUNT:keeper ACCOUNT:bunks";
+            var atSupper = new StormSession(1);
+            Do(atSupper, night + " KEEP:childs WORK:melt SERVE DISH:save");
+            var cook = StormSession.Resume(atSupper.Save());
+            Do(cook, "EXTRA:norris HEAT:bunks INVITE:norris");
+            Require(Said(cook, "norris", "chest") && !cook.Read().Actions.Contains("INVITE:norris"));
+            cook = StormSession.Resume(cook.Save());
+            Do(cook, onWatch);
+            Require(Said(cook, "norris", "no to the climb") && cook.View().Offers.Single(o => o.Id == "KEY:pair").Target == "norris");
+            Require(Page(cook.View()) == Page(StormSession.Resume(cook.Save()).View()));
+            Do(cook, "KEY:pair");
+            Require(cook.Ended && cook.View().Food == atSupper.View().Food - 2);
+
+            var fedDoctor = StormSession.Resume(atSupper.Save());
+            Do(fedDoctor, "EXTRA:copper");
+            Require(Said(fedDoctor, null, "napkin"));
+            fedDoctor = StormSession.Resume(fedDoctor.Save());
+            Do(fedDoctor, "HEAT:bunks INVITE:copper");
+            Require(fedDoctor.Read().Actions.Contains("DEPART") && Said(fedDoctor, "copper", "knot"));
+            Do(fedDoctor, "RETHINK " + onWatch);
+            Require(Said(fedDoctor, "copper", "napkin") && fedDoctor.View().Offers.Single(o => o.Id == "KEY:pair").Target == "copper");
+
+            var fedMac = StormSession.Resume(atSupper.Save());
+            Do(fedMac, "EXTRA:macready HEAT:bunks INVITE:copper");
+            Require(!fedMac.Read().Actions.Contains("DEPART") && Said(fedMac, "copper", "watched you eat"));
+            Do(fedMac, onWatch);
+            Require(!fedMac.Read().Actions.Contains("KEY:pair") && Said(fedMac, "garry", "My turn"));
+            Do(fedMac, "BREAK:share KEY:pair");
+            Require(fedMac.Ended && fedMac.View().Food == cook.View().Food && fedMac.View().Water == cook.View().Water - 1);
+
+            var refusedPump = new StormSession(1);
+            Do(refusedPump, night + " KEEP:macready GO:lab TALK:blair RELIEVE LEAVE GO:mess_hall WORK:melt SERVE DISH:save EXTRA:blair HEAT:bunks");
+            Require(!refusedPump.Read().Actions.Contains("RELIEVE:blair") && !refusedPump.Read().Actions.Contains("RELIEVE:palmer"));
+            Do(refusedPump, onWatch);
+            Require(!refusedPump.Read().Actions.Contains("KEY:pair") && refusedPump.View().Offers.Single(o => o.Id == "BREAK:share").Target == "garry");
+
             const string oldEnd = "rose-storm/2|arrival|0|1416247|" + night +
                 " KEEP:macready|gnelRPNVUeaFdkVSISVzrfdjr2REj/3AL6T2nZUT91I=";
             var imported = StormSession.Resume(oldEnd);

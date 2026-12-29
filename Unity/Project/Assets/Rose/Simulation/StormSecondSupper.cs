@@ -210,7 +210,7 @@ namespace Rose.Simulation
             if (fatigue[who] == 2) return who == supperTin ? "\"I needed that tin, Mac. I still need sleep.\"" :
                 climb ? "\"I haven't slept. I'd take us both down.\"" : "\"I'd fall asleep on that switch. No.\"";
             if (climb && hunger[who] == 2) return supperTin == Mac ? "\"I watched you eat, Mac. I can't climb on that.\"" :
-                "\"I can't do that climb on an empty stomach.\"";
+                done.Contains("no.supper") ? "\"I can't do that climb on an empty stomach.\"" : "\"Half a plate won't get me up that hill.\"";
             if (Willingness(who) >= 4) return null;
             if (who == accused) return "\"This morning you wanted them to believe I was dangerous. Let them.\"";
             if (Pressed(who)) return "\"I said no last night. This time it sticks.\"";
