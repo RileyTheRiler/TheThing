@@ -23,6 +23,11 @@ Codex generated the following original PNG sheets with OpenAI image generation f
 
 The moving reels, fabric, light, snow, station badge, panel and sound are generated locally in C#. The existing actor, portrait and room sheets remain unchanged.
 
+## Unity · Storm
+
+- Keep the returned supper in the count once. Preserve the observation in the casebook, but require both interviews before offering the mug as a contradiction. MacReady helped move the food, so its disappearance alone proves nothing.
+- Show the cost of spending the last kit while the player can still choose. Use the same wound and heating conditions for the warning and the outcome so a player who prepared can trust the advice.
+
 ## HTML reference · 1982 CRT & overhead UI (`index.html`, `src/ui/`)
 
 Durable lessons, visual style lock, and conventions for *The Sick Rose* UI work. Only ChatGPT edits this file.
