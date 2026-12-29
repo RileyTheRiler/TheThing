@@ -322,7 +322,7 @@ namespace Rose.Simulation
                 .Concat(notes.Select(n => n.Visible())).ToArray();
             return new StormView(Part, Clock(), here, Goal(), talking < 0 ? null : Id[talking], !power || Part == StormPart.Ice,
                 hours, warmth, food, fuel, kits, parts, BagRoom, bag.Select(b => ItemNames[b]).ToArray(),
-                page.ToArray(), offers.Select(o => o.offer).ToArray(), crew, book);
+                page.ToArray(), offers.Select(o => o.offer).ToArray(), crew, book, water);
         }
 
         // Nobody has a place on the page until MacReady would know it.

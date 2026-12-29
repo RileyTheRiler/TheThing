@@ -3,7 +3,11 @@ using System.Collections.Generic;
 
 namespace Rose.Public
 {
-    public enum StormPart { Evening, Supper, Dark, Ice, Morning, Breakfast, Tonight, End }
+    public enum StormPart
+    {
+        Evening, Supper, Dark, Ice, Morning, Breakfast, Tonight, End,
+        Thaw, SecondSupper, Rounds, Count
+    }
     public enum StormKind { Say, Talk, Look, Work, Go, Rota, Next }
 
     // One line on the page. Speaker is a crew ID, or null for what MacReady sees and does.
@@ -73,13 +77,14 @@ namespace Rose.Public
         public string Goal { get; }
         public string Talking { get; }
         public bool Dark { get; }
-        // Warmth and Bag matter outside. Hours matters in the evening and the morning.
+        // Warmth and Bag matter outside. Hours count down while there is work to do.
         public int Hours { get; }
         public int Warmth { get; }
         public int Food { get; }
         public int Fuel { get; }
         public int Kits { get; }
         public int Parts { get; }
+        public int Water { get; }
         public int BagRoom { get; }
         public IReadOnlyList<string> Bag { get; }
         public IReadOnlyList<StormLine> Lines { get; }
@@ -89,7 +94,7 @@ namespace Rose.Public
 
         public StormView(StormPart part, string clock, string place, string goal, string talking, bool dark,
             int hours, int warmth, int food, int fuel, int kits, int parts, int bagRoom, string[] bag,
-            StormLine[] lines, StormOffer[] offers, StormPerson[] crew, StormNote[] notes)
+            StormLine[] lines, StormOffer[] offers, StormPerson[] crew, StormNote[] notes, int water)
         {
             Part = part;
             Clock = clock;
@@ -103,6 +108,7 @@ namespace Rose.Public
             Fuel = fuel;
             Kits = kits;
             Parts = parts;
+            Water = water;
             BagRoom = bagRoom;
             Bag = Array.AsReadOnly((string[])bag.Clone());
             Lines = Array.AsReadOnly((StormLine[])lines.Clone());
