@@ -630,7 +630,7 @@ namespace Rose.Simulation
                 case "rec_room": return dark ? "The Rec Room by lamplight. The cards are where they fell." : "The Rec Room. Warm light, bad sofa, the good heater.";
                 case "mess_hall":
                     if (station && Part == StormPart.Evening && hours >= 3 && !done.Contains("coffee"))
-                        return "Eight cups on a tray. Norris passes you the spoon. The pipe is just under the window.";
+                        return "Eight cups on a tray. Norris passes you the spoon and points to the pipe beside the stove.";
                     return dark ? "The Mess Hall is cold enough to see the soup breathe." : "The Mess Hall smells of onion and wet wool.";
                 case "infirmary": return "The Infirmary. Two beds, one lamp, and a cabinet everybody looks at.";
                 case "lab": return "The Lab hums in a colour you don't like.";

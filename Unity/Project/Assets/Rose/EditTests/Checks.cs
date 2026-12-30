@@ -747,6 +747,14 @@ namespace Rose.Tests
             Do(noCredit, "GO:radio_room TALK:garry ASK:food SAY:3 LEAVE " + round + atPump + " PIPE:ask LOOK:return LOOK:wall SLIP:coffee");
             Require(Said(noCredit, "garry", "eight tins") && !noCredit.Read().Actions.Contains("SLIP:coffee"));
             Do(StormSession.Resume(noCredit.Save()), "SLIP:private KEY:pair");
+            var log = new StormSession(4);
+            Do(log, "GO:radio_room TALK:garry ASK:log SAY:1 LEAVE " + round + atPump + " PIPE:ask LOOK:wall LOOK:return SLIP:coffee");
+            Require(Said(log, "garry", "log") && !Said(log, "garry", "tins"));
+            var refusedCheck = new StormSession(4);
+            Do(refusedCheck, "GO:lab TALK:blair ASK:case SAY:1 LEAVE " + round + atPump + " PIPE:ask");
+            Require(Said(refusedCheck, "blair", "trust") && refusedCheck.View().Place == "mess_hall");
+            Require(!refusedCheck.Read().Actions.Contains("PIPE:ask") && !refusedCheck.Read().Actions.Contains("LOOK:wall"));
+            Do(StormSession.Resume(refusedCheck.Save()), "KEY:drain");
 
             const string onWatch = "STAY WATCH:guard KNOCK:hold ACCOUNT:keeper ACCOUNT:bunks";
             var atSupper = new StormSession(1);

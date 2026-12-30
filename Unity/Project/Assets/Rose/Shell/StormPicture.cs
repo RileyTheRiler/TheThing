@@ -62,8 +62,8 @@ namespace Rose.Shell
                 case "radio": return new Vector2(.35f, .18f);
                 case "drum": return storm.View.Place == "shed" ? new Vector2(.78f, .5f) : new Vector2(.36f, .14f);
                 case "belt": return new Vector2(.62f, .2f);
-                case "return": return new Vector2(.46f, .22f);
-                case "wall": return new Vector2(.90f, .22f);
+                case "return": return new Vector2(.49f, .045f);
+                case "wall": return new Vector2(.83f, .094f);
                 case "recorder": return new Vector2(.855f, .415f);
                 case "line": return new Vector2(.1f, .2f);
                 case "bench": return new Vector2(.28f, .22f);

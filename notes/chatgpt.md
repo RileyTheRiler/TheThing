@@ -25,6 +25,8 @@ The moving reels, fabric, light, snow, station badge, panel and sound are genera
 
 ## Unity · Storm
 
+- In a new v5 watch, only paid work moves the first afternoon's crew. Reading is free. Preserve v1–v4 posts and the original replay boundary so a saved conversation still has someone at the other end.
+- Put the two markers on the overhead pipe and the steel by the red lamp. Both sounds must fit the same blind account. The coffee call can earn public backing without naming a witness. The choice tests trust, never identity.
 - Keep the returned supper in the count once. Preserve the observation in the casebook, but require both interviews before offering the mug as a contradiction. MacReady helped move the food, so its disappearance alone proves nothing.
 - Show the cost of spending the last kit while the player can still choose. Use the same wound and heating conditions for the warning and the outcome so a player who prepared can trust the advice.
 - In The Frozen Line, the first keeper accepts a job at noon. Charge fuel when the player routes heat at supper, so a drum hauled home on the first night can protect both rooms. Keep water beside the other public stores.
