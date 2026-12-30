@@ -382,6 +382,7 @@ namespace Rose.Simulation
 
         string Job(int i)
         {
+            if (station && Part == StormPart.Evening) return AfternoonJob(i);
             if (!legacy && keeper >= 0)
             {
                 if (!alive[i] || fled[i]) return "";
@@ -398,7 +399,11 @@ namespace Rose.Simulation
         void Hello(int who)
         {
             talking = who;
-            if (Part == StormPart.Evening) Voice(who, done.Add("met." + who) ? Greeting[who] : Back(who));
+            if (Part == StormPart.Evening)
+            {
+                bool first = done.Add("met." + who);
+                Voice(who, station && AfternoonJob(who).Length > 0 ? OnRounds(who) : first ? Greeting[who] : Back(who));
+            }
             else MorningHello(who);
         }
 
@@ -469,8 +474,7 @@ namespace Rose.Simulation
                 done.Add(id);
                 Spend(cost);
                 act();
-                if (hours == 0 && Part == StormPart.Evening) See("Norris bangs a pan. Supper.");
-                if (hours == 0 && Part == StormPart.Morning) See("Somewhere behind you Garry rings the bell for breakfast.");
+                FinishWork(id);
             }, cost, null, hint);
         }
 
@@ -587,8 +591,7 @@ namespace Rose.Simulation
                         if (id == "flare") Trust(Garry, -1);
                         Note(-1, "Built", "Made " + name + ". " + hint);
                     }
-                    if (hours == 0 && Part == StormPart.Evening) See("Norris bangs a pan. Supper.");
-                    if (hours == 0 && Part == StormPart.Morning) See("Somewhere behind you Garry rings the bell for breakfast.");
+                    FinishWork(id);
                 }, 1, null, cost + " parts. " + hint);
             }
             Make("sled", "a sled", 3, "Bring a heavy load home", "You follow Palmer's sketch. Two ski blades and a door nobody was using. It pulls to the left. It pulls.");

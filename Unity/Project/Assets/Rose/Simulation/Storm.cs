@@ -13,9 +13,12 @@ namespace Rose.Simulation
     // Time passes only when an offer says it does. Talking and looking are free.
     public sealed class StormSession : ISession
     {
-        const string Original = "rose-storm/1", FirstNight = "rose-storm/2", Frozen = "rose-storm/3", Format = "rose-storm/4";
+        const string Original = "rose-storm/1", FirstNight = "rose-storm/2", Frozen = "rose-storm/3";
+        const string FixedPosts = "rose-storm/4", Format = "rose-storm/5";
         readonly uint seed;
-        readonly bool legacy;
+        // A visit to the lab after an hour's work must still find the same people
+        // on a recorded watch. Keep the original posting rules across resaves.
+        readonly string watch;
         readonly List<string> accepted = new List<string>();
         // Only this prefix was played on an earlier build. Never extend it when saving.
         int imported;
@@ -28,15 +31,17 @@ namespace Rose.Simulation
         public bool Ended => game.Part == StormPart.End;
 
         // New watches share a single story. The seed argument remains for existing launchers.
-        public StormSession(uint seed) : this(0, false) { }
+        public StormSession(uint seed) : this(0, "station") { }
 
-        StormSession(uint seed, bool legacy)
+        StormSession(uint seed, string watch)
         {
             this.seed = seed;
-            this.legacy = legacy;
-            game = new Storm(seed, legacy);
+            this.watch = watch;
+            game = Start();
             Observe();
         }
+
+        Storm Start() => new Storm(seed, watch == "legacy", watch == "station", imported);
 
         void Observe()
         {
@@ -87,7 +92,7 @@ namespace Rose.Simulation
 
         Storm Replay(bool firstNightOnly = false)
         {
-            var storm = new Storm(seed, legacy, imported);
+            var storm = Start();
             foreach (string action in accepted)
             {
                 // A v2 arrival could end at the keeper's pledge, never beyond it.
@@ -107,7 +112,7 @@ namespace Rose.Simulation
 
         public string Save()
         {
-            string payload = string.Join("|", Format, legacy ? "legacy" : "arrival",
+            string payload = string.Join("|", Format, watch,
                 seed.ToString(CultureInfo.InvariantCulture), game.Stream.ToString(CultureInfo.InvariantCulture),
                 string.Join(" ", accepted), imported.ToString(CultureInfo.InvariantCulture));
             return payload + "|" + Checksum(payload);
@@ -120,21 +125,26 @@ namespace Rose.Simulation
             bool original = fields.Length == 4 && fields[0] == Original;
             bool previous = fields.Length == 6 && fields[0] == FirstNight;
             bool frozen = fields.Length == 6 && fields[0] == Frozen;
+            bool fourth = fields.Length == 7 && fields[0] == FixedPosts;
             bool current = fields.Length == 7 && fields[0] == Format;
-            if (!original && ((!previous && !frozen && !current) ||
-                (fields[1] != "arrival" && !((previous || current) && fields[1] == "legacy")) ||
-                fields[fields.Length - 1] != Checksum(saved.Substring(0, saved.LastIndexOf('|')))))
+            if (!original && !previous && !frozen && !fourth && !current)
                 throw new FormatException("Incompatible chapter");
+            string watch = original ? "legacy" : fields[1];
+            if (watch != "arrival" && !(watch == "legacy" && !frozen) && !(watch == "station" && current))
+                throw new FormatException("Unknown watch");
+            if (!original && fields[fields.Length - 1] != Checksum(saved.Substring(0, saved.LastIndexOf('|'))))
+                throw new FormatException("Damaged chapter");
             int start = original ? 1 : 2;
-            var session = new StormSession(Number(fields[start]), original || fields[1] == "legacy");
+            var session = new StormSession(Number(fields[start]), watch);
             if (fields[start + 2].Length > 0)
                 session.accepted.AddRange(fields[start + 2].Split(' '));
-            uint prefix = current ? Number(fields[5]) : (uint)session.accepted.Count;
-            if (prefix > session.accepted.Count) throw new FormatException("Invalid checkpoint");
+            uint prefix = current || fourth ? Number(fields[5]) : (uint)session.accepted.Count;
+            if (prefix > session.accepted.Count || watch == "station" && (prefix != 0 || session.seed != 0))
+                throw new FormatException("Invalid checkpoint");
             session.imported = (int)prefix;
             if (session.accepted.Count > 0)
             {
-                session.game = session.Replay(previous && !session.legacy);
+                session.game = session.Replay(previous && watch == "arrival");
                 session.Observe();
             }
             if (session.game.Stream != Number(fields[start + 1])) throw new FormatException("Incompatible chapter");
@@ -197,16 +207,17 @@ namespace Rose.Simulation
         readonly List<(StormOffer offer, Action act)> offers = new List<(StormOffer, Action)>();
         long moment;
 
-        readonly bool legacy;
+        readonly bool legacy, station;
 
         // During replay, apply historical consequences only to recorded commands.
         // The offers at the checkpoint itself always belong to the live rules.
         int priorSteps;
         bool Restoring => priorSteps > 0;
 
-        public Storm(uint seed, bool legacy, int priorSteps = 0)
+        public Storm(uint seed, bool legacy, bool station, int priorSteps)
         {
             this.legacy = legacy;
+            this.station = station;
             this.priorSteps = priorSteps;
             deal = new Stream32(seed);
             dice = new Stream32(deal.Draw());

@@ -431,6 +431,24 @@ namespace Rose.Tests
             }
             var shift = new StormSession(1);
             Require(shift.Save() == new StormSession(uint.MaxValue).Save());
+            // A recorded v4 conversation in the lab must survive the new coffee round.
+            const string fixedPosts = "rose-storm/4|arrival|0|1416247|GO:mess_hall WORK:cook GO:lab TALK:fuchs ASK:sleep|0|" +
+                "HKy9wxjQeqvSAmIj1stb+uM+j2C8O6tdaxBgveYa9Ws=";
+            var earlier = StormSession.Resume(fixedPosts);
+            Require(earlier.View().Talking == "fuchs" && earlier.View().Place == "lab" && earlier.View().Hours == 3);
+            Do(earlier, "SAY:1 LEAVE");
+            Require(earlier.Read().Actions.Contains("TALK:fuchs") && Page(earlier.View()) == Page(StormSession.Resume(earlier.Save()).View()));
+
+            var rounds = new StormSession(1);
+            Do(rounds, "GO:radio_room TALK:garry ASK:food SAY:3 LEAVE GO:mess_hall WORK:cook");
+            Require(rounds.Read().Actions.Contains("TALK:fuchs") && rounds.View().Clock == "16:00");
+            Do(rounds, "LOOK:table TALK:fuchs LEAVE GO:hangar BUILD:alarm GO:radio_room");
+            Require(rounds.Read().Actions.Contains("TALK:fuchs") && rounds.View().Clock == "17:00");
+            rounds = StormSession.Resume(rounds.Save());
+            Do(rounds, "GO:infirmary WORK:bandage GO:storage");
+            Require(rounds.View().Food == 25 && rounds.View().Parts == 2 && !rounds.Read().Actions.Contains("WORK:shelves"));
+            Require(rounds.Read().Actions.Contains("TALK:garry") && rounds.View().Clock == "18:00");
+            Require(Page(rounds.View()) == Page(StormSession.Resume(rounds.Save()).View()));
             Do(shift, "GO:lab TALK:blair ASK:dog SAY:1 LEAVE TALK:fuchs ASK:blair SAY:1 LEAVE LOOK:jars");
             Require(shift.View().Hours == 4 && shift.View().Clock == "15:00");
             Do(shift, "GO:mess_hall WORK:cook GO:radio_room TALK:garry ASK:food");
@@ -709,7 +727,7 @@ namespace Rose.Tests
                 " KEEP:macready|gnelRPNVUeaFdkVSISVzrfdjr2REj/3AL6T2nZUT91I=";
             var imported = StormSession.Resume(oldEnd);
             Require(imported.View().Part == StormPart.Thaw && imported.View().Fuel == 1 && imported.View().Water == 1);
-            Require(imported.Save().StartsWith("rose-storm/4|arrival|", StringComparison.Ordinal));
+            Require(imported.Save().StartsWith("rose-storm/5|arrival|", StringComparison.Ordinal));
             PrivatePage(imported);
             Reject<FormatException>(() => StormSession.Resume(oldEnd.Replace("KEEP:macready", "KEEP:copper")));
             Do(imported, "TALK:norris AID LEAVE");
@@ -858,7 +876,7 @@ namespace Rose.Tests
             }
             string fresh = new StormSession(7).Save();
             Require(StormSession.Resume(fresh).Save() == fresh);
-            foreach (string damaged in new[] { null, "", "rose-storm/1", "rose-storm/5" + fresh.Substring(12), fresh + "|more", fresh + "NOPE" })
+            foreach (string damaged in new[] { null, "", "rose-storm/1", "rose-storm/6" + fresh.Substring(12), fresh + "|more", fresh + "NOPE" })
                 Reject<FormatException>(() => StormSession.Resume(damaged));
 
             // A completed v3 count could end before either interview.
@@ -882,7 +900,7 @@ namespace Rose.Tests
                 PrivatePage(old);
                 Require(old.View().Part == part && old.View().Offers.Any(o => o.Id == offer));
                 var migrated = old.Save();
-                Require(migrated.StartsWith("rose-storm/4|legacy|", StringComparison.Ordinal));
+                Require(migrated.StartsWith("rose-storm/5|legacy|", StringComparison.Ordinal));
                 var next = StormSession.Resume(migrated);
                 Require(Page(old.View()) == Page(next.View()) && old.Tick == next.Tick);
                 Require(next.TrySubmit(next.Prepare(offer), out _));

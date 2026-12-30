@@ -42,7 +42,7 @@ namespace Rose.Shell
 
         // Import without touching the source. A damaged newer watch must never
         // silently fall through to an older one and get replaced on the next choice.
-        static string Current(string slot) => slot + "-v4";
+        static string Current(string slot) => slot + "-v5";
 
         public static StormWatch Open(string slot, uint seed)
         {
@@ -55,7 +55,7 @@ namespace Rose.Shell
                     string saved = PlayerPrefs.GetString(key);
                     return new StormWatch(StormSession.Resume(saved), slot, saved);
                 }
-                foreach (string source in new[] { slot + "-v3", slot + "-v2", slot })
+                foreach (string source in new[] { slot + "-v4", slot + "-v3", slot + "-v2", slot })
                     if (PlayerPrefs.HasKey(source))
                         return new StormWatch(StormSession.Resume(PlayerPrefs.GetString(source)), slot);
             }
