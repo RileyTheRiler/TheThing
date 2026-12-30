@@ -684,6 +684,26 @@ namespace Rose.Tests
             // after reload. A refusal to climb is different from refusing the pump.
             static bool Said(StormSession s, string id, string words) =>
                 s.View().Lines.Any(l => l.Speaker == id && l.Text.Contains(words));
+
+            var cup = new StormSession(11);
+            Do(cup, "GO:mess_hall COFFEE");
+            Require(cup.View().Hours == 4 && cup.View().Notes.Any(n => n.Heading.Contains("Coffee")));
+            var macSleeps = StormSession.Resume(cup.Save());
+            var fuchsSleeps = StormSession.Resume(cup.Save());
+            Do(cup, "COFFEE:leave");
+            Require(cup.View().Hours == 4 && !cup.Read().Actions.Contains("COFFEE"));
+            Do(fuchsSleeps, "WORK:tray");
+            Require(fuchsSleeps.View().Hours == 3 && fuchsSleeps.View().Crew.Single(c => c.Id == "fuchs").Condition == "Well");
+            Do(macSleeps, "WORK:nap");
+            Require(macSleeps.View().Hours == 3 && !macSleeps.Read().Actions.Contains("WORK:nap"));
+            const string onIce = "SUPPER DOG:coat " + supper + " " + jobs;
+            Do(macSleeps, onIce);
+            Do(cup, onIce);
+            Require(macSleeps.View().Warmth == cup.View().Warmth + 1 && cup.View().Food == macSleeps.View().Food);
+            Do(fuchsSleeps, night + " KEEP:childs GO:sleeping_quarters TALK:fuchs AID");
+            Require(Said(fuchsSleeps, "fuchs", "took my round"));
+            Require(Page(fuchsSleeps.View()) == Page(StormSession.Resume(fuchsSleeps.Save()).View()));
+
             const string onWatch = "STAY WATCH:guard KNOCK:hold ACCOUNT:keeper ACCOUNT:bunks";
             var atSupper = new StormSession(1);
             Do(atSupper, night + " KEEP:childs WORK:melt SERVE DISH:save");

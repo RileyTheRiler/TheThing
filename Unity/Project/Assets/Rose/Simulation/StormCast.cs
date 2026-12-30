@@ -370,6 +370,12 @@ namespace Rose.Simulation
             place[Copper] = "infirmary";
             place[Blair] = place[Fuchs] = "lab";
             place[Garry] = "radio_room";
+            if (station)
+            {
+                See("Two taps in the radiator. Palmer holds up his mug without looking up from his cards.");
+                Speak(Childs, "\"Coffee's on. Last one to the Mess takes the tray.\"");
+                return;
+            }
             if (legacy)
             {
                 See("Third day of the storm. The wind has found a note it likes and is holding it against the station.");
@@ -443,6 +449,11 @@ namespace Rose.Simulation
 
         void EveningOffers()
         {
+            if (step == 1)
+            {
+                CoffeeOffers();
+                return;
+            }
             if (talking > 0)
             {
                 foreach (var original in Evening[talking])
@@ -456,6 +467,8 @@ namespace Rose.Simulation
                 Offer("LEAVE", "Leave " + Names[talking] + " to it", StormKind.Next, Leave);
                 return;
             }
+            if (station && here == "mess_hall" && hours >= 3 && !done.Contains("coffee"))
+                Offer("COFFEE", "Tap back with a spoon", StormKind.Say, Coffee, hint: "Coffee with Norris. Free");
             foreach (int i in Living.Where(p => place[p] == here))
                 Offer("TALK:" + Id[i], "Talk to " + Names[i], StormKind.Talk, () => Hello(i), 0, Id[i]);
             LookOffers();
@@ -554,16 +567,7 @@ namespace Rose.Simulation
                     });
                     break;
                 case "sleeping_quarters":
-                    Work("nap", "Lie down for an hour", legacy ? "You'll last longer in the cold" : "Ask Fuchs to wake you. +1 warmth", () =>
-                    {
-                        done.Add("rested");
-                        See("You sleep like a dropped coat. When you wake, the wind is still on the same note.");
-                        if (!legacy)
-                        {
-                            Trust(Fuchs, -1);
-                            Speak(Fuchs, "\"An hour to the minute. One of these days I'd like a turn.\"");
-                        }
-                    });
+                    Work("nap", "Lie down for an hour", legacy ? "You'll last longer in the cold" : "Ask Fuchs to wake you. +1 warmth", Nap);
                     break;
                 case "hangar":
                     BuildOffers();
@@ -624,7 +628,10 @@ namespace Rose.Simulation
             switch (room)
             {
                 case "rec_room": return dark ? "The Rec Room by lamplight. The cards are where they fell." : "The Rec Room. Warm light, bad sofa, the good heater.";
-                case "mess_hall": return dark ? "The Mess Hall is cold enough to see the soup breathe." : "The Mess Hall smells of onion and wet wool.";
+                case "mess_hall":
+                    if (station && Part == StormPart.Evening && hours >= 3 && !done.Contains("coffee"))
+                        return "Eight cups on a tray. Norris passes you the spoon. The pipe is just under the window.";
+                    return dark ? "The Mess Hall is cold enough to see the soup breathe." : "The Mess Hall smells of onion and wet wool.";
                 case "infirmary": return "The Infirmary. Two beds, one lamp, and a cabinet everybody looks at.";
                 case "lab": return "The Lab hums in a colour you don't like.";
                 case "radio_room": return "The Radio Room. Static, turned down to a whisper.";

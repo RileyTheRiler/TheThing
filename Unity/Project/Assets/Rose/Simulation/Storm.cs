@@ -395,7 +395,11 @@ namespace Rose.Simulation
         {
             switch (Part)
             {
-                case StormPart.Evening: return hours > 0 ? "Get to know the crew before supper" : "Supper is on the table";
+                case StormPart.Evening:
+                    if (hours == 0) return "Supper is on the table";
+                    if (!station) return "Get to know the crew before supper";
+                    if (step == 1) return "Who gets an hour off?";
+                    return hours == 1 ? "One hour till supper" : hours + " hours till supper";
                 case StormPart.Supper:
                     if (step < 0) return "Get the dog in out of the wind";
                     if (step == 5) return "Who gets the supper in the mug?";

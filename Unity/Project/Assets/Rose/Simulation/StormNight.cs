@@ -187,7 +187,8 @@ namespace Rose.Simulation
         {
             step = 5;
             talking = Fuchs;
-            See("At the serving hatch Fuchs scrapes his supper into a blue enamel mug. He tests a chip in the rim with his thumb.");
+            See(done.Contains("coffee") ? "Fuchs scrapes his supper into the blue cup from the coffee tray. He turns the chip away from the drinking side." :
+                "At the serving hatch Fuchs scrapes his supper into a blue enamel mug. He tests a chip in the rim with his thumb.");
             Speak(Fuchs, "\"Norris used to bring me soup in this when I was sick. Sat on the floor with his back to me so I could get it down.\"");
             Speak(Fuchs, "\"Look at his hands. I thought I'd leave it for him. Could we keep his name out of it?\"");
             See(done.Contains("cook") ? "Norris tries to tap your spoon again. This time he misses." :

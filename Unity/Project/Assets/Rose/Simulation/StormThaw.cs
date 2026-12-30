@@ -242,6 +242,7 @@ namespace Rose.Simulation
                 }
                 done.Add("aid." + Id[who]);
                 Speak(who, who == Palmer ? "\"Sixth rack. Under the little wooden house on legs. Count from the left.\"" :
+                    who == Fuchs && done.Contains("tray") ? "\"You took my round. Give me your watch, I'll wake you in an hour.\"" :
                     who == Garry ? "\"All right. You and I will sign for it together.\"" : "\"Okay, Mac. You've got me.\"");
                 if (who == Palmer)
                     Note(Palmer, "Map", "Palmer drew me the sixth rack from the left. His directions save one warmth on the climb.");

@@ -18,7 +18,9 @@ namespace Rose.Simulation
         {
             // Childs stays for the last bet, including Palmer's reply.
             if (done.Contains("cards") && task != "cards") place[Childs] = "generator";
-            if (hours == 3)
+            if (task == "nap" || task == "tray")
+                place[Fuchs] = "sleeping_quarters";
+            else if (hours == 3)
             {
                 place[Fuchs] = "mess_hall";
                 See(here == "mess_hall" ? "Fuchs comes in for the coffee tray. Norris makes him sit down first." :
@@ -26,12 +28,13 @@ namespace Rose.Simulation
             }
             else if (hours == 2)
             {
-                place[Fuchs] = "radio_room";
-                if (here == "radio_room") See("Fuchs comes in with the tray. Garry lifts the headphones off one ear.");
+                place[Fuchs] = done.Contains("tray") ? "lab" : "radio_room";
+                if (here == "radio_room" && place[Fuchs] == here)
+                    See("Fuchs comes in with the tray. Garry lifts the headphones off one ear.");
             }
-            else if (hours == 1)
+            if (hours == 1)
             {
-                place[Fuchs] = "lab";
+                if (task != "nap") place[Fuchs] = "lab";
                 place[Garry] = "storage";
                 if (done.Contains("bandage")) place[Copper] = "mess_hall";
                 // Garry goes back over his figures if you agreed to keep a reserve.
@@ -45,12 +48,13 @@ namespace Rose.Simulation
                 }
                 else if (here == "storage") See("Garry comes in with a stub of pencil behind each ear.");
             }
-            else place[Garry] = "mess_hall";
+            else if (hours == 0) place[Garry] = "mess_hall";
         }
 
         string AfternoonJob(int who)
         {
             string room = place[who];
+            if (who == Fuchs && room == "sleeping_quarters") return "Off duty";
             if (who == Fuchs && room != "lab") return "Coffee round";
             if (who == Garry && room != "radio_room") return "Counting tins";
             if (who == Childs && room == "generator") return "Checking belt";
@@ -65,9 +69,51 @@ namespace Rose.Simulation
                 case Garry: return "\"Count eight, put a match down. If I lose my place, I count the matches.\"";
                 case Childs: return "\"Put your hand there. Feel that little kick? Every time the belt goes round.\"";
                 case Copper: return "\"I came to look in on the cook. He's got me peeling onions.\"";
-                default: return here == "mess_hall" ? "\"He always saves me the cup without a handle. Warm both hands that way.\"" :
+                default: return here == "sleeping_quarters" ? "\"You can hear every bedspring on this side of the wall.\"" :
+                    here == "mess_hall" ? "\"He always saves me the cup without a handle. Warm both hands that way.\"" :
                     "\"Garry lets me listen for a minute. Sometimes you can hear somebody else making coffee.\"";
             }
+        }
+
+        void Coffee()
+        {
+            done.Add("coffee");
+            step = 1;
+            See("You tap twice on the pipe. One knock comes back through the wall.");
+            Speak(Norris, "\"That's Garry. Leave his outside Radio. The blue cup's for Fuchs. He was up all night.\"");
+            Note(-1, "Coffee", "Two taps on the pipe for coffee. Garry's answer sounded like a knock on the wall.");
+        }
+
+        void CoffeeOffers()
+        {
+            Work("tray", "Take Fuchs's round", "Fuchs gets an hour in a bunk", () =>
+            {
+                step = 0;
+                fatigue[Fuchs] = 0;
+                Trust(Fuchs, 2);
+                here = "sleeping_quarters";
+                See("You carry the tray round. When you come to wake Fuchs, his book is still open to the first page.");
+                Speak(Fuchs, "\"I had a whole dream, Mac. Right to the end.\"");
+                Note(Fuchs, "Coffee", "I took the coffee round so Fuchs could sleep.");
+            });
+            Work("nap", "Take the bunk yourself", "Fuchs works. +1 warmth on the ice", Nap);
+            Offer("COFFEE:leave", "Finish your cup", StormKind.Next, () =>
+            {
+                step = 0;
+                See("You wash your cup. Norris hands you another one to dry.");
+            }, hint: "Leave the round to Fuchs. Free");
+        }
+
+        void Nap()
+        {
+            step = 0;
+            here = "sleeping_quarters";
+            done.Add("rested");
+            See("You sleep like a dropped coat. When you wake, the wind is still on the same note.");
+            if (legacy) return;
+            Trust(Fuchs, -1);
+            Speak(Fuchs, done.Contains("tray") ? "\"There. An hour each. We're square.\"" :
+                "\"An hour to the minute. One of these days I'd like a turn.\"");
         }
     }
 }
