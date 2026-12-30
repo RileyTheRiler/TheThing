@@ -704,9 +704,55 @@ namespace Rose.Tests
             Require(Said(fuchsSleeps, "fuchs", "took my round"));
             Require(Page(fuchsSleeps.View()) == Page(StormSession.Resume(fuchsSleeps.Save()).View()));
 
+            // Same men, same stores. Only the handling of Blair's signed report changes.
+            const string round = "GO:mess_hall COFFEE WORK:tray ";
+            const string atPump = night + " KEEP:childs WORK:melt SERVE DISH:save EXTRA:blair HEAT:bunks " +
+                "STAY WATCH:rest KNOCK:hold ACCOUNT:keeper ACCOUNT:bunks";
+            var check = new StormSession(3);
+            Do(check, round + atPump);
+            Require(!check.Read().Actions.Contains("KEY:pair"));
+            int tins = check.View().Food, water = check.View().Water, notes = check.View().Notes.Count;
+            Do(check, "PIPE:ask LOOK:wall");
+            Require(!check.Read().Actions.Contains("LOOK:wall") && check.View().Place == "generator");
+            Require(Page(check.View()) == Page(StormSession.Resume(check.Save()).View()));
+            var retry = StormSession.Resume(check.Save());
+            Do(retry, "PIPE:back");
+            Require(retry.View().Place == "mess_hall" && retry.View().Notes.Count == notes);
+            Do(retry, "PIPE:ask LOOK:return LOOK:wall");
+            Do(check, "LOOK:return");
+            PrivatePage(check);
+            Require(check.View().Place == "sleeping_quarters" && check.View().Clock == "05:10");
+            Require(check.View().Notes.Last().Text.StartsWith("Spoon first") && retry.View().Notes.Last().Text.StartsWith("Pipe first"));
+            Require(check.View().Lines[1].Text == retry.View().Lines[1].Text && check.View().Offers.All(o => o.Cost == 0));
+            var name = StormSession.Resume(check.Save());
+            Do(name, "SLIP:show");
+            Require(Said(name, "blair", "signature") && !name.Read().Actions.Contains("KEY:pair"));
+            Do(retry, "SLIP:coffee");
+            Require(Said(retry, "garry", "wall") && retry.Read().Actions.Contains("KEY:pair"));
+            Do(check, "SLIP:private");
+            Require(Said(check, "blair", "paper") && check.View().Offers.Single(o => o.Id == "KEY:pair").Target == "blair");
+            foreach (var s in new[] { check, name, retry })
+            {
+                PrivatePage(s);
+                Require(!s.Read().Actions.Contains("PIPE:ask") && s.View().Food == tins && s.View().Water == water);
+                Require(Page(s.View()) == Page(StormSession.Resume(s.Save()).View()));
+            }
+            Do(check, "KEY:pair");
+            Require(check.Ended && check.View().Food == tins - 1 && check.View().Water == water + 1);
+
+            var noCoffee = new StormSession(4);
+            Do(noCoffee, atPump + " PIPE:ask LOOK:wall LOOK:return");
+            Require(!noCoffee.Read().Actions.Contains("SLIP:coffee"));
+            var noCredit = new StormSession(4);
+            Do(noCredit, "GO:radio_room TALK:garry ASK:food SAY:3 LEAVE " + round + atPump + " PIPE:ask LOOK:return LOOK:wall SLIP:coffee");
+            Require(Said(noCredit, "garry", "eight tins") && !noCredit.Read().Actions.Contains("SLIP:coffee"));
+            Do(StormSession.Resume(noCredit.Save()), "SLIP:private KEY:pair");
+
             const string onWatch = "STAY WATCH:guard KNOCK:hold ACCOUNT:keeper ACCOUNT:bunks";
             var atSupper = new StormSession(1);
-            Do(atSupper, night + " KEEP:childs WORK:melt SERVE DISH:save");
+            Do(atSupper, night + " KEEP:childs WORK:melt SERVE");
+            Require(atSupper.View().Offers.Single(o => o.Id == "DISH:save").Label.Contains("feed one"));
+            Do(atSupper, "DISH:save");
             Require(atSupper.View().Offers.Where(o => o.Target != null).All(o => o.Hint == "1 tin"));
             var cook = StormSession.Resume(atSupper.Save());
             Do(cook, "EXTRA:norris HEAT:bunks INVITE:norris");
@@ -734,7 +780,9 @@ namespace Rose.Tests
             Require(!fedMac.Read().Actions.Contains("DEPART") && Said(fedMac, "copper", "watched you eat"));
             Do(fedMac, onWatch);
             Require(!fedMac.Read().Actions.Contains("KEY:pair") && Said(fedMac, "garry", "My turn"));
-            Do(fedMac, "BREAK:share KEY:pair");
+            Do(fedMac, "BREAK:share");
+            Require(!fedMac.Read().Actions.Contains("PIPE:ask"));
+            Do(fedMac, "KEY:pair");
             Require(fedMac.Ended && fedMac.View().Food == cook.View().Food && fedMac.View().Water == cook.View().Water - 1);
 
             var refusedPump = new StormSession(1);

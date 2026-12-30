@@ -11,6 +11,7 @@ namespace Rose.Simulation
         // after another meal changes hunger. It never guarantees a volunteer.
         int supperTin = -1;
         int Mouths => Living.Count() + 1;
+        bool BrokeReserve => promises.Any(p => p.Key == "reserve" && p.State == "Broken");
 
         void Gather()
         {
@@ -29,7 +30,7 @@ namespace Rose.Simulation
                 Speak(Norris, "\"I washed out that blue mug. Let somebody else have it tonight.\"");
             else if (Able(Palmer) && done.Contains("dog.tin"))
                 See("Palmer sets the dog's washed tin under the drip from the ceiling. Everybody counts the drops for a while.");
-            if (Able(Garry)) Speak(Garry, BrokeWord(Garry) ?
+            if (Able(Garry)) Speak(Garry, (station ? BrokeReserve : BrokeWord(Garry)) ?
                 "\"Eight tins, you said. I put the eight places out on the strength of that. You do the counting today.\"" :
                 "\"Do me a favour. Say what we're leaving for tomorrow before you open anything.\"");
             See(food + " tins for " + Mouths + ". " + (water == 0 ? "No water. Everybody will be tired before the watch starts." :
@@ -82,6 +83,8 @@ namespace Rose.Simulation
         void SupperDish(string id, string label, int tins, int pots, bool full)
         {
             string price = tins + " tins, " + pots + " water. " + (food - tins) + " tins left";
+            if (station && !full && food > tins)
+                label = tins == 0 ? "Save all or feed one" : "Half each, then one spare";
             Offer("DISH:" + id, label, StormKind.Say, () =>
             {
                 food -= tins;

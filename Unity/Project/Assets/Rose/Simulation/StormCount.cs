@@ -67,7 +67,7 @@ namespace Rose.Simulation
         }
 
         bool ReadBoth => done.Contains("heard.keeper") && done.Contains("heard.bunks");
-        bool Corroborated => done.Contains("read.pouch") || done.Contains("watched") || built.Contains("alarm") ||
+        bool Corroborated => done.Contains("echo.shared") || done.Contains("read.pouch") || done.Contains("watched") || built.Contains("alarm") ||
             done.Contains("pipe.belt") && done.Contains("pipe.sink") || nextPartner > 0 && !done.Contains("weather.split");
 
         int SupportNeeded => Corroborated ? 4 : 6;
@@ -99,6 +99,8 @@ namespace Rose.Simulation
 
         void CountOffers()
         {
+            if (here == "generator") { SoundOffers(); return; }
+            if (here == "sleeping_quarters") { SlipOffers(); return; }
             if (!done.Contains("heard.keeper"))
                 Offer("ACCOUNT:keeper", keeper == Mac ? "Tell them what you heard" : "Ask " + Names[keeper], StormKind.Say,
                     KeeperAccount, 0, Id[keeper], "The generator end");
@@ -122,6 +124,10 @@ namespace Rose.Simulation
             if (!ReadBoth && !Restoring) return;
             if (ReadBoth)
             {
+                // Once a breakfast has been served the pair have already agreed.
+                if (station && fedHand == 0 && listener > 0 && FitForDuty(listener) && !done.Contains("echo.closed"))
+                    Offer("PIPE:ask", "Check the knocks with " + Names[listener], StormKind.Say, AskToListen,
+                        0, Id[listener], "Try both sounds. No water spent");
                 int other = SecondHand();
                 if (other > 0)
                 {
@@ -192,6 +198,11 @@ namespace Rose.Simulation
             if (HasJoint && !CanBrace)
                 See("The joint will hold. But leave the near wheel loose and it shuts after one pot.");
             if (built.Contains("alarm")) See("The cans rang after the knocks. Whoever moved in the hall may have been answering them.");
+            VolunteerForWheel();
+        }
+
+        void VolunteerForWheel()
+        {
             int who = SecondHand();
             if (who == 0)
             {
@@ -211,6 +222,8 @@ namespace Rose.Simulation
         string FarWheelOffer(int who)
         {
             if (food == 0) return "\"You kept your word. I'll go without. Keep that door open, Mac.\"";
+            if (who == listener && done.Contains("echo.private"))
+                return "\"I'll take the far wheel. Put a tin in my coat. Inside pocket, the paper's in the other one.\"";
             if (done.Contains("rope.no." + who))
                 return "\"I said no to the climb, Mac. I can turn a wheel. Put my breakfast in my coat.\"";
             if (who == supperTin)

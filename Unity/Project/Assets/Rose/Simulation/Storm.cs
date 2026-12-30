@@ -442,7 +442,10 @@ namespace Rose.Simulation
                     if (step == 1) return "Where does the heat go?";
                     return keeper == Mac ? "Ask for relief or stay" : "Go out or keep watch";
                 case StormPart.Rounds: return step == 0 ? "Get through the night" : "Two knocks under the floor";
-                case StormPart.Count: return ReadBoth ? "Who keeps the pump key?" : "Compare the two accounts";
+                case StormPart.Count:
+                    if (here == "generator") return firstSound == null ? "Try the two sounds" : "Try the other sound";
+                    if (here == "sleeping_quarters") return "Who gets to read it?";
+                    return ReadBoth ? "Who keeps the pump key?" : "Compare the two accounts";
                 default: return legacy ? "The first night is over" : "The Frozen Line";
             }
         }
