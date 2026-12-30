@@ -75,6 +75,8 @@ namespace Rose.Simulation
             }
         }
 
+        bool CoffeeReady => station && Part == StormPart.Evening && here == "mess_hall" && hours >= 3 && !done.Contains("coffee");
+
         void Coffee()
         {
             done.Add("coffee");

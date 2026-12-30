@@ -686,7 +686,9 @@ namespace Rose.Tests
                 s.View().Lines.Any(l => l.Speaker == id && l.Text.Contains(words));
 
             var cup = new StormSession(11);
-            Do(cup, "GO:mess_hall COFFEE");
+            Do(cup, "GO:mess_hall");
+            Require(cup.View().Lines.Count == 1 && Said(cup, null, "Norris") && Said(cup, null, "pipe"));
+            Do(cup, "COFFEE");
             Require(cup.View().Hours == 4 && cup.View().Notes.Any(n => n.Heading.Contains("Coffee")));
             var macSleeps = StormSession.Resume(cup.Save());
             var fuchsSleeps = StormSession.Resume(cup.Save());

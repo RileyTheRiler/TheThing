@@ -431,6 +431,9 @@ namespace Rose.Simulation
             here = room;
             talking = -1;
             See(Look(room));
+            // The coffee scene already names the men in the Mess. Keep the
+            // invitation beside its answer, even with large type on a narrow screen.
+            if (CoffeeReady) return;
             var people = Living.Where(i => place[i] == room).ToArray();
             if (people.Length > 0) See(List(people) + (people.Length == 1 ? " is here." : " are here."));
         }
@@ -467,7 +470,7 @@ namespace Rose.Simulation
                 Offer("LEAVE", "Leave " + Names[talking] + " to it", StormKind.Next, Leave);
                 return;
             }
-            if (station && here == "mess_hall" && hours >= 3 && !done.Contains("coffee"))
+            if (CoffeeReady)
                 Offer("COFFEE", "Tap back with a spoon", StormKind.Say, Coffee, hint: "Coffee with Norris. Free");
             foreach (int i in Living.Where(p => place[p] == here))
                 Offer("TALK:" + Id[i], "Talk to " + Names[i], StormKind.Talk, () => Hello(i), 0, Id[i]);
@@ -629,8 +632,9 @@ namespace Rose.Simulation
             {
                 case "rec_room": return dark ? "The Rec Room by lamplight. The cards are where they fell." : "The Rec Room. Warm light, bad sofa, the good heater.";
                 case "mess_hall":
-                    if (station && Part == StormPart.Evening && hours >= 3 && !done.Contains("coffee"))
-                        return "Eight cups on a tray. Norris passes you the spoon and points to the pipe beside the stove.";
+                    if (CoffeeReady) return place[Fuchs] == here ?
+                        "Fuchs holds the tray. Norris taps the pipe." :
+                        "Norris points his spoon at the pipe by the stove.";
                     return dark ? "The Mess Hall is cold enough to see the soup breathe." : "The Mess Hall smells of onion and wet wool.";
                 case "infirmary": return "The Infirmary. Two beds, one lamp, and a cabinet everybody looks at.";
                 case "lab": return "The Lab hums in a colour you don't like.";
