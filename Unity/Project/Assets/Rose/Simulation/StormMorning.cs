@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using Rose.Public;
 
@@ -9,13 +8,6 @@ namespace Rose.Simulation
     internal sealed partial class Storm
     {
         bool stable, owned, returned;
-        // What MacReady holds against each person. Each entry counts once.
-        readonly HashSet<string>[] held = Enumerable.Range(0, 8).Select(_ => new HashSet<string>()).ToArray();
-        void Hold(int who, string key, string text, string heading = "Seen")
-        {
-            held[who].Add(key);
-            Note(who, heading, text);
-        }
 
         void BeginMorning()
         {
@@ -24,12 +16,15 @@ namespace Rose.Simulation
             replies = null;
             hours = 4;
             here = "infirmary";
-            place[companion] = "mess_hall";
             place[missing] = "infirmary";
-            if (place[Copper] != null && companion != Copper) place[Copper] = "infirmary";
-            if (companion != Garry) place[Garry] = "rec_room";
-            tired[companion] = true;
-            if (bag.Remove("kit")) kits++;
+            fatigue[companion] = legacy ? 1 : 2;
+            if (!legacy)
+            {
+                fatigue[Mac] = done.Contains("rested") ? 1 : 2;
+                fatigue[missing] = 2;
+            }
+            bool spare = bag.Remove("kit");
+            if (spare) kits++;
             if (bag.Remove("tins")) food += 4;
 
             See(power ? "Four in the morning. The lights are on, low and yellow, and the pipes are knocking as they warm." :
@@ -37,24 +32,83 @@ namespace Rose.Simulation
             if (rescue == "left") LeftBehind();
             else
             {
-                See("You put " + Names[missing] + " on the nearest bed. The leg needs a kit. It needed one yesterday.");
-                Note(missing, "Seen", Names[missing] + " has a bad break and won't last long without a medical kit.");
+                stable = !legacy && companion == Copper;
+                See(stable ? "Copper splinted the break on the way in. Keep the heat on and Palmer has a chance without a kit." :
+                    "You put " + Names[missing] + " on the nearest bed. The leg needs a kit. It needed one yesterday.");
+                Note(missing, "Seen", Names[missing] + " has a bad break. " + (stable ? "Copper set it. Keep the heat on." : "Treat it or spend time keeping the wound clean."));
             }
             string how = forced ? "The lock's been levered off with something flat." : keyholder < 0 ? "The door is hanging open." : "The lock isn't scratched.";
-            See("Then you see the cabinet. " + how + " There were three kits in it when you left.");
-            See("Now there are two.");
             Note(-1, "Seen", "A medical kit was taken in the night. " + how);
+            if (legacy)
+            {
+                See("The cabinet is short one kit. " + how + (spare ? " The one you found makes three again." : " Two left."));
+                BackToPosts();
+                return;
+            }
+
+            if (bag.Count > 0)
+                Note(-1, "Bag", "Brought back " + string.Join(", ", bag.Select(b => Article(b) + " for " + Names[Gifts.First(g => g.item == b).who])) + ".");
+            step = -1;
+            foreach (int i in Living) place[i] = here;
+            Speak(Garry, "\"" + Count(Living.Count() + 1) + " of us back. " + Count(food) + " tins. Fuel for " +
+                fuel + (fuel == 1 ? " night." : " nights.") + "\"");
+            Speak(Copper, "\"Three kits when we sat down. Two on the shelf." + (spare ? " The spare Mac brought makes three again." : "") + "\"");
+            See(how);
+            if (mug == SupperMug.Norris)
+            {
+                See("Norris sets the blue mug on the sill. It's empty. Fuchs watches him do it.");
+                Note(Norris, "Count", "Norris brought the empty mug back. I can ask him and Fuchs separately.");
+            }
+            else if (mug == SupperMug.Watch)
+            {
+                if (MugGuard == 0) See("The blue mug is still by the lamp. The spoon is frozen in it.");
+                else
+                {
+                    Speak(MugGuard, "\"Thanks for the supper, Mac. I kept my hands round that mug till two.\"");
+                    Note(MugGuard, "Count", Names[MugGuard] + " had the hot supper on watch. Tired, but still on his feet.");
+                }
+            }
+            Statement(thief);
+            Statement(witness);
+        }
+
+        void BackToPosts()
+        {
+            step = 0;
+            foreach (int i in Home)
+                place[i] = i == companion ? "mess_hall" : i == Copper ? "infirmary" : i == Garry || job[i] == Hall ? "rec_room" :
+                    job[i] == Engine ? "generator" : "sleeping_quarters";
+        }
+
+        void Statement(int who)
+        {
+            Voice(who, accounts[who]);
+            string quote = accounts[who].Split('|')[0].Trim('"');
+            if (names[who] > 0) Hold(names[who], "named." + who, quote, "Says", who);
+            else Note(who, "Says", quote);
+        }
+
+        void CloseCount(bool privateWord)
+        {
+            BackToPosts();
+            Trust(thief, privateWord ? 1 : -1);
+            Trust(witness, privateWord ? -1 : 1);
+            if (privateWord) Speak(thief, "\"Come find me, then. Just you.\"");
+            else Speak(witness, "\"Put my name by it. I know what time it was.\"");
+            See("Chairs scrape. " + Names[thief] + " heads for the " + RoomName(place[thief]) + ". You have four hours before breakfast.");
+            if (bag.Count > 0) See("Hand out what you brought back before the bell. The list is in your casebook.");
+            Note(witness, "Count", privateWord ? "You cut the argument short and asked for a private word." : "You backed " + Poss(witness) + " account in front of the others.");
         }
 
         void LeftBehind()
         {
-            if (thing[missing])
+            if (legacy && thing[missing])
             {
                 hurt[missing] = false;
                 See("The outer door opens while you're still taking off your gloves. It's " + Names[missing] + ".");
-                Speak(missing, "\"It wasn't broken after all. I walked it off.\"");
-                See("Half a mile, at forty below, on a leg you saw bent the wrong way. " + Names[missing] + " hangs your blanket up to dry.");
-                Hold(missing, "walked", Names[missing] + " walked home from the shed on a leg you saw broken.");
+                Speak(missing, "\"Found a ski. Slid on my belly most of the way.\"");
+                See("There are splinters in the blanket. You don't see a ski.");
+                Hold(missing, "walked", Names[missing] + " says a ski was enough to get home with that injury.");
             }
             else
             {
@@ -103,6 +157,12 @@ namespace Rose.Simulation
 
         void MorningOffers()
         {
+            if (step == -1)
+            {
+                Offer("COUNT:private", "\"Let me speak to " + Names[thief] + " alone.\"", StormKind.Say, () => CloseCount(true), 0, Id[thief]);
+                Offer("COUNT:record", "\"I believe you, " + Names[witness] + ".\"", StormKind.Say, () => CloseCount(false), 0, Id[witness]);
+                return;
+            }
             if (talking > 0 && alive[talking] && !fled[talking])
             {
                 PersonOffers(talking);
@@ -115,7 +175,7 @@ namespace Rose.Simulation
             if (hours > 0) MorningWork();
             TravelOffers();
             Offer("BREAKFAST", hours > 0 ? "Call everyone to breakfast early" : "Sit down to breakfast", StormKind.Next, BeginBreakfast, 0, null,
-                hours > 0 ? "Ends the search" : null);
+                !legacy && bag.Count > 0 ? "Last chance to give out your finds" : hours > 0 ? "Ends the search" : null);
         }
 
         void PersonOffers(int who)
@@ -130,13 +190,12 @@ namespace Rose.Simulation
 
             foreach (var gift in Gifts.Where(g => g.who == who && bag.Contains(g.item)))
                 Ask("GIVE:" + gift.item, "Hand over " + Article(gift.item), () => Give(gift.item));
-            if (accounts[who] != null && Fresh("WHERE"))
-                Ask("WHERE", "\"Where were you last night?\"", () =>
-                {
-                    Voice(who, accounts[who]);
-                    Note(who, "Says", accounts[who].Split('|')[0].Trim('"'));
-                    if (names[who] > 0 && !(owned && names[who] == thief)) Hold(names[who], "named." + who, Names[who] + " says " + Names[names[who]] + " was out of place around " + hourNames[stolenAt] + ".", "Named");
-                });
+            if (mug == SupperMug.Norris && (who == Fuchs || who == Norris) && Fresh("MUG"))
+                Ask("MUG", who == Fuchs ? "\"Where did you leave the mug?\"" : "\"How were the beans?\"", () => MugAccount(who));
+            if (accounts[who] != null && Fresh("WHERE") && (legacy || !owned || who != thief))
+                Ask("WHERE", "\"Where were you last night?\"", () => Statement(who));
+            if (!legacy && who == thief && !owned && done.Contains("wrapper"))
+                Ask("WRAPPER", "\"I found the kit in your bunk.\"", Confess);
             if (Fresh("LOOKOVER"))
                 Ask("LOOKOVER", "Look " + Names[who] + " over", () => LookOver(who));
             else if (tell[who] > 0 && Fresh("TELL"))
@@ -149,8 +208,8 @@ namespace Rose.Simulation
                 Ask("GLOVE", "\"Did you drop the bar on that door?\"", () =>
                 {
                     Trust(who, -1);
-                    Voice(who, barrer == who ? "\"No. Half of us darn with that wool. Norris bought a mile of it.\"" :
-                        "\"Me? I was at the table. Half of us darn with that wool.\"");
+                    Voice(who, "\"Half of us darn with that wool. And we hang them all on the same hook.\"");
+                    Note(who, "Says", "The mended gloves hang together on one hook.");
                 });
             var memory = Memory[who];
             if (done.Contains("topic." + memory.topic) && Fresh("MEMORY"))
@@ -160,7 +219,7 @@ namespace Rose.Simulation
                     if (slips[who]) Hold(who, "memory", memory.note, "Heard");
                     else Note(who, "Heard", Names[who] + " remembered what you talked about before supper.");
                 }, "Only the two of you had that conversation");
-            foreach (int i in Everyone.Where(i => names[i] == who && done.Contains("WHERE." + i)))
+            foreach (int i in Everyone.Where(i => names[i] == who && (done.Contains("WHERE." + i) || !legacy && i == witness) && (legacy || !owned)))
             {
                 int from = i;
                 if (Fresh("NAMED:" + Id[from]))
@@ -187,6 +246,23 @@ namespace Rose.Simulation
                 });
         }
 
+        void MugAccount(int who)
+        {
+            if (who == Fuchs)
+            {
+                Speak(Fuchs, "\"On the draining board. I didn't see him. You said you'd keep him out of this, Mac.\"");
+                Note(Fuchs, "Says", "Fuchs says he left the mug by the sink and didn't see Norris.");
+            }
+            else
+            {
+                Speak(Norris, "\"Cold. Fuchs found me getting blankets. Held the mug steady while I ate. Stood there looking the other way.\"");
+                Note(Norris, "Says", "Norris says Fuchs held the mug for him by the blanket cupboard.");
+            }
+            if (!done.Contains("MUG." + Fuchs) || !done.Contains("MUG." + Norris)) return;
+            See("You can put both accounts to the table. You'd have to give them the name you promised to leave out.");
+            Hold(Fuchs, "mug", "Fuchs says he never saw Norris. Norris says Fuchs held the mug while he ate.", "Compared");
+        }
+
         static readonly (int who, string item, string vow)[] Gifts =
         {
             (Childs, "belt", "belt"), (Garry, "log", "log"), (Blair, "case", "case"), (Palmer, "batteries", "batteries"), (Fuchs, "notebook", "notebook"),
@@ -198,6 +274,7 @@ namespace Rose.Simulation
             var gift = Gifts.First(g => g.item == item);
             if (Owed(gift.vow)) Settle(gift.vow, true);
             else Trust(gift.who, 2);
+            if (!legacy) Note(gift.who, "Given", "You handed " + Names[gift.who] + " " + Article(item) + ".");
             switch (item)
             {
                 case "belt":
@@ -219,6 +296,7 @@ namespace Rose.Simulation
                     Note(Blair, "Seen", "The sample case came home sealed. Whatever is loose didn't come out of it.");
                     break;
                 case "batteries":
+                    done.Add("tape");
                     Voice(Palmer, "He has them in before you've sat down.|\"It was running, Mac. When the lights went. I'd left it on by the hatch.\"");
                     if (barrer < 0)
                     {
@@ -230,13 +308,19 @@ namespace Rose.Simulation
                         int clear = trio.First(i => i != barrer);
                         See("The tape hisses. The hatch opens and closes. Boots come up the hall. The bar goes down like a gate, and somebody breathes out.");
                         Speak(Palmer, clear == Palmer ? "\"That's not me. I was at the table, you can hear me. I'm the one laughing.\"" :
-                            "\"That's not " + Names[clear] + ". You can hear " + Names[clear] + " at the table, look. There. Asking for the salt.\"");
-                        Note(clear, "Heard", "Palmer's tape puts " + Names[clear] + " at the table when the bar dropped.");
+                            "\"Wait. Hear that? That's " + Names[clear] + " back at the table. I think. Run it again.\"");
+                        Note(clear, "Heard", "Palmer thinks he can hear " + Names[clear] + " at the table when the bar dropped.", source: Palmer);
                         Note(-1, "Heard", "Palmer's tape caught the bar being dropped from inside, just after the lights went out.");
                     }
                     break;
                 default:
                     done.Add("notebook.given");
+                    if (!legacy)
+                    {
+                        Voice(Fuchs, "Fuchs finds a page with two kitchen saucers on it.|\"If the blood jumps, test a drop of water in the same dish. A wet rim can fool you.\"");
+                        Note(Fuchs, "Heard", "For a jumping sample, try water in the same dish before anybody acts. No second kit needed.");
+                        break;
+                    }
                     Voice(Fuchs, "Fuchs goes straight past Blair, and Blair again, to a page of figures.|\"Half. You only need half a kit. Mac, you can test two people with one.\"");
                     Note(Fuchs, "Heard", "With the notebook, one kit is enough to test two people.");
                     break;
@@ -263,13 +347,13 @@ namespace Rose.Simulation
 
         void Confront(int who, int from)
         {
-            int others = names.Where((n, i) => n == who && done.Contains("WHERE." + i)).Count();
-            if (who == thief && !thing[who])
+            int others = Evidence(who).Count(e => e.Key.StartsWith("named.", StringComparison.Ordinal));
+            if (who == thief && (!legacy || !thing[who]))
             {
                 if (owned) { Speak(who, "\"I've told you. I'm not going to tell it better.\""); return; }
                 if (others >= 2 || trust[who] >= 6 || done.Contains("wrapper")) { Confess(); return; }
                 See(Names[who] + " looks at the floor, at the door, and at you.");
-                Speak(who, "\"" + Names[from] + " was half asleep.\"");
+                Speak(who, "\"" + Names[from] + " was half asleep. Go on, turn my bunk over if you like.\"");
                 Note(who, "Seen", Names[who] + " had to think before answering " + Names[from] + ".");
                 return;
             }
@@ -287,11 +371,9 @@ namespace Rose.Simulation
         {
             owned = true;
             int who = thief;
-            // Being a thief isn't the same as being a Thing.
-            held[who].RemoveWhere(k => k == "wrapper" || k.StartsWith("named.", StringComparison.Ordinal));
             talking = who;
             Speak(who, Motive[who].confess);
-            Note(who, "Heard", Names[who] + " admits taking the kit.");
+            Note(who, "Heard", Names[who] + " admits taking the kit. " + Motive[who].confess);
             Settle("confess", true);
             if ((who == Blair || who == Garry || who == Copper) && !returned)
             {
@@ -312,28 +394,28 @@ namespace Rose.Simulation
             switch (here)
             {
                 case "infirmary":
-                    if (rescue != "left" && alive[missing] && hurt[missing])
+                    if (rescue != "left" && alive[missing] && hurt[missing] && !stable)
                         Work("sit", "Sit with " + Names[missing], "Clean the wound and keep them warm. It buys time", () =>
                         {
                             stable = true;
                             Trust(missing, 1);
                             See("You boil water. You do what you've seen Copper do. " + Names[missing] + " talks the whole time, quietly, about nothing.");
-                            if (thing[missing])
+                            if (legacy && thing[missing])
                             {
-                                See("The bone has already started to knit. You've never seen a leg do that in a day.");
-                                Hold(missing, "knit", Poss(missing) + " broken leg is healing much too fast.");
+                                See("The swelling has come down already. It might be the cold.");
+                                Hold(missing, "knit", Poss(missing) + " leg is less swollen than you expected.");
                             }
-                            else See("Under the blanket the leg is every colour. It's a very human mess.");
+                            else See("The leg is every colour. Keep the heat on and the fever might break.");
                         });
                     break;
                 case "rec_room":
                     Work("stove", "Rake out the stove", "Somebody may have burned something", () =>
                     {
-                        if (thing[thief])
+                        if (legacy && thing[thief])
                         {
                             See("Glass. Three ampoules melted flat, a needle, a buckle. A whole kit, burned with the seal on.");
-                            See("Nobody was hurt and nobody was helped. Somebody just wanted there to be one less.");
-                            Note(-1, "Seen", "The stolen kit was burned without being used. A person would have used it.");
+                            See("Somebody wanted one less kit. Or one less test.");
+                            Note(-1, "Seen", "Someone burned an unopened kit. Were they afraid of being tested?");
                         }
                         else See("Ash, and a playing card. The kit wasn't burned here. So somebody wanted it for something.");
                     });
@@ -343,10 +425,12 @@ namespace Rose.Simulation
                         Work("restart", "Get the generator running", done.Contains("belt.fitted") ? "The new belt is in. The station gets its heat back" : "The station gets its heat back", () =>
                         {
                             power = true;
+                            if (!legacy)
+                                foreach (int i in Home.Where(i => job[i] == Engine)) Trust(i, 1);
                             See("It takes most of an hour and the skin off two knuckles. Then it catches, and the bulbs come up brown, orange, white.");
                             if (wrecked)
                             {
-                                See("One hose was cut. It didn't split. The edge is as clean as a letter.");
+                                See("The end of the hose is newly cut. Somebody took a knife to it. To trim a split, or to start one?");
                                 foreach (int i in Everyone.Where(i => job[i] == Engine)) Hold(i, "hose", "The generator hose was cut while " + List(Everyone.Where(p => job[p] == Engine)) + " had the watch.");
                             }
                         });
@@ -375,7 +459,7 @@ namespace Rose.Simulation
         {
             Trust(who, -1);
             See(Under[who]);
-            if (who == thief && !thing[who] && !owned)
+            if (who == thief && (!legacy || !thing[who]) && !owned)
             {
                 done.Add("wrapper");
                 bool intact = who == Blair || who == Garry || who == Copper;
@@ -387,7 +471,7 @@ namespace Rose.Simulation
                 See(intact ? "And under the mattress, the kit. The seal isn't broken." : "And under the mattress, the empty kit, folded very small.");
                 Hold(who, "wrapper", "You found the stolen kit under " + Poss(who) + " mattress.");
             }
-            else if (who == thief && !thing[who]) See("Nothing you haven't already been told about.");
+            else if (who == thief && (!legacy || !thing[who])) See("Nothing you haven't already been told about.");
             else See("Nothing else. You put it back the way it was, and it doesn't look the way it was.");
         }
 
@@ -423,7 +507,7 @@ namespace Rose.Simulation
                         ("file", "Look through the medical files", Backs(2, "Old frostbite, no feeling in the fingers. It's noted in the file of {0}.", "Eight files. Nobody has a word about numb fingers."),
                             Clears(2, "The files confirm old frostbite and numb fingers: {0}.")),
                         ("cabinet", "Look at the cabinet", forced ? "Levered with something flat. Whoever did it didn't have the key, or wanted you to think so." :
-                            "Not a scratch on it. Then you remember who had the key.", null),
+                            keyholder < 0 ? "The door swings free. You left it unlocked." : "Not a scratch on it. Then you remember who had the key.", null),
                     };
                 case "generator":
                     return new[] { ("line", "Look at the drying line", Backs(1, "A scarf hangs there, stiff as a board. The name tape says {0}.", "Two socks and a dishcloth. No scarf."),
@@ -443,6 +527,9 @@ namespace Rose.Simulation
                 case "hangar":
                     return new[] { ("bench", "Look at the workbench", "Someone has put everything back.", (string)null) };
                 default:
+                    if (!legacy)
+                        return new[] { ("bowls", "Read the kennel check sheet", "Childs, Fuchs, Norris. One pencil. No times. The run is empty and there's a hole in the wire at floor level.",
+                            "Three names on the kennel checks. Childs, Fuchs, Norris. The dog is gone.") };
                     return new[] { ("bowls", "Look at the bowls", "One of them has been moved.", (string)null) };
             }
         }

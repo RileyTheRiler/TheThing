@@ -23,6 +23,21 @@ Codex generated the following original PNG sheets with OpenAI image generation f
 
 The moving reels, fabric, light, snow, station badge, panel and sound are generated locally in C#. The existing actor, portrait and room sheets remain unchanged.
 
+## Unity · Storm
+
+- In a new v5 watch, only paid work moves the first afternoon's crew. Reading is free. Preserve v1–v4 posts and the original replay boundary so a saved conversation still has someone at the other end.
+- Put the two markers on the overhead pipe and the steel by the red lamp. Both sounds must fit the same blind account. The coffee call can earn public backing without naming a witness. The choice tests trust, never identity.
+- Keep the returned supper in the count once. Preserve the observation in the casebook, but require both interviews before offering the mug as a contradiction. MacReady helped move the food, so its disappearance alone proves nothing.
+- Show the cost of spending the last kit while the player can still choose. Use the same wound and heating conditions for the warning and the outcome so a player who prepared can trust the advice.
+- In The Frozen Line, the first keeper accepts a job at noon. Charge fuel when the player routes heat at supper, so a drum hauled home on the first night can protect both rooms. Keep water beside the other public stores.
+- Reserve the cost of the walk home before offering a load. Splitting the rope saves warmth but loses a witness. Attribute the rack account to the partner when MacReady was in the hut.
+- Keep the two sickbeds clear of the radiator target, and names clear of MacReady on both canvases. Old arrival saves continue at the pledge in a separate slot so opening the chapter cannot erase the original or show the ending early.
+- Version 4 preserves the length of an imported command history. Never extend that boundary. Only recorded outcomes need old rules. An interrupted original test resumes with an inconclusive dish so reopening cannot identify anyone.
+- A splint saves Palmer and leaves him able to draw a map. It cannot heal a fracture overnight. Use the same duty checks for the climb and both wheels. Compare both voices before handing over the key. Charge the far worker's breakfast once and distinguish saved pots from a working tap.
+- Use actual exposure at the bypass so insulation and bedside care count. Let the pot go round before the pump questions. Fuchs can lose heat after a kept promise, and only comments on the boots if he had a bunk. Reading the exchange spends nothing.
+- Show the price on every supper card and the full condition on focus so a long injury list never hides the cost. The volunteer remembers the tin, but it buys no promises. A man who cannot climb may still turn a wheel. Save urgency for real risk to crew or water.
+- Keep abstention at breakfast and the sealed tin at supper on the first page so declining never looks impossible. Reserve the last exchange for replies and track lines through reflow. Resolve pagination before room markers and keep Tab in charge of the hint until the pointer moves. A wrong cost can throw away a whole afternoon.
+
 ## HTML reference · 1982 CRT & overhead UI (`index.html`, `src/ui/`)
 
 Durable lessons, visual style lock, and conventions for *The Sick Rose* UI work. Only ChatGPT edits this file.
@@ -113,3 +128,11 @@ When adding new room visuals or `feat/environment-sim` cues to `deck.ts` / HUD:
 ## Overhead ambience
 - Use the colder public temperature for frost, including exactly -15 C. Keep the rim inside the canvas in plain mode and storm drift on the turn clock.
 - Register ambient hooks once in createReceiver. Its shared gain and cue priority prevent duplicate shutdown sounds. Only user controls may start or resume audio.
+
+## UI and visual development discipline
+
+1. **Before editing**, state measurable visual, accessibility and privacy criteria. Pick a target frame for new scenes. Flag ambiguity and scope creep. No extra features, panels, invented clues or simulation RNG in effects.
+2. **Fix one visible fault per pass.** For the CRT, Unity and any future cutaway, number each pass and fix the worst defect first. Compare the same scene and size so regressions have one likely cause. For motion, inspect a one-second burst of Playwright or player frames. Run the full Playwright suite for substantial browser changes. Keep tiny checks light.
+3. **Review adversarially.** Start fresh from the brief, code and captures before reading a verdict. Check hidden state in UI, DOM and ARIA, keyboard focus, panel overlap, mobile overflow, reduced motion and contrast. Stop after three fix and recheck rounds total. Escalate serious failures with exact frames.
+4. **Preserve intent.** Record each design rule and its rationale here. Respect these decisions across sessions.
+5. **Keep notes concise and current.** Close each task or session with a Handoff Summary under ten lines covering changes, visual and test evidence, rationale and unresolved issues.

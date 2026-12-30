@@ -13,6 +13,7 @@ namespace Rose.Shell
     {
         readonly StormSession session;
         string slot;
+        string lastWrite;
         IReadOnlyList<StormLine> truth;
 
         public StormView View { get; private set; }
@@ -25,25 +26,38 @@ namespace Rose.Shell
         public IReadOnlyList<StormOffer> Rota { get; private set; }
         // True on the first page of each part, for its title and its one rule.
         public bool Opening { get; private set; } = true;
-        // Pages of text already read, and pages of choices turned.
+        // Lines already read, and pages of choices turned.
         public int Read, Sheet;
         public bool Book, Truth;
         public string Subject;
         public int Leaf;
 
-        StormWatch(StormSession session, string slot)
+        StormWatch(StormSession session, string slot, string lastWrite = null)
         {
             this.session = session;
             this.slot = slot;
+            this.lastWrite = lastWrite;
             Refresh();
         }
+
+        // Import without touching the source. A damaged newer watch must never
+        // silently fall through to an older one and get replaced on the next choice.
+        static string Current(string slot) => slot + "-v5";
 
         public static StormWatch Open(string slot, uint seed)
         {
             if (slot == null) return new StormWatch(new StormSession(seed), null);
             try
             {
-                if (PlayerPrefs.HasKey(slot)) return new StormWatch(StormSession.Resume(PlayerPrefs.GetString(slot)), slot);
+                string key = Current(slot);
+                if (PlayerPrefs.HasKey(key))
+                {
+                    string saved = PlayerPrefs.GetString(key);
+                    return new StormWatch(StormSession.Resume(saved), slot, saved);
+                }
+                foreach (string source in new[] { slot + "-v4", slot + "-v3", slot + "-v2", slot })
+                    if (PlayerPrefs.HasKey(source))
+                        return new StormWatch(StormSession.Resume(PlayerPrefs.GetString(source)), slot);
             }
             catch (Exception e) when (e is FormatException || e is PlayerPrefsException)
             {
@@ -53,16 +67,28 @@ namespace Rose.Shell
             return Fresh(slot, seed);
         }
 
-        static StormWatch Fresh(string slot, uint seed)
+        static StormWatch Fresh(string slot, uint seed, string previous = null)
         {
-            var storm = new StormWatch(new StormSession(seed), slot);
+            var storm = new StormWatch(new StormSession(seed), slot, previous);
             storm.Store();
             return storm;
         }
 
-        public StormWatch Restart(uint seed) => Fresh(slot, seed);
+        public StormWatch Restart(uint seed) => Fresh(slot, seed, lastWrite);
 
-        void Store() => Write(() => PlayerPrefs.SetString(slot, session.Save()));
+        void Store() => Write(() =>
+        {
+            string key = Current(slot);
+            string actual = PlayerPrefs.HasKey(key) ? PlayerPrefs.GetString(key) : null;
+            if (actual != lastWrite)
+            {
+                // The slot changed after it was opened. Do not replace the other copy.
+                slot = null;
+                return;
+            }
+            lastWrite = session.Save();
+            PlayerPrefs.SetString(key, lastWrite);
+        });
 
         public void StorePreferences(bool large, bool reduced) => Write(() =>
         {
@@ -93,10 +119,9 @@ namespace Rose.Shell
             Journal.ReplaceFrom(session.Read());
             Rota = View.Offers.Where(o => o.Kind == StormKind.Rota).ToArray();
             bool outside = View.Part == StormPart.Ice;
-            // On the way home the fuel can be looked at in the picture. The list is for the decision.
-            bool leaving = View.Offers.Any(o => o.Id.StartsWith("HOME:", StringComparison.Ordinal));
-            Choices = View.Offers.Where(o => o.Kind != StormKind.Rota && (outside || o.Kind != StormKind.Go) && !(leaving && o.Kind == StormKind.Look))
-                .OrderBy(o => Order(o.Kind)).ToArray();
+            Choices = View.Offers.Where(o => o.Kind != StormKind.Rota && (outside || o.Kind != StormKind.Go))
+                // A row of faces must not hide the choice to abstain or save the tin.
+                .OrderBy(o => o.Id == "NOBODY" || o.Id == "VOUCH" || o.Id == "EXTRA:none" ? -1 : Order(o.Kind)).ToArray();
             Read = Sheet = 0;
         }
 
@@ -118,7 +143,7 @@ namespace Rose.Shell
         // Newest first, with promises on top.
         public StormNote[] Notes(string subject)
         {
-            var about = View.Notes.Where(n => n.Subject == subject).ToArray();
+            var about = View.Notes.Where(n => subject == null || n.Subject == subject).ToArray();
             return about.Where(n => n.Heading.StartsWith("Promise", StringComparison.Ordinal))
                 .Concat(about.Where(n => !n.Heading.StartsWith("Promise", StringComparison.Ordinal)).Reverse()).ToArray();
         }
