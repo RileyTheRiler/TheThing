@@ -25,6 +25,7 @@ The moving reels, fabric, light, snow, station badge, panel and sound are genera
 
 ## Unity · Storm
 
+- The bucket run shares the stove's one burn. Only paid work earns the pots and supper, so walking or reopening a save cannot produce water. Move the pails with the visible job. Keep the earned plate beside keeping or eating the tin so layout never decides whose promise gets broken.
 - In a new v5 watch, only paid work moves the first afternoon's crew. Reading is free. Preserve v1–v4 posts and the original replay boundary so a saved conversation still has someone at the other end.
 - Put the two markers on the overhead pipe and the steel by the red lamp. Both sounds must fit the same blind account. The coffee call can earn public backing without naming a witness. The choice tests trust, never identity.
 - Keep the returned supper in the count once. Preserve the observation in the casebook, but require both interviews before offering the mug as a contradiction. MacReady helped move the food, so its disappearance alone proves nothing.

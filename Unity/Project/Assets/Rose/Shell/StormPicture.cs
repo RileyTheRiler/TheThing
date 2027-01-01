@@ -98,6 +98,15 @@ namespace Rose.Shell
             // Keep sickbeds apart and leave room for MacReady below the name tags.
             people = people.OrderBy(p => Down(p) ? 0 : 1).ToArray();
             int beds = people.Count(Down), standing = people.Length - beds;
+            bool kitchen = view.Part == StormPart.Thaw && view.Place == "mess_hall";
+            // The same two pails go from the stove to the volunteer and back.
+            // Only the public job moves them. They are not a second water gauge.
+            var carrying = kitchen ? people.FirstOrDefault(p => p.Job == "Hauling snow") : null;
+            if (kitchen && carrying == null && Event.current.type == EventType.Repaint)
+            {
+                StormPail(area.x + area.width * .414f, area.y + area.height * .543f, size, false, view.Dark);
+                StormPail(area.x + area.width * .461f, area.y + area.height * .58f, size, false, view.Dark);
+            }
             for (int n = 0; n < people.Length; n++)
             {
                 var p = people[n];
@@ -106,6 +115,11 @@ namespace Rose.Shell
                 float x = (i + .5f) / Math.Max(1, standing), foot = i % 2 == 0 ? .72f : .8f;
                 if (standing >= 3) foot -= .2f;
                 if (standing < 3) x = standing == 1 ? .73f : .24f + i * .52f;
+                if (kitchen && standing <= 2)
+                {
+                    x = p.Id == "norris" ? .253f : .76f;
+                    foot = p.Id == "norris" ? .729f : .79f;
+                }
                 if (!inside) { x = down ? .42f : .66f; foot = .93f; }
                 if (arrival) { x = .76f; foot = .86f; }
                 if (down && inside)
@@ -118,6 +132,11 @@ namespace Rose.Shell
                 StormSprite(r, p.Id, false, down);
                 if (Event.current.type == EventType.Repaint)
                 {
+                    if (p == carrying)
+                    {
+                        StormPail(r.center.x - size * .18f, r.y + size * .79f, size, true, view.Dark);
+                        StormPail(r.center.x + size * .18f, r.y + size * .79f, size, true, view.Dark);
+                    }
                     bool talking = view.Talking == p.Id;
                     var tag = new Rect(Mathf.Clamp(r.center.x - 34, area.x, area.xMax - 68),
                         down ? r.y + r.height * .62f : r.yMax - 14, 68, 19);
@@ -145,6 +164,42 @@ namespace Rose.Shell
                 if (hot) StormTag(area, c, offer.Label);
                 if (PortraitButton(r)) { StormChoose(offer.Id); return; }
             }
+        }
+
+        // A galvanized pail in the room's pixel scale. The wire folds down
+        // against the rim when the pail is standing on the floor.
+        static void StormPail(float x, float bottom, float size, bool lifted, bool cold)
+        {
+            float u = size / 100;
+            void Bar(int left, int up, int w, int h, Color color) =>
+                Box(x + left * u, bottom - up * u, w * u, h * u, color);
+            Color side = cold ? new Color32(44, 64, 84, 255) : new Color32(75, 91, 102, 255);
+            Color steel = cold ? Edge : new Color32(122, 146, 155, 255);
+            Color light = cold ? Muted : new Color32(228, 234, 224, 255);
+            Color fire = cold ? steel : Gold;
+            if (!lifted) Bar(-10, 2, 21, 3, new Color(0, .03f, .06f, .65f));
+            Bar(-7, 12, 14, 12, Ink);
+            Bar(-8, 14, 16, 8, Ink);
+            Bar(-7, 12, 14, 6, side);
+            Bar(-6, 7, 12, 5, side);
+            Bar(-5, 12, 7, 10, steel);
+            Bar(-4, 11, 2, 8, light);
+            Bar(-1, 12, 1, 10, side);
+            Bar(4, 11, 1, 7, steel);
+            Bar(-6, 4, 12, 1, Edge);
+            Bar(-5, 2, 10, 1, steel);
+            Bar(-8, 15, 16, 4, Ink);
+            Bar(-9, 14, 18, 2, steel);
+            Bar(-6, 15, 12, 2, Ink);
+            Bar(-5, 16, 10, 1, light);
+            Bar(-7, 13, 6, 1, fire);
+            Bar(-7, 10, 1, 4, fire);
+            if (!lifted) return;
+            Bar(-8, 18, 1, 6, light);
+            Bar(7, 18, 1, 6, steel);
+            Bar(-7, 20, 2, 2, fire);
+            Bar(5, 20, 2, 2, steel);
+            Bar(-5, 21, 10, 1, steel);
         }
 
         void StormTag(Rect area, Vector2 at, string text)
