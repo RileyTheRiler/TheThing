@@ -708,6 +708,66 @@ namespace Rose.Tests
 
             // Same men, same stores. Only the handling of Blair's signed report changes.
             const string round = "GO:mess_hall COFFEE WORK:tray ";
+            // The bucket run and Mac's job share an hour and one stove burn.
+            // No clock, payment or new worker is created by walking or reloading.
+            static void BucketRun()
+            {
+                const string stove = " KEEP:childs TALK:norris AID LEAVE ";
+                var team = new StormSession(3);
+                Do(team, round + night + stove + "GO:sleeping_quarters TALK:fuchs BUCKETS:ask");
+                Require(Said(team, "fuchs", "coffee round"));
+                var onShift = team.View();
+                Require(onShift.Hours == 4 && onShift.Water == 1 &&
+                    onShift.Crew.Any(p => p.Id == "fuchs" && p.Place == "mess_hall" && p.Job == "Hauling snow"));
+                var pending = team.Save();
+                var stop = StormSession.Resume(pending);
+                Require(Page(stop.View()) == Page(onShift));
+                Do(stop, "GO:mess_hall TALK:fuchs");
+                Require(!stop.Read().Actions.Contains("AID") && !stop.Read().Actions.Contains("WORK:cover.fuchs"));
+                Do(stop, "LEAVE BUCKETS:stop");
+                Require(stop.View().Water == 1 && stop.View().Hours == 4 && stop.Read().Actions.Contains("WORK:melt"));
+                Require(stop.View().Crew.Any(p => p.Id == "fuchs" && p.Place == "sleeping_quarters" && p.Condition == "Well"));
+                var bell = StormSession.Resume(pending);
+                Do(bell, "SERVE");
+                Require(bell.View().Water == 1 && !bell.View().Notes.Any(n => n.Heading == "Promise / Open"));
+
+                Do(team, "GO:mess_hall");
+                Require(!team.Read().Actions.Contains("WORK:melt"));
+                Do(team, "GO:radio_room LOOK:radio");
+                Require(team.View().Hours == 4 && team.View().Water == 1);
+                var work = team.Prepare("WORK:bearing");
+                Require(team.TrySubmit(work, out _) && !team.TrySubmit(work, out _));
+                Require(team.View().Hours == 3 && team.View().Water == 3 && team.View().Food == 6 &&
+                    team.View().Crew.Any(p => p.Id == "fuchs" && p.Condition == "Tired"));
+                var earned = StormSession.Resume(team.Save());
+                Require(Page(team.View()) == Page(earned.View()));
+                Do(earned, "GO:hangar WORK:sleeve GO:mess_hall");
+                Require(earned.View().Hours == 1 && earned.View().Water == 5 && !earned.Read().Actions.Contains("WORK:melt"));
+                Do(earned, "SERVE DISH:stew");
+                Require(earned.View().Food == 0 && earned.View().Water == 3 && earned.View().Notes.Any(n =>
+                    n.Subject == "fuchs" && n.Heading == "Promise / Kept" && n.Text.Contains("snow")));
+
+                Do(team, "SERVE DISH:half");
+                Require(team.View().Food == 2 && team.View().Offers[1].Id == "EXTRA:fuchs");
+                var brokenPlate = StormSession.Resume(team.Save());
+                Do(team, "EXTRA:fuchs HEAT:bunks INVITE:fuchs");
+                Require(team.View().Food == 1 && team.Read().Actions.Contains("DEPART"));
+                Do(brokenPlate, "EXTRA:none HEAT:bunks INVITE:fuchs");
+                Require(brokenPlate.View().Food == 2 && Said(brokenPlate, "fuchs", "bowl") &&
+                    !brokenPlate.Read().Actions.Contains("DEPART") && brokenPlate.Read().Actions.Contains("STAY"));
+                PrivatePage(brokenPlate);
+
+                var tired = new StormSession(3);
+                Do(tired, night + stove + "GO:storage TALK:garry BUCKETS:ask");
+                Require(Said(tired, "garry", "spill") && !tired.Read().Actions.Contains("BUCKETS:ask"));
+                Do(tired, "WORK:cover.garry BUCKETS:ask GO:hangar WORK:sleeve");
+                Require(tired.View().Hours == 1 && tired.View().Water == 5);
+                var reserveBroken = new StormSession(3);
+                Do(reserveBroken, "GO:radio_room TALK:garry ASK:food SAY:3 LEAVE " + night + stove +
+                    "GO:storage TALK:garry WORK:cover.garry BUCKETS:ask");
+                Require(Said(reserveBroken, "garry", "word") && reserveBroken.View().Water == 1);
+            }
+            BucketRun();
             const string atPump = night + " KEEP:childs WORK:melt SERVE DISH:save EXTRA:blair HEAT:bunks " +
                 "STAY WATCH:rest KNOCK:hold ACCOUNT:keeper ACCOUNT:bunks";
             var check = new StormSession(3);

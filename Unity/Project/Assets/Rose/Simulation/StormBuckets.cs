@@ -1,4 +1,3 @@
-using System.Linq;
 using Rose.Public;
 
 namespace Rose.Simulation

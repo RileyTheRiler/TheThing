@@ -75,7 +75,9 @@ namespace Rose.Simulation
                     });
                     break;
                 case 4:
-                    foreach (int i in Living.Prepend(Mac))
+                    // Keep the promise within reach on the first sheet, beside
+                    // keeping the tin sealed or eating it yourself.
+                    foreach (int i in Living.OrderByDescending(i => i == hauler).Prepend(Mac))
                         Offer("EXTRA:" + Id[i], i == Mac ? "Eat it yourself" : "Feed " + Names[i], StormKind.Say,
                             () => LastTin(i), 0, Id[i], Owed("buckets") && i == hauler ? "1 tin. Owed" : "1 tin");
                     Offer("EXTRA:none", "Leave it sealed", StormKind.Next, () => LastTin(-1), hint: "For morning");
