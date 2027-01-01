@@ -714,7 +714,17 @@ namespace Rose.Tests
             {
                 const string stove = " KEEP:childs TALK:norris AID LEAVE ";
                 var team = new StormSession(3);
-                Do(team, round + night + stove + "GO:sleeping_quarters TALK:fuchs BUCKETS:ask");
+                Do(team, round + night + " KEEP:childs TALK:norris AID");
+                Require(Hint(team, "LEAVE").Contains("Fuchs"));
+                var solo = StormSession.Resume(team.Save());
+                Do(solo, "WORK:melt");
+                Require(solo.View().Hours == 3 && solo.View().Water == 3 && solo.View().Talking == null &&
+                    !solo.Read().Actions.Contains("WORK:melt"));
+                Do(team, "LEAVE GO:sleeping_quarters TALK:fuchs");
+                var guard = StormSession.Resume(team.Save());
+                Do(guard, "AID");
+                Require(!guard.Read().Actions.Contains("BUCKETS:ask"));
+                Do(team, "BUCKETS:ask");
                 Require(Said(team, "fuchs", "coffee round"));
                 var onShift = team.View();
                 Require(onShift.Hours == 4 && onShift.Water == 1 &&
@@ -762,6 +772,10 @@ namespace Rose.Tests
                 Require(Said(tired, "garry", "spill") && !tired.Read().Actions.Contains("BUCKETS:ask"));
                 Do(tired, "WORK:cover.garry BUCKETS:ask GO:hangar WORK:sleeve");
                 Require(tired.View().Hours == 1 && tired.View().Water == 5);
+                var overworked = new StormSession(3);
+                Do(overworked, night + " KEEP:macready TALK:norris AID LEAVE GO:generator TALK:childs BUCKETS:ask " +
+                    "GO:hangar WORK:sleeve SERVE DISH:stew HEAT:bunks RELIEVE:childs");
+                Require(Said(overworked, "childs", "asleep") && !overworked.Read().Actions.Contains("RELIEVE:childs"));
                 var reserveBroken = new StormSession(3);
                 Do(reserveBroken, "GO:radio_room TALK:garry ASK:food SAY:3 LEAVE " + night + stove +
                     "GO:storage TALK:garry WORK:cover.garry BUCKETS:ask");

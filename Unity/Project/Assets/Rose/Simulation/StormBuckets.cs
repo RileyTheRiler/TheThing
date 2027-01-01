@@ -1,3 +1,4 @@
+using System.Linq;
 using Rose.Public;
 
 namespace Rose.Simulation
@@ -11,6 +12,28 @@ namespace Rose.Simulation
         bool OnBuckets => hauler > 0 && !done.Contains("melt");
         bool StoveReady => station && hours > 0 && hauler == 0 && !done.Contains("melt") &&
             done.Contains("aid.norris") && FitForDuty(Norris);
+
+        void MeltSnow()
+        {
+            bool help = done.Contains("aid.norris");
+            Work("melt", StoveReady ? "Haul the snow yourself" : "Melt clean snow", help ? "Norris helps. +2 water" :
+                Able(Norris) && !done.Contains("no.norris") ? "+1 water. Ask Norris for a hand" : "+1 water", () =>
+            {
+                talking = -1;
+                water += help ? 2 : 1;
+                See("It takes a whole drift to fill one pot. You keep thinking of all the water you let run while you shaved.");
+                if (help) Speak(Norris, "\"Pour it over the next lot. See? Two for the price of one.\"");
+            });
+        }
+
+        void StoveOffers()
+        {
+            // Point to someone Mac knows is free, never predict an answer.
+            int ask = Living.Where(CanAskForSnow).OrderBy(i => fatigue[i]).ThenByDescending(i => i == Fuchs).FirstOrDefault();
+            MeltSnow();
+            Offer("LEAVE", ask > 0 ? "Find a hauler" : "Leave the buckets here", StormKind.Next, Leave,
+                hint: ask > 0 ? "Try " + Names[ask] + " in " + RoomName(place[ask]) : "Come back before supper");
+        }
 
         bool CanAskForSnow(int who)
         {
@@ -46,7 +69,8 @@ namespace Rose.Simulation
             hauler = who;
             talking = -1;
             haulerPost = place[who];
-            place[who] = "mess_hall";
+            // Norris may have started the day in the infirmary or in bonds.
+            place[who] = place[Norris] = "mess_hall";
             Speak(who, who == Fuchs && done.Contains("tray") ? "\"You took my coffee round. I'll take your buckets. Save me a full plate.\"" :
                 who == Garry ? "\"A full plate. You write it in the book this time.\"" :
                 "\"One full plate. You can put mine by the stove.\"");

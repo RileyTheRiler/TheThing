@@ -44,7 +44,7 @@ namespace Rose.Simulation
         {
             switch (room)
             {
-                case "mess_hall": return OnBuckets ? Names[hauler] + " has his coat on. Norris is waiting for you to start work." :
+                case "mess_hall": return OnBuckets ? "Norris lays a match across the stove. " + Names[hauler] + " pulls a glove on with his teeth." :
                     StoveReady ? "Two buckets by the stove. Carry them yourself or talk to a free hand in another room." :
                     done.Contains("melt") ? "The stove is down to embers. The empty pot is still steaming." :
                     "The stove has one good burn left. You could have a pot of snow melted in an hour.";
@@ -76,7 +76,8 @@ namespace Rose.Simulation
             if (talking > 0)
             {
                 AfternoonTalk(talking);
-                Offer("LEAVE", "Leave " + Names[talking] + " to it", StormKind.Next, Leave);
+                if (talking == Norris && here == "mess_hall" && StoveReady) StoveOffers();
+                else Offer("LEAVE", "Leave " + Names[talking] + " to it", StormKind.Next, Leave);
                 return;
             }
             foreach (int i in Living.Where(i => place[i] == here))

@@ -77,14 +77,7 @@ namespace Rose.Simulation
                             hint: "Call off the job. No plate owed");
                         break;
                     }
-                    bool help = done.Contains("aid.norris");
-                    Work("melt", StoveReady ? "Haul the snow yourself" : "Melt clean snow", help ? "Norris helps. +2 water" :
-                        Able(Norris) && !done.Contains("no.norris") ? "+1 water. Ask Norris for a hand" : "+1 water", () =>
-                    {
-                        water += help ? 2 : 1;
-                        See("It takes a whole drift to fill one pot. You keep thinking of all the water you let run while you shaved.");
-                        if (help) Speak(Norris, "\"Pour it over the next lot. See? Two for the price of one.\"");
-                    });
+                    MeltSnow();
                     break;
                 case "hangar":
                     if (parts == 0) break;
