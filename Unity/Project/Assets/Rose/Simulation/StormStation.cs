@@ -8,6 +8,7 @@ namespace Rose.Simulation
         // another look at the room can never advance somebody else's day.
         void FinishWork(string task)
         {
+            if (Part == StormPart.Thaw) FinishBuckets();
             if (Part == StormPart.Morning && hours == 0) See("Somewhere behind you Garry rings the bell for breakfast.");
             if (Part != StormPart.Evening) return;
             if (station) ChangePosts(task);

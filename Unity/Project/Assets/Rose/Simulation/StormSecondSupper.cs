@@ -22,6 +22,7 @@ namespace Rose.Simulation
 
         void SecondSupper()
         {
+            if (OnBuckets) CallOffBuckets();
             Part = StormPart.SecondSupper;
             hours = step = 0;
             Gather();
@@ -35,6 +36,8 @@ namespace Rose.Simulation
                 "\"Do me a favour. Say what we're leaving for tomorrow before you open anything.\"");
             See(food + " tins for " + Mouths + ". " + (water == 0 ? "No water. Everybody will be tired before the watch starts." :
                 water == 1 ? "One pot. Enough to drink, nothing to cook with." : water + " pots. Soup takes two including drinks."));
+            if (Owed("buckets"))
+                Speak(Norris, "\"I kept " + Poss(hauler) + " place. A full plate or the extra tin, remember?\"");
         }
 
         void SecondSupperOffers()
@@ -74,7 +77,7 @@ namespace Rose.Simulation
                 case 4:
                     foreach (int i in Living.Prepend(Mac))
                         Offer("EXTRA:" + Id[i], i == Mac ? "Eat it yourself" : "Feed " + Names[i], StormKind.Say,
-                            () => LastTin(i), 0, Id[i], "1 tin");
+                            () => LastTin(i), 0, Id[i], Owed("buckets") && i == hauler ? "1 tin. Owed" : "1 tin");
                     Offer("EXTRA:none", "Leave it sealed", StormKind.Next, () => LastTin(-1), hint: "For morning");
                     break;
             }
@@ -105,7 +108,8 @@ namespace Rose.Simulation
                 if (!full && food > 0)
                 {
                     step = 4;
-                    See("One tin by your elbow. Enough to get somebody through a shift. Every eye follows your hand.");
+                    See(Owed("buckets") ? Names[hauler] + " looks at the tin. You promised him a full supper for the snow." :
+                        "One tin by your elbow. Enough to get somebody through a shift. Every eye follows your hand.");
                 }
                 else PassKey();
             }, hint: price);
@@ -145,6 +149,7 @@ namespace Rose.Simulation
 
         void PassKey()
         {
+            SettleBuckets();
             step = 1;
             See("A match flares. Somebody draws the two heating pipes in the grease on the table. One drum to each branch.");
             if (AnyoneHurt && !done.Contains("wrap"))
@@ -204,6 +209,8 @@ namespace Rose.Simulation
             if (climb && who == Norris) return "\"Not with this chest. I'd get halfway up and you'd have to cut me loose.\"";
             if (BrokeWord(who))
             {
+                if (who == hauler && promises.Any(p => p.Key == "buckets" && p.State == "Broken"))
+                    return "\"I carried the water. You couldn't fill one bowl. No, Mac.\"";
                 if (promises.Any(p => p.Who == who && p.Key == "bunks" && p.State == "Broken"))
                     return "\"You said I could take my boots off. Find somebody else.\"";
                 if (promises.Any(p => p.Who == who && p.Key == "ward" && p.State == "Broken"))

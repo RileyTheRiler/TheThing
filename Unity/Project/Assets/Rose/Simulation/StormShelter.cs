@@ -71,8 +71,14 @@ namespace Rose.Simulation
             switch (here)
             {
                 case "mess_hall":
+                    if (OnBuckets)
+                    {
+                        Offer("BUCKETS:stop", "Take the buckets back", StormKind.Say, CallOffBuckets,
+                            hint: "Call off the job. No plate owed");
+                        break;
+                    }
                     bool help = done.Contains("aid.norris");
-                    Work("melt", "Melt clean snow", help ? "Norris helps. +2 water" :
+                    Work("melt", StoveReady ? "Haul the snow yourself" : "Melt clean snow", help ? "Norris helps. +2 water" :
                         Able(Norris) && !done.Contains("no.norris") ? "+1 water. Ask Norris for a hand" : "+1 water", () =>
                     {
                         water += help ? 2 : 1;

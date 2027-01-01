@@ -435,7 +435,10 @@ namespace Rose.Simulation
                     if (step == 0) return "Feed the crew";
                     return "The crew want an answer";
                 case StormPart.Tonight: return legacy ? "Choose who keeps the generator alive" : "Who stays with the engine?";
-                case StormPart.Thaw: return hours == 0 ? "Call the crew to supper" : water < 2 ? "Water in Mess or Hangar" : "Save a pot for morning";
+                case StormPart.Thaw:
+                    if (OnBuckets) return Names[hauler] + " hauls when you work";
+                    if (StoveReady) return "Haul in Mess or ask a hand";
+                    return hours == 0 ? "Call the crew to supper" : water < 2 ? "Water in Mess or Hangar" : "Save a pot for morning";
                 case StormPart.SecondSupper:
                     if (step == 0) return "Share supper and water";
                     if (step == 4) return "Who gets the extra tin?";

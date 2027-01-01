@@ -44,7 +44,9 @@ namespace Rose.Simulation
         {
             switch (room)
             {
-                case "mess_hall": return done.Contains("melt") ? "The stove is down to embers. The empty pot is still steaming." :
+                case "mess_hall": return OnBuckets ? Names[hauler] + " has his coat on. Norris is waiting for you to start work." :
+                    StoveReady ? "Two buckets by the stove. Carry them yourself or talk to a free hand in another room." :
+                    done.Contains("melt") ? "The stove is down to embers. The empty pot is still steaming." :
                     "The stove has one good burn left. You could have a pot of snow melted in an hour.";
                 case "generator": return "There are two red wheels. The one down by the belt is furred with frost.";
                 case "hangar": return done.Contains("sleeve") ? "The temporary sleeve bulges each time the pump turns." :
@@ -78,7 +80,12 @@ namespace Rose.Simulation
                 return;
             }
             foreach (int i in Living.Where(i => place[i] == here))
-                Offer("TALK:" + Id[i], "Talk to " + Names[i], StormKind.Talk, () => AfternoonHello(i), 0, Id[i]);
+            {
+                string hint = CanAskForSnow(i) ? "Ask about the buckets" :
+                    station && i == Norris && FitForDuty(i) && hours > 0 && !done.Contains("melt") &&
+                    !done.Contains("aid.norris") && !done.Contains("no.norris") ? "Share the stove or find a hauler" : null;
+                Offer("TALK:" + Id[i], "Talk to " + Names[i], StormKind.Talk, () => AfternoonHello(i), 0, Id[i], hint);
+            }
             ShelterLook();
             if (hours > 0)
             {
@@ -100,8 +107,9 @@ namespace Rose.Simulation
                     });
             }
             TravelOffers();
-            Offer("SERVE", hours == 0 ? "Call the crew to supper" : "Call supper early", StormKind.Next, SecondSupper,
-                hint: hours == 0 ? "Take stock at the table" : "Give up " + hours + (hours == 1 ? " hour" : " hours") + " of work");
+            Offer("SERVE", OnBuckets ? "Call off the run and eat" : hours == 0 ? "Call the crew to supper" : "Call supper early",
+                StormKind.Next, SecondSupper, hint: OnBuckets ? "Lose " + hours + "h. No pots or debt" :
+                hours == 0 ? "Take stock at the table" : "Give up " + hours + (hours == 1 ? " hour" : " hours") + " of work");
         }
 
         void DressWound(int i)
@@ -140,6 +148,11 @@ namespace Rose.Simulation
         void AfternoonHello(int who)
         {
             talking = who;
+            if (OnBuckets && (who == Norris || who == hauler))
+            {
+                Speak(who, who == Norris ? "\"Two pots by the time you finish your next job.\"" : "\"Go on, Mac. I'll bring the snow.\"");
+                return;
+            }
             if (tied[who])
             {
                 Speak(who, "\"You've got my word and you've got my wrists. Which one do you need?\"");
@@ -160,6 +173,7 @@ namespace Rose.Simulation
 
         void AfternoonTalk(int who)
         {
+            if (OnBuckets && (who == Norris || who == hauler)) return;
             if (tied[who])
             {
                 Offer("UNTIE", "Cut the cord", StormKind.Say, () =>
@@ -173,6 +187,10 @@ namespace Rose.Simulation
                 }, hint: hurt[who] || Splinted(who) ? "Free him. He still needs rest" : "He can work. The others object");
                 return;
             }
+            if (CanAskForSnow(who))
+                Offer("BUCKETS:ask", "Haul snow for a full plate?", StormKind.Say, () => AskForSnow(who),
+                    hint: fatigue[who] == 2 ? "Exhausted. Needs rest first" :
+                    fatigue[who] == 1 ? "+2 water. Too tired to climb after" : "+2 water while you work. He'll tire");
             if (who == Copper && !Owed("ward"))
                 Pledge(who, "ward", "Promise heat for the sickbeds", "Heat the infirmary tonight.");
             if (who == Fuchs && !Owed("bunks"))
@@ -185,6 +203,7 @@ namespace Rose.Simulation
                 {
                     fatigue[who] = 0;
                     Trust(who, 1);
+                    done.Remove("snow.no." + who);
                     Speak(who, "\"You did the whole hour? I just put my head down.\"");
                 });
             if (keeper == Mac && FitForDuty(who) && !done.Contains("declined." + who))
@@ -211,7 +230,8 @@ namespace Rose.Simulation
                     if (!done.Contains("strap")) AskAid(who, "Ask where the charts are", "Find the rack for 2 warmth");
                     break;
                 case Norris:
-                    if (!done.Contains("melt")) AskAid(who, "Share the stove", "Melt two pots in one hour");
+                    if (!done.Contains("melt")) AskAid(who, "Share the stove", station && FitForDuty(who) ?
+                        "+2 water. You haul or ask a hand" : "Melt two pots in one hour");
                     break;
                 case Fuchs:
                     if (!done.Contains("sleep")) AskAid(who, "Watch while I sleep", "Full rest in Quarters");
@@ -241,7 +261,8 @@ namespace Rose.Simulation
                     return;
                 }
                 done.Add("aid." + Id[who]);
-                Speak(who, who == Palmer ? "\"Sixth rack. Under the little wooden house on legs. Count from the left.\"" :
+                Speak(who, who == Norris && StoveReady ? "\"I can keep two pots going. You bring the snow, or find somebody who'll haul for a full plate.\"" :
+                    who == Palmer ? "\"Sixth rack. Under the little wooden house on legs. Count from the left.\"" :
                     who == Fuchs && done.Contains("tray") ? "\"You took my round. Give me your watch, I'll wake you in an hour.\"" :
                     who == Garry ? "\"All right. You and I will sign for it together.\"" : "\"Okay, Mac. You've got me.\"");
                 if (who == Palmer)

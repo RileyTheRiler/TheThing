@@ -393,6 +393,8 @@ namespace Rose.Simulation
             {
                 if (!alive[i] || fled[i]) return "";
                 if (tied[i]) return "Tied up";
+                if (OnBuckets && i == hauler) return "Hauling snow";
+                if (OnBuckets && i == Norris) return "On the stove";
                 if (i == keeper) return "Keeper";
                 return Part == StormPart.Ice && i == companion ? "With you" : "";
             }
